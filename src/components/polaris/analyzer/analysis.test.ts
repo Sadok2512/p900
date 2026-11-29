@@ -97,8 +97,10 @@ describe('0.10.1 session result and durations', () => {
     const f = flow([['N2', 'Registration Accept', 'AMF → UE', null, null, null], ['N2', 'PDU Session Request', 'UE → AMF', null, null, null]], [['Registration', 0, 0], ['PDU', 1, 1]]);
     expect(sessionSummary({}, f).res).toBe('PARTIAL'); expect(sessionSummary({}, flow([], [])).res).toBe('UNKNOWN');
   });
-  it('never compares timestamps across captures', () => {
-    const f = flow([['N2', 'A Request', '', null, null, null], ['N2', 'A Response', '', null, null, null]], [['A', 0, 1]], [acc('c1', 0), acc('c2', 9_900_000)]);
+  // 2.8.15 (arbitrage cœur #10 7263693618 §2) : la règle « jamais entre
+  // captures » devient « jamais entre SONDES » ; une sonde = une horloge.
+  it('never compares timestamps across probes', () => {
+    const f = flow([['N2', 'A Request', '', null, null, null], ['N2', 'A Response', '', null, null, null]], [['A', 0, 1]], [{ ...acc('c1', 0), probe_id: 'probe-a' }, { ...acc('c2', 9_900_000), probe_id: 'probe-b' }]);
     expect(sessionSummary({ start_timestamp: '0', end_timestamp: '9900' }, f)).toMatchObject({ durationMs: null, multiCapture: true });
     expect(steps(f)[0]).toMatchObject({ durationMs: null, multiCapture: true });
   });
@@ -127,5 +129,18 @@ describe('2.6.2 toMs : horodatages hors plage', () => {
     expect(toMs('')).toBeNull();
     expect(toMs('pas une date')).toBeNull();
     expect(() => fmtUtc(toMs('1763270000000000000'))).not.toThrow();
+  });
+});
+
+describe('2.8.15 durations across captures of one probe (lot 28)', () => {
+  const at = (cap: string, t: number, probe?: string) => ({ capture_id: cap, observed_epoch_ms: 1_793_017_327_000 + t, ...(probe ? { probe_id: probe } : {}) });
+  it('computes a duration across captures when every event comes from one probe', () => {
+    const f = flow([['N2', 'A Request', '', null, null, null], ['N4', 'A Response', '', null, null, null]], [['A', 0, 1]], [at('c1', 0), at('c2', 9_900)]);
+    expect(sessionSummary({}, f)).toMatchObject({ durationMs: 9_900, multiCapture: false });
+    expect(steps(f)[0]).toMatchObject({ durationMs: 9_900, multiCapture: false });
+  });
+  it('gives N/A across two probes', () => {
+    const f = flow([['N2', 'A Request', '', null, null, null], ['N4', 'A Response', '', null, null, null]], [['A', 0, 1]], [at('c1', 0, 'probe-a'), at('c2', 9_900, 'probe-b')]);
+    expect(sessionSummary({}, f)).toMatchObject({ durationMs: null, multiCapture: true });
   });
 });

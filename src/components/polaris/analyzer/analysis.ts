@@ -42,8 +42,11 @@ export const isBackground = (name: unknown) => /background|lifecycle|arri[eè]re
 // Distinct capture_ids among the given evidence rows; timestamps are only comparable inside one capture.
 export function captureCount(ev: (Rec | undefined)[]): number { return new Set(ev.map(e => e?.['capture_id']).filter(c => c != null && c !== '')).size; }
 // Session/procedure duration: end − start only when every compared event shares one capture_id.
+// 2.8.15 (lot 28) — sondes distinctes ; un événement sans `probe_id` appartient à la sonde unique du lab.
+export function probeCount(ev: (Rec | undefined)[]): number { return new Set(ev.map(e => e?.['probe_id'] ?? '').filter(p => p !== '')).size; }
+// Durée : une sonde = une horloge ; entre sondes, jamais.
 export function spanMs(ev: (Rec | undefined)[]): { ms: number | null; multi: boolean } {
-  if (captureCount(ev) > 1) return { ms: null, multi: true };
+  if (probeCount(ev) > 1) return { ms: null, multi: true };
   const t = ev.map(timeOf).filter((x): x is number => x != null);
   return { ms: t.length > 1 ? Math.max(...t) - Math.min(...t) : t.length === 1 ? 0 : null, multi: false };
 }
@@ -89,7 +92,7 @@ export function failures(flow: Flow): Failure[] {
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : null;
 export function sessionKpis(session: Rec, flow: Flow) {
   const ev = (flow.evidence ?? []).filter((e, k) => !isBackground(flow.procs.find(([, a, b]) => a >= 0 && k >= a && k <= b)?.[0] ?? e?.['procedure_group']));
-  const multiCapture = captureCount(ev) > 1;
+  const multiCapture = probeCount(ev) > 1;
   const start = toMs(session['start_timestamp']), end = toMs(session['end_timestamp']);
   const duration = multiCapture ? null : ev.length > 1 ? spanMs(ev).ms : start != null && end != null ? end - start : null;
   const first = steps(flow).find(x => x.result === 'SUCCESS' && x.durationMs != null);
@@ -101,7 +104,7 @@ export function sessionKpis(session: Rec, flow: Flow) {
     retransmissions: num(session['retransmissions']), lossPct: num(session['packet_loss_percent']),
   };
 }
-export const fmtSpan = (ms: number | null, multi?: boolean) => multi ? 'multi-capture' : fmtDuration(ms);
+export const fmtSpan = (ms: number | null, multi?: boolean) => multi ? 'multi-sonde' : fmtDuration(ms);
 export function fmtDuration(ms: number | null): string {
   if (ms == null || !Number.isFinite(ms) || ms < 0) return 'N/A';
   if (ms < 1000) return `${Math.round(ms)} ms`;

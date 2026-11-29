@@ -162,6 +162,37 @@ describe('POLARIS data rules', () => {
       expect(toLegacySession({ session_id: 's-1', state }).res).toBe('—');
     }
   });
+  // 2.8.15 (lot 28, défaut 2, arbitrage cœur #10 7263693618 §2) — ordre
+  // d'AFFICHAGE : par heure entre captures quand une seule sonde, ordre
+  // canonique pour départager ; un événement sans heure reste collé à son
+  // voisin de la même capture ; plusieurs sondes : regroupement par sonde.
+  const ev = (id: string, capture: string, t?: number, probe?: string) => ({
+    event_id: id, capture_id: capture, interface: capture, message_name: id,
+    source_participant: 'A', destination_participant: 'B',
+    ...(t === undefined ? { timestamp: '' } : { observed_epoch_ms: t }), ...(probe ? { probe_id: probe } : {}),
+  });
+  const order = (d: { msgs: unknown[][] }) => d.msgs.map(m => m[1]);
+  it('orders a single-probe callflow by time across captures, canonical order on ties (lot 28)', () => {
+    const d = toLegacyCallflow({ events: [
+      ev('n4-req', 'N4', undefined), ev('n4-resp', 'N4', 5_000), ev('n4-mod', 'N4', 9_000),
+      ev('sbi-1', 'SBI', 1_000), ev('sbi-2', 'SBI', 5_000),
+    ] }, {}, {});
+    // n4-req n'a pas d'heure : il précède sa réponse de la même capture.
+    expect(order(d)).toEqual(['sbi-1', 'n4-req', 'n4-resp', 'sbi-2', 'n4-mod']);
+    expect((d as { displayOrder?: string }).displayOrder).toBe('time');
+  });
+  it('keeps the canonical order when one capture has no time at all (lot 28)', () => {
+    const d = toLegacyCallflow({ events: [ev('b', 'N4', undefined), ev('a', 'SBI', 1_000)] }, {}, {});
+    expect(order(d)).toEqual(['b', 'a']);
+    expect((d as { displayOrder?: string }).displayOrder).toBe('canonical');
+  });
+  it('groups by probe and never sorts by time across probes (lot 28)', () => {
+    const d = toLegacyCallflow({ events: [
+      ev('p1-late', 'N4', 9_000, 'probe-a'), ev('p2-early', 'SBI', 1_000, 'probe-b'), ev('p1-early', 'N2', 2_000, 'probe-a'),
+    ] }, {}, {});
+    expect(order(d)).toEqual(['p1-late', 'p1-early', 'p2-early']);
+    expect((d as { displayOrder?: string }).displayOrder).toBe('probe');
+  });
   it('lists every observed version component and package UI version', () => {
     const rows = versionComponents({backend_api:'2.11.6',web_frontend:'2.11.6',platform_core:'2.11.6',session_engine:'0.5.7',correlation_engine:'0.6.6',event_schema:'1.6.1',callflow_schema:'1.3.2',decoders:{diameter:'0.2.6',gtpu:'0.2.1'}},'0.9.1');
     expect(Object.fromEntries(rows)).toMatchObject({'POLARIS':'2.11.6','API':'2.11.6','Web frontend':'2.11.6','UI package.json':'0.9.1','Session engine':'0.5.7','Correlation engine':'0.6.6','Event schema':'1.6.1','Callflow schema':'1.3.2',diameter:'0.2.6',gtpu:'0.2.1'});

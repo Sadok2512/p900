@@ -1,4 +1,5 @@
 import type { RecordData, Session, Event, Correlation, Probe, Metrics, Safety } from './types';
+import { toMs } from '@/components/polaris/analyzer/analysis';
 export const available = (value: unknown): string | number => value == null || value === '' ? '—' : typeof value === 'string' || typeof value === 'number' ? value : '—';
 export const records = <T extends RecordData>(value: unknown, key?: string): T[] => Array.isArray(value) ? value.filter(v => v && typeof v === 'object') : key && value && typeof value === 'object' ? records((value as RecordData)[key]) : [];
 const str = (v: unknown) => String(available(v));
@@ -11,7 +12,8 @@ export function callflowExportPath(id: string, dataset?: string | null): string 
 }
 export function toLegacyCallflow(value: unknown, procedures: unknown, correlations: unknown) {
   const body = value && typeof value === 'object' && !Array.isArray(value) ? value as RecordData : {};
-  const events = records<Event>(Array.isArray(value) ? value : body['events'] ?? body['messages']);
+  const ordered = displayOrdered(records<Event>(Array.isArray(value) ? value : body['events'] ?? body['messages']));
+  const events = ordered.events;
   const pagination = body['pagination'] && typeof body['pagination'] === 'object' ? body['pagination'] as RecordData : {};
   const loadedEvents = Number(pagination['loaded_events'] ?? pagination['returned_events'] ?? events.length);
   const totalEvents = Number(pagination['total_events'] ?? events.length);
@@ -50,7 +52,7 @@ export function toLegacyCallflow(value: unknown, procedures: unknown, correlatio
     return [str(p['name'] ?? p['procedure']), start, events.findIndex(e => e.event_id === p['end_event_id']), start < 0 ? undefined : events[start]?.event_id];
   });
   const procs = suppliedProcedures.length ? suppliedProcedures : procedureGroups(events);
-  return { nodes, msgs: events.map(e => [str(e.interface), str(e.message_name), `${ladderParticipant(e.source_participant)} → ${ladderParticipant(e.destination_participant)}`, null, e.semantic_status ? 'semantic_status' : null, e.semantic_status ? str(e.semantic_status) : null]), evidence, procs, links, summary: str(body['summary']), loadedEvents: Number.isFinite(loadedEvents) ? loadedEvents : events.length, totalEvents: Number.isFinite(totalEvents) ? totalEvents : events.length };
+  return { displayOrder: ordered.order, nodes, msgs: events.map(e => [str(e.interface), str(e.message_name), `${ladderParticipant(e.source_participant)} → ${ladderParticipant(e.destination_participant)}`, null, e.semantic_status ? 'semantic_status' : null, e.semantic_status ? str(e.semantic_status) : null]), evidence, procs, links, summary: str(body['summary']), loadedEvents: Number.isFinite(loadedEvents) ? loadedEvents : events.length, totalEvents: Number.isFinite(totalEvents) ? totalEvents : events.length };
 }
 
 function correlationConfidence(c: Correlation): 'EXACT' | 'OUVERT' | null {
@@ -266,6 +268,47 @@ const LADDER_RANK: Array<[RegExp, number]> = [
   [/^s-?cscf/i, 62],
   [/^(dn|internet|data ?network)/i, 70],
 ];
+
+/** 2.8.15 (lot 28, défaut 2, arbitrage cœur #10 7263693618 §2) — ordre
+ * d'AFFICHAGE du Ladder ; l'ordre canonique `(capture_id, seq)` des données,
+ * celui de l'API, ne change pas.
+ * - plusieurs sondes : regroupement par sonde, sans tri par heure entre elles ;
+ * - une sonde : tri par heure entre captures, l'ordre de l'API départage ;
+ *   un événement sans heure reste collé à son voisin de la même capture
+ *   (après le précédent, ou avant le suivant) ;
+ * - une capture sans aucune heure : ordre canonique conservé. */
+const EVENT_TIME_FIELDS = ['observed_epoch_ms', 'timestamp_ms', 'timestamp', 'observed_timestamp', 'packet_timestamp', 'observed_at', 'time'];
+function eventTimeMs(e: RecordData): number | null {
+  for (const field of EVENT_TIME_FIELDS) {
+    const raw = e[field];
+    if (raw !== undefined && raw !== null && raw !== '') return toMs(raw);
+  }
+  return null;
+}
+export function displayOrdered<T extends RecordData>(events: T[]): { events: T[]; order: 'time' | 'canonical' | 'probe' } {
+  const probes = [...new Set(events.map(e => String(e['probe_id'] ?? '')).filter(p => p !== ''))];
+  if (probes.length > 1) {
+    const rank = (e: T) => { const p = String(e['probe_id'] ?? ''); const i = probes.indexOf(p); return i < 0 ? probes.length : i; };
+    return { events: events.map((e, i) => ({ e, i })).sort((a, b) => rank(a.e) - rank(b.e) || a.i - b.i).map(x => x.e), order: 'probe' };
+  }
+  const times = events.map(eventTimeMs);
+  const captureOf = (e: T) => String(e['capture_id'] ?? '');
+  const keys: [number, number, number, number][] = [];
+  for (let i = 0; i < events.length; i += 1) {
+    const t = times[i];
+    if (t != null) { keys.push([t, i, 1, i]); continue; }
+    let prev = -1, next = -1;
+    for (let j = i - 1; j >= 0; j -= 1) if (captureOf(events[j]!) === captureOf(events[i]!) && times[j] != null) { prev = j; break; }
+    if (prev < 0) for (let j = i + 1; j < events.length; j += 1) if (captureOf(events[j]!) === captureOf(events[i]!) && times[j] != null) { next = j; break; }
+    if (prev < 0 && next < 0) return { events, order: 'canonical' };
+    keys.push(prev >= 0 ? [times[prev]!, prev, 2, i] : [times[next]!, next, 0, i]);
+  }
+  const index = events.map((_, i) => i).sort((a, b) => {
+    const x = keys[a]!, y = keys[b]!;
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3];
+  });
+  return { events: index.map(i => events[i]!), order: 'time' };
+}
 
 /** 2.8.12 (lot 28) — colonne des participants non résolus par l'API. */
 export const UNKNOWN_LADDER_NODE = 'Inconnu';

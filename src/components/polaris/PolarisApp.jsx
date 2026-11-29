@@ -203,7 +203,7 @@ const GRID_COLS = [
   {k:'sid',l:'Session ID',g:'session',w:120,v:r=>r.session_id??'—',mono:true},
   // 2.8.13 (lot 28, défaut 5) — « — » quand aucun résultat de procédure n'est connu ; jamais `state`.
   {k:'res',l:'Résultat',g:'session',w:96,v:r=>r.res==='—'?'—':verdict(r.res)},
-  {k:'dur',l:'Durée',g:'session',w:112,v:r=>{if(r.multiCapture) return 'multi-capture'; const d=durOf(r);return d==null?(r.dur??'—'):fmtDuration(d);},sort:r=>durOf(r)??-1},
+  {k:'dur',l:'Durée',g:'session',w:112,v:r=>{if(r.multiCapture) return 'multi-sonde'; const d=durOf(r);return d==null?(r.dur??'—'):fmtDuration(d);},sort:r=>durOf(r)??-1},
   {k:'ue',l:'UE',g:'session',w:96,v:r=>r.ue,mono:true},
   {k:'sub',l:'Abonné',g:'session',w:140,v:r=>r.subscriber_imsi ?? shortPseudo(r.subscriber_pseudonym),mono:true},
   {k:'rat',l:'RAT',g:'session',w:64,v:r=>r.rat},
@@ -560,6 +560,8 @@ function Detail({s,sel,setSel,lens,ui,onOpenSession}) {
       </div>
       <div ref={ref} className="flex-1 overflow-auto scroll-thin">
         {s.detailLoading && d.msgs.length===0 && <div role="status" className="p-6 text-center text-[12.5px] text-muted-foreground">Chargement du déroulé de la session…</div>}
+        {tab==='Ladder' && d.displayOrder==='probe' && <p className="px-3 py-1 text-[11.5px] text-muted-foreground">Plusieurs sondes : messages regroupés par sonde, sans tri par heure entre sondes.</p>}
+        {tab==='Ladder' && d.displayOrder==='canonical' && <p className="px-3 py-1 text-[11.5px] text-muted-foreground">Heures incomplètes : ordre canonique (capture, séquence).</p>}
         {tab==='Ladder' && !(s.detailLoading && d.msgs.length===0) && <Ladder d={d} sel={sel} setSel={setSel} lens={lens} hidden={hidden} collapsed={collapsed} width={width} zoom={zoom} timers={timers} allowed={shownSet}/>}
         {tab==='Messages' && <table className="w-full text-[12.5px]"><tbody>{d.msgs.map((m,k)=>[m,k]).filter(([,k])=>shownSet.has(k)).map(([m,k])=>(
           <tr key={k} onClick={()=>setSel(k)} className={`cursor-pointer ${sel===k?'bg-[color-mix(in_oklab,var(--app-accent)_9%,white)]':'hover:bg-surface-2'}`}>

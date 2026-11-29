@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.8.15 — 2026-11-29 — Ordre d'affichage du Ladder par heure quand une seule sonde, durée calculée entre captures d'une sonde (lot 28, défaut 2)
+
+Arbitrage cœur OIRAN-POLARIS #10 7263693618 §2. Empilé sur 2.8.14 `798067f`, non posé.
+
+- **Ordre d'AFFICHAGE seulement.** L'ordre canonique `(capture_id, seq)` des données, celui que renvoie l'API, ne change pas. `displayOrdered` décide de l'affichage :
+  - **une sonde**, le cas de tout le lab : tri par heure entre captures, l'ordre de l'API départageant les égalités. Un événement **sans heure** reste collé à son voisin de la même capture : juste après le précédent horodaté, ou juste avant le suivant ;
+  - **une capture sans aucune heure** : ordre canonique conservé, et le Ladder l'annonce (« Heures incomplètes ») ;
+  - **plusieurs sondes** (`probe_id` distincts) : regroupement par sonde, sans tri par heure entre elles, et le Ladder l'annonce.
+- **Durées.** La règle « jamais entre captures » devient « jamais entre **sondes** », puisqu'une sonde n'a qu'une horloge. Une durée sur plusieurs sondes s'affiche `multi-sonde`, et non plus `multi-capture`.
+- **Test modifié, avec justification.** `never compares timestamps across captures` encodait l'ancienne règle. Il devient `never compares timestamps across probes`.
+- Un horodatage vide (`""`) n'arrête plus la lecture des champs d'heure suivants dans l'ordre d'affichage. La lecture de `timestamp_ns` n'est pas ajoutée, car sa validité comme heure reste OUVERTE (#10 7263579922).
+
 ## 2.8.14 — 2026-11-29 — Le détail d'une session est demandé dans le jeu de sa ligne (lot 28, HTTP 409)
 
 Ordre cœur OIRAN-POLARIS #10 7263693618 §2. Empilé sur 2.8.13 `0b86cff`, non posé.
