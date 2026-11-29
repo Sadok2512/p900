@@ -62,9 +62,12 @@ export const useStorageSafety = () => useQuery({ ...resourceOptions<Safety>('/st
 export const useSessions = (params: QueryParams = {}, enabled = true) => useResource<Session[]>('/sessions', params, enabled, true, { keepIdentities: true });
 const idPath = (id: string | number | null | undefined) => encodeURIComponent(String(id ?? ''));
 const detailRequest = { priority: 'detail' as const, timeoutMs: 30_000 };
-export const useSession = (id?: string | number | null) => useResource<Session>(`/sessions/${idPath(id)}`, {}, id != null, true, detailRequest);
-export const useEvents = (id?: string | number | null) => useResource<Event[]>(`/sessions/${idPath(id)}/events`, {}, id != null, true, detailRequest);
-export const useProcedures = (id?: string | number | null) => useResource<RecordData[]>(`/sessions/${idPath(id)}/procedures`, {}, id != null, true, detailRequest);
+// 2.8.14 (lot 28) — le jeu de la ligne accompagne chaque route de détail :
+// un identifiant présent dans deux jeux rend 409 SESSION_AMBIGUOUS sans lui.
+const datasetParams = (dataset?: string | null): QueryParams => dataset ? { dataset_id: dataset } : {};
+export const useSession = (id?: string | number | null, dataset?: string | null) => useResource<Session>(`/sessions/${idPath(id)}`, datasetParams(dataset), id != null, true, detailRequest);
+export const useEvents = (id?: string | number | null, dataset?: string | null) => useResource<Event[]>(`/sessions/${idPath(id)}/events`, datasetParams(dataset), id != null, true, detailRequest);
+export const useProcedures = (id?: string | number | null, dataset?: string | null) => useResource<RecordData[]>(`/sessions/${idPath(id)}/procedures`, datasetParams(dataset), id != null, true, detailRequest);
 type CallflowPage = Envelope<RecordData | Event[]>;
 type CallflowPageFetcher = (params: QueryParams) => Promise<CallflowPage>;
 
@@ -126,9 +129,9 @@ export async function fetchAllCallflowPages(id: string | number, fetchPage: Call
   return collectCallflowPages(fetchPage);
 }
 
-export const useCallflow = (id?: string | number | null) => useQuery({
-  queryKey: ['polaris', 'api', `/sessions/${idPath(id)}/callflow`, { limit: 100 }],
-  queryFn: ({ signal }) => fetchAllCallflowPages(id!, (params) => request<RecordData | Event[]>(`/sessions/${idPath(id)}/callflow`, { ...detailRequest, params, signal })),
+export const useCallflow = (id?: string | number | null, dataset?: string | null) => useQuery({
+  queryKey: ['polaris', 'api', `/sessions/${idPath(id)}/callflow`, { limit: 100, ...datasetParams(dataset) }],
+  queryFn: ({ signal }) => fetchAllCallflowPages(id!, (params) => request<RecordData | Event[]>(`/sessions/${idPath(id)}/callflow`, { ...detailRequest, params: { ...params, ...datasetParams(dataset) }, signal })),
   enabled: id != null,
   retry: false,
   refetchOnWindowFocus: false,
@@ -142,7 +145,7 @@ export const useLiveTraceCallflow = (traceId?: string | null) => useQuery({
   refetchOnWindowFocus: false,
   staleTime: 15_000,
 });
-export const useCorrelations = (id?: string | number | null) => useResource<Correlation[] | { edges: Correlation[] }>(`/sessions/${idPath(id)}/correlations`, {}, id != null, true, detailRequest);
+export const useCorrelations = (id?: string | number | null, dataset?: string | null) => useResource<Correlation[] | { edges: Correlation[] }>(`/sessions/${idPath(id)}/correlations`, datasetParams(dataset), id != null, true, detailRequest);
 export const useEvent = (id?: string | number | null, clearIdentities=false) => useQuery({ queryKey:['polaris','api','event',id,clearIdentities?'clear':'redacted'], queryFn:({signal})=>request<Event>(`/events/${idPath(id)}`,{signal,clearIdentityResponse:clearIdentities}), enabled:id!=null, retry:false, refetchOnWindowFocus:false });
 export const useProvenance = (id?: string | number | null) => useResource<RecordData>(`/events/${idPath(id)}/provenance`, {}, id != null);
 export const usePackets = (params: QueryParams = {}, enabled = true) => useResource<RecordData[]>('/packets', params, enabled);
@@ -177,9 +180,9 @@ export const useCaptureMetrics = (id?: string | number | null) => useResource<Me
 export const useModules = () => useResource<RecordData[]>('/modules');
 export const useCorrelationRules = () => useResource<RecordData[]>('/correlation/rules');
 export function useProbeResources(id?: string | number | null) { return { probe: useProbe(id), interfaces: useInterfaces(), probeInterfaces: useProbeInterfaces(id), captures: useCaptures(), modules: useModules() }; }
-export function useSessionBundle(id?: string | number | null) {
+export function useSessionBundle(id?: string | number | null, dataset?: string | null) {
   const { demo } = usePolarisMode();
-  const session = useSession(id), events = useEvents(demo ? null : id), procedures = useProcedures(demo ? null : id), callflow = useCallflow(demo ? null : id), correlations = useCorrelations(demo ? null : id);
+  const session = useSession(id, dataset), events = useEvents(demo ? null : id, dataset), procedures = useProcedures(demo ? null : id, dataset), callflow = useCallflow(demo ? null : id, dataset), correlations = useCorrelations(demo ? null : id, dataset);
   const detail = demo ? null : toLegacyCallflow(callflow.data?.data ?? events.data?.data, procedures.data?.data, correlations.data?.data);
   return { session, events, procedures, callflow, correlations, detail };
 }
@@ -240,7 +243,7 @@ export function useKpiDemo() { const { demo } = usePolarisMode(); return { dashb
 const pseudoPath = (p?: string | null) => encodeURIComponent(String(p ?? ''));
 export const useSubscriberJourney = (p?: string | null) => useResource<RecordData>(`/subscribers/${pseudoPath(p)}/journey`, {}, !!p, true);
 export const useSubscriberTmsi = (p?: string | null, clearIdentities=false) => useQuery({ queryKey:['polaris','api','subscriber-tmsi',p,clearIdentities?'clear':'redacted'], queryFn:({signal})=>request<RecordData[]>(`/subscribers/${pseudoPath(p)}/tmsi`,{signal,clearIdentityResponse:clearIdentities}), enabled:!!p, retry:false, refetchOnWindowFocus:false });
-export const useSessionIdentities = (id?: string | null, enabled = true) => useQuery({ queryKey:['polaris','clear-identities','session',id], queryFn:({signal})=>request<SessionIdentities>(`/sessions/${idPath(id)}/identities`,{signal,clearIdentityResponse:true,...detailRequest}), enabled:!!id&&enabled, retry:false, refetchOnWindowFocus:false });
+export const useSessionIdentities = (id?: string | null, enabled = true, dataset?: string | null) => useQuery({ queryKey:['polaris','clear-identities','session',id,dataset ?? null], queryFn:({signal})=>request<SessionIdentities>(`/sessions/${idPath(id)}/identities`,{signal,clearIdentityResponse:true,...detailRequest,params:datasetParams(dataset)}), enabled:!!id&&enabled, retry:false, refetchOnWindowFocus:false });
 export const useIdentityLookup = (q: string, enabled=true) => useQuery({ queryKey:['polaris','clear-identities','lookup',q], queryFn:({signal})=>request<RecordData>('/identities/lookup',{method:'POST',body:{value:q.trim(),page:1,page_size:50},signal,clearIdentityResponse:true}), enabled:enabled&&q.trim().length>=4, retry:false, refetchOnWindowFocus:false });
 export const usePacketDissection = (captureId?: string | null, packetNumber?: number | null, enabled=true) => useQuery({ queryKey:['polaris','api','dissect',captureId,packetNumber], queryFn:({signal})=>request<RecordData>(`/packets/${idPath(captureId)}/${packetNumber}/dissect`,{signal,clearIdentityResponse:true}), enabled:enabled&&!!captureId&&packetNumber!=null, retry:false, refetchOnWindowFocus:false });
 // Administration (no demo): users, roles and audit come only from the lab server, which enforces permissions.

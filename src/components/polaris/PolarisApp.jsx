@@ -2,7 +2,7 @@ import KpiModule from './kpi/KpiModule';
 import { ConditionBadge } from './ui/ConditionBadge';
 import { conditionTone } from '@/lib/polaris-ui/conditionTone';
 import LiveModule from './live/LiveModule';
-import { useHealth, useVersion, useMetrics, useLiveMetrics, useInterfaceRuntime, useStorageSafety, useSessions, useSessionBundle, useLiveTraceCallflow, useProbes, useProbeResources, useDatasets, useAvailableCauses, useTrafficDemo, useKpiCatalogue, useDemoLibrary, usePolarisMode, useSessionFilter, useSessionIdentities, usePacketDissection, useEvent, useProvenance, usePackets, useCorrelationRules, useQueryCatalog, useQueryCatalogSearch, useSessionColumns, supportsQueryApi, apiPath, records, useCaptureAction, TRAFFIC_ENABLED, UI_VERSION, toLegacySession, toLegacyCallflow, toLegacyProbe, available, querySupport, filterSessionRows, versionComponents, decoderVersions, topBarLiveIndicator, identityValue, identityProofs, observedIdentity } from '@/lib/polaris-api';
+import { useHealth, useVersion, useMetrics, useLiveMetrics, useInterfaceRuntime, useStorageSafety, useSessions, useSessionBundle, useLiveTraceCallflow, useProbes, useProbeResources, useDatasets, useAvailableCauses, useTrafficDemo, useKpiCatalogue, useDemoLibrary, usePolarisMode, useSessionFilter, useSessionIdentities, usePacketDissection, useEvent, useProvenance, usePackets, useCorrelationRules, useQueryCatalog, useQueryCatalogSearch, useSessionColumns, supportsQueryApi, apiPath, records, useCaptureAction, TRAFFIC_ENABLED, UI_VERSION, toLegacySession, toLegacyCallflow, callflowExportPath, toLegacyProbe, available, querySupport, filterSessionRows, versionComponents, decoderVersions, topBarLiveIndicator, identityValue, identityProofs, observedIdentity } from '@/lib/polaris-api';
 import { loadSavedQueries, SAVED_QUERIES_KEY } from '@/lib/saved-queries';
 import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
@@ -309,8 +309,8 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   const resultsKnown = rows.some(r=>r.res!=='—' && verdict(r.res)!=='UNKNOWN');
   const cell = (c,r) => {
     const v = c.v(r);
-    if (c.protocolColumn) { const field=protocolValues[String(r.session_id??r.id)]?.[fieldKey(c.protocolColumn)]; const proof=records(field?.proof); return <button type="button" disabled={!proof.length} onClick={event=>{event.stopPropagation();setSel(r.id);}} title={proof.map(item=>`${item.capture_id}·${item.seq} · ${item.event_id}`).join('\n')||undefined} className="block w-full truncate text-left disabled:cursor-default">{String(v)}</button>; }
-    if (c.k==='start' && Array.isArray(r.matched_criteria) && r.matched_criteria.length) return <span className="flex items-center gap-1"><span>{String(v)}</span>{r.matched_criteria.map((hit,index)=><button type="button" key={`${hit.criterion_index}-${hit.event_id}-${index}`} onClick={event=>{event.stopPropagation();setSel(r.id);}} title={`${hit.capture_id}·${hit.seq} · ${hit.event_id}`} className="rounded bg-success-soft px-1 text-[10px] font-semibold text-success">✓ C{Number(hit.criterion_index)+1}</button>)}</span>;
+    if (c.protocolColumn) { const field=protocolValues[String(r.session_id??r.id)]?.[fieldKey(c.protocolColumn)]; const proof=records(field?.proof); return <button type="button" disabled={!proof.length} onClick={event=>{event.stopPropagation();setSel(r.key ?? r.id);}} title={proof.map(item=>`${item.capture_id}·${item.seq} · ${item.event_id}`).join('\n')||undefined} className="block w-full truncate text-left disabled:cursor-default">{String(v)}</button>; }
+    if (c.k==='start' && Array.isArray(r.matched_criteria) && r.matched_criteria.length) return <span className="flex items-center gap-1"><span>{String(v)}</span>{r.matched_criteria.map((hit,index)=><button type="button" key={`${hit.criterion_index}-${hit.event_id}-${index}`} onClick={event=>{event.stopPropagation();setSel(r.key ?? r.id);}} title={`${hit.capture_id}·${hit.seq} · ${hit.event_id}`} className="rounded bg-success-soft px-1 text-[10px] font-semibold text-success">✓ C{Number(hit.criterion_index)+1}</button>)}</span>;
     if (c.k==='res') return v==='—' ? <span className="text-subtle" title="Aucun résultat de procédure fourni pour cette session">—</span> : <VerdictBadge v={v}/>;
     if (c.k==='sub') { const fallbackSubscriber=r.subscriber_imsi ?? (r.subscriber_pseudonym?shortPseudo(r.subscriber_pseudonym):null); const subscriber=r.identities?observedIdentity(r.identities,'subscriber'):(fallbackSubscriber??'—'); if (!r.identities && !fallbackSubscriber) return <span className="text-subtle" title="Identité chargée à l’ouverture de la session">—</span>; return subscriber==='—' ? <span className="text-subtle">non observé</span> : <span className="inline-flex items-center gap-1" title={r.subscriber_pseudonym||undefined}>{subscriber}{r.subscriber_session_count!=null && <span className="rounded bg-brand-soft text-brand px-1 text-[11px] font-sans font-semibold">{r.subscriber_session_count} sessions</span>}</span>; }
     if (c.k==='ifc') return <span className="flex gap-1">{[...new Set(r.interfaces ?? [])].map(i=><Tag key={i} i={i}/>)}</span>;
@@ -381,10 +381,10 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
           <tbody>
             {(grouped ? groupBySubscriber(pageRows).flatMap(g=>{ const open=g.key==null||openGroups.includes(g.key); return [g.key==null?null:{__group:g.key,n:g.rows.length,open}, ...(open?g.rows:[])].filter(Boolean); }) : pageRows).map((r,rowIndex) => {
               if (r.__group) return <tr key={`g-${r.__group}`} onClick={()=>setOpenGroups(o=>o.includes(r.__group)?o.filter(x=>x!==r.__group):[...o,r.__group])} className="cursor-pointer"><td colSpan={visibleCols.length} className="h-7 px-2 border-b border-border bg-surface-2 text-[12px] font-medium text-foreground">{r.open?'▾':'▸'} Abonné <span className="font-mono">{shortPseudo(r.__group)}</span> <span className="ml-1 rounded bg-brand-soft text-brand px-1 text-[11px] font-semibold">{r.n} sessions</span></td></tr>;
-              const on = sel===r.id;
+              const on = sel===(r.key ?? r.id);
               const clickable = r.id != null;
               return (
-                <tr key={r.id ?? `missing-session-${rowIndex}`} onClick={()=>{if(clickable)setSel(r.id);}} aria-selected={on} aria-disabled={!clickable} className={`group ${clickable?'cursor-pointer':'cursor-default opacity-70'}`}>
+                <tr key={r.key ?? r.id ?? `missing-session-${rowIndex}`} onClick={()=>{if(clickable)setSel(r.key ?? r.id);}} aria-selected={on} aria-disabled={!clickable} className={`group ${clickable?'cursor-pointer':'cursor-default opacity-70'}`}>
                   {visibleCols.map((c,k)=>{ const v=c.v(r); const content=cell(c,r); return <td key={c.k} title={String(v)} className={`${c.identity?'min-h-7 py-1 overflow-hidden':'h-7 overflow-hidden'} px-2 border-b border-border-subtle ${c.mono?'font-mono text-[11.5px]':''} ${k===0?'sticky left-0 z-10 border-r border-r-[#E2E8F0] text-muted-foreground':'text-foreground'} ${on?'bg-[color-mix(in_oklab,var(--app-accent)_8%,white)]':'bg-white group-hover:bg-surface-2'} ${on&&k===0?'shadow-[inset_3px_0_0_var(--app-accent)]':''}`}>{c.identity?content:<span className="block truncate w-full">{content}</span>}</td>; })}
                 </tr>
               );
@@ -543,7 +543,7 @@ function Detail({s,sel,setSel,lens,ui,onOpenSession}) {
             {ifs.map(i=>{const off=hidden.includes(i); return <button key={i} aria-pressed={!off} onClick={()=>setHidden(off?hidden.filter(x=>x!==i):[...hidden,i])} title={off?`Afficher ${i}`:`Masquer ${i}`} className={`h-6 px-0.5 rounded-md border transition ${off?'opacity-35 border-transparent':'border-border bg-white'}`}><Tag i={i}/></button>;})}
           </div>
           <LadderFilter flow={d} value={mf} onApply={setMf}/>
-          <LadderMore>{!s.provisional && <><button disabled={demo} onClick={()=>{window.location.href=apiPath(`/exports/callflow/${encodeURIComponent(s.id)}`);}} className={tb+" border-border"}>Exporter</button><button disabled={demo || s.cap==='—'} onClick={()=>{if(window.confirm('Télécharger cet extrait pcap ?')) window.location.href=apiPath(`/captures/${encodeURIComponent(s.cap)}/download`);}} className={tb+" border-border"}>PCAP</button></>}
+          <LadderMore>{!s.provisional && <><button disabled={demo} onClick={()=>{window.location.href=apiPath(callflowExportPath(String(s.id), s.dataset_id));}} className={tb+" border-border"}>Exporter</button><button disabled={demo || s.cap==='—'} onClick={()=>{if(window.confirm('Télécharger cet extrait pcap ?')) window.location.href=apiPath(`/captures/${encodeURIComponent(s.cap)}/download`);}} className={tb+" border-border"}>PCAP</button></>}
           <button onClick={()=>setZoom(z=>Math.max(0.6,+(z-0.2).toFixed(1)))} title="Zoom arrière" className={`${tb} border-border text-ink-2`}>−</button>
           <button onClick={()=>setZoom(1)} title="Ajuster à la largeur" className={`${tb} border-border text-ink-2 tabular-nums`}>{zoom===1?'Ajusté':`${Math.round(zoom*100)} %`}</button>
           <button onClick={()=>setZoom(z=>Math.min(3,+(z+0.2).toFixed(1)))} title="Zoom avant" className={`${tb} border-border text-ink-2`}>+</button>
@@ -681,7 +681,7 @@ function Inspector({s,sel,lens,setLens,width,onHide}) {
   useEffect(()=>{ try { localStorage.setItem('polaris-insp-tab',tab); } catch(e) {} },[tab]);
   const d = s.d, m = d.msgs[Math.min(sel,d.msgs.length-1)];
   const evidence = d.evidence?.[Math.min(sel,d.msgs.length-1)];
-  const identities=useSessionIdentities(s.session_id,true);
+  const identities=useSessionIdentities(s.session_id,true,s.dataset_id);
   const eventQuery = useEvent(evidence?.event_id ?? evidence?.id,true); const provenance = useProvenance(evidence?.event_id ?? evidence?.id); const packetRef=provenance.data?.data?.packet_references?.[0]??evidence?.packet_references?.[0]??{}; const packetCapture=provenance.data?.data?.capture_id??evidence?.capture_id; const packetNumber=packetRef.packet_number??evidence?.seq; const packets = usePackets({capture_id:packetCapture,packet_number:packetNumber}, packetCapture!=null && packetNumber!=null); const dissection=usePacketDissection(packetCapture,packetNumber,tab==='Hex'); const rules = useCorrelationRules(); const versions = useVersion();
   const proof = provenance.data?.data ?? evidence ?? {};
   const probeType = eventQuery.data?.data?.probe_type ?? evidence?.probe_type ?? proof?.probe_type;
@@ -1394,10 +1394,10 @@ function App() {
     return demo ? data.filter(s=>(!ue || (Array.isArray(ue)?ue.includes(s.ue):s.ue===ue)) && matchQ(s,active.conds,active.join)) : data;
   },[active,demo,sessionsQuery.data]);
   const [sel,setSel] = useState(3);
-  const s = rows.find(r=>r.id===sel) || rows.find(r=>r.id!=null);
-  const selectedIdentities = useSessionIdentities(page==='sessions' && view==='results' && !demo ? s?.session_id : null);
+  const s = rows.find(r=>(r.key ?? r.id)===sel) || rows.find(r=>r.id!=null);
+  const selectedIdentities = useSessionIdentities(page==='sessions' && view==='results' && !demo ? s?.session_id : null, true, s?.dataset_id);
   const listIdentityMap = useMemo(()=>s?.session_id && selectedIdentities.data?.data ? {[s.session_id]:selectedIdentities.data.data} : {},[s?.session_id,selectedIdentities.data]);
-  const bundle = useSessionBundle(page==='sessions' && view==='results' ? s?.id : null);
+  const bundle = useSessionBundle(page==='sessions' && view==='results' ? s?.id : null, s?.dataset_id);
   const detailSession = bundle.session.data?.data ? toLegacySession(bundle.session.data.data) : null;
   const detailErrors = s?.id == null ? [] : [['session',bundle.session],['events',bundle.events],['procedures',bundle.procedures],['callflow',bundle.callflow],['correlations',bundle.correlations]]
     .filter(([,query])=>query.isError)

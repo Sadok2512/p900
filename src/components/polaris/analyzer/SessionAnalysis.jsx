@@ -9,7 +9,7 @@ const H = ({children}) => <div className="text-[11px] font-semibold uppercase tr
 const Row = ({k,v}) => <><dt className="text-muted-foreground">{k}</dt><dd className="text-foreground break-all" title={String(v)}>{v}</dd></>;
 
 export default function SessionAnalysis({s,width,onPick,onHide,loading,onOpenSession}) {
-  const identities=useSessionIdentities(s.session_id,true);
+  const identities=useSessionIdentities(s.session_id,true,s.dataset_id);
   const ids=identities.data?.data??{};
   const flow = s.d;
   const st = useMemo(()=>steps(flow),[flow]);

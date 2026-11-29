@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.8.14 — 2026-11-29 — Le détail d'une session est demandé dans le jeu de sa ligne (lot 28, HTTP 409)
+
+Ordre cœur OIRAN-POLARIS #10 7263693618 §2. Empilé sur 2.8.13 `0b86cff`, non posé.
+
+- **Le défaut.** Depuis le lot 24 de l'Analyzer, un identifiant de session présent dans deux jeux rend **409 `SESSION_AMBIGUOUS`** sans `dataset_id`. L'interface demandait le détail, les événements, les procédures, le call flow, les corrélations, les identités et l'export par le seul identifiant, et la sélection d'une ligne se faisait par identifiant. Les deux lignes partageaient donc la même sélection.
+- **Le correctif.** Chaque route de détail reçoit le `dataset_id` de la ligne, quand l'API le fournit : `useSession`, `useEvents`, `useProcedures`, `useCallflow` (chaque page), `useCorrelations`, `useSessionIdentities` et l'export (`callflowExportPath`). Les clés de cache le contiennent aussi. La ligne est identifiée par le couple (jeu, session) (`key`). Sans `dataset_id`, rien ne change. Un refus de l'API reste affiché tel quel par le bandeau d'erreur existant.
+
 ## 2.8.13 — 2026-11-29 — Le Résultat d'une session n'est plus tiré de son état de cycle de vie (lot 28, défaut 5)
 
 Ordre cœur OIRAN-POLARIS #10 7263693618 §2. Empilé sur 2.8.12 `e0f0f62`, non posé.

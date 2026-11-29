@@ -29,7 +29,7 @@ export default function SubscriberJourney({s, onOpen}) {
   const lookup = useIdentityLookup(submitted,true);
   const looked = lookup.data?.data?.subscriber_pseudonym;
   const pseudo = looked ?? s.subscriber_pseudonym ?? null;
-  const journeyQ = useSubscriberJourney(pseudo), tmsiQ = useSubscriberTmsi(pseudo,true), idQ = useSessionIdentities(s.session_id, true);
+  const journeyQ = useSubscriberJourney(pseudo), tmsiQ = useSubscriberTmsi(pseudo,true), idQ = useSessionIdentities(s.session_id, true, s.dataset_id);
   const j = useMemo(()=>toJourney(journeyQ.data?.data),[journeyQ.data]);
   const ids = idQ.data?.data ?? {};
   const identityRows = [
