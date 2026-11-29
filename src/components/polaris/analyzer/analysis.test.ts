@@ -129,3 +129,16 @@ describe('2.6.2 toMs : horodatages hors plage', () => {
     expect(() => fmtUtc(toMs('1763270000000000000'))).not.toThrow();
   });
 });
+
+describe('2.8.15 durations across captures of one probe (lot 28)', () => {
+  const at = (cap: string, t: number, probe?: string) => ({ capture_id: cap, observed_epoch_ms: 1_793_017_327_000 + t, ...(probe ? { probe_id: probe } : {}) });
+  it('computes a duration across captures when every event comes from one probe', () => {
+    const f = flow([['N2', 'A Request', '', null, null, null], ['N4', 'A Response', '', null, null, null]], [['A', 0, 1]], [at('c1', 0), at('c2', 9_900)]);
+    expect(sessionSummary({}, f)).toMatchObject({ durationMs: 9_900, multiCapture: false });
+    expect(steps(f)[0]).toMatchObject({ durationMs: 9_900, multiCapture: false });
+  });
+  it('gives N/A across two probes', () => {
+    const f = flow([['N2', 'A Request', '', null, null, null], ['N4', 'A Response', '', null, null, null]], [['A', 0, 1]], [at('c1', 0, 'probe-a'), at('c2', 9_900, 'probe-b')]);
+    expect(sessionSummary({}, f)).toMatchObject({ durationMs: null, multiCapture: true });
+  });
+});
