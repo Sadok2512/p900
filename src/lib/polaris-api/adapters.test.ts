@@ -100,6 +100,15 @@ describe('POLARIS data rules', () => {
     // 2.6.1 : l'ensemble explicite du backend est respecté, rangé dans l'ordre réseau.
     expect(d.nodes).toEqual(['gNB','AMF','AUSF/UDM']);
   });
+  // 2.8.13 (lot 28, défaut 5, ordre cœur #10 7263693618) — le Résultat
+  // d'une ligne n'est JAMAIS tiré de `state` (état de cycle de vie :
+  // HISTORICAL_CONTEXT, RELEASED…). La liste de l'API ne porte aucun
+  // résultat de procédure : la ligne affiche « — ».
+  it('never derives the session result from the lifecycle state (lot 28)', () => {
+    for (const state of ['HISTORICAL_CONTEXT', 'RELEASED', 'UNKNOWN', 'FAILED', 'SUCCESS', undefined]) {
+      expect(toLegacySession({ session_id: 's-1', state }).res).toBe('—');
+    }
+  });
   it('lists every observed version component and package UI version', () => {
     const rows = versionComponents({backend_api:'2.11.6',web_frontend:'2.11.6',platform_core:'2.11.6',session_engine:'0.5.7',correlation_engine:'0.6.6',event_schema:'1.6.1',callflow_schema:'1.3.2',decoders:{diameter:'0.2.6',gtpu:'0.2.1'}},'0.9.1');
     expect(Object.fromEntries(rows)).toMatchObject({'POLARIS':'2.11.6','API':'2.11.6','Web frontend':'2.11.6','UI package.json':'0.9.1','Session engine':'0.5.7','Correlation engine':'0.6.6','Event schema':'1.6.1','Callflow schema':'1.3.2',diameter:'0.2.6',gtpu:'0.2.1'});
