@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.8.13 — 2026-11-29 — Le Résultat d'une session n'est plus tiré de son état de cycle de vie (lot 28, défaut 5)
+
+Ordre cœur OIRAN-POLARIS #10 7263693618 §2. Empilé sur 2.8.12 `e0f0f62`, non posé.
+
+- **Le défaut.** La colonne Résultat lisait `state` (`res: str(s.state)`), qui est un état de cycle de vie (`HISTORICAL_CONTEXT`, `RELEASED`…), et `verdict()` le rendait `UNKNOWN` pour toutes les sessions.
+- **Le correctif.** La liste de l'API ne porte aucun résultat de procédure : la ligne affiche **`—`**, jamais `state`. Le compteur « échecs » de l'en-tête affiche `—` tant qu'aucun résultat n'est connu, au lieu d'un `0` faux. Le résultat par procédure reste celui de l'analyse de session ouverte.
+- **Test modifié, avec justification.** L'ancien test `maps the observed session fields…` attendait `res:'ACTIVE'`, recopié depuis `state` : il encodait le défaut. Il attend maintenant `—`.
+
 ## 2.8.12 — 2026-11-29 — Le Ladder donne une colonne à chaque participant, et affiche « Inconnu » au lieu de partir hors du graphe (lot 28, défaut 3)
 
 Ordre cœur OIRAN-POLARIS #10 7263518817. Base : 2.8.11 `214a07e`, en production.

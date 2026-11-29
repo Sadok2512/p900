@@ -15,7 +15,7 @@ describe('POLARIS data rules', () => {
   });
   it('maps the observed session fields and never fabricates an identifier', () => {
     const row = toLegacySession({session_id:'lte-session-a',anchor_capture_id:'cap-a',first_packet_number:67,ue_pseudonym:'psn-test',state:'ACTIVE',technology:'LTE',procedure:'Attach',decode_completeness:97,interfaces:['S1-MME','S11'],ue_ip:'198.51.100.10'});
-    expect(row).toMatchObject({id:'lte-session-a',cap:'cap-a',seq:67,ue:'psn-test',res:'ACTIVE',rat:'LTE',proc:'Attach',comp:97,interfaces:['S1-MME','S11'],missingSessionId:false});
+    expect(row).toMatchObject({id:'lte-session-a',cap:'cap-a',seq:67,ue:'psn-test',res:'—',rat:'LTE',proc:'Attach',comp:97,interfaces:['S1-MME','S11'],missingSessionId:false});
     const missing = toLegacySession({ue_pseudonym:'psn-no-id'});
     expect(missing.id).toBeUndefined();
     expect(missing.missingSessionId).toBe(true);
@@ -152,6 +152,15 @@ describe('POLARIS data rules', () => {
     expect(everyParticipantHasAColumn(d)).toBe(true);
     expect(d.nodes.filter(n => n === 'AUSF/UDM').length).toBe(1);
     expect(d.nodes.filter(n => n === 'AUSF' || n === 'UDM')).toEqual([]);
+  });
+  // 2.8.13 (lot 28, défaut 5, ordre cœur #10 7263693618) — le Résultat
+  // d'une ligne n'est JAMAIS tiré de `state` (état de cycle de vie :
+  // HISTORICAL_CONTEXT, RELEASED…). La liste de l'API ne porte aucun
+  // résultat de procédure : la ligne affiche « — ».
+  it('never derives the session result from the lifecycle state (lot 28)', () => {
+    for (const state of ['HISTORICAL_CONTEXT', 'RELEASED', 'UNKNOWN', 'FAILED', 'SUCCESS', undefined]) {
+      expect(toLegacySession({ session_id: 's-1', state }).res).toBe('—');
+    }
   });
   it('lists every observed version component and package UI version', () => {
     const rows = versionComponents({backend_api:'2.11.6',web_frontend:'2.11.6',platform_core:'2.11.6',session_engine:'0.5.7',correlation_engine:'0.6.6',event_schema:'1.6.1',callflow_schema:'1.3.2',decoders:{diameter:'0.2.6',gtpu:'0.2.1'}},'0.9.1');

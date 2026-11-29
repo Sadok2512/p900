@@ -201,7 +201,8 @@ const GRID_COLS = [
   {k:'num',l:'Numéro',g:'session',w:112,v:r=>sessionNumberLabel(r),mono:true,required:true},
   {k:'start',l:'Début UTC',g:'session',w:118,v:r=>fmtUtc(toMs(r.start_timestamp)),mono:true},
   {k:'sid',l:'Session ID',g:'session',w:120,v:r=>r.session_id??'—',mono:true},
-  {k:'res',l:'Résultat',g:'session',w:96,v:r=>verdict(r.res)},
+  // 2.8.13 (lot 28, défaut 5) — « — » quand aucun résultat de procédure n'est connu ; jamais `state`.
+  {k:'res',l:'Résultat',g:'session',w:96,v:r=>r.res==='—'?'—':verdict(r.res)},
   {k:'dur',l:'Durée',g:'session',w:112,v:r=>{if(r.multiCapture) return 'multi-capture'; const d=durOf(r);return d==null?(r.dur??'—'):fmtDuration(d);},sort:r=>durOf(r)??-1},
   {k:'ue',l:'UE',g:'session',w:96,v:r=>r.ue,mono:true},
   {k:'sub',l:'Abonné',g:'session',w:140,v:r=>r.subscriber_imsi ?? shortPseudo(r.subscriber_pseudonym),mono:true},
@@ -305,11 +306,12 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   // nécessiter l'ouverture de la session.
   const pageRows=useMemo(()=>rawPageRows.map(row=>({...row,identities:identityMap[row.session_id] ?? row.identities})),[rawPageRows,identityMap]);
   const ko = rows.filter(r=>verdict(r.res)==='FAILED').length;
+  const resultsKnown = rows.some(r=>r.res!=='—' && verdict(r.res)!=='UNKNOWN');
   const cell = (c,r) => {
     const v = c.v(r);
     if (c.protocolColumn) { const field=protocolValues[String(r.session_id??r.id)]?.[fieldKey(c.protocolColumn)]; const proof=records(field?.proof); return <button type="button" disabled={!proof.length} onClick={event=>{event.stopPropagation();setSel(r.id);}} title={proof.map(item=>`${item.capture_id}·${item.seq} · ${item.event_id}`).join('\n')||undefined} className="block w-full truncate text-left disabled:cursor-default">{String(v)}</button>; }
     if (c.k==='start' && Array.isArray(r.matched_criteria) && r.matched_criteria.length) return <span className="flex items-center gap-1"><span>{String(v)}</span>{r.matched_criteria.map((hit,index)=><button type="button" key={`${hit.criterion_index}-${hit.event_id}-${index}`} onClick={event=>{event.stopPropagation();setSel(r.id);}} title={`${hit.capture_id}·${hit.seq} · ${hit.event_id}`} className="rounded bg-success-soft px-1 text-[10px] font-semibold text-success">✓ C{Number(hit.criterion_index)+1}</button>)}</span>;
-    if (c.k==='res') return <VerdictBadge v={v}/>;
+    if (c.k==='res') return v==='—' ? <span className="text-subtle" title="Aucun résultat de procédure fourni pour cette session">—</span> : <VerdictBadge v={v}/>;
     if (c.k==='sub') { const fallbackSubscriber=r.subscriber_imsi ?? (r.subscriber_pseudonym?shortPseudo(r.subscriber_pseudonym):null); const subscriber=r.identities?observedIdentity(r.identities,'subscriber'):(fallbackSubscriber??'—'); if (!r.identities && !fallbackSubscriber) return <span className="text-subtle" title="Identité chargée à l’ouverture de la session">—</span>; return subscriber==='—' ? <span className="text-subtle">non observé</span> : <span className="inline-flex items-center gap-1" title={r.subscriber_pseudonym||undefined}>{subscriber}{r.subscriber_session_count!=null && <span className="rounded bg-brand-soft text-brand px-1 text-[11px] font-sans font-semibold">{r.subscriber_session_count} sessions</span>}</span>; }
     if (c.k==='ifc') return <span className="flex gap-1">{[...new Set(r.interfaces ?? [])].map(i=><Tag key={i} i={i}/>)}</span>;
     if (c.identity) {
@@ -347,7 +349,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
         <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
           <span className="font-semibold text-foreground tabular-nums">{demo || sessions.data || rows.length ? shown.length : '—'}</span> sessions
           <div className="w-14 h-1.5 rounded-full bg-muted overflow-hidden flex"><div className="bg-[#16A34A]" style={{width:`${rows.length?(rows.length-ko)/rows.length*100:0}%`}}/><div className="bg-danger" style={{width:`${rows.length?ko/rows.length*100:0}%`}}/></div>
-          <span className="tabular-nums">{demo || sessions.data || rows.length ? ko : '—'} échecs</span>
+          <span className="tabular-nums">{demo || ((sessions.data || rows.length) && resultsKnown) ? ko : '—'} échecs</span>
         </div>
         <button onClick={onEdit} className="h-7 px-2.5 rounded-md border border-border text-[12px] flex items-center gap-1.5 text-ink-2 hover:bg-surface-2"><I d={ic.search} c="w-3.5 h-3.5"/>Modifier la requête</button>
         <div className="relative">
