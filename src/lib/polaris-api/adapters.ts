@@ -25,7 +25,12 @@ export function toLegacyCallflow(value: unknown, procedures: unknown, correlatio
   const explicitNodes = Array.isArray(body['nodes']) && body['nodes'].length
     ? body['nodes'].map(n => typeof n === 'string' ? n : str((n as RecordData)['name']))
     : null;
-  const nodes = orderLadderNodes(explicitNodes ?? [...new Set(events.flatMap(e => [str(e.source_participant), str(e.destination_participant)]).filter(n => n !== '—'))]);
+  // 2.8.12 (lot 28, défaut 3) — chaque participant observé a sa colonne :
+  // un participant absent de `nodes` donnait nodeIdx = -1 (flèche hors
+  // des colonnes). Un participant vide devient la colonne « Inconnu »,
+  // jamais empruntée à un autre champ.
+  const observed = [...new Set(events.flatMap(e => [ladderParticipant(e.source_participant), ladderParticipant(e.destination_participant)]))];
+  const nodes = orderLadderNodes(withObservedParticipants(explicitNodes ?? [], observed));
   const edgeBody = correlations && typeof correlations === 'object' && !Array.isArray(correlations) ? correlations as RecordData : {};
   const edges = Array.isArray(correlations) ? records<Correlation>(correlations) : records<Correlation>(edgeBody['edges'] ?? edgeBody['correlations']);
   const links = edges.map(c => {
@@ -41,7 +46,7 @@ export function toLegacyCallflow(value: unknown, procedures: unknown, correlatio
     return [str(p['name'] ?? p['procedure']), start, events.findIndex(e => e.event_id === p['end_event_id']), start < 0 ? undefined : events[start]?.event_id];
   });
   const procs = suppliedProcedures.length ? suppliedProcedures : procedureGroups(events);
-  return { nodes, msgs: events.map(e => [str(e.interface), str(e.message_name), `${str(e.source_participant)} → ${str(e.destination_participant)}`, null, e.semantic_status ? 'semantic_status' : null, e.semantic_status ? str(e.semantic_status) : null]), evidence, procs, links, summary: str(body['summary']), loadedEvents: Number.isFinite(loadedEvents) ? loadedEvents : events.length, totalEvents: Number.isFinite(totalEvents) ? totalEvents : events.length };
+  return { nodes, msgs: events.map(e => [str(e.interface), str(e.message_name), `${ladderParticipant(e.source_participant)} → ${ladderParticipant(e.destination_participant)}`, null, e.semantic_status ? 'semantic_status' : null, e.semantic_status ? str(e.semantic_status) : null]), evidence, procs, links, summary: str(body['summary']), loadedEvents: Number.isFinite(loadedEvents) ? loadedEvents : events.length, totalEvents: Number.isFinite(totalEvents) ? totalEvents : events.length };
 }
 
 function correlationConfidence(c: Correlation): 'EXACT' | 'OUVERT' | null {
@@ -258,7 +263,24 @@ const LADDER_RANK: Array<[RegExp, number]> = [
   [/^(dn|internet|data ?network)/i, 70],
 ];
 
+/** 2.8.12 (lot 28) — colonne des participants non résolus par l'API. */
+export const UNKNOWN_LADDER_NODE = 'Inconnu';
+export function ladderParticipant(value: unknown): string {
+  const name = str(value);
+  return name === '—' ? UNKNOWN_LADDER_NODE : name;
+}
+/** Même règle que `nodeIdx` du Ladder : AUSF et UDM partagent `AUSF/UDM`. */
+function ladderColumnPresent(nodes: string[], node: string): boolean {
+  return nodes.includes(node) || ((node === 'AUSF' || node === 'UDM') && nodes.includes('AUSF/UDM'));
+}
+function withObservedParticipants(explicit: string[], observed: string[]): string[] {
+  const out = [...explicit];
+  for (const node of observed) if (!ladderColumnPresent(out, node)) out.push(node === 'AUSF' || node === 'UDM' ? 'AUSF/UDM' : node);
+  return out;
+}
+
 export function ladderNodeRank(node: string): number {
+  if (node === UNKNOWN_LADDER_NODE) return 10000;
   const name = node.trim();
   const hit = LADDER_RANK.find(([pattern]) => pattern.test(name));
   return hit ? hit[1] : 1000;

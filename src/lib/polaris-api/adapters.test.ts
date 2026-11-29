@@ -100,6 +100,59 @@ describe('POLARIS data rules', () => {
     // 2.6.1 : l'ensemble explicite du backend est respecté, rangé dans l'ordre réseau.
     expect(d.nodes).toEqual(['gNB','AMF','AUSF/UDM']);
   });
+  // 2.8.12 (lot 28, défaut 3, ordre cœur #10 7263518817) — invariant du
+  // Ladder : chaque participant de chaque message a SA colonne. Avant,
+  // un participant absent de `nodes` (ou vide) donnait nodeIdx = -1 et
+  // la flèche partait du bord gauche, hors de toute colonne.
+  const columnOf = (nodes: string[], n: string) => nodes.indexOf(n === 'AUSF' || n === 'UDM' ? 'AUSF/UDM' : n);
+  const everyParticipantHasAColumn = (d: { nodes: string[]; msgs: unknown[][] }) =>
+    d.msgs.every(m => String(m[2]).split(' → ').every(p => columnOf(d.nodes, p) >= 0));
+  it('gives a column to a participant missing from explicit nodes (lot 28)', () => {
+    const d = toLegacyCallflow({
+      events: [
+        { event_id:'s1', interface:'SBI', message_name:'POST /nausf-auth/v1/ue-authentications',
+          source_participant:'AMF', destination_participant:'AUSF' },
+        { event_id:'s2', interface:'SBI', message_name:'POST /nudm-ueau/v1/generate-auth-data',
+          source_participant:'SCP', destination_participant:'UDM' },
+      ],
+      nodes: ['gNB','AMF','AUSF/UDM'],
+    }, {}, {});
+    expect(everyParticipantHasAColumn(d)).toBe(true);
+    expect(d.nodes.slice(0, 3)).toEqual(['gNB','AMF','AUSF/UDM']);
+    expect(d.nodes).toContain('SCP');
+    expect(d.nodes.filter(n => n === 'AUSF' || n === 'UDM')).toEqual([]);
+  });
+  it('shows an unknown participant as an explicit Inconnu column, never off the chart (lot 28)', () => {
+    for (const nodes of [[], ['gNB','AMF']]) {
+      const d = toLegacyCallflow({
+        events: [
+          { event_id:'u1', interface:'SBI', message_name:'POST /npcf-am-policy-control/v1/policies',
+            source_participant:'', destination_participant:'AMF' },
+          { event_id:'u2', interface:'SBI', message_name:'201 Created' },
+        ],
+        nodes,
+      }, {}, {});
+      expect(everyParticipantHasAColumn(d)).toBe(true);
+      expect(d.msgs[0][2]).toBe('Inconnu → AMF');
+      expect(d.msgs[1][2]).toBe('Inconnu → Inconnu');
+      expect(d.nodes[d.nodes.length - 1]).toBe('Inconnu');
+      expect(d.nodes.filter(n => n === '—')).toEqual([]);
+    }
+  });
+  it('derived columns merge AUSF and UDM into the AUSF/UDM column the Ladder draws (lot 28)', () => {
+    const d = toLegacyCallflow({
+      events: [
+        { event_id:'a1', interface:'SBI', message_name:'POST /nausf-auth/v1/ue-authentications',
+          source_participant:'AMF', destination_participant:'AUSF' },
+        { event_id:'a2', interface:'SBI', message_name:'POST /nudm-ueau/v1/generate-auth-data',
+          source_participant:'AUSF', destination_participant:'UDM' },
+      ],
+      nodes: [],
+    }, {}, {});
+    expect(everyParticipantHasAColumn(d)).toBe(true);
+    expect(d.nodes.filter(n => n === 'AUSF/UDM').length).toBe(1);
+    expect(d.nodes.filter(n => n === 'AUSF' || n === 'UDM')).toEqual([]);
+  });
   it('lists every observed version component and package UI version', () => {
     const rows = versionComponents({backend_api:'2.11.6',web_frontend:'2.11.6',platform_core:'2.11.6',session_engine:'0.5.7',correlation_engine:'0.6.6',event_schema:'1.6.1',callflow_schema:'1.3.2',decoders:{diameter:'0.2.6',gtpu:'0.2.1'}},'0.9.1');
     expect(Object.fromEntries(rows)).toMatchObject({'POLARIS':'2.11.6','API':'2.11.6','Web frontend':'2.11.6','UI package.json':'0.9.1','Session engine':'0.5.7','Correlation engine':'0.6.6','Event schema':'1.6.1','Callflow schema':'1.3.2',diameter:'0.2.6',gtpu:'0.2.1'});

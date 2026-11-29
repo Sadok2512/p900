@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.8.12 — 2026-11-29 — Le Ladder donne une colonne à chaque participant, et affiche « Inconnu » au lieu de partir hors du graphe (lot 28, défaut 3)
+
+Ordre cœur OIRAN-POLARIS #10 7263518817. Base : 2.8.11 `214a07e`, en production.
+
+- **Le défaut.** Une flèche SBI partait du bord gauche, hors de toute colonne, et se réduisait parfois à un moignon. Cela arrivait quand l'émetteur ou le destinataire n'avait pas de colonne : participant absent de `nodes` fourni par l'API, participant vide, ou `AUSF`/`UDM` dérivés des événements alors que le Ladder les cherche sous `AUSF/UDM`. `nodeIdx` rendait alors −1.
+- **Le correctif.** Les colonnes sont celles de l'API, **plus** tout participant observé qui n'en a pas, dans l'ordre réseau habituel. `AUSF` et `UDM` vont dans la colonne commune `AUSF/UDM`. Un participant vide va dans une colonne explicite **« Inconnu »**, rangée en dernier. Rien n'est emprunté à un autre champ.
+- **Ce qui ne change pas.** L'ordre des messages, qui suit l'API sans tri, et l'heure affichée, `—` quand l'API ne la fournit pas, ne changent pas.
+
 ## 2.8.11 — 2026-11-22 — Call flow de trace et seconde de débit stricte
 
 - Refuse les secondes de débit Live absentes, convertibles ou hors plage : seule une valeur numérique, entière sûre, strictement positive et donnant un timestamp milliseconde sûr est affichée.
