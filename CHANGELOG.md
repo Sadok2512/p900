@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.8.16 — 2026-11-30 — Le test « Settings » lit la version de l'interface au lieu d'une valeur écrite en dur (lot 28)
+
+Constat ANR2 OIRAN-POLARIS #10 7271212810 §2 : `npm test` à `d4d8014` rend 267 réussites et 1 échec. Empilé sur 2.8.15 `d4d8014`, non posé.
+
+- **Le défaut, introduit par moi en 2.8.12.** `Settings reads every lab component and UI package version` (`src/test/polaris-screens.test.tsx`) attendait le texte `2.8.11`, écrit en dur. Chaque montée de version de 2.8.12 à 2.8.15 le cassait. Je n'avais lancé que les tests ciblés, jamais la suite entière.
+- **Le correctif.** Le test lit désormais `UI_VERSION`, la valeur même que l'écran affiche depuis `package.json`. L'assertion reste la même : la version de l'interface apparaît dans « À propos » et dans le pied de page `POLARIS <version>`.
+- Le code de l'application n'est pas modifié. Seuls le test et la version changent.
+
 ## 2.8.15 — 2026-11-29 — Ordre d'affichage du Ladder par heure quand une seule sonde, durée calculée entre captures d'une sonde (lot 28, défaut 2)
 
 Arbitrage cœur OIRAN-POLARIS #10 7263693618 §2. Empilé sur 2.8.14 `798067f`, non posé.
