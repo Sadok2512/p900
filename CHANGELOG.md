@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.8.18 — 2026-11-30 — En multi-sonde, chaque groupe de sonde est ordonné par heure
+
+Ordre cœur OIRAN-POLARIS #10 7280724785 §2a ; relevé ANR2 7280886191 : 5 reculs d'heure sur 74 flèches, Ladder en mode « plusieurs sondes » (2 `probe_id`). Empilé sur 2.8.17 `a545e32`, non posé.
+
+- **Le défaut, introduit par moi en 2.8.15.** En mode multi-sonde, `displayOrdered` regroupait les événements par sonde mais gardait l'ordre canonique `(capture_id, seq)` **dans** chaque groupe. Les captures d'une même sonde se suivaient donc sans tri par heure, d'où des reculs d'heure à l'intérieur d'une même sonde.
+- **Le correctif.** Le regroupement par sonde reste, sans tri par heure entre sondes, conformément à l'arbitrage 7263693618 §2. Dans chaque groupe, on applique la règle d'une sonde seule : tri par heure, ordre canonique pour départager, et un événement sans heure reste collé à son voisin de la même capture. Les événements sans `probe_id` forment le dernier groupe.
+- **Test modifié, avec justification.** `groups by probe and never sorts by time across probes` attendait l'ordre canonique dans `probe-a`. Il attend désormais l'ordre par heure. La garde nouvelle s'appelle `orders each probe group by time, never across probes`.
+- **Point non traité par ce lot.** Le lab n'a qu'une sonde physique, alors que 2 `probe_id` distincts sont servis. Ce point est à établir par ANR2 avant de juger le mode multi-sonde lui-même.
+
 ## 2.8.17 — 2026-11-30 — Le détail d'un événement et sa provenance sont demandés dans le jeu de la ligne
 
 Ordre cœur OIRAN-POLARIS #10 7280724785 §2c. Empilé sur 2.8.16 `7c9b508`, non posé.

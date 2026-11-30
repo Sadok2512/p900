@@ -288,9 +288,18 @@ function eventTimeMs(e: RecordData): number | null {
 export function displayOrdered<T extends RecordData>(events: T[]): { events: T[]; order: 'time' | 'canonical' | 'probe' } {
   const probes = [...new Set(events.map(e => String(e['probe_id'] ?? '')).filter(p => p !== ''))];
   if (probes.length > 1) {
+    // 2.8.18 — regroupement par sonde (jamais de tri par heure ENTRE sondes),
+    // puis, dans chaque groupe, l'ordre d'une sonde seule : une sonde n'a
+    // qu'une horloge. Les événements sans `probe_id` forment le dernier groupe.
     const rank = (e: T) => { const p = String(e['probe_id'] ?? ''); const i = probes.indexOf(p); return i < 0 ? probes.length : i; };
-    return { events: events.map((e, i) => ({ e, i })).sort((a, b) => rank(a.e) - rank(b.e) || a.i - b.i).map(x => x.e), order: 'probe' };
+    const groups: T[][] = Array.from({ length: probes.length + 1 }, () => []);
+    for (const e of events) groups[rank(e)]!.push(e);
+    return { events: groups.flatMap(group => singleProbeOrdered(group).events), order: 'probe' };
   }
+  return singleProbeOrdered(events);
+}
+
+function singleProbeOrdered<T extends RecordData>(events: T[]): { events: T[]; order: 'time' | 'canonical' } {
   const times = events.map(eventTimeMs);
   const captureOf = (e: T) => String(e['capture_id'] ?? '');
   const keys: [number, number, number, number][] = [];
