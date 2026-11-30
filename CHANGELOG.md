@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.8.17 — 2026-11-30 — Le détail d'un événement et sa provenance sont demandés dans le jeu de la ligne
+
+Ordre cœur OIRAN-POLARIS #10 7280724785 §2c. Empilé sur 2.8.16 `7c9b508`, non posé.
+
+- **Le défaut, oublié par 2.8.14.** 2.8.14 transmettait le `dataset_id` de la ligne à toutes les routes de session, mais pas à `/events/:id` ni à `/events/:id/provenance`, que l'Inspecteur appelle à chaque message sélectionné. Pour un événement présent dans deux jeux, l'API rend alors 409 `SESSION_AMBIGUOUS`.
+- **Le correctif.** `useEvent` et `useProvenance` reçoivent le jeu de la ligne, et l'Inspecteur leur passe `s.dataset_id`, comme il le faisait déjà pour les identités. La clé de cache contient le jeu. Sans `dataset_id`, sur une trace live ou une session sans jeu, aucune requête ne change.
+- **Hors de ce lot.** Les 404 sur ces deux routes pour un frère PFCP ajouté à la lecture relèvent de l'API (lot 28-6), pas de l'interface.
+
 ## 2.8.16 — 2026-11-30 — Le test « Settings » lit la version de l'interface au lieu d'une valeur écrite en dur (lot 28)
 
 Constat ANR2 OIRAN-POLARIS #10 7271212810 §2 : `npm test` à `d4d8014` rend 267 réussites et 1 échec. Empilé sur 2.8.15 `d4d8014`, non posé.

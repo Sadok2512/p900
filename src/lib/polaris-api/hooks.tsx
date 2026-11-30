@@ -146,8 +146,10 @@ export const useLiveTraceCallflow = (traceId?: string | null) => useQuery({
   staleTime: 15_000,
 });
 export const useCorrelations = (id?: string | number | null, dataset?: string | null) => useResource<Correlation[] | { edges: Correlation[] }>(`/sessions/${idPath(id)}/correlations`, datasetParams(dataset), id != null, true, detailRequest);
-export const useEvent = (id?: string | number | null, clearIdentities=false) => useQuery({ queryKey:['polaris','api','event',id,clearIdentities?'clear':'redacted'], queryFn:({signal})=>request<Event>(`/events/${idPath(id)}`,{signal,clearIdentityResponse:clearIdentities}), enabled:id!=null, retry:false, refetchOnWindowFocus:false });
-export const useProvenance = (id?: string | number | null) => useResource<RecordData>(`/events/${idPath(id)}/provenance`, {}, id != null);
+// 2.8.17 (ordre cœur #10 7280724785 §2c) — le détail d'un événement et sa
+// provenance suivent le jeu de la ligne, comme les routes de session (2.8.14).
+export const useEvent = (id?: string | number | null, clearIdentities=false, dataset?: string | null) => useQuery({ queryKey:['polaris','api','event',id,clearIdentities?'clear':'redacted',dataset ?? null], queryFn:({signal})=>request<Event>(`/events/${idPath(id)}`,{signal,clearIdentityResponse:clearIdentities,params:datasetParams(dataset)}), enabled:id!=null, retry:false, refetchOnWindowFocus:false });
+export const useProvenance = (id?: string | number | null, dataset?: string | null) => useResource<RecordData>(`/events/${idPath(id)}/provenance`, datasetParams(dataset), id != null);
 export const usePackets = (params: QueryParams = {}, enabled = true) => useResource<RecordData[]>('/packets', params, enabled);
 export const usePacket = (id?: string | number | null) => useResource<RecordData>(`/packets/${idPath(id)}`, {}, id != null);
 export const useUes = (params: QueryParams = {}) => useResource<RecordData[]>('/ues', params);
