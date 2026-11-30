@@ -193,6 +193,22 @@ describe('POLARIS data rules', () => {
     expect(order(d)).toEqual(['p1-late', 'p1-early', 'p2-early']);
     expect((d as { displayOrder?: string }).displayOrder).toBe('probe');
   });
+  // 2.8.18 (ordre cœur #10 7280724785 §2a, relevé ANR2 7280886191 : 5 reculs
+  // d'heure sur 74 flèches en mode multi-sonde) — une sonde n'a qu'une horloge :
+  // DANS chaque groupe de sonde, l'ordre est celui d'une sonde seule (heure,
+  // ordre canonique pour départager, sans-heure collé à sa capture).
+  it('orders each probe group by time, never across probes (lot 28)', () => {
+    const d = toLegacyCallflow({ events: [
+      ev('a-n4-late', 'N4', 9_000, 'probe-a'), ev('b-sbi', 'SBI', 1_000, 'probe-b'),
+      ev('a-n2-early', 'N2', 2_000, 'probe-a'), ev('a-n4-req', 'N4', undefined, 'probe-a'),
+      ev('b-n4', 'N4b', 500, 'probe-b'),
+    ] }, {}, {});
+    // probe-a d'abord (premier vu), trié par heure ; a-n4-req, sans heure,
+    // reste collé à son voisin horodaté de la même capture (a-n4-late) ;
+    // probe-b ensuite, trié par heure à l'intérieur du groupe.
+    expect(order(d)).toEqual(['a-n2-early', 'a-n4-late', 'a-n4-req', 'b-n4', 'b-sbi']);
+    expect((d as { displayOrder?: string }).displayOrder).toBe('probe');
+  });
   it('lists every observed version component and package UI version', () => {
     const rows = versionComponents({backend_api:'2.11.6',web_frontend:'2.11.6',platform_core:'2.11.6',session_engine:'0.5.7',correlation_engine:'0.6.6',event_schema:'1.6.1',callflow_schema:'1.3.2',decoders:{diameter:'0.2.6',gtpu:'0.2.1'}},'0.9.1');
     expect(Object.fromEntries(rows)).toMatchObject({'POLARIS':'2.11.6','API':'2.11.6','Web frontend':'2.11.6','UI package.json':'0.9.1','Session engine':'0.5.7','Correlation engine':'0.6.6','Event schema':'1.6.1','Callflow schema':'1.3.2',diameter:'0.2.6',gtpu:'0.2.1'});
