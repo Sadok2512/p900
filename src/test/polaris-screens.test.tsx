@@ -75,6 +75,15 @@ describe('main screens with simulated REST responses',()=>{
     expect(document.body.textContent).not.toContain('198.51.100.10');
     expect(fetcher.mock.calls.some(([url,options])=>String(url)==='/api/v1/sessions/filter' && options.method==='POST')).toBe(true);
   });
+  it('2.8.19 — the Hex tab is disabled for security and never calls /dissect (cœur #13 7360123658)', async()=>{
+    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
+    fireEvent.click(screen.getByRole('button',{name:'Exécuter la requête'}));
+    await screen.findAllByText('Registration Accept');
+    fireEvent.click(screen.getByRole('button',{name:'Hex'}));
+    expect(await screen.findByText("Désactivé pour raison de sécurité (vecteurs d'authentification)")).toBeInTheDocument();
+    await new Promise(resolve=>setTimeout(resolve,50));
+    expect(fetcher.mock.calls.filter(([url])=>String(url).includes('/dissect'))).toEqual([]);
+  });
   it('2.8.3 rend les 3 lots 100/100/58, le compteur complet et les 58 badges vTAP', async()=>{
     const makeEvents=(start:number,count:number,probeType?:string)=>Array.from({length:count},(_,offset)=>({
       ...event,
