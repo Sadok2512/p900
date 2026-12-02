@@ -80,9 +80,13 @@ export function operatorOnlyPath(rawUrl = '/') {
 
 // 2.8.19 (cœur OIRAN-POLARIS #13 7360442727) — la dissection tshark brute
 // exposait les vecteurs d'authentification : le proxy répond lui-même 410,
-// sans relayer, même derrière un Analyzer antérieur à 2.27.2. Preuve : inerte.
-export function dissectDisabledPath(_rawUrl = '/') {
-  return false;
+// sans relayer, même derrière un Analyzer antérieur à 2.27.2. Chemin
+// normalisé par URL (`.`/`..`), décodé (`%73`), sans tenir compte de la casse.
+export function dissectDisabledPath(rawUrl = '/') {
+  const pathname=parsedUrl(rawUrl)?.pathname ?? '';
+  let decoded=pathname;
+  try { decoded=decodeURIComponent(pathname); } catch { /* malformed escape: the raw path is still checked */ }
+  return [pathname,decoded].some(path => /^\/api\/v1\/packets\/[^/]+\/[^/]+\/dissect(?:\/|$)/i.test(path));
 }
 
 export function proxyAccess(rawUrl, method = 'GET', headers = {}, user=basicUser, password=basicPassword, enabled=basicAuthRequired, openAccess=openAccessRequired) {
