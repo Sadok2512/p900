@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.8.19 — 2026-12-02 — Trace live : une trace 5G s'affiche en 5G, chaque message a ses colonnes, plus de « ·? » sur le direct, 60 min
+
+Ordre cœur OIRAN-POLARIS #13 7359127817 A et C ; audit 7359271489. Empilé sur 2.8.18 `8e2052d`, non posé.
+
+- **Le constat (Sadok, 02/12 21:17Z).** Une trace de 52 messages 5G s'affichait avec la technologie `LTE` : puces S1-MME/S6a/S11/S5 et colonnes UE/eNB/MME/HSS/SGW/PGW. Aucune flèche, les noms étaient tronqués à gauche, et chaque ligne portait `N2 ·?`.
+- **Techno.** L'interface prenait la technologie du dernier `ue_info` de l'API. Or l'Analyzer ≤ 2.27.0 y écrit `LTE` pour tout plan qui commence par « S », SBI compris (`live_trace.rs:3807`). Désormais, la technologie est celle de la **majorité des interfaces des messages reçus**, et celle de l'API seulement à égalité (`liveTechnology`). Le correctif de l'API est un lot Analyzer à part.
+- **Colonnes.** Une extrémité absente de la liste de la technologie valait `indexOf = -1` : flèche hors du cadre, nom tronqué à gauche. C'était le cas de `gNB`/`AMF` en colonnes LTE, et en 5G de NRF, PCF ou d'une adresse sans nom. Désormais, ces extrémités sont **ajoutées à droite**, dans l'ordre d'apparition (`ladderNodes`). Les colonnes connues gardent leur ordre.
+- **« ·? ».** Il s'affichait dès que `corr` n'était pas `EXACT`, donc sur **toutes** les lignes réelles, qui portent `corr: 'LIVE'`. Il reste réservé au rattachement « OUVERT » de la démo (`showsUncertainLink`).
+- **Durée.** Une trace est ouverte pour **60 min** (`duration_s: 3600`, plafond de l'API) au lieu de 30 min, compteur compris (`LIVE_TRACE_DURATION_S`).
+- **Pas traité ici.** UE Info reste « non observé » en direct : l'API n'envoie ni identité par nature, ni champ radio/cœur, et l'écran attend les clés de la démo. C'est un contrat d'API à arbitrer.
+- **Gardes.** `src/components/polaris/live/live-ladder.test.ts`, 4 tests, rouges à la preuve `test(p900): proof 2.8.19`. La preuve isole les règles de 2.8.18 dans `live-ladder.ts`, sans en changer le comportement. Aucun changement de design.
+
 ## 2.8.18 — 2026-11-30 — En multi-sonde, chaque groupe de sonde est ordonné par heure
 
 Ordre cœur OIRAN-POLARIS #10 7280724785 §2a ; relevé ANR2 7280886191 : 5 reculs d'heure sur 74 flèches, Ladder en mode « plusieurs sondes » (2 `probe_id`). Empilé sur 2.8.17 `a545e32`, non posé.
