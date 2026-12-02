@@ -15,6 +15,7 @@ import {
 import { decideLiveMessage, upsertLiveMessage } from './live-message-dedup';
 import { appendLiveThroughputPoint, liveThroughputPoint } from './live-throughput';
 import { LIVE_TRACE_DURATION_S, ladderNodes, liveTechnology, showsUncertainLink } from './live-ladder';
+import { interfaceProtocolLabel, interfaceSearchText } from '@/lib/polaris-ui/interfaceProtocol';
 
 /* ---------- Scripts (demo) : [ifc, proto, from, to, message, procedure, result, cause, kind] ---------- */
 const fingerprint = (s) => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return 'sha256:' + h.toString(16).padStart(8,'0') + '…'; };
@@ -203,7 +204,7 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
     setRes(r); };
   const addMarker=async()=>{if(!traceId)return;await request(`/live/traces/${encodeURIComponent(traceId)}/markers`,{method:'POST',body:{label:`Marqueur ${marks.length+1}`}});const key=msgs.at(-1)&&messageRowKey(msgs.at(-1));if(key!=null)setMarks(m=>[...m,key]);};
 
-  const shown = useMemo(() => msgs.filter(m => !hide.includes(m.ifc) && (!fq || (m.name+' '+m.proc+' '+m.cause+' '+m.proto).toLowerCase().includes(fq.toLowerCase()))), [msgs, hide, fq]);
+  const shown = useMemo(() => msgs.filter(m => !hide.includes(m.ifc) && (!fq || (interfaceSearchText(m.ifc)+' '+m.name+' '+m.proc+' '+m.cause+' '+m.proto).toLowerCase().includes(fq.toLowerCase()))), [msgs, hide, fq]);
   const ifcs = tech==='LTE' ? ['S1-MME','S6a','S11','S5'] : ['N2','SBI','N4'];
   useEffect(() => { const b = sigBox.current; if (b && mode === 'table' && atEnd.current) b.scrollTop = b.scrollHeight; }, [shown.length, mode]);
   const selM = msgs.find(m => messageRowKey(m) === sel);
@@ -215,7 +216,7 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
   const sig = <div className={card+' overflow-hidden flex flex-col'} style={full==='sig'?{height:'calc(100vh - 220px)'}:{}}>
     <div className="h-11 px-3 flex items-center gap-2 border-b border-border-subtle">
       <div className="flex rounded-md border border-border p-0.5 bg-surface-2">{[['ladder','Flèches'],['table','Lignes']].map(([k,n])=><button key={k} onClick={()=>setMode(k)} className={`h-7 px-3 rounded text-[12px] ${mode===k?'bg-white shadow-sm font-semibold text-foreground':'text-muted-foreground'}`}>{t(n)}</button>)}</div>
-      <div className="flex gap-1 ml-1">{ifcs.map(i=>{const off=hide.includes(i);return <button key={i} onClick={()=>setHide(h=>off?h.filter(x=>x!==i):[...h,i])} className={`h-6 px-2 rounded-full text-[11px] font-medium border ${off?'border-border text-subtle line-through':'border-transparent text-white'}`} style={off?{}:{background:IFC_C[i]}}>{i}</button>;})}</div>
+      <div className="flex gap-1 ml-1">{ifcs.map(i=>{const off=hide.includes(i);return <button key={i} onClick={()=>setHide(h=>off?h.filter(x=>x!==i):[...h,i])} className={`h-6 px-2 rounded-full text-[11px] font-medium border ${off?'border-border text-subtle line-through':'border-transparent text-white'}`} style={off?{}:{background:IFC_C[i]}}>{interfaceProtocolLabel(i)}</button>;})}</div>
       <input value={fq} onChange={e=>setFq(e.target.value)} placeholder={t('Filtrer messages…')} className="h-7 w-44 px-2.5 rounded-md border border-border text-[12px] outline-none focus:border-[var(--app-accent)]"/>
       <span className="ml-auto text-[11px] text-subtle tabular-nums">{shown.length}/{msgs.length}</span>
       {mode==='table' && <Btn disabled={!shown.length} onClick={exportCsv}>CSV</Btn>}
@@ -225,7 +226,7 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
       {!tracking ? <Empty t={t} demo={demo} res={res}/> : mode==='ladder' ? <Ladder t={t} msgs={shown} nodes={ladderNodes(NODES[tech], shown)} colors={IFC_C} sel={sel} setSel={setSel} marks={marks} atEnd={atEnd}/> :
         <table className="w-full text-[12px]"><thead className="sticky top-0 bg-white"><tr className="text-left text-[11px] text-subtle">{['Capture','Seq','t (s)','Interface','Protocole','Message','Source','Destination','Procédure','Résultat','Cause',''].map(h=><th key={h} className="px-2.5 py-2 font-medium border-b border-border-subtle whitespace-nowrap">{t(h)}</th>)}</tr></thead>
           <tbody>{shown.map(m=><tr key={messageRowKey(m)} onClick={()=>setSel(messageRowKey(m))} className={`cursor-pointer whitespace-nowrap ${sel===messageRowKey(m)?'bg-surface-2 shadow-[inset_2px_0_0_var(--app-accent)]':'hover:bg-surface-2'} ${marks.includes(messageRowKey(m))?'bg-warning-soft':''}`}>
-            <td className="px-2.5 py-1.5 font-mono text-subtle">{m.cap}</td><td className="px-2.5 font-mono">{m.seq}</td><td className="px-2.5 font-mono text-subtle">{m.rel}</td><td className="px-2.5"><span className="font-medium" style={{color:IFC_C[m.ifc]}}>{m.ifc}</span></td><td className="px-2.5 text-muted-foreground">{m.proto}</td><td className="px-2.5 text-foreground">{m.name}</td><td className="px-2.5">{m.from}</td><td className="px-2.5">{m.to}</td><td className="px-2.5 text-muted-foreground">{m.proc}</td><td className="px-2.5" style={{color:RES_C(m.res)}}>{m.res}</td><td className="px-2.5 text-danger">{m.cause}</td>
+            <td className="px-2.5 py-1.5 font-mono text-subtle">{m.cap}</td><td className="px-2.5 font-mono">{m.seq}</td><td className="px-2.5 font-mono text-subtle">{m.rel}</td><td className="px-2.5"><span className="font-medium" style={{color:IFC_C[m.ifc]}}>{interfaceProtocolLabel(m.ifc)}</span></td><td className="px-2.5 text-muted-foreground">{m.proto}</td><td className="px-2.5 text-foreground">{m.name}</td><td className="px-2.5">{m.from}</td><td className="px-2.5">{m.to}</td><td className="px-2.5 text-muted-foreground">{m.proc}</td><td className="px-2.5" style={{color:RES_C(m.res)}}>{m.res}</td><td className="px-2.5 text-danger">{m.cause}</td>
             <td className="px-2.5"><button onClick={e=>{e.stopPropagation();setSel(messageRowKey(m));setMode('ladder');}} className="text-[11px] text-[var(--app-accent)]">{t('→ ladder')}</button></td></tr>)}</tbody></table>}
     </div>
     {selM && <div className="border-t border-border-subtle px-4 py-3 grid grid-cols-[1fr_auto] gap-3 text-[12px] bg-surface-2">
@@ -316,7 +317,7 @@ function Ladder({ t, msgs, nodes, colors = {}, sel, setSel, marks, atEnd }) {
           <path d={b > a ? `M${b},${y} l-7,-3.5 v7z` : `M${b},${y} l7,-3.5 v7z`} fill={c} />
           <text x={(a + b) / 2} y={y - 6} fontSize="11" textAnchor="middle" fill={fail ? '#B42318' : '#171717'} fontWeight={on ? 600 : 400}>{m.name}{m.cause ? ' · ' + m.cause.split(' ').slice(0, 2).join(' ') : ''}</text>
           <text x={6} y={y + 4} fontSize="9.5" fill="#A3A3A3" fontFamily="monospace">{m.seq}</text>
-          <text x={W - 6} y={y + 4} fontSize="9.5" textAnchor="end" fill={c}>{m.ifc}{showsUncertainLink(m.corr) ? ' ·?' : ''}</text>
+          <text x={W - 6} y={y + 4} fontSize="9.5" textAnchor="end" fill={c}>{interfaceProtocolLabel(m.ifc)}{showsUncertainLink(m.corr) ? ' ·?' : ''}</text>
         </g>; })}
     </svg></div>;
 }

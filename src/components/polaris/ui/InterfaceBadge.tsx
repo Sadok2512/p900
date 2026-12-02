@@ -3,6 +3,7 @@ import {
   AVAILABILITY_LABEL, AVAILABILITY_TONE, CAPTURE_LABEL, CAPTURE_TONE, TRAFFIC_LABEL,
   availabilityOf, captureStateOf, interfaceFamilyOf, trafficOf,
 } from '@/lib/polaris-ui/interfaceColors';
+import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 
 /*
  * Shared presentation pieces for network interfaces (brief §7). One geometry,
@@ -39,10 +40,13 @@ const toneText = (tone: string) => TONE_CLASS[tone]?.split(' ')[0] ?? 'text-subt
 /* Compact family badge: light tint, thin border, no gradient, fixed size. */
 type BadgeProps = { name: unknown; title?: string; className?: string };
 export function InterfaceBadge({ name, title, className = '' }: BadgeProps) {
-  const label = String(name ?? '').trim() || '—';
+  const raw = String(name ?? '').trim() || '—';
+  // 2.8.19 (cœur #13 7359994937) — « Interface·Protocole » ; la couleur
+  // reste celle du plan.
+  const label = interfaceProtocolLabel(raw);
   return <span
     title={title ?? label}
-    className={`inline-block whitespace-nowrap rounded-[3px] border px-1.5 py-[3px] font-mono text-[11px] font-semibold leading-none ${FAMILY_CLASS[interfaceFamilyOf(label)]} ${className}`}
+    className={`inline-block whitespace-nowrap rounded-[3px] border px-1.5 py-[3px] font-mono text-[11px] font-semibold leading-none ${FAMILY_CLASS[interfaceFamilyOf(raw)]} ${className}`}
   >{label}</span>;
 }
 
