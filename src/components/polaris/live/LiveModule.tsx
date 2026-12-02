@@ -14,6 +14,7 @@ import {
 } from './live-validation';
 import { decideLiveMessage, upsertLiveMessage } from './live-message-dedup';
 import { appendLiveThroughputPoint, liveThroughputPoint } from './live-throughput';
+import { LIVE_TRACE_DURATION_S, ladderNodes, liveTechnology, showsUncertainLink } from './live-ladder';
 
 /* ---------- Scripts (demo) : [ifc, proto, from, to, message, procedure, result, cause, kind] ---------- */
 const fingerprint = (s) => { let h = 5381; for (const c of s) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return 'sha256:' + h.toString(16).padStart(8,'0') + '…'; };
@@ -47,7 +48,7 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
   const [running, setRunning] = useState(true);
   const [marks, setMarks] = useState([]);
   const [delay, setDelay] = useState(0);
-  const [ttl, setTtl] = useState(30*60);
+  const [ttl, setTtl] = useState(LIVE_TRACE_DURATION_S);
   // 2.5.0 (ANR1 #10 Live-IMSI) — corrélation live → sessions Analyzer
   // alimentée par GET /live/traces/:id/sessions. Permet d'enrichir
   // les boutons « Ouvrir la session » avec le vrai session_id.
@@ -83,11 +84,11 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
   const sigBox = useRef(null); const atEnd = useRef(true);
   const onSigScroll = (e) => { const b = e.currentTarget; atEnd.current = b.scrollTop + b.clientHeight >= b.scrollHeight - 40; };
   const ue = demo ? (res?.ue && DIR[res.ue]) : realUe;
-  const tech = ue?.tech || '5G';
+  const tech = liveTechnology(ue?.tech, msgs);
   const tracking = demo ? !!(ue && (res?.st === 'Trouvé' || res?.st === 'OUVERT')) : !!traceId;
   const liveState = liveTraceUiState({jobStarted:!!traceId&&ttl>0,reconnecting:sseReconnecting,lastEventAt:lastLiveEventAt,now:sseClock});
 
-  useEffect(() => { setMsgs([]); setBuf([]); setThr([]); seq.current = 0; setSel(null); setTtl(30*60); }, [res?.ue, demo]);
+  useEffect(() => { setMsgs([]); setBuf([]); setThr([]); seq.current = 0; setSel(null); setTtl(LIVE_TRACE_DURATION_S); }, [res?.ue, demo]);
   useEffect(() => { runningRef.current=running; },[running]);
   useEffect(()=>{ if(demo||!traceId)return; const timer=setInterval(()=>{setSseClock(Date.now());setTtl(v=>Math.max(0,v-1));},1000); return()=>clearInterval(timer);},[demo,traceId]);
   useEffect(()=>{lastEventId.current=null;lastOrderKey.current=null;deliveredMessageRevisions.current=new Map();setLastLiveEventAt(null);setSseReconnecting(false);setStreamError(null);},[traceId]);
@@ -182,7 +183,7 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
         let list;
         try { list = await request('/live/traces', { clearIdentityResponse: true }); } catch { /* best-effort */ }
         const activeTraces = Array.isArray(list?.data) ? list.data : [];
-        const traceRequest={key_type:ttype,value:check.normalized,duration_s:1800,interfaces:[]};
+        const traceRequest={key_type:ttype,value:check.normalized,duration_s:LIVE_TRACE_DURATION_S,interfaces:[]};
         traceRequestRef.current=traceRequest;
         const out=await request('/live/traces',{method:'POST',body:traceRequest,clearIdentityResponse:true});
         setTraceId(out.data.trace_id);
@@ -221,7 +222,7 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
       <Btn onClick={()=>setFull(full==='sig'?null:'sig')}>{full==='sig'?t('Quitter'):'⤢'}</Btn>
     </div>
     <div ref={sigBox} onScroll={onSigScroll} className="overflow-auto scroll-thin flex-1" style={full==='sig'?{}:{height:ladH}}>
-      {!tracking ? <Empty t={t} demo={demo} res={res}/> : mode==='ladder' ? <Ladder t={t} msgs={shown} nodes={NODES[tech]} colors={IFC_C} sel={sel} setSel={setSel} marks={marks} atEnd={atEnd}/> :
+      {!tracking ? <Empty t={t} demo={demo} res={res}/> : mode==='ladder' ? <Ladder t={t} msgs={shown} nodes={ladderNodes(NODES[tech], shown)} colors={IFC_C} sel={sel} setSel={setSel} marks={marks} atEnd={atEnd}/> :
         <table className="w-full text-[12px]"><thead className="sticky top-0 bg-white"><tr className="text-left text-[11px] text-subtle">{['Capture','Seq','t (s)','Interface','Protocole','Message','Source','Destination','Procédure','Résultat','Cause',''].map(h=><th key={h} className="px-2.5 py-2 font-medium border-b border-border-subtle whitespace-nowrap">{t(h)}</th>)}</tr></thead>
           <tbody>{shown.map(m=><tr key={messageRowKey(m)} onClick={()=>setSel(messageRowKey(m))} className={`cursor-pointer whitespace-nowrap ${sel===messageRowKey(m)?'bg-surface-2 shadow-[inset_2px_0_0_var(--app-accent)]':'hover:bg-surface-2'} ${marks.includes(messageRowKey(m))?'bg-warning-soft':''}`}>
             <td className="px-2.5 py-1.5 font-mono text-subtle">{m.cap}</td><td className="px-2.5 font-mono">{m.seq}</td><td className="px-2.5 font-mono text-subtle">{m.rel}</td><td className="px-2.5"><span className="font-medium" style={{color:IFC_C[m.ifc]}}>{m.ifc}</span></td><td className="px-2.5 text-muted-foreground">{m.proto}</td><td className="px-2.5 text-foreground">{m.name}</td><td className="px-2.5">{m.from}</td><td className="px-2.5">{m.to}</td><td className="px-2.5 text-muted-foreground">{m.proc}</td><td className="px-2.5" style={{color:RES_C(m.res)}}>{m.res}</td><td className="px-2.5 text-danger">{m.cause}</td>
@@ -268,12 +269,12 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
       </div>
 
       <div className="w-full">
-        {full==='sig' ? sig : full==='thr' ? <Throughput t={t} data={thr} running={running} delay={delay} tracking={tracking} full onFull={()=>setFull(null)} ue={ue}/> :
+        {full==='sig' ? sig : full==='thr' ? <Throughput t={t} data={thr} running={running} delay={delay} tracking={tracking} full onFull={()=>setFull(null)} ue={ue} tech={tech}/> :
         <div className="flex items-start">
           <div className="flex-1 min-w-0 space-y-0">
             {sig}
             <div onPointerDown={e=>drag(e,'h')} onDoubleClick={()=>setLadH(380)} className="h-3 cursor-row-resize grid place-items-center group"><span className="h-1 w-10 rounded-full bg-track group-hover:bg-[var(--app-accent)]"/></div>
-            <Throughput t={t} data={thr} running={running} delay={delay} tracking={tracking} onFull={()=>setFull('thr')} ue={ue}/>
+            <Throughput t={t} data={thr} running={running} delay={delay} tracking={tracking} onFull={()=>setFull('thr')} ue={ue} tech={tech}/>
           </div>
           {rightOpen ? <>
             <div onPointerDown={e=>drag(e,'w')} onDoubleClick={()=>setRightW(360)} className="w-3 self-stretch cursor-col-resize grid place-items-center group"><span className="w-1 h-10 rounded-full bg-track group-hover:bg-[var(--app-accent)]"/></div>
@@ -315,12 +316,12 @@ function Ladder({ t, msgs, nodes, colors = {}, sel, setSel, marks, atEnd }) {
           <path d={b > a ? `M${b},${y} l-7,-3.5 v7z` : `M${b},${y} l7,-3.5 v7z`} fill={c} />
           <text x={(a + b) / 2} y={y - 6} fontSize="11" textAnchor="middle" fill={fail ? '#B42318' : '#171717'} fontWeight={on ? 600 : 400}>{m.name}{m.cause ? ' · ' + m.cause.split(' ').slice(0, 2).join(' ') : ''}</text>
           <text x={6} y={y + 4} fontSize="9.5" fill="#A3A3A3" fontFamily="monospace">{m.seq}</text>
-          <text x={W - 6} y={y + 4} fontSize="9.5" textAnchor="end" fill={c}>{m.ifc}{m.corr !== 'EXACT' ? ' ·?' : ''}</text>
+          <text x={W - 6} y={y + 4} fontSize="9.5" textAnchor="end" fill={c}>{m.ifc}{showsUncertainLink(m.corr) ? ' ·?' : ''}</text>
         </g>; })}
     </svg></div>;
 }
 
-function Throughput({ t, data, running, delay, tracking, onFull, full, ue }) {
+function Throughput({ t, data, running, delay, tracking, onFull, full, ue, tech }) {
   const [win, setWin] = useStore('polaris-live-thrwin', 5);
   const [show, setShow] = useState({ dl: true, ul: true });
   const [zoom, setZoom] = useState(null); const [dragSel, setDragSel] = useState(null); const [hover, setHover] = useState(null);
@@ -340,7 +341,7 @@ function Throughput({ t, data, running, delay, tracking, onFull, full, ue }) {
     <div className="h-11 px-4 flex items-center gap-3 border-b border-border-subtle">
       <h3 className="text-[13px] font-semibold">Throughput UL / DL</h3>
       {/* 2.6.3 — libellé bearer/PDU figé réservé à la démo (ue.cap) : en réel aucune valeur inventée. */}
-      {ue && <span className="text-[11px] text-subtle font-mono">{ue.cap ? (ue.tech === 'LTE' ? 'Bearer 5 · QCI 9 · APN internet · ' : 'PDU #1 · 5QI 9 · QFI 1 · DNN internet · ') : ''}GTP-U {ue.tech === 'LTE' ? 'S1-U' : 'N3'}</span>}
+      {ue && <span className="text-[11px] text-subtle font-mono">{ue.cap ? (tech === 'LTE' ? 'Bearer 5 · QCI 9 · APN internet · ' : 'PDU #1 · 5QI 9 · QFI 1 · DNN internet · ') : ''}GTP-U {tech === 'LTE' ? 'S1-U' : 'N3'}</span>}
       <div className="ml-auto flex items-center gap-2">
         {['dl', 'ul'].map(k => <button key={k} onClick={() => setShow(s => ({ ...s, [k]: !s[k] }))} className={`flex items-center gap-1.5 text-[12px] ${show[k] ? 'text-foreground' : 'text-subtle line-through'}`}><span className="w-3 h-[3px] rounded" style={{ background: S[k][1], opacity: show[k] ? 1 : 0.3 }} />{S[k][0]}</button>)}
         <div className="flex rounded-md border border-border overflow-hidden ml-2">{[1, 5, 15, 30].map(w => <button key={w} onClick={() => { setWin(w); setZoom(null); }} className={`h-7 px-2.5 text-[12px] whitespace-nowrap ${win === w && !zoom ? 'bg-[var(--app-accent)] text-white' : 'text-ink-2 hover:bg-surface-2'}`}>{w} min</button>)}</div>
@@ -376,7 +377,7 @@ function UeInfo({ t, ue, res, tracking, msgs, onHide }) {
   const [proof, setProof] = useState(false);
   // 2.6.3 — en mode réel, `ue` reste null jusqu'au premier event ue_info
   // (trace ARMÉE, aucun message encore) : `ue.tech` faisait planter toute la page.
-  const tech = ue?.tech === 'LTE' ? 'LTE' : '5G';
+  const tech = liveTechnology(ue?.tech, msgs);
   const I = ue?.info || {}; const clearIdentities={...(res?.identities??{}),...I}; const has = (k) => { const v = I[k]; if (!tracking || !v || !v[0]) return [null, null]; if (v[1] == null) return v; const need = v[1] < 1000 ? v[1] + 400 : v[1]; return msgs.some(m => m.seq >= need) ? [v[0], need] : [null, null]; };
   return <div className={card + ' overflow-hidden'}>
     <div className="h-10 px-4 flex items-center gap-2 border-b border-border-subtle"><h3 className="text-[13px] font-semibold">UE Info</h3>{tracking && <span className="text-[11px] text-subtle">{t('màj')} {last?.ts}</span>}<button onClick={onHide} className="ml-auto text-[12px] text-subtle hover:text-foreground">⟩</button></div>
