@@ -6,14 +6,16 @@ import { ActivitySparkline, AvailabilityStatus, CaptureStatus, InterfaceBadge, M
 
 describe('InterfaceBadge', () => {
   it('colours each interface family with its own token', () => {
+    // 2.8.19 — the badge reads « Interface·Protocole » (cœur #13 7359994937);
+    // the colour is still the interface family.
     const { rerender } = render(<InterfaceBadge name="N2"/>);
-    expect(screen.getByText('N2').className).toContain('text-ifc-blue-fg');
+    expect(screen.getByText('N2·NGAP').className).toContain('text-ifc-blue-fg');
     rerender(<InterfaceBadge name="SBI"/>);
-    expect(screen.getByText('SBI').className).toContain('text-ifc-purple-fg');
+    expect(screen.getByText('SBI·HTTP/2').className).toContain('text-ifc-purple-fg');
     rerender(<InterfaceBadge name="N3"/>);
-    expect(screen.getByText('N3').className).toContain('text-ifc-green-fg');
+    expect(screen.getByText('N3·GTP-U').className).toContain('text-ifc-green-fg');
     rerender(<InterfaceBadge name="N4"/>);
-    expect(screen.getByText('N4').className).toContain('text-ifc-amber-fg');
+    expect(screen.getByText('N4·PFCP').className).toContain('text-ifc-amber-fg');
   });
 
   it('keeps an unlisted interface neutral instead of inventing a colour', () => {

@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.8.19 — 2026-12-02 — Trace live : une trace 5G s'affiche en 5G, chaque message a ses colonnes, plus de « ·? » sur le direct, 60 min
+## 2.8.19 — 2026-12-02 — Trace live : une trace 5G s'affiche en 5G, chaque message a ses colonnes, plus de « ·? » sur le direct, 60 min ; badges « Interface·Protocole »
 
 Ordre cœur OIRAN-POLARIS #13 7359127817 A et C ; audit 7359271489. Empilé sur 2.8.18 `8e2052d`, non posé.
 
@@ -8,6 +8,7 @@ Ordre cœur OIRAN-POLARIS #13 7359127817 A et C ; audit 7359271489. Empilé sur 
 - **Techno.** L'interface prenait la technologie du dernier `ue_info` de l'API. Or l'Analyzer ≤ 2.27.0 y écrit `LTE` pour tout plan qui commence par « S », SBI compris (`live_trace.rs:3807`). Désormais, la technologie est celle de la **majorité des interfaces des messages reçus**, et celle de l'API seulement à égalité (`liveTechnology`). Le correctif de l'API est un lot Analyzer à part.
 - **Colonnes.** Une extrémité absente de la liste de la technologie valait `indexOf = -1` : flèche hors du cadre, nom tronqué à gauche. C'était le cas de `gNB`/`AMF` en colonnes LTE, et en 5G de NRF, PCF ou d'une adresse sans nom. Désormais, ces extrémités sont **ajoutées à droite**, dans l'ordre d'apparition (`ladderNodes`). Les colonnes connues gardent leur ordre.
 - **« ·? ».** Il s'affichait dès que `corr` n'était pas `EXACT`, donc sur **toutes** les lignes réelles, qui portent `corr: 'LIVE'`. Il reste réservé au rattachement « OUVERT » de la démo (`showsUncertainLink`).
+- **Interface·Protocole (cœur #13 7359994937, demande de Sadok).** Le badge d'interface affiche toujours le plan **et** son protocole : `N2·NGAP`, `SBI·HTTP/2`, `S1-MME·S1AP`, `S11·GTPv2-C`, etc. Il vient d'**une seule table** (`src/lib/polaris-ui/interfaceProtocol.ts`) et sert partout où le badge est utilisé (Messages, puces du Ladder, Décodage, trace live, listes de sessions et de sondes), ainsi que dans le texte du Ladder et du tableau de la trace live. Une interface absente de la table garde son nom seul : `S5` nu, `N9`, ou un nom d'interface de capture. Couleurs inchangées, sans retour à la ligne : le libellé le plus long, `Sxa/Sxb·PFCP`, tient sur une ligne. Les filtres texte (Messages, trace live) répondent à `N2`, `NGAP` ou `N2·NGAP`. Garde : `src/lib/polaris-ui/interfaceProtocol.test.ts`, rouge à la preuve `test(p900): proof 2.8.19 (2)`. **Test modifié, avec justification** : `InterfaceBadge.test.tsx` cherche désormais `N2·NGAP` (et non `N2`), puisque le texte du badge change ; l'assertion de couleur reste la même.
 - **Durée.** Une trace est ouverte pour **60 min** (`duration_s: 3600`, plafond de l'API) au lieu de 30 min, compteur compris (`LIVE_TRACE_DURATION_S`).
 - **Pas traité ici.** UE Info reste « non observé » en direct : l'API n'envoie ni identité par nature, ni champ radio/cœur, et l'écran attend les clés de la démo. C'est un contrat d'API à arbitrer.
 - **Gardes.** `src/components/polaris/live/live-ladder.test.ts`, 4 tests, rouges à la preuve `test(p900): proof 2.8.19`. La preuve isole les règles de 2.8.18 dans `live-ladder.ts`, sans en changer le comportement. Aucun changement de design.
