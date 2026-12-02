@@ -1,6 +1,9 @@
+import http from 'node:http';
+import net from 'node:net';
+import type { AddressInfo } from 'node:net';
 import { PassThrough } from 'node:stream';
-import { describe, expect, it } from 'vitest';
-import { basicAuthEnabled, basicAuthorized, csrfForToken, forwardedHeaders, openAccessEnabled, pipeEventStream, proxyAccess, securityHeaders, targetFor } from '../../ops/p900-proxy.mjs';
+import { describe, expect, it, vi } from 'vitest';
+import { basicAuthEnabled, basicAuthorized, createServer, csrfForToken, forwardedHeaders, openAccessEnabled, pipeEventStream, proxyAccess, securityHeaders, targetFor } from '../../ops/p900-proxy.mjs';
 
 describe('p900 proxy request target validation', () => {
   it('adds browser hardening headers without overriding upstream headers', () => {
@@ -68,11 +71,13 @@ describe('p900 proxy request target validation', () => {
     expect(headers['authorization']).toBe('Bearer server-token');
   });
 
-  it('opens identities, dissection, live streams, audit, and writes without Basic', () => {
+  // 2.8.19 (cœur #13 7360442727) — la dissection n'est plus ouverte : 410,
+  // dans tous les modes d'accès (le test dissect-closed plus bas).
+  it('opens identities, live streams, audit, and writes without Basic', () => {
     expect(proxyAccess('/api/v1/identities','GET',{}).status).toBe(200);
     expect(proxyAccess('/api/v1/identities/lookup','POST',{}).status).toBe(200);
     expect(proxyAccess('/api/v1/sessions/s-1/identities','GET',{}).status).toBe(200);
-    expect(proxyAccess('/api/v1/packets/c-1/4/dissect','GET',{}).status).toBe(200);
+    expect(proxyAccess('/api/v1/packets/c-1/4/dissect','GET',{}).status).toBe(410);
     expect(proxyAccess('/api/v1/live/traces/t-1/stream','GET',{}).status).toBe(200);
     expect(proxyAccess('/api/v1/audit','GET',{}).status).toBe(200);
     expect(proxyAccess('/api/v1/captures/start','POST',{}).status).toBe(200);
@@ -98,6 +103,45 @@ describe('p900 proxy request target validation', () => {
 
   it('does not depend on a configured Basic password in open access mode', () => {
     expect(proxyAccess('/api/v1/sessions','GET',{},'sadok',null)).toEqual({authenticated:true,status:200});
+  });
+
+  it('dissect-closed: every spelling of the dissect route is 410 in every access mode, other packet routes are not', () => {
+    const spellings=['/api/v1/packets/c-1/4/dissect','/api/v1/packets/c-1/4/dissect/','/api/v1/packets/c-1/4/dissect?dataset_id=d1',
+      '/api/v1/packets/sha256:ab/4/DISSECT','/api/v1/packets/c-1/4/dis%73ect','/api/v1/packets/c-1/./4/../4/dissect'];
+    for (const url of spellings) for (const method of ['GET','HEAD','POST']) {
+      expect(proxyAccess(url,method,{}).status,`${method} ${url} open`).toBe(410);
+      expect(proxyAccess(url,method,{},'sadok',null,false,false).status,`${method} ${url} closed`).toBe(410);
+    }
+    expect(proxyAccess('/api/v1/packets/c-1','GET',{}).status).toBe(200);
+    expect(proxyAccess('/api/v1/packets','GET',{}).status).toBe(200);
+    expect(proxyAccess('/api/v1/events/e-1','GET',{}).status).toBe(200);
+  });
+
+  it('dissect-closed: the server answers 410 DISSECT_DISABLED_SECURITY itself with zero upstream call', async () => {
+    // Doublure : aucun relais ne peut partir, même au rouge (pas de connexion
+    // à l'Analyzer du banc). Le client est un socket brut, pas http.
+    const upstream = vi.spyOn(http, 'request').mockImplementation((() => new PassThrough()) as never);
+    const server = createServer();
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const ask = (path: string) => new Promise<string>(resolve => {
+      const socket = net.connect(port, '127.0.0.1', () => socket.write(`GET ${path} HTTP/1.1\r\nHost: p900\r\nConnection: close\r\n\r\n`));
+      let raw = ''; socket.setEncoding('utf8');
+      socket.on('data', chunk => { raw += chunk; });
+      socket.on('end', () => resolve(raw)); socket.on('error', () => resolve(raw));
+      socket.setTimeout(1500, () => { socket.destroy(); resolve(raw); });
+    });
+    try {
+      for (const path of ['/api/v1/packets/c-1/4/dissect', '/api/v1/packets/c-1/4/dissect?dataset_id=d1']) {
+        const raw = await ask(path);
+        expect(raw.split('\r\n')[0], path).toBe('HTTP/1.1 410 Gone');
+        expect(raw, path).toContain('"code":"DISSECT_DISABLED_SECURITY"');
+      }
+      expect(upstream).not.toHaveBeenCalled();
+    } finally {
+      await new Promise(resolve => server.close(resolve));
+      upstream.mockRestore();
+    }
   });
 
   it('never emits a Basic challenge when open access is explicitly disabled', () => {

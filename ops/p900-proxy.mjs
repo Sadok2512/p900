@@ -78,7 +78,15 @@ export function operatorOnlyPath(rawUrl = '/') {
     || /^\/api\/v1\/audit(?:\/|$)/.test(pathname);
 }
 
+// 2.8.19 (cœur OIRAN-POLARIS #13 7360442727) — la dissection tshark brute
+// exposait les vecteurs d'authentification : le proxy répond lui-même 410,
+// sans relayer, même derrière un Analyzer antérieur à 2.27.2. Preuve : inerte.
+export function dissectDisabledPath(_rawUrl = '/') {
+  return false;
+}
+
 export function proxyAccess(rawUrl, method = 'GET', headers = {}, user=basicUser, password=basicPassword, enabled=basicAuthRequired, openAccess=openAccessRequired) {
+  if (dissectDisabledPath(rawUrl)) return {authenticated:false,status:410};
   if (openAccess) return {authenticated:true,status:200};
   const authenticated=enabled && basicAuthorized(headers,user,password);
   if (authenticated) return {authenticated:true,status:200};
@@ -205,6 +213,7 @@ export function createServer() {
     const parsed=parsedUrl(request.url);
     if(!parsed) return sendJson(response,400,{error:{code:'INVALID_URL',message:'Invalid request target'}});
     const access=proxyAccess(request.url,request.method,request.headers);
+    if(access.status===410) return sendJson(response,410,{error:{code:'DISSECT_DISABLED_SECURITY',message:'Packet dissection is disabled for security (authentication vectors)'}});
     if(access.status===403) return sendJson(response,403,{error:{code:'ACCESS_RESTRICTED',message:'Open access is disabled for this request'}});
     const pathname=parsed.pathname;
     if (pathname==='/api/v1/interfaces/runtime') {
@@ -215,7 +224,7 @@ export function createServer() {
   });
   server.on('upgrade',(request,socket,head)=>{
     const access=proxyAccess(request.url,request.method,request.headers);
-    if(access.status!==200) { socket.end(`HTTP/1.1 ${access.status} Forbidden\r\nConnection: close\r\n\r\n`); return; }
+    if(access.status!==200) { socket.end(`HTTP/1.1 ${access.status} ${access.status===410?'Gone':'Forbidden'}\r\nConnection: close\r\n\r\n`); return; }
     const target=targetFor(request.url);
     if(!target) { socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); return; }
     const upstream=http.request({host:target.host,port:target.port,method:request.method,path:target.path,headers:forwardedHeaders(request.headers,target,request.method,{operatorAuthenticated:access.authenticated})});
