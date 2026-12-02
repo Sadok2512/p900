@@ -1,5 +1,6 @@
 // @ts-nocheck
-import { useLiveDemo, usePacketDissection, usePolarisMode, observedIdentity } from '@/lib/polaris-api';
+import { useLiveDemo, usePolarisMode, observedIdentity } from '@/lib/polaris-api';
+import { DISSECTION_DISABLED } from '@/lib/polaris-ui/dissection';
 import { apiPath, request } from '@/lib/polaris-api/client';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
@@ -208,7 +209,6 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
   const ifcs = tech==='LTE' ? ['S1-MME','S6a','S11','S5'] : ['N2','SBI','N4'];
   useEffect(() => { const b = sigBox.current; if (b && mode === 'table' && atEnd.current) b.scrollTop = b.scrollHeight; }, [shown.length, mode]);
   const selM = msgs.find(m => messageRowKey(m) === sel);
-  const dissection = usePacketDissection(selM?.cap, selM?.seq, !demo && !!selM);
   const drag = (e, kind) => { e.preventDefault(); const x0=e.clientX, y0=e.clientY, w0=rightW, h0=ladH; const mv=(ev)=>{ if(kind==='w') setRightW(Math.max(280, Math.min(560, w0 - (ev.clientX-x0)))); else setLadH(Math.max(200, Math.min(800, h0 + ev.clientY-y0))); }; const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);}; addEventListener('pointermove',mv); addEventListener('pointerup',up); };
   const ST_C = { 'Trouvé':'#15803D', 'OUVERT':'#A15C07', 'ARMÉE':'#A15C07', 'ACTIVE':'#15803D', 'ARRÊTÉE':'#666666', 'COUPÉE':'#B42318', 'Non trouvé':'#666666', 'Invalide':'#B42318', 'Refusé':'#B42318', 'Indisponible':'#A15C07' };
   const exportCsv = () => { const h='capture_id,seq,t_rel,interface,protocol,message,src,dst,procedure,result,cause\n'; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([h+shown.map(m=>[m.cap,m.seq,m.rel,m.ifc,m.proto,m.name,m.from,m.to,m.proc,m.res,m.cause].map(x=>`"${x}"`).join(',')).join('\n')],{type:'text/csv'})); a.download='live-'+res.ue+'.csv'; a.click(); };
@@ -232,7 +232,7 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
     {selM && <div className="border-t border-border-subtle px-4 py-3 grid grid-cols-[1fr_auto] gap-3 text-[12px] bg-surface-2">
       <div className="min-w-0"><div className="flex items-center gap-2"><b className="text-[13px]">{selM.name}</b><InterfaceBadge name={selM.ifc}/><Tag c={selM.corr==='EXACT'?'#15803D':'#A15C07'}>{selM.corr}</Tag>{selM.cause&&<Tag c="#B42318">{selM.cause}</Tag>}</div>
         <pre className="mt-2 font-mono text-[11px] text-ink-2 whitespace-pre-wrap">{`capture_id=${selM.cap}  seq=${selM.seq}  t_rel=${selM.rel}s\n${selM.proto.split('/').map((l,i)=>'  '.repeat(i)+'▸ '+l).join('\n')}\n${'  '.repeat(selM.proto.split('/').length)}▸ ${selM.name}  (${selM.from} → ${selM.to})`}</pre>
-        {!demo&&<pre className="mt-2 max-h-56 overflow-auto font-mono text-[11px] whitespace-pre-wrap">{dissection.isLoading?t('Décodage complet…'):dissection.isError?t('Décodage complet indisponible'):String(dissection.data?.data?.dissection??'')}</pre>}</div>
+        {!demo&&<pre className="mt-2 max-h-56 overflow-auto font-mono text-[11px] whitespace-pre-wrap">{t(DISSECTION_DISABLED)}</pre>}</div>
       <div className="flex flex-col gap-1.5"><Btn onClick={()=>{persistOpenSessionContext(buildOpenSessionContext(selM, correlatedSessions));setPage('sessions');}}>{t('Décodage complet')} →</Btn><Btn onClick={()=>{persistOpenSessionContext(buildOpenSessionContext(selM, correlatedSessions));setPage('sessions');}}>{t('Preuves')} →</Btn><Btn onClick={()=>setSel(null)}>✕</Btn></div>
     </div>}
   </div>;
