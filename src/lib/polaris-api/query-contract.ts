@@ -40,10 +40,7 @@ export const fetchQueryCatalog = (params: QueryParams = {}, signal?: AbortSignal
 /** 2.9.3 (CLAUDE1 OIRAN-POLARIS #13 7392868443 §3) — `/catalog/search` passe
  * `q` dans l'URL : une saisie en forme d'identité (14 chiffres ou plus) n'y
  * part jamais. */
-export const identityShaped = (q: string): boolean => {
-  void q;
-  return false;
-};
+export const identityShaped = (q: string): boolean => /\d{14,}/.test(q);
 export const searchQueryCatalog = (q: string, interfaces: string[] = [], signal?: AbortSignal) => request<CatalogSearchResponse>('/sessions/catalog/search', { params: { q, ...(interfaces.length ? { interfaces: interfaces.join(',') } : {}), limit: 50 }, ...(signal ? { signal } : {}) });
 export const fetchCatalogParam = (params: { interface: string; protocol: string; message: string; param_path: string }, signal?: AbortSignal) => request<CatalogParamDetail>('/sessions/catalog/param', { params, ...(signal ? { signal } : {}) });
 export const fetchSessionColumns = (body: SessionColumnsRequest, signal?: AbortSignal) => request<SessionWithProtocolFields[]>('/sessions/columns', { method: 'POST', body, ...(signal ? { signal } : {}), keepIdentities: true });

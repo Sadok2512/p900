@@ -32,5 +32,5 @@ export function loadSavedQueries(storage: Pick<Storage, 'getItem'> = localStorag
 /** 2.9.3 (CLAUDE1 OIRAN-POLARIS #13 7392876127) — l'écriture des requêtes
  * enregistrées : jamais une identité en clair dans le `localStorage`. */
 export function saveSavedQueries(saved: unknown, storage: Pick<Storage, 'setItem'> = localStorage): void {
-  storage.setItem(SAVED_QUERIES_KEY, JSON.stringify(saved));
+  storage.setItem(SAVED_QUERIES_KEY, JSON.stringify(redact(saved)));
 }

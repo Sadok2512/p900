@@ -165,6 +165,8 @@ export type Draft = {
 export function querySupport(d: Draft, demo: boolean): string | null {
   if (demo) return null;
   if (d.conds.some(c => !['Message','Paramètre'].includes(c[0] ?? '') && c[2] === '≠')) return 'Non disponible : opérateur ≠ hors critère protocolaire';
+  // 2.9.3 (CLAUDE1 #13 7392868443 §2) — sur un Message, l'API ne compare que son nom : l'opérateur est ignoré.
+  if (d.conds.some(c => c[0] === 'Message' && (c[2] === '≠' || c[2] === 'dans'))) return 'Non disponible : sur un Message, seul « = » est appliqué par l’Analyzer';
   if (d.group && d.group !== 'Aucun') return 'Non disponible : backend à venir (Regrouper par)';
   if (d.tpl && d.tpl !== 'Parcourir') return 'Non disponible : backend à venir (Gabarit)';
   if (d.conds.some(c => !['Message', 'Paramètre', 'Cause', 'Interface', 'IMSI', 'Résultat', 'RAT'].includes(c[0] ?? ''))) return 'Non disponible : backend à venir (condition)';
@@ -179,7 +181,12 @@ export function filterBody(d: Draft) {
     ...(c[6] ? { protocol: c[6] } : {}),
     ...(c[0] === 'Paramètre' && c[5] ? { param_path: c[5] } : {}),
     op: op(c[2]),
-    ...(c[0] === 'Paramètre' && c[5] && c[7] !== undefined && c[7] !== '' ? { value: c[7] } : {}),
+    // 2.9.3 (CLAUDE1 #13 7392868443 §2) — « dans » : l'API lit `values: [...]`.
+    ...(c[0] === 'Paramètre' && c[5] && c[7] !== undefined && c[7] !== ''
+      ? op(c[2]) === 'in'
+        ? { values: String(c[7]).split('|').map(v => v.trim()).filter(Boolean) }
+        : { value: c[7] }
+      : {}),
   }));
   const causes = d.conds.filter(c => c[0] === 'Cause' && c[1]).map(c => ({ value: c[1] }));
   const identity = d.conds.find(c => c[0] === 'IMSI' && c[1]);

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.9.3 — 2026-12-03 — Page « Requêtes » : critères tels que l'Analyzer les lit, aucune identité en clair (en cours)
+
+Ordre cœur OIRAN-POLARIS #13 7392830832 §2. Audit CLAUDE1 7392868443 et 7392876127. Empilé sur 2.9.2 `bec673a`. **La refonte de Sadok (`p900-requetes-v2-sur-2.8.19.patch`) n'est pas encore appliquée : son SHA est attendu.** Ce premier commit corrige ce qui est indépendant du patch.
+
+- **Requêtes enregistrées sans identité en clair.** `saveSavedQueries` écrit `redact(saved)` (défaut préexistant, CLAUDE1 7392876127). Avant, `PolarisApp` sérialisait `saved` tel quel : une requête IMSI restait en clair dans `polaris-saved-queries` jusqu'au rechargement suivant. Une requête IMSI enregistrée est désormais masquée, et « Lancer » devra redemander la valeur (à faire avec le patch).
+- **« dans »** : `filterBody` envoie `op: "in"` avec **`values: [...]`**, découpé sur `|` et nettoyé. Avant, il envoyait une seule chaîne `value: "v1 | v2"`, et l'API rendait toujours faux.
+- **Message** : « ≠ » et « dans » sont **désactivés**, avec le libellé « Non disponible : sur un Message, seul « = » est appliqué par l'Analyzer ». L'API ne compare que le nom du message et ignore l'opérateur.
+- **Recherche du catalogue** : `identityShaped` (14 chiffres ou plus) bloque `useQueryCatalogSearch`, qui passe `q` dans l'URL. Une identité n'y part jamais.
+- Gardes, rouges à la preuve `test(p900): proof 2.9.3` (`src/lib/requetes-2.9.3.test.ts`) : écriture masquée ; `in` avec `values[]` ; Message ≠ et « dans » désactivés ; `identityShaped`. Le cas « une seule valeur pour les autres opérateurs » est vert par conception.
+
 ## 2.9.2 — 2026-12-03 — « NAS rattaché » : une ligne par message dans le Ladder
 
 Ordre cœur OIRAN-POLARIS #13 7391000174 (capture de Sadok : 16 lignes pour 8 messages). Analyzer 2.30.0 (`nested_in`). Empilé sur 2.9.1 `e7d9775`.
