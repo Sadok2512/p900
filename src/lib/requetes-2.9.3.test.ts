@@ -10,7 +10,7 @@ const imsi = ['001', '01', '000', '000', '0201'].join('');
 describe('2.9.3 — requêtes enregistrées sans identité en clair', () => {
   it('writes saved queries redacted: no 14 to 16 digit run in the raw storage', () => {
     const written: Record<string, string> = {};
-    saveSavedQueries([{ n: 'abonné', c: [['IMSI', imsi, '=']] }], { setItem: (k, v) => { written[k] = v; } });
+    saveSavedQueries([{ n: 'abonné', c: [['IMSI', imsi, '='], ['Paramètre', `imsi-${imsi}`, '=']] }], { setItem: (k, v) => { written[k] = v; } });
     expect(written[SAVED_QUERIES_KEY]).toBeDefined();
     expect(written[SAVED_QUERIES_KEY]).not.toMatch(/\d{14,16}/);
     expect(JSON.parse(written[SAVED_QUERIES_KEY]!)[0].n).toBe('abonné');
@@ -39,5 +39,7 @@ describe('2.9.3 — la recherche du catalogue ne reçoit jamais une identité', 
     expect(identityShaped(`imsi-${imsi}`)).toBe(true);
     expect(identityShaped('cause')).toBe(false);
     expect(identityShaped('1234567890123')).toBe(false);
+    // Relecture CLAUDE1 7392961872 : une borne haute (\d{14,16}) laisserait passer 17 chiffres et plus.
+    expect(identityShaped('12345678901234567')).toBe(true);
   });
 });
