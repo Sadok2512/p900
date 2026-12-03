@@ -2,6 +2,7 @@
 import { usePolarisMode, useMetrics, useStorageSafety, healthKpi, useKpiCatalogue, useKpiDemo } from '@/lib/polaris-api';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Dashboards from './Dashboards';
+import { dashboardsUnavailable } from '@/lib/kpi-availability';
 
 /* ===== Persistence ===== */
 const useStore = (key, init) => {
@@ -58,15 +59,17 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
   const metricEvidence = metrics.data?.data; const storageEvidence = safety.data?.data;
   const ctx = { metricEvidence, storageEvidence, measurement, t, demo, all, byId, custom, setCustom, favs, setFavs, dashes, setDashes, log, audit, mockSeries, MockChart, fmtV, setPage, setTab, setEditKpi, setOpenDash };
   const TABS = demo ? [['catalog', 'Catalogue KPI'], ['dash', 'Dashboards'], ['anom', 'Anomalies'], ['builder', 'KPI Builder']] : [['catalog', 'Catalogue KPI'], ['dash', 'Dashboards']];
-  useEffect(() => { if (!demo && tab !== 'catalog' && tab !== 'dash') setTab('catalog'); }, [demo, tab, setTab]);
+  // 2.9.3 (cœur #13 7394347496 §4) — sans API réelle, les tableaux de bord sont désactivés en mode réel.
+  const dashReason = dashboardsUnavailable(demo);
+  useEffect(() => { if (!demo && tab !== 'catalog') setTab('catalog'); }, [demo, tab, setTab]);
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-surface-2">
       {/* Navigation secondaire compacte (36 px) : plus de bandeau, plus de titre, plus de second bouton Démo. */}
       <nav aria-label="Navigation KPI" className="h-9 shrink-0 bg-white border-b border-border flex items-stretch px-3 gap-5">
-        {TABS.map(([k, n]) => <button key={k} onClick={() => { setTab(k); setOpenDash(null); }} aria-current={tab === k ? 'page' : undefined} className={`text-[13px] border-b-2 -mb-px outline-none focus-visible:bg-surface-2 ${tab === k ? 'border-[var(--app-accent)] font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{t(n)}</button>)}
+        {TABS.map(([k, n]) => <button key={k} disabled={k === 'dash' && !!dashReason} title={k === 'dash' && dashReason ? dashReason : undefined} onClick={() => { setTab(k); setOpenDash(null); }} aria-current={tab === k ? 'page' : undefined} className={`text-[13px] border-b-2 -mb-px outline-none focus-visible:bg-surface-2 ${tab === k ? 'border-[var(--app-accent)] font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{t(n)}</button>)}
         {!demo && (metrics.isError || safety.isError) && <span className="ml-auto self-center text-[12px] text-subtle flex items-center gap-2"><span className="w-[7px] h-[7px] rounded-full bg-track" />{t('POLARIS non connecté : aucune donnée en direct.')}</span>}
       </nav>
-      {tab === 'dash' ? <Dashboards t={t} demo={demo} all={all} byId={byId} mockSeries={mockSeries} fmtV={fmtV} setPage={setPage} user={user} userName={userName} openKpi={id => { try { localStorage.setItem('polaris-kpi-sel', JSON.stringify(id)); } catch {} setTab('catalog'); }} /> :
+      {tab === 'dash' && !dashReason ? <Dashboards t={t} demo={demo} all={all} byId={byId} mockSeries={mockSeries} fmtV={fmtV} setPage={setPage} user={user} userName={userName} openKpi={id => { try { localStorage.setItem('polaris-kpi-sel', JSON.stringify(id)); } catch {} setTab('catalog'); }} /> :
       <div className="flex-1 min-h-0 overflow-auto scroll-thin p-2">
         {tab === 'catalog' && <Catalog {...ctx} />}
         {!demo && tab!=='catalog' && tab!=='dash' && <Empty title={t('Non disponible : backend à venir')} sub={t('Source POLARIS indisponible pour cette fonction.')} />}

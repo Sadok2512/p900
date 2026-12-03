@@ -5,6 +5,8 @@
 export type LibraryUser = { id: string; name: string; role: string; initials: string };
 
 export function realLibraryUser(me: unknown): LibraryUser {
-  void me;
-  return { id: 'u1', name: 'Analyste démo', role: 'Analyste réseau', initials: 'AD' };
+  const record = me && typeof me === 'object' ? (me as Record<string, unknown>) : {};
+  const role = typeof record['role'] === 'string' && record['role'].trim() ? record['role'].trim() : 'inconnu';
+  // Une seule identité locale : « moi », sans nom ni identifiant inventés.
+  return { id: 'me', name: 'Utilisateur connecté', role: `Rôle : ${role}`, initials: role.slice(0, 2).toUpperCase() };
 }

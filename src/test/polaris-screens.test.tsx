@@ -560,7 +560,7 @@ describe('main screens with simulated REST responses',()=>{
     open('home');
     expect(screen.queryByText('Données de démo')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox',{name:'Démo'}));
-    expect(await screen.findByText('Données de démo')).toBeInTheDocument();
+    expect(await screen.findAllByText('Données de démo')).not.toHaveLength(0);
   });
   // 2.9.3 (cœur #13 7394347496 §4) — second commit de Sadok : la page KPI a une
   // navigation compacte et les tableaux de bord (Dashboards.jsx) n'ont pas d'API

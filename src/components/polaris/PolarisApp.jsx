@@ -3,12 +3,13 @@ import { Modal as LibModal, Menu as LibMenu, Ic as LibIc, IC as LIBIC, btn as li
 import { ConditionBadge } from './ui/ConditionBadge';
 import { conditionTone } from '@/lib/polaris-ui/conditionTone';
 import LiveModule from './live/LiveModule';
-import { useHealth, useVersion, useMetrics, useLiveMetrics, useInterfaceRuntime, useStorageSafety, useSessions, useSessionBundle, useLiveTraceCallflow, useProbes, useProbeResources, useDatasets, useAvailableCauses, useTrafficDemo, useKpiCatalogue, useDemoLibrary, usePolarisMode, useSessionFilter, useSessionIdentities, useEvent, useProvenance, usePackets, usePacketDecoded, useCorrelationRules, useQueryCatalog, useQueryCatalogSearch, useSessionColumns, supportsQueryApi, apiPath, records, useCaptureAction, TRAFFIC_ENABLED, UI_VERSION, toLegacySession, toLegacyCallflow, callflowExportPath, toLegacyProbe, available, querySupport, filterSessionRows, versionComponents, decoderVersions, topBarLiveIndicator, identityValue, identityProofs, observedIdentity } from '@/lib/polaris-api';
+import { useHealth, useAuthMe, useVersion, useMetrics, useLiveMetrics, useInterfaceRuntime, useStorageSafety, useSessions, useSessionBundle, useLiveTraceCallflow, useProbes, useProbeResources, useDatasets, useAvailableCauses, useTrafficDemo, useKpiCatalogue, useDemoLibrary, usePolarisMode, useSessionFilter, useSessionIdentities, useEvent, useProvenance, usePackets, usePacketDecoded, useCorrelationRules, useQueryCatalog, useQueryCatalogSearch, useSessionColumns, supportsQueryApi, apiPath, records, useCaptureAction, TRAFFIC_ENABLED, UI_VERSION, toLegacySession, toLegacyCallflow, callflowExportPath, toLegacyProbe, available, querySupport, filterSessionRows, versionComponents, decoderVersions, topBarLiveIndicator, identityValue, identityProofs, observedIdentity } from '@/lib/polaris-api';
 import { decodedViewState } from '@/lib/polaris-ui/decoded';
 import { cellFromTree, isDisplayLeaf, normalizeIeTree } from '@/lib/polaris-ui/ie-tree';
 import { ladderLabel, ladderLabelSpace } from '@/lib/polaris-ui/ladder-label';
 import { LAYOUT_DEFAULTS, LAYOUT_KEY, loadLayout } from '@/lib/polaris-ui/layout';
 import { loadSavedQueries, saveSavedQueries, saveSavedMeta, savedListWithMeta, SAVED_META_KEY } from '@/lib/saved-queries';
+import { realLibraryUser } from '@/lib/library-user';
 import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
 import ProbeTypeBadge from './analyzer/ProbeTypeBadge';
@@ -130,8 +131,9 @@ function AccountMenu({user,onSwitch,onMine,onSettings,accent}) {
         <div className="px-3 py-3 flex items-center gap-2.5 border-b border-border-subtle"><span style={{background:accent}} className="w-9 h-9 rounded-full grid place-items-center text-white text-[12px] font-semibold">{user.initials}</span><span className="min-w-0"><span className="block truncate text-[13.5px] font-semibold text-foreground">{user.name}</span><span className="block truncate text-[12px] text-muted-foreground">{user.role}</span></span></div>
         <button role="menuitem" type="button" className={item} onClick={()=>{ setOpen(false); onMine?.(); }}>Mes requêtes</button>
         <button role="menuitem" type="button" className={item} onClick={()=>{ setOpen(false); onSettings?.(); }}>Paramètres</button>
-        <div className="px-3 pt-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground border-t border-border-subtle">Changer de compte (démo)</div>
-        {DEMO_USERS.map(u=><button key={u.id} role="menuitemradio" aria-checked={u.id===user.id} type="button" className={item} onClick={()=>{ setOpen(false); onSwitch?.(u); }}><span className="w-6 h-6 rounded-full bg-surface-2 border border-border grid place-items-center text-[10px] font-semibold text-ink-2">{u.initials}</span><span className="flex-1 truncate">{u.name}</span>{u.id===user.id && <span className="text-[11px] text-[var(--app-accent)] font-semibold">actif</span>}</button>)}
+        {/* 2.9.3 (cœur #13 7394347496 §3) — changement de compte en Démo seulement : sans onSwitch (mode réel), aucun compte fictif. */}
+        {onSwitch && <><div className="px-3 pt-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground border-t border-border-subtle">Changer de compte (démo)</div>
+        {DEMO_USERS.map(u=><button key={u.id} role="menuitemradio" aria-checked={u.id===user.id} type="button" className={item} onClick={()=>{ setOpen(false); onSwitch?.(u); }}><span className="w-6 h-6 rounded-full bg-surface-2 border border-border grid place-items-center text-[10px] font-semibold text-ink-2">{u.initials}</span><span className="flex-1 truncate">{u.name}</span>{u.id===user.id && <span className="text-[11px] text-[var(--app-accent)] font-semibold">actif</span>}</button>)}</>}
         <div className="h-9 px-3 flex items-center text-[13px] text-muted-foreground border-t border-border-subtle" title="Inactif dans la démonstration">Se déconnecter</div>
       </div>}
     </div>
@@ -1429,6 +1431,7 @@ function App() {
   const { demo } = usePolarisMode();
   const version = useVersion(), metrics = useLiveMetrics();
   const kpis = useKpiCatalogue(); const demoLibrary = useDemoLibrary(); const sessionFilter = useSessionFilter();
+  const authMe = useAuthMe(!demo);
   const [requestError,setRequestError] = useState('');
 
   const [lang,setLangS] = useState(()=>{ try { return localStorage.getItem('polaris-lang')||'fr'; } catch(e) { return 'fr'; } });
@@ -1464,9 +1467,13 @@ function App() {
   const [savedMeta,setSavedMeta] = useState(()=>{ try { return JSON.parse(localStorage.getItem(SAVED_META_KEY))||{}; } catch(e) { return {}; } });
   // 2.9.3 (c) — écrit sans identité, clés comprises (saveSavedMeta).
   useEffect(()=>{ try { saveSavedMeta(savedMeta); } catch(e) {} },[savedMeta]);
-  const [user,setUser] = useState(DEMO_USERS[0]); const [libFilter,setLibFilter] = useState('all');
+  // 2.9.3 (cœur #13 7394347496 §3) — les comptes fictifs n'existent qu'en Démo. En mode réel,
+  // l'utilisateur vient du proxy d'authentification (lecture seule) : aucune autorité locale.
+  const [demoUser,setDemoUser] = useState(DEMO_USERS[0]); const [libFilter,setLibFilter] = useState('all');
+  const user = demo ? demoUser : realLibraryUser(authMe.data?.data);
+  const setUser = demo ? setDemoUser : undefined;
   // 2.9.3 (d) — « Résultats » et « Dernière exécution » viennent de la dernière exécution réelle.
-  const savedList = savedListWithMeta([...saved,...demoLibrary.saved.filter(x=>!saved.some(y=>y.n===x.n))],savedMeta).map(x=>{ const owner=x.owner||DEMO_OWNERS[x.n]||'u1'; return {...x,owner,pub:savedMeta[x.n]?.pub ?? !!x.shared,fav:savedMeta[user.id+'|'+x.n]?.fav ?? (owner===user.id&&user.id==='u1'?!!x.fav:false)}; }).filter(x=>x.owner===user.id||x.pub);
+  const savedList = savedListWithMeta([...saved,...demoLibrary.saved.filter(x=>!saved.some(y=>y.n===x.n))],savedMeta).map(x=>{ const owner=demo?(x.owner||DEMO_OWNERS[x.n]||'u1'):user.id; return {...x,owner,pub:savedMeta[x.n]?.pub ?? !!x.shared,fav:savedMeta[user.id+'|'+x.n]?.fav ?? (demo?(owner===user.id&&user.id==='u1'?!!x.fav:false):!!x.fav)}; }).filter(x=>x.owner===user.id||x.pub);
   const recordRun = (name,response) => { if (demo || !name) return; const total=Number(response?.meta?.total); const r=Number.isFinite(total)?total:records(response?.data,'sessions').length; const last=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',hour12:false}); setSavedMeta(m=>({...m,[name]:{...m[name],r,last}})); };
   const toggleFav = q => setSavedMeta(m=>({...m,[user.id+'|'+q.n]:{fav:!q.fav}}));
   const togglePub = q => setSavedMeta(m=>({...m,[q.n]:{...m[q.n],pub:!q.pub}}));

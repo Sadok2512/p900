@@ -2,6 +2,5 @@
 // d'API réelle : en mode réel, l'onglet est désactivé avec sa raison. Aucune
 // donnée simulée hors du mode Démo.
 export function dashboardsUnavailable(demo: boolean): string | null {
-  void demo;
-  return null;
+  return demo ? null : 'Non disponible : l’Analyzer n’a pas encore d’API de tableaux de bord';
 }

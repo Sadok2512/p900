@@ -22,6 +22,22 @@ Ordre cœur OIRAN-POLARIS #13 7392830832 §2. Audit CLAUDE1 7392868443 et 739287
 - **Badges** (CLAUDE1 7393102061 §4) : « dans » s'affiche « ∈ » dans la bibliothèque, comme dans l'éditeur. Avant, « = » était affiché, ce qui était trompeur. Un IMSI masqué s'affiche « masqué », au lieu de « ••••squé ».
 - **(e)** « Partagée » reste une étiquette, sans action : c'est déjà le cas dans le patch.
 - **(f)** Le type d'identité n'est affiché qu'une fois : la tuile reste, et l'étiquette à côté du champ est retirée.
+- **Second commit de Sadok fusionné** (cœur 7394347496) : `7295331`, sur `feat/p900-2.9.3-requetes-v2`, posé sur `f701213`. Il contient la bibliothèque de requêtes v3, l'étape 3 répétable (« + ET / + OU », carte 4 supprimée), la navigation KPI compacte, `kpi/Dashboards.jsx` (nouveau) et le contrôle Démo dans la navigation principale.
+  - **Fusion `2127297`**, avec 5 blocs en conflit, décrits dans le message du commit.
+  - Les corrections a à f survivent : écriture masquée, méta sans identité, `recordRun`, `querySupport`, badges « masqué » et « ∈ », types d'identité non cherchables désactivés (`IdentitySearch` reçoit toujours `demo`).
+- **Comptes (sécurité)** :
+  - les comptes fictifs (`DEMO_USERS`) et le menu « Changer de compte (démo) » n'existent **qu'en Démo** ;
+  - en mode réel, l'utilisateur vient de **`GET /auth/me`** (`useAuthMe`, sans fixture de démo), en lecture seule. `realLibraryUser` donne `id: "me"`, « Utilisateur connecté » et le rôle de l'API, sans aucune autorité locale ;
+  - toutes les requêtes locales appartiennent à cet utilisateur.
+- **Contrôle Démo** : intégré à la navigation, il ne bascule jamais en silence. En Démo, « Données de démo » reste affiché. Le mode réel reste celui par défaut, sans repli automatique.
+- **Tableaux de bord (KPI)** : aucune API réelle. En mode réel, l'onglet « Dashboards » est **désactivé**, avec l'info-bulle « Non disponible : l'Analyzer n'a pas encore d'API de tableaux de bord ». Aucune donnée simulée n'apparaît, puisque `Dashboards.jsx` utilisait `mockSeries` et `localStorage`.
+  - **Besoin pour un lot Analyzer** : une API de tableaux de bord (bibliothèque, création, consultation, séries KPI réelles).
+  - Le catalogue KPI réel (`kpi.probe.*` mesurés) reste disponible.
+- **Couleurs** : les séries de `Dashboards.jsx` utilisent les jetons `--chart-1` à `--chart-5`, et la piste de la jauge utilise `--border`.
+- **Tests** : les deux tests KPI de l'ancien bouton « Dashboard » et du texte « local à ce navigateur », supprimés par le patch, sont adaptés à l'onglet désactivé. Gardes ajoutées :
+  - menu de compte sans changement de compte, avec le rôle de `/auth/me` en mode réel ;
+  - « Données de démo » affiché en Démo ;
+  - `src/lib/kpi-accounts-2.9.3.test.ts`, rouge à la preuve `test(p900): proof 2.9.3 (3)`.
 - **Tests d'écran adaptés au nouvel éditeur** (cœur 7393325263 §3), dans `polaris-screens.test.tsx`. Aucune assertion n'est retirée sans être remplacée, et les assertions réseau sont toutes gardées.
   - **« Exécuter la requête »** n'existe plus. Le bouton de l'éditeur s'appelle « Exécuter → », ou « Afficher toutes les sessions → » sans critère, et les 7 tests qui le cliquaient le ciblent maintenant par `/^(Exécuter|Afficher toutes les sessions) →$/`.
   - **2.7.0 « every session-query step »** devient **2.9.3 « one-page editor »** : les trois cartes, les trois onglets « Mode de recherche », l'absence de l'étape « Colonnes », et pas de `undefined`. Le texte « disponible avec oiran-api 2.19.0 » n'existe plus.
