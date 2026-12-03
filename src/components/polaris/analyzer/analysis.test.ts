@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { verdict, steps, overall, failures, sessionKpis, sessionNumberLabel, withoutNestedNas, type Flow } from './analysis';
+import { verdict, steps, overall, failures, sessionKpis, sessionNumberLabel, withoutNestedNas, withNestedNasLabels, type Flow } from './analysis';
 const flow = (msgs: Flow['msgs'], procs: Flow['procs'], evidence: Record<string, unknown>[] = []): Flow => ({ msgs, procs, evidence });
 
 describe('sessionNumberLabel — ANR1 #10 6884587508 (2.3.1 FAIL)', () => {
@@ -156,5 +156,28 @@ describe('2.9.2 — « NAS rattaché » (cœur OIRAN-POLARIS #13 7391000174)', (
   });
   it('shows every row when the option is off', () => {
     expect(withoutNestedNas(nested, [0, 1, 2], false)).toEqual([0, 1, 2]);
+  });
+});
+
+describe('2.9.2 — the parent row carries the nested NAS name (CLAUDE1 OIRAN-POLARIS #13 7391245993)', () => {
+  const nested = flow(
+    [
+      ['N2', 'UplinkNASTransport', 'gNB → AMF', null, null, null],
+      ['N2', 'uplinkNASTransport · PDU Session Release Request', 'gNB → AMF', null, null, null],
+      ['N2', 'DownlinkNASTransport', 'AMF → gNB', null, null, null],
+      ['N2', 'NAS chiffré', 'AMF → gNB', null, null, null],
+      ['N2', 'NGSetupRequest', 'gNB → AMF', null, null, null],
+    ] as unknown as Flow['msgs'],
+    [],
+    [{ event_id: 'u' }, { event_id: 'un', nested_in: 'u' }, { event_id: 'd' }, { event_id: 'dn', nested_in: 'd' }, { event_id: 'x' }],
+  );
+  it('names the parent row after its nested NAS when the option is on', () => {
+    const names = withNestedNasLabels(nested, true).msgs.map((m) => m[1]);
+    expect(names[0]).toBe('UplinkNASTransport · PDU Session Release Request');
+    expect(names[2]).toBe('DownlinkNASTransport · NAS chiffré');
+    expect(names[4]).toBe('NGSetupRequest');
+  });
+  it('keeps the original names when the option is off', () => {
+    expect(withNestedNasLabels(nested, false).msgs.map((m) => m[1])).toEqual(nested.msgs.map((m) => m[1]));
   });
 });

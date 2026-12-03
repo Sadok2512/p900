@@ -168,6 +168,15 @@ export function withoutNestedNas(flow: Flow, indexes: number[], on: boolean): nu
   });
 }
 
+/** 2.9.2 (relecture CLAUDE1 OIRAN-POLARIS #13 7391245993) — once the nested
+ * NAS row is hidden, its parent NGAP / S1AP row carries the NAS name
+ * (« UplinkNASTransport · PDU Session Release Request »), so the Ladder loses
+ * nothing. Option off: the original names. */
+export function withNestedNasLabels(flow: Flow, on: boolean): Flow {
+  void on;
+  return flow;
+}
+
 export function visibleMessages(flow: Flow, hiddenIfc: string[], f: MsgFilter): number[] {
   const q = f.text.trim().toLowerCase();
   return flow.msgs.map((_, k) => k).filter(k => {
