@@ -433,7 +433,8 @@ function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,al
     const m = d.msgs[k];
     const [a,b] = m[2].split(' → ').map(s=>nodeIdx(d.nodes,s));
     const full = m[1] + (m[3] ? '  ·  '+m[3] : '');
-    const space = isCause(m) ? Math.abs(x(b)-x(a))-14 : ladderLabelSpace(W, x(a), x(b));
+    // Timers affichés à W-8 (ancrés à droite) : 48 px réservés (relecture CLAUDE1 7390329970).
+    const space = isCause(m) ? Math.abs(x(b)-x(a))-14 : ladderLabelSpace(timers ? W-48 : W, x(a), x(b));
     return { full, ...ladderLabel(full, space) };
   });
   const tops = []; let acc = TOP;
