@@ -161,8 +161,11 @@ export function filterOptions(flow: Flow) {
  * d'un NAS imbriqué sous son NGAP (Analyzer 2.30.0, `nested_in`) est masquée
  * quand l'option est active (par défaut). */
 export function withoutNestedNas(flow: Flow, indexes: number[], on: boolean): number[] {
-  void flow; void on;
-  return indexes;
+  if (!on) return indexes;
+  return indexes.filter(k => {
+    const nestedIn = flow.evidence?.[k]?.['nested_in'];
+    return nestedIn === undefined || nestedIn === null || nestedIn === '';
+  });
 }
 
 export function visibleMessages(flow: Flow, hiddenIfc: string[], f: MsgFilter): number[] {

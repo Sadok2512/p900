@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.9.2 — 2026-12-03 — « NAS rattaché » : une ligne par message dans le Ladder
+
+Ordre cœur OIRAN-POLARIS #13 7391000174 (capture de Sadok : 16 lignes pour 8 messages). Analyzer 2.30.0 (`nested_in`). Empilé sur 2.9.1 `e7d9775`.
+
+- **Le constat.** Chaque message NAS apparaissait deux fois : la ligne NGAP, puis une ligne « · NAS chiffré » au même horodatage.
+- **Changement.** Par défaut, l'option **« NAS rattaché »** (menu ⋯ du Ladder) masque la ligne d'un NAS que l'Analyzer 2.30.0 a rattaché sous le NAS-PDU de son NGAP (`nested_in`). Son contenu se lit dans le décodage du NGAP, sous `NAS-PDU`.
+  - Un NAS **seul**, sans NGAP dans son paquet, n'est pas marqué et reste une ligne.
+  - Désactiver l'option redonne toutes les lignes.
+  - La navigation ↑ ↓ et la recherche suivent les lignes affichées.
+- **Avec un Analyzer antérieur à 2.30.0**, rien n'est marqué et rien ne change.
+- **OUVERT** : la Trace live, où les messages arrivent un par un.
+- Garde, rouge à la preuve `test(p900): proof 2.9.2` (`analysis.test.ts`, `withoutNestedNas`) : la ligne imbriquée est masquée par défaut, le NAS seul est gardé, et tout est affiché option désactivée.
+
 ## 2.9.1 — 2026-12-03 — Revue UI de Sadok : Ladder d'abord, noms complets, tableau sans défilement horizontal, une rangée d'outils
 
 Ordre cœur OIRAN-POLARIS #13 7390174712 (W3 à W6). Empilé sur 2.9.0 `fa55243`. L'identité visuelle ne change pas : seule la densité change.

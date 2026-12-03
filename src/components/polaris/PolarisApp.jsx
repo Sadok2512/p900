@@ -25,7 +25,7 @@ import { INTERFACE_FAMILY_HEX, interfaceFamilyOf } from '@/lib/polaris-ui/interf
 import { APP_THEMES, DEFAULT_THEME, accentOf, normalizeTheme } from '@/lib/polaris-ui/appThemes';
 /* Ladder lines and chips are SVG: they take the family's reference hex. */
 const ifcHex = (name, part) => INTERFACE_FAMILY_HEX[interfaceFamilyOf(name)][part];
-import { visibleMessages, filterOptions, emptyFilter, filterActive, pageItems, pageSlice, verdict, timeOf, toMs, fmtUtc, fmtDuration, sessionNumberLabel } from './analyzer/analysis';
+import { visibleMessages, withoutNestedNas, filterOptions, emptyFilter, filterActive, pageItems, pageSlice, verdict, timeOf, toMs, fmtUtc, fmtDuration, sessionNumberLabel } from './analyzer/analysis';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 
 /* Données fictives — PLMN de test 001/01. Tri canonique (capture_id, seq). */
@@ -550,9 +550,12 @@ function Detail({s,sel,setSel,lens,ui,onOpenSession}) {
   const [ref,width] = useWidth();
   const [zoom,setZoom] = useState(1); const [timers,setTimers] = useState(false);
   const [mf,setMf] = useState(emptyFilter);
+  // 2.9.2 (cœur #13 7391000174) — « NAS rattaché » par défaut : la ligne d'un NAS
+  // imbriqué sous son NGAP (Analyzer 2.30.0, `nested_in`) est masquée ; il se lit sous le NAS-PDU.
+  const [nasAttached,setNasAttached] = useState(true);
   useEffect(()=>{ setHidden([]); setCollapsed([]); setMf(emptyFilter()); },[s.id]);
   const ifs = [...new Set(s.d.msgs.map(m=>m[0]))];
-  const shownIdx = useMemo(()=>visibleMessages(s.d,hidden,mf),[s.d,hidden,mf]); const shownSet = useMemo(()=>new Set(shownIdx),[shownIdx]);
+  const shownIdx = useMemo(()=>withoutNestedNas(s.d,visibleMessages(s.d,hidden,mf),nasAttached),[s.d,hidden,mf,nasAttached]); const shownSet = useMemo(()=>new Set(shownIdx),[shownIdx]);
   const step = dir => { const n=s.d.msgs.length; let k=sel; for(let i=0;i<n;i++){ k=(k+dir+n)%n; if(shownSet.has(k)) break; } setSel(k); };
   useEffect(()=>{ const f=e=>{ if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return; if(e.key==='ArrowDown'||e.key==='j'){e.preventDefault();step(1);} if(e.key==='ArrowUp'||e.key==='k'){e.preventDefault();step(-1);} if(e.key==='f'&&tab==='Ladder') ui.setFull(v=>!v); if(e.key==='Escape') ui.setFull(false); }; window.addEventListener('keydown',f); return ()=>window.removeEventListener('keydown',f); });
   const tb = "h-7 px-2 rounded-md text-[12px] flex items-center gap-1.5 border transition";
@@ -571,6 +574,7 @@ function Detail({s,sel,setSel,lens,ui,onOpenSession}) {
           <button onClick={()=>setZoom(z=>Math.max(0.6,+(z-0.2).toFixed(1)))} title="Zoom arrière" className={`${tb} border-border text-ink-2`}>−</button>
           <button onClick={()=>setZoom(1)} title="Ajuster à la largeur" className={`${tb} border-border text-ink-2 tabular-nums`}>{zoom===1?'Ajusté':`${Math.round(zoom*100)} %`}</button>
           <button onClick={()=>setZoom(z=>Math.min(3,+(z+0.2).toFixed(1)))} title="Zoom avant" className={`${tb} border-border text-ink-2`}>+</button>
+          <button onClick={()=>setNasAttached(v=>!v)} aria-pressed={nasAttached} title="Le NAS imbriqué se lit sous le NAS-PDU de son NGAP ; désactiver pour revoir sa ligne" className={`${tb} ${nasAttached?'border-[var(--app-accent)] text-[var(--app-accent)]':'border-border text-ink-2'}`}>NAS rattaché</button>
           <button onClick={()=>setTimers(v=>!v)} aria-pressed={timers} title="Afficher les délais entre messages" className={`${tb} ${timers?'border-[var(--app-accent)] text-[var(--app-accent)]':'border-border text-ink-2'}`}>Timers</button>
           {!ui.full && <button onClick={()=>ui.setGridHidden(v=>!v)} className={`${tb} border-border text-ink-2 hover:bg-surface-2`}>{ui.gridHidden?'Afficher le tableau':'Masquer le tableau'}</button>}
 </LadderMore>
