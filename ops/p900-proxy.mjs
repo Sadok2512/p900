@@ -69,9 +69,18 @@ export function basicAuthorized(headers, user=basicUser, password=basicPassword)
 
 const SAFE_METHODS = new Set(['GET','HEAD','OPTIONS']);
 
+// 2.8.21 (relecture CLAUDE1 #13 7382311456) — la route `decoded` est réservée
+// à l'opérateur ; toutes ses graphies (casse, échappement) sont reconnues.
+function decodedOperatorPath(pathname) {
+  let decoded=pathname;
+  try { decoded=decodeURIComponent(pathname); } catch { /* malformed escape: the raw path is still checked */ }
+  return [pathname,decoded].some(path => /^\/api\/v1\/packets\/[^/]+\/[^/]+\/decoded(?:\/|$)/i.test(path));
+}
+
 export function operatorOnlyPath(rawUrl = '/') {
   const pathname=parsedUrl(rawUrl)?.pathname ?? '';
-  return /^\/api\/v1\/identities(?:\/|$)/.test(pathname)
+  return decodedOperatorPath(pathname)
+    || /^\/api\/v1\/identities(?:\/|$)/.test(pathname)
     || /^\/api\/v1\/sessions\/[^/]+\/identities(?:\/|$)/.test(pathname)
     || /^\/api\/v1\/packets\/[^/]+\/[^/]+\/dissect(?:\/|$)/.test(pathname)
     || /^\/api\/v1\/live\/traces(?:\/|$)/.test(pathname)
