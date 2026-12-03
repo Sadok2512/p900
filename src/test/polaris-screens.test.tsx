@@ -29,6 +29,12 @@ beforeEach(()=>{
   vi.stubGlobal('fetch',fetcher);
 });
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
+// 2.9.3 (ANR2 OIRAN-POLARIS #13 7395128017) — la bibliothèque v3 (7295331) a deux
+// boutons « Nouvelle requête » : l'icône du panneau et le bouton de la barre. Les deux
+// ouvrent le même éditeur (onNew) ; on prend le premier.
+function newQueryButton() {
+  return screen.getAllByRole('button',{name:'Nouvelle requête'})[0]!;
+}
 function open(hash: string) {
   window.history.replaceState({},'', '/#'+hash);
   const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
@@ -38,7 +44,7 @@ describe('main screens with simulated REST responses',()=>{
   it('Sessions recovers from a malformed saved-query root without crashing', async()=>{
     localStorage.setItem('polaris-saved-queries','{}');
     open('sessions');
-    expect(await screen.findByRole('button',{name:'Nouvelle requête'})).toBeInTheDocument();
+    expect(await screen.findAllByRole('button',{name:'Nouvelle requête'})).not.toHaveLength(0);
     await waitFor(()=>expect(localStorage.getItem('polaris-saved-queries')).toBe('[]'));
     expect(screen.queryByText('Cette page n’a pas pu être chargée')).not.toBeInTheDocument();
   });
@@ -65,7 +71,7 @@ describe('main screens with simulated REST responses',()=>{
     } finally { payloads['/health']=previousHealth; payloads['/metrics']=previousMetrics; }
   });
   it('Analyzer executes filter, displays session and reads callflow and provenance', async()=>{
-    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
+    open('sessions'); fireEvent.click(newQueryButton());
     fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     await screen.findAllByText('ue-test');
     await waitFor(()=>expect(fetcher.mock.calls.some(([url])=>String(url).includes('/sessions/s1/callflow?'))).toBe(true));
@@ -81,7 +87,7 @@ describe('main screens with simulated REST responses',()=>{
   // et par `dissection.test.ts`.
   it('2.8.21 — the « Décodé » tab reads /decoded and never calls /dissect (cœur #13 7381796968)', async()=>{
     payloads['/packets/c1/45/decoded']={protocols:['ngap'],fields:[{protocol:'ngap',field:'ngap.procedureCode',value:'15'}]};
-    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
+    open('sessions'); fireEvent.click(newQueryButton());
     fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     await screen.findAllByText('Registration Accept');
     fireEvent.click(screen.getByRole('button',{name:'Décodé'}));
@@ -95,7 +101,7 @@ describe('main screens with simulated REST responses',()=>{
     fetcher.mockImplementation(async (url: string, init?: RequestInit) => String(url).includes('/decoded')
       ? new Response(JSON.stringify({error:{code:'DECODE_REFUSED_AUTH_VECTOR',message:'refused'}}),{status:403,headers:{'Content-Type':'application/json'}})
       : base!(url,init));
-    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
+    open('sessions'); fireEvent.click(newQueryButton());
     fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     await screen.findAllByText('Registration Accept');
     fireEvent.click(screen.getByRole('button',{name:'Décodé'}));
@@ -124,7 +130,7 @@ describe('main screens with simulated REST responses',()=>{
       const operatorEnvelope=/\/identities$|^\/identities$|^\/events\/|^\/packets\/.*\/dissect$/.test(path);
       return new Response(JSON.stringify({data:payloads[path]??[],meta:{total:1,...(operatorEnvelope?{identity_access:'operator'}:{})}}),{headers:{'Content-Type':'application/json'}});
     });
-    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'})); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
+    open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     expect(await screen.findByText('258 / 258')).toBeInTheDocument();
     expect(fetcher.mock.calls.filter(([url])=>String(url).includes('/sessions/s1/callflow')).map(([url])=>String(url))).toHaveLength(3);
     fireEvent.click(screen.getByRole('button',{name:'Messages'}));
@@ -137,7 +143,7 @@ describe('main screens with simulated REST responses',()=>{
   // les interfaces des critères. Les tests de l'ancien éditeur sont adaptés,
   // leurs assertions réseau gardées.
   it('2.9.3 renders the one-page query editor without undefined, and no « Colonnes » step', async()=>{
-    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
+    open('sessions'); fireEvent.click(newQueryButton());
     for (const name of ['Périmètre réseau','Période','Affiner la recherche']) expect(screen.getAllByText(name).length).toBeGreaterThan(0);
     const tabs=within(screen.getByRole('tablist',{name:'Mode de recherche'})).getAllByRole('tab');
     expect(tabs.map(tab=>tab.textContent)).toEqual(['Toutes les sessionspar défaut','Identité abonnérecherche rapide','Interface · Protocole · Messageattributs et valeurs']);
@@ -145,7 +151,7 @@ describe('main screens with simulated REST responses',()=>{
     expect(document.body.textContent).not.toContain('undefined');
   });
   it('2.9.3 counts with a real estimate request, and disables the identity types the Analyzer cannot search', async()=>{
-    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
+    open('sessions'); fireEvent.click(newQueryButton());
     await waitFor(()=>expect(fetcher.mock.calls.some(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options.method==='POST'&&JSON.parse(String(options.body)).limit===0)).toBe(true));
     await waitFor(()=>expect(screen.getByLabelText('Estimation des sessions')).toHaveTextContent('1'));
     fireEvent.click(screen.getByRole('tab',{name:/^Identité abonné/}));
@@ -159,14 +165,14 @@ describe('main screens with simulated REST responses',()=>{
     expect(screen.getAllByText('IMSI / SUPI')).toHaveLength(1);
   },10000);
   it('does not call the 2.19 catalog before 2.19.0 and enables it automatically at 2.19.0', async()=>{
-    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
+    open('sessions'); fireEvent.click(newQueryButton());
     await waitFor(()=>expect(fetcher.mock.calls.some(([url])=>String(url)==='/api/v1/version')).toBe(true));
     expect(fetcher.mock.calls.some(([url])=>String(url).startsWith('/api/v1/sessions/catalog'))).toBe(false);
     cleanup();
     const previousVersion=payloads['/version'];
     payloads['/version']={backend_api:'2.19.0'};
     try {
-      open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
+      open('sessions'); fireEvent.click(newQueryButton());
       await waitFor(()=>expect(fetcher.mock.calls.some(([url])=>String(url).startsWith('/api/v1/sessions/catalog?')||String(url)==='/api/v1/sessions/catalog')).toBe(true));
       fireEvent.click(screen.getByRole('tab',{name:/^Interface · Protocole · Message/}));
       expect((await screen.findAllByRole('button',{name:/^TEST\.Message/})).length).toBeGreaterThan(0);
@@ -180,7 +186,7 @@ describe('main screens with simulated REST responses',()=>{
     payloads['/version']={backend_api:'2.19.1'};
     payloads['/sessions/filter']=[{...session,matched_criteria:[{criterion_index:0,event_id:'e1',capture_id:'c1',seq:45}]}];
     try {
-      open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
+      open('sessions'); fireEvent.click(newQueryButton());
       fireEvent.click(screen.getByRole('tab',{name:/^Interface · Protocole · Message/}));
       fireEvent.click((await screen.findAllByRole('button',{name:/^TEST\.Message/}))[0]!);
       fireEvent.click(await screen.findByRole('button',{name:/test\/cause/}));
@@ -209,7 +215,7 @@ describe('main screens with simulated REST responses',()=>{
     expect(defaultVariableColumns(['N2','N3'])).toEqual(['core','ran','ngapcause','n3volume','n3rate','n3qos']);
   });
   it('2.7.0 opens protocol-column management after results without rerunning the filter', async()=>{
-    open('sessions'); fireEvent.click(screen.getByRole('button',{name:/^Nouvelle requête$/})); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
+    open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     await screen.findAllByText('ue-test');
     const before=fetcher.mock.calls.filter(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options.method==='POST').length;
     fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
@@ -220,7 +226,7 @@ describe('main screens with simulated REST responses',()=>{
   it('2.9.3 restores the criteria of a saved query', async()=>{
     const previousVersion=payloads['/version']; payloads['/version']={backend_api:'2.19.1'};
     try {
-      open('sessions'); fireEvent.click(screen.getByRole('button',{name:/^Nouvelle requête$/}));
+      open('sessions'); fireEvent.click(newQueryButton());
       fireEvent.change(screen.getByRole('textbox',{name:'Nom de la requête'}),{target:{value:'Critères sauvegardés'}});
       fireEvent.click(screen.getByRole('tab',{name:/^Interface · Protocole · Message/}));
       fireEvent.click((await screen.findAllByRole('button',{name:/^TEST\.Message/}))[0]!);
@@ -242,7 +248,7 @@ describe('main screens with simulated REST responses',()=>{
     } finally { payloads['/version']=previousVersion; }
   },15000);
   it('2.9.3 turns an IMSI identity criterion into the real identity filter body', async()=>{
-    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
+    open('sessions'); fireEvent.click(newQueryButton());
     fireEvent.click(screen.getByRole('tab',{name:/^Identité abonné/}));
     fireEvent.change(screen.getByRole('textbox',{name:'Valeur IMSI / SUPI'}),{target:{value:clearSubscriber}});
     fireEvent.click(screen.getByRole('button',{name:'Ajouter'}));
@@ -328,7 +334,7 @@ describe('main screens with simulated REST responses',()=>{
       if (path==='/sessions/s1') return new Response(JSON.stringify({error:{code:'NOT_FOUND'}}),{status:404,headers:{'Content-Type':'application/json'}});
       return new Response(JSON.stringify({data:payloads[path] ?? [],meta:{total:1}}),{headers:{'Content-Type':'application/json'}});
     });
-    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'})); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
+    open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     expect(await screen.findByRole('alert')).toHaveTextContent('Détail indisponible · /sessions/s1 · GET /sessions/s1 · HTTP 404');
   });
   it('renders repeated procedure group names without duplicate React keys', async()=>{
@@ -340,7 +346,7 @@ describe('main screens with simulated REST responses',()=>{
     ]};
     const consoleError=vi.spyOn(console,'error').mockImplementation(()=>{});
     try {
-      open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'})); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
+      open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
       await screen.findAllByText(/Registration Accept/);
       // 2.9.1 (W3) — the analysis panel is folded by default; this guard covers
       // the procedure group names it renders, so it opens it from the rail
