@@ -8,7 +8,7 @@ import { SYS_DASH, ANOMS } from './demo/kpi';
 import { DIR, S5G, SLTE, NODES, IFC_C } from './demo/live';
 import { records, toLegacyCallflow, filterBody, querySupport, type Draft } from './adapters';
 import type { Health, Version, Metrics, Safety, Session, Event, Probe, RecordData, QueryParams, Envelope, Correlation, SessionIdentities } from './types';
-import { fetchCatalogParam, fetchQueryCatalog, fetchSessionColumns, searchQueryCatalog, type SessionColumnsRequest } from './query-contract';
+import { fetchCatalogParam, fetchQueryCatalog, fetchSessionColumns, identityShaped, searchQueryCatalog, type SessionColumnsRequest } from './query-contract';
 import { decodedPath } from '@/lib/polaris-ui/decoded';
 const Mode = createContext({ demo: false, setDemo: (_value: boolean) => {} });
 export function PolarisDataProvider({ children }: { children: ReactNode }) { const [demo, setDemo] = useState(false); return <Mode.Provider value={{ demo, setDemo }}>{children}</Mode.Provider>; }
@@ -38,7 +38,7 @@ export const useQueryCatalog = (enabled = false, params: QueryParams = {}) => us
 export const useQueryCatalogSearch = (q: string, interfaces: string[] = [], enabled = false) => useQuery({
   queryKey: ['polaris', 'api', '/sessions/catalog/search', q, interfaces],
   queryFn: ({ signal }) => searchQueryCatalog(q, interfaces, signal),
-  enabled: enabled && q.trim().length > 0,
+  enabled: enabled && q.trim().length > 0 && !identityShaped(q),
   retry: false,
   refetchOnWindowFocus: false,
   staleTime: 15_000,

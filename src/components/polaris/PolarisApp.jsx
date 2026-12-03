@@ -7,7 +7,7 @@ import { decodedViewState } from '@/lib/polaris-ui/decoded';
 import { cellFromTree, isDisplayLeaf, normalizeIeTree } from '@/lib/polaris-ui/ie-tree';
 import { ladderLabel, ladderLabelSpace } from '@/lib/polaris-ui/ladder-label';
 import { LAYOUT_DEFAULTS, LAYOUT_KEY, loadLayout } from '@/lib/polaris-ui/layout';
-import { loadSavedQueries, SAVED_QUERIES_KEY } from '@/lib/saved-queries';
+import { loadSavedQueries, saveSavedQueries } from '@/lib/saved-queries';
 import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
 import ProbeTypeBadge from './analyzer/ProbeTypeBadge';
@@ -1392,7 +1392,7 @@ function App() {
   },[demo]);
   const [tabId,setTabId] = useState('t1');
   const [saved,setSaved] = useState(()=>loadSavedQueries());
-  useEffect(()=>{localStorage.setItem(SAVED_QUERIES_KEY,JSON.stringify(saved));},[saved]);
+  useEffect(()=>{saveSavedQueries(saved);},[saved]);
   const savedList = [...saved,...demoLibrary.saved.filter(x=>!saved.some(y=>y.n===x.n))];
   const [aview,setAview] = useState('queries');
   const active = tabs.find(x=>x.id===tabId);
