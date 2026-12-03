@@ -22,7 +22,17 @@ Ordre cœur OIRAN-POLARIS #13 7392830832 §2. Audit CLAUDE1 7392868443 et 739287
 - **Badges** (CLAUDE1 7393102061 §4) : « dans » s'affiche « ∈ » dans la bibliothèque, comme dans l'éditeur. Avant, « = » était affiché, ce qui était trompeur. Un IMSI masqué s'affiche « masqué », au lieu de « ••••squé ».
 - **(e)** « Partagée » reste une étiquette, sans action : c'est déjà le cas dans le patch.
 - **(f)** Le type d'identité n'est affiché qu'une fois : la tuile reste, et l'étiquette à côté du champ est retirée.
-- **OUVERT** : les tests d'écran existants (`polaris-screens.test.tsx` l. 135 et 216-245) parcourent encore l'ancien éditeur, avec l'étape « Colonnes » que le patch supprime. Ils doivent être adaptés sur la liste des échecs du banc ; rien n'est exécuté ici.
+- **Tests d'écran adaptés au nouvel éditeur** (cœur 7393325263 §3), dans `polaris-screens.test.tsx`. Aucune assertion n'est retirée sans être remplacée, et les assertions réseau sont toutes gardées.
+  - **« Exécuter la requête »** n'existe plus. Le bouton de l'éditeur s'appelle « Exécuter → », ou « Afficher toutes les sessions → » sans critère, et les 7 tests qui le cliquaient le ciblent maintenant par `/^(Exécuter|Afficher toutes les sessions) →$/`.
+  - **2.7.0 « every session-query step »** devient **2.9.3 « one-page editor »** : les trois cartes, les trois onglets « Mode de recherche », l'absence de l'étape « Colonnes », et pas de `undefined`. Le texte « disponible avec oiran-api 2.19.0 » n'existe plus.
+  - **2.7.1 « criteria workbench »** devient **2.9.3** : la requête d'estimation réelle (`limit: 0`) et l'estimation « 1 » sont gardées. L'atelier C1/C2 n'existe plus. **Ajouté** : la garde de rendu du point (b), avec IMSI actif et les 5 autres tuiles désactivées avec leur raison, et (f) un seul « IMSI / SUPI » affiché.
+  - **Catalogue 2.19** : les assertions réseau sont gardées (aucun `/sessions/catalog` avant 2.19.0, appel à 2.19.0). Le champ « Chercher un paramètre » et sa `datalist` n'existent plus. **Ajouté** : l'explorateur montre `TEST.Message`, et une saisie en forme d'identité n'appelle jamais `/catalog/search`.
+  - **2.8.0 « explores observed parameters »** devient **2.9.3** : le même parcours par l'explorateur (interface, message, attribut, puis la valeur observée « ok » cochée). Le corps du filtre (avec `value: "ok"`), la preuve « ✓ C1 » et la colonne de protocole sans refiltrage sont gardés.
+  - **2.7.0 « six base columns »** devient une vérification de `SESSION_QUERY_BASE_COLUMN_KEYS` et de `defaultVariableColumns`, puisque l'étape qui les affichait est supprimée. La règle (6 colonnes de base, 3 par interface N1/N2/N3) est inchangée.
+  - **2.7.0 « restores column choices »** devient **2.9.3 « restores the criteria »** : les colonnes suivent désormais les critères. Une requête enregistrée avec un critère Paramètre est rouverte par « Modifier », et le critère est là.
+  - **2.7.0 « direct IMSI search »** devient **2.9.3** : onglet « Identité abonné », « Ajouter », exécution. Le corps `search` est gardé. **Ajouté** : l'IMSI saisi n'apparaît dans **aucune URL** appelée.
+  - Rien n'est exécuté ici : le banc donne le verdict.
+
 - Gardes, rouges à la preuve `test(p900): proof 2.9.3 (2)` (`src/lib/requetes-2.9.3-b.test.ts`) : libellés des 5 types non disponibles ; `querySupport` pour un IMEI et pour un IMSI masqué ; `polaris-saved-meta` sans identité ; « Sessions » et « Dernière exécution » depuis la méta, supprimées retirées.
 - Gardes, rouges à la preuve `test(p900): proof 2.9.3` (`src/lib/requetes-2.9.3.test.ts`) : écriture masquée ; `in` avec `values[]` ; Message ≠ et « dans » désactivés ; `identityShaped`. Le cas « une seule valeur pour les autres opérateurs » est vert par conception.
 

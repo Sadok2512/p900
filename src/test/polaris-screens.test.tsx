@@ -66,7 +66,7 @@ describe('main screens with simulated REST responses',()=>{
   });
   it('Analyzer executes filter, displays session and reads callflow and provenance', async()=>{
     open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
-    fireEvent.click(screen.getByRole('button',{name:'Exécuter la requête'}));
+    fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     await screen.findAllByText('ue-test');
     await waitFor(()=>expect(fetcher.mock.calls.some(([url])=>String(url).includes('/sessions/s1/callflow?'))).toBe(true));
     await screen.findAllByText('Registration Accept');
@@ -82,7 +82,7 @@ describe('main screens with simulated REST responses',()=>{
   it('2.8.21 — the « Décodé » tab reads /decoded and never calls /dissect (cœur #13 7381796968)', async()=>{
     payloads['/packets/c1/45/decoded']={protocols:['ngap'],fields:[{protocol:'ngap',field:'ngap.procedureCode',value:'15'}]};
     open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
-    fireEvent.click(screen.getByRole('button',{name:'Exécuter la requête'}));
+    fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     await screen.findAllByText('Registration Accept');
     fireEvent.click(screen.getByRole('button',{name:'Décodé'}));
     expect(await screen.findByText('ngap.procedureCode')).toBeInTheDocument();
@@ -96,7 +96,7 @@ describe('main screens with simulated REST responses',()=>{
       ? new Response(JSON.stringify({error:{code:'DECODE_REFUSED_AUTH_VECTOR',message:'refused'}}),{status:403,headers:{'Content-Type':'application/json'}})
       : base!(url,init));
     open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
-    fireEvent.click(screen.getByRole('button',{name:'Exécuter la requête'}));
+    fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     await screen.findAllByText('Registration Accept');
     fireEvent.click(screen.getByRole('button',{name:'Décodé'}));
     expect(await screen.findByText("Payload masqué : vecteur d'authentification")).toBeInTheDocument();
@@ -124,78 +124,71 @@ describe('main screens with simulated REST responses',()=>{
       const operatorEnvelope=/\/identities$|^\/identities$|^\/events\/|^\/packets\/.*\/dissect$/.test(path);
       return new Response(JSON.stringify({data:payloads[path]??[],meta:{total:1,...(operatorEnvelope?{identity_access:'operator'}:{})}}),{headers:{'Content-Type':'application/json'}});
     });
-    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'})); fireEvent.click(screen.getByRole('button',{name:'Exécuter la requête'}));
+    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'})); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     expect(await screen.findByText('258 / 258')).toBeInTheDocument();
     expect(fetcher.mock.calls.filter(([url])=>String(url).includes('/sessions/s1/callflow')).map(([url])=>String(url))).toHaveLength(3);
     fireEvent.click(screen.getByRole('button',{name:'Messages'}));
     expect(await screen.findAllByTitle('probe_type=vtap')).toHaveLength(58);
   },15000);
-  it('2.7.0 renders every session-query step without undefined scope buttons', async()=>{
+  // 2.9.3 (cœur OIRAN-POLARIS #13 7393325263 §3) — l'éditeur « Requêtes v2 » de
+  // Sadok (f701213) remplace les cinq étapes de 2.7.0 par une page : périmètre,
+  // période, affiner (Toutes / Identité / Interface · Protocole · Message),
+  // critères retenus. L'étape « Colonnes » est supprimée : les colonnes suivent
+  // les interfaces des critères. Les tests de l'ancien éditeur sont adaptés,
+  // leurs assertions réseau gardées.
+  it('2.9.3 renders the one-page query editor without undefined, and no « Colonnes » step', async()=>{
     open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
-    for (const name of ['Périmètre réseau','Période','Interface & protocole','Critères','Colonnes','Aperçu & exécuter']) {
-      fireEvent.click(screen.getByRole('button',{name:new RegExp(name)}));
-      expect(screen.getAllByText(name).length).toBeGreaterThan(0);
-    }
+    for (const name of ['Périmètre réseau','Période','Affiner la recherche']) expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+    const tabs=within(screen.getByRole('tablist',{name:'Mode de recherche'})).getAllByRole('tab');
+    expect(tabs.map(tab=>tab.textContent)).toEqual(['Toutes les sessionspar défaut','Identité abonnérecherche rapide','Interface · Protocole · Messageattributs et valeurs']);
+    expect(screen.queryByRole('button',{name:/^Colonnes/})).toBeNull();
     expect(document.body.textContent).not.toContain('undefined');
-    expect(screen.getByText(/disponible avec oiran-api 2.19.0/)).toBeInTheDocument();
   });
-  it('2.7.1 reproduces the criteria workbench and uses a real count request', async()=>{
+  it('2.9.3 counts with a real estimate request, and disables the identity types the Analyzer cannot search', async()=>{
     open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
-    fireEvent.click(screen.getByRole('button',{name:/Critères/}));
-    expect(screen.getByText('La session contient… Chaque critère est soit un message entier, soit un paramètre restreint à des valeurs choisies. Reliez-les par ET ou OU.')).toBeInTheDocument();
-    expect(screen.getByRole('button',{name:'C1'})).toBeInTheDocument();
-    expect(screen.getByRole('button',{name:'Message'})).toBeInTheDocument();
-    expect(screen.getByRole('button',{name:'Paramètre'})).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button',{name:'Paramètre'}));
-    expect(screen.getByRole('textbox',{name:'Chercher un paramètre'})).toHaveAttribute('placeholder','Rechercher cause, message, paramètre…');
-    expect(screen.getByRole('textbox',{name:'Chercher un paramètre'})).toBeDisabled();
-    expect(screen.getByText(/recherche exacte — catalogue disponible avec oiran-api 2.19.0/)).toBeInTheDocument();
-    expect(screen.getByText('Arbre du message')).toBeInTheDocument();
-    expect(screen.getByRole('button',{name:'Tout déplier'})).toBeDisabled();
-    expect(screen.getByRole('button',{name:'Replier'})).toBeDisabled();
-    expect(screen.getByText('Aucun paramètre sélectionné — le critère porte sur le message entier.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button',{name:'+ Critère'}));
-    expect(screen.getByRole('button',{name:'C2'})).toBeInTheDocument();
-    expect(screen.getByRole('button',{name:'Supprimer C2'})).toBeInTheDocument();
-    expect(screen.getByRole('button',{name:'ET'})).toBeInTheDocument();
-    expect(screen.getByRole('button',{name:'OU'})).toBeInTheDocument();
     await waitFor(()=>expect(fetcher.mock.calls.some(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options.method==='POST'&&JSON.parse(String(options.body)).limit===0)).toBe(true));
     await waitFor(()=>expect(screen.getByLabelText('Estimation des sessions')).toHaveTextContent('1'));
+    fireEvent.click(screen.getByRole('tab',{name:/^Identité abonné/}));
+    expect(screen.getByRole('radio',{name:/^IMSI \/ SUPI/})).not.toBeDisabled();
+    for (const label of ['TMSI / GUTI','S-TMSI','M-TMSI','IMEI\\(SV\\) \\/ PEI','MSISDN / GPSI']) {
+      const tile=screen.getByRole('radio',{name:new RegExp('^'+label)});
+      expect(tile).toBeDisabled();
+      expect(tile.getAttribute('title')).toMatch(/^Non disponible : l’Analyzer ne sait pas encore chercher par /);
+    }
+    // Le type n'est affiché qu'une fois : la tuile, plus d'étiquette à côté du champ (f).
+    expect(screen.getAllByText('IMSI / SUPI')).toHaveLength(1);
   },10000);
   it('does not call the 2.19 catalog before 2.19.0 and enables it automatically at 2.19.0', async()=>{
     open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
-    fireEvent.click(screen.getByRole('button',{name:/Critères/})); fireEvent.click(screen.getByRole('button',{name:'Paramètre'}));
     await waitFor(()=>expect(fetcher.mock.calls.some(([url])=>String(url)==='/api/v1/version')).toBe(true));
     expect(fetcher.mock.calls.some(([url])=>String(url).startsWith('/api/v1/sessions/catalog'))).toBe(false);
-    expect(screen.getByRole('textbox',{name:'Chercher un paramètre'})).toBeDisabled();
     cleanup();
     const previousVersion=payloads['/version'];
     payloads['/version']={backend_api:'2.19.0'};
     try {
       open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
-      fireEvent.click(screen.getByRole('button',{name:/Critères/})); fireEvent.click(screen.getByRole('button',{name:'Paramètre'}));
-      await waitFor(()=>expect(fetcher.mock.calls.some(([url])=>String(url).startsWith('/api/v1/sessions/catalog?'))).toBe(true));
-      expect(screen.getByRole('textbox',{name:'Chercher un paramètre'})).not.toBeDisabled();
-      expect(screen.getByRole('combobox',{name:'Message du critère'})).toHaveAttribute('list','polaris-query-messages');
-      await waitFor(()=>expect(document.querySelector('option[value="TEST.Message"]')).not.toBeNull());
+      await waitFor(()=>expect(fetcher.mock.calls.some(([url])=>String(url).startsWith('/api/v1/sessions/catalog?')||String(url)==='/api/v1/sessions/catalog')).toBe(true));
+      fireEvent.click(screen.getByRole('tab',{name:/^Interface · Protocole · Message/}));
+      expect((await screen.findAllByRole('button',{name:/^TEST\.Message/})).length).toBeGreaterThan(0);
+      // La recherche de l'explorateur est locale : jamais `/catalog/search`, donc jamais une saisie dans l'URL.
+      fireEvent.change(screen.getByRole('textbox',{name:'Rechercher un message ou un attribut'}),{target:{value:clearSubscriber}});
+      expect(fetcher.mock.calls.some(([url])=>String(url).includes('/sessions/catalog/search'))).toBe(false);
     } finally { payloads['/version']=previousVersion; }
   },10000);
-  it('2.8.0 explores observed parameters, executes criteria with proof, then adds a protocol column without refiltering', async()=>{
+  it('2.9.3 explores observed values, executes the criterion with proof, then adds a protocol column without refiltering', async()=>{
     const previousVersion=payloads['/version']; const previousFilter=payloads['/sessions/filter'];
     payloads['/version']={backend_api:'2.19.1'};
     payloads['/sessions/filter']=[{...session,matched_criteria:[{criterion_index:0,event_id:'e1',capture_id:'c1',seq:45}]}];
     try {
       open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
-      fireEvent.click(screen.getByRole('button',{name:/Critères/})); fireEvent.click(screen.getByRole('button',{name:'Paramètre'}));
-      fireEvent.change(screen.getByRole('textbox',{name:'Chercher un paramètre'}),{target:{value:'cause'}});
-      const observed=await screen.findByRole('button',{name:/N2 NGAP · TEST\.Message · test\/cause 1/});
-      fireEvent.click(observed);
-      await screen.findByText('Fiche observée');
-      expect(await screen.findByRole('button',{name:/ok ×1/})).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button',{name:'Exécuter la requête'}));
+      fireEvent.click(screen.getByRole('tab',{name:/^Interface · Protocole · Message/}));
+      fireEvent.click((await screen.findAllByRole('button',{name:/^TEST\.Message/}))[0]!);
+      fireEvent.click(await screen.findByRole('button',{name:/test\/cause/}));
+      fireEvent.click(await screen.findByRole('checkbox',{name:'test/cause = ok'}));
+      fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
       await screen.findByRole('button',{name:'✓ C1'});
       const filterCall=fetcher.mock.calls.find(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options.method==='POST'&&JSON.parse(String(options.body)).limit===100);
-      expect(JSON.parse(String(filterCall?.[1]?.body))).toEqual(expect.objectContaining({criteria:[expect.objectContaining({interface:'N2',protocol:'NGAP',message:'TEST.Message',param_path:'test/cause',op:'eq'})],combinator:'and'}));
+      expect(JSON.parse(String(filterCall?.[1]?.body))).toEqual(expect.objectContaining({criteria:[expect.objectContaining({interface:'N2',protocol:'NGAP',message:'TEST.Message',param_path:'test/cause',op:'eq',value:'ok'})],combinator:'and'}));
       const before=fetcher.mock.calls.filter(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options.method==='POST').length;
       fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
       fireEvent.change(screen.getByRole('textbox',{name:'Rechercher un paramètre après affichage'}),{target:{value:'cause'}});
@@ -206,26 +199,16 @@ describe('main screens with simulated REST responses',()=>{
       expect(await screen.findByText('ok')).toBeInTheDocument();
     } finally { payloads['/version']=previousVersion; payloads['/sessions/filter']=previousFilter; }
   },15000);
-  it('2.7.0 locks the six base columns and derives three columns per N1/N2/N3 interface', async()=>{
-    const previousSessions=payloads['/sessions']; const previousFilter=payloads['/sessions/filter'];
-    payloads['/sessions']=[{...session,interfaces:['N1','N2','N3']}]; payloads['/sessions/filter']=[{...session,interfaces:['N1','N2','N3']}];
-    try {
-      open('sessions'); await waitFor(()=>expect(fetcher.mock.calls.some(([url])=>String(url).startsWith('/api/v1/sessions?'))).toBe(true)); fireEvent.click(screen.getByRole('button',{name:/^Nouvelle requête$/}));
-      fireEvent.click(screen.getByRole('button',{name:/Interface & protocole/}));
-      fireEvent.click(await screen.findByRole('button',{name:'N1'}));
-      fireEvent.click(screen.getByRole('button',{name:/Colonnes/}));
-      for(const label of ['Début','Résultat','Cause','RAT','Abonné (IMSI)','Durée']) expect(screen.getByRole('checkbox',{name:label})).toBeDisabled();
-      for(const label of ['N1 · Procédure NAS','N1 · Cause 5GMM/5GSM','N1 · TMSI / GUTI']) expect(screen.getByRole('checkbox',{name:label})).toBeChecked();
-      expect(screen.getAllByRole('checkbox')).toHaveLength(10); // Démo + base 6 + N1 3
-      fireEvent.click(screen.getByRole('button',{name:/Interface & protocole/}));
-      fireEvent.click(screen.getByRole('button',{name:'N2'})); fireEvent.click(screen.getByRole('button',{name:'N3'}));
-      fireEvent.click(screen.getByRole('button',{name:/Colonnes/}));
-      for(const label of ['N2 · AMF','N2 · gNB','N2 · Cause NGAP','N3 · Volume UL/DL','N3 · Débit max','N3 · QFI / 5QI']) expect(screen.getByRole('checkbox',{name:label})).toBeChecked();
-      expect(screen.getAllByRole('checkbox')).toHaveLength(16); // Démo + base 6 + variables 9
-    } finally { payloads['/sessions']=previousSessions; payloads['/sessions/filter']=previousFilter; }
-  },10000);
+  it('2.9.3 keeps the six base columns and derives three columns per N1/N2/N3 interface from the criteria', async()=>{
+    // L'étape « Colonnes » de 2.7.0 n'existe plus : la règle reste, portée par
+    // `defaultVariableColumns`, que l'éditeur applique aux interfaces des critères.
+    const { SESSION_QUERY_BASE_COLUMN_KEYS, defaultVariableColumns } = await import('@/components/polaris/query/SessionQueryEditor');
+    expect(SESSION_QUERY_BASE_COLUMN_KEYS).toEqual(['start','res','cause','rat','sub','dur']);
+    expect(defaultVariableColumns(['N1'])).toEqual(['proc','n1cause','tmsi']);
+    expect(defaultVariableColumns(['N2','N3'])).toEqual(['core','ran','ngapcause','n3volume','n3rate','n3qos']);
+  });
   it('2.7.0 opens protocol-column management after results without rerunning the filter', async()=>{
-    open('sessions'); fireEvent.click(screen.getByRole('button',{name:/^Nouvelle requête$/})); fireEvent.click(screen.getByRole('button',{name:'Exécuter la requête'}));
+    open('sessions'); fireEvent.click(screen.getByRole('button',{name:/^Nouvelle requête$/})); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     await screen.findAllByText('ue-test');
     const before=fetcher.mock.calls.filter(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options.method==='POST').length;
     fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
@@ -233,28 +216,33 @@ describe('main screens with simulated REST responses',()=>{
     const after=fetcher.mock.calls.filter(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options.method==='POST').length;
     expect(after).toBe(before);
   });
-  it('2.7.0 restores column choices with a saved query', async()=>{
-    const previousSessions=payloads['/sessions']; payloads['/sessions']=[{...session,interfaces:['N1']}];
+  it('2.9.3 restores the criteria of a saved query', async()=>{
+    const previousVersion=payloads['/version']; payloads['/version']={backend_api:'2.19.1'};
     try {
-      open('sessions'); await waitFor(()=>expect(fetcher.mock.calls.some(([url])=>String(url).startsWith('/api/v1/sessions?'))).toBe(true)); fireEvent.click(screen.getByRole('button',{name:/^Nouvelle requête$/}));
-      fireEvent.change(screen.getByPlaceholderText('Nouvelle requête'),{target:{value:'Colonnes sauvegardées'}});
-      fireEvent.click(screen.getByRole('button',{name:/Interface & protocole/})); fireEvent.click(await screen.findByRole('button',{name:'N1'}));
-      fireEvent.click(screen.getByRole('button',{name:/Colonnes/})); fireEvent.click(screen.getByRole('checkbox',{name:'N1 · Cause 5GMM/5GSM'}));
-      fireEvent.click(screen.getByRole('button',{name:/Aperçu & exécuter/})); fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
-      fireEvent.click(screen.getByTitle('Requêtes')); const saved=await screen.findAllByText('Colonnes sauvegardées'); fireEvent.click(saved.at(-1)!);
-      fireEvent.click(screen.getByRole('button',{name:/Colonnes/}));
-      expect(screen.getByRole('checkbox',{name:'N1 · Procédure NAS'})).toBeChecked();
-      expect(screen.getByRole('checkbox',{name:'N1 · Cause 5GMM/5GSM'})).not.toBeChecked();
-    } finally { payloads['/sessions']=previousSessions; }
-  });
-  it('2.7.0 turns a direct IMSI search into the real identity filter body', async()=>{
+      open('sessions'); fireEvent.click(screen.getByRole('button',{name:/^Nouvelle requête$/}));
+      fireEvent.change(screen.getByRole('textbox',{name:'Nom de la requête'}),{target:{value:'Critères sauvegardés'}});
+      fireEvent.click(screen.getByRole('tab',{name:/^Interface · Protocole · Message/}));
+      fireEvent.click((await screen.findAllByRole('button',{name:/^TEST\.Message/}))[0]!);
+      fireEvent.click(await screen.findByRole('button',{name:/test\/cause/}));
+      fireEvent.click(await screen.findByRole('checkbox',{name:'test/cause = ok'}));
+      fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
+      fireEvent.click(screen.getByTitle('Requêtes')); await screen.findAllByText('Critères sauvegardés');
+      fireEvent.click(screen.getByRole('button',{name:'Modifier'}));
+      expect(await screen.findByText('Critères retenus')).toBeInTheDocument();
+      expect(screen.getByTitle('TEST.Message · test/cause = ok')).toBeInTheDocument();
+    } finally { payloads['/version']=previousVersion; }
+  },15000);
+  it('2.9.3 turns an IMSI identity criterion into the real identity filter body', async()=>{
     open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
-    fireEvent.change(screen.getByRole('textbox',{name:'Recherche directe IMSI ou paramètre'}),{target:{value:clearSubscriber}});
-    fireEvent.click(screen.getByRole('button',{name:/ajouter une condition identité/i}));
-    fireEvent.click(screen.getByRole('button',{name:'Exécuter la requête'}));
-    await waitFor(()=>expect(fetcher.mock.calls.some(([url,options])=>String(url)==='/api/v1/sessions/filter' && options.method==='POST')).toBe(true));
+    fireEvent.click(screen.getByRole('tab',{name:/^Identité abonné/}));
+    fireEvent.change(screen.getByRole('textbox',{name:'Valeur IMSI / SUPI'}),{target:{value:clearSubscriber}});
+    fireEvent.click(screen.getByRole('button',{name:'Ajouter'}));
+    fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
+    await waitFor(()=>expect(fetcher.mock.calls.some(([url,options])=>String(url)==='/api/v1/sessions/filter' && options.method==='POST' && JSON.parse(String(options.body)).limit===100)).toBe(true));
     const request=fetcher.mock.calls.find(([url,options])=>String(url)==='/api/v1/sessions/filter' && options.method==='POST' && JSON.parse(String(options.body)).limit===100);
     expect(JSON.parse(String(request?.[1]?.body))).toEqual(expect.objectContaining({search:clearSubscriber,technologies:['5G SA'],limit:100}));
+    // L'identité saisie ne part jamais dans une URL.
+    expect(fetcher.mock.calls.some(([url])=>String(url).includes(clearSubscriber))).toBe(false);
   });
   it('loads clear identities only for the visible operator page', async()=>{
     open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Afficher toutes les sessions'}));
@@ -331,7 +319,7 @@ describe('main screens with simulated REST responses',()=>{
       if (path==='/sessions/s1') return new Response(JSON.stringify({error:{code:'NOT_FOUND'}}),{status:404,headers:{'Content-Type':'application/json'}});
       return new Response(JSON.stringify({data:payloads[path] ?? [],meta:{total:1}}),{headers:{'Content-Type':'application/json'}});
     });
-    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'})); fireEvent.click(screen.getByRole('button',{name:'Exécuter la requête'}));
+    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'})); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     expect(await screen.findByRole('alert')).toHaveTextContent('Détail indisponible · /sessions/s1 · GET /sessions/s1 · HTTP 404');
   });
   it('renders repeated procedure group names without duplicate React keys', async()=>{
@@ -343,7 +331,7 @@ describe('main screens with simulated REST responses',()=>{
     ]};
     const consoleError=vi.spyOn(console,'error').mockImplementation(()=>{});
     try {
-      open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'})); fireEvent.click(screen.getByRole('button',{name:'Exécuter la requête'}));
+      open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'})); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
       await screen.findAllByText(/Registration Accept/);
       // 2.9.1 (W3) — the analysis panel is folded by default; this guard covers
       // the procedure group names it renders, so it opens it from the rail
