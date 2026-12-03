@@ -1151,7 +1151,7 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
         <aside style={{width:sideW}} className="shrink-0 flex flex-col min-h-0 bg-white border-r border-border">
           <div className="h-9 shrink-0 px-2 flex items-center gap-1.5 border-b border-border">
             <div className="flex-1 min-w-0 h-[26px] flex items-center gap-1.5 px-1.5 rounded-[5px] border border-border focus-within:border-[var(--app-accent)]"><LibIc d={LIBIC.search} c="w-3.5 h-3.5 text-muted-foreground shrink-0"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Rechercher…" aria-label="Rechercher une requête" className="flex-1 min-w-0 text-[12.5px] outline-none bg-transparent"/>{q&&<button type="button" onClick={()=>setQ('')} aria-label="Effacer la recherche" className="text-muted-foreground hover:text-foreground"><LibIc d={LIBIC.x} c="w-3 h-3"/></button>}</div>
-            <button onClick={()=>onNew()} title="Nouvelle requête" aria-label="Nouvelle requête" className="w-[26px] h-[26px] grid place-items-center rounded-[5px] bg-[var(--app-accent)] text-white hover:opacity-90"><LibIc d={LIBIC.plus}/></button>
+            <button onClick={()=>onNew()} title="Nouvelle requête" aria-label="Nouvelle requête (panneau)" className="w-[26px] h-[26px] grid place-items-center rounded-[5px] bg-[var(--app-accent)] text-white hover:opacity-90"><LibIc d={LIBIC.plus}/></button>
             <button onClick={()=>setSide(false)} title="Masquer la bibliothèque" aria-label="Masquer la bibliothèque" className="w-[26px] h-[26px] grid place-items-center rounded-[5px] text-muted-foreground hover:bg-surface-2"><LibIc d={LIBIC.side}/></button>
           </div>
           <div className="flex-1 min-h-0 overflow-auto scroll-thin py-1">

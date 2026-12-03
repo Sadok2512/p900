@@ -38,6 +38,7 @@ Ordre cœur OIRAN-POLARIS #13 7392830832 §2. Audit CLAUDE1 7392868443 et 739287
   - menu de compte sans changement de compte, avec le rôle de `/auth/me` en mode réel ;
   - « Données de démo » affiché en Démo ;
   - `src/lib/kpi-accounts-2.9.3.test.ts`, rouge à la preuve `test(p900): proof 2.9.3 (3)`.
+- **Accessibilité** (cœur 7395358878 §3) : l'icône « + » du panneau de la bibliothèque porte le nom accessible « Nouvelle requête (panneau) ». Le bouton de la barre garde « Nouvelle requête ». Les deux ouvrent le même éditeur, et les tests d'écran ciblent le bouton de la barre (`newQueryButton()`).
 - **Tests d'écran adaptés au nouvel éditeur** (cœur 7393325263 §3), dans `polaris-screens.test.tsx`. Aucune assertion n'est retirée sans être remplacée, et les assertions réseau sont toutes gardées.
   - **« Exécuter la requête »** n'existe plus. Le bouton de l'éditeur s'appelle « Exécuter → », ou « Afficher toutes les sessions → » sans critère, et les 7 tests qui le cliquaient le ciblent maintenant par `/^(Exécuter|Afficher toutes les sessions) →$/`.
   - **2.7.0 « every session-query step »** devient **2.9.3 « one-page editor »** : les trois cartes, les trois onglets « Mode de recherche », l'absence de l'étape « Colonnes », et pas de `undefined`. Le texte « disponible avec oiran-api 2.19.0 » n'existe plus.
