@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.9.0 — 2026-12-03 — Décodage lisible : arbre par champ, étiquettes, plus de lentille « semantic_status »
+
+Ordre cœur OIRAN-POLARIS #13 7389177513 ; audit CLAUDE1 7389254075 (W1, W2) ; Analyzer 2.29.0. Empilé sur 2.8.22 `a1aa757`. **À poser avec l'Analyzer 2.29.0.**
+
+- **Le constat (Sadok, 03/12).** « Le décodage UI est catastrophique. »
+  - Les IE s'affichaient en chaînes `clé=valeur,…` sur une seule ligne.
+  - Le libellé (`NAS-PDU`) se coupait, et la valeur repassait sous lui.
+  - Chaque message proposait une « Lentille de clé » `semantic_status NORMAL apparaît dans N messages`, du jargon interne.
+- **(W1) Arbre.**
+  - `normalizeIeTree` sort de `PolarisApp.jsx` dans `src/lib/polaris-ui/ie-tree.ts`, testé.
+  - Un IE qui porte `fields` (Analyzer 2.29.0) devient un **nœud dépliable**, un champ par ligne. Un champ étiqueté montre son étiquette (`3 (mo-Signalling)`, `2026-12-03T13:08:41Z`), et sa **valeur brute en info-bulle**.
+  - Le nœud `session_identifiers` regroupé s'affiche comme un seul nœud.
+  - Un IE sans `fields` garde sa valeur, comme avant.
+  - `DecodeNode` passe en **grille à deux colonnes** : un libellé de 11 rem au plus, sur une ligne, avec une info-bulle s'il est coupé ; une valeur qui se replie **sous elle-même**. La copie par nœud donne la brute et l'étiquette.
+- **(W2)** `semantic_status` n'est plus une clé de lentille (`toLegacyCallflow`). La « Lentille de clé » n'apparaît plus sur chaque message, et les lentilles de cause ne changent pas.
+- **Restent pour 2.9.1, déclarés** :
+  - W3 : Ladder P0, libellés complets et séparateurs redimensionnables ;
+  - W4 : tableau des sessions P1 ;
+  - W5 : libellés des Informations UE ;
+  - W6 : barres d'outils, à cadrer avec Sadok.
+- Gardes, rouges à la preuve `test(p900): proof 2.9.0` (`ie-tree.test.ts`) : W1 (nœud dépliable, étiquette et brute, identifiants regroupés) et W2 (lentille retirée).
+
 ## 2.8.22 — 2026-12-03 — Onglet « Décodé » : un SBI non résolu n'est plus annoncé comme un vecteur d'authentification
 
 Ordre cœur OIRAN-POLARIS #13 7388885916 §3 ; Analyzer 2.28.2 (`error.reason`, code `DECODE_UNAVAILABLE_SBI_UNRESOLVED`). Empilé sur 2.8.21 `6b9f3d7`. **Une seule pose web, 2.8.22, après l'Analyzer 2.28.2.**

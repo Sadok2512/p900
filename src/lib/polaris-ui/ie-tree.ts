@@ -17,6 +17,12 @@ export function normalizeIeTree(input: unknown): unknown {
         const base = item.name;
         counts[base] = (counts[base] ?? 0) + 1;
         const key = counts[base] === 1 ? base : `${base} (${counts[base]})`;
+        // 2.9.0 — Analyzer 2.29.0 : un IE avec `fields` devient un nœud
+        // dépliable ; un champ étiqueté montre son étiquette, la brute reste.
+        if (Array.isArray(item.fields)) {
+          out[key] = fieldsNode(item.fields);
+          continue;
+        }
         const v = Object.prototype.hasOwnProperty.call(item, 'value') ? item.value : item;
         out[key] = (v && typeof v === 'object') ? normalizeIeTree(v) : v;
       } else {
@@ -33,4 +39,26 @@ export function normalizeIeTree(input: unknown): unknown {
     return out;
   }
   return input;
+}
+
+/** Feuille affichée : son étiquette, avec la valeur brute en info-bulle. */
+export type DisplayLeaf = { __display: string; __raw: string };
+
+export function isDisplayLeaf(value: unknown): value is DisplayLeaf {
+  return !!value && typeof value === 'object' && typeof (value as DisplayLeaf).__display === 'string';
+}
+
+function fieldsNode(fields: unknown[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const counts: Record<string, number> = {};
+  for (const field of fields) {
+    if (!field || typeof field !== 'object') continue;
+    const { name, value, label } = field as { name?: unknown; value?: unknown; label?: unknown };
+    const base = String(name ?? `champ ${Object.keys(out).length}`);
+    counts[base] = (counts[base] ?? 0) + 1;
+    const key = counts[base] === 1 ? base : `${base} (${counts[base]})`;
+    const raw = value == null ? '' : String(value);
+    out[key] = typeof label === 'string' && label !== raw ? { __display: label, __raw: raw } : raw;
+  }
+  return out;
 }

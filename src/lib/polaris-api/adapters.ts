@@ -52,7 +52,7 @@ export function toLegacyCallflow(value: unknown, procedures: unknown, correlatio
     return [str(p['name'] ?? p['procedure']), start, events.findIndex(e => e.event_id === p['end_event_id']), start < 0 ? undefined : events[start]?.event_id];
   });
   const procs = suppliedProcedures.length ? suppliedProcedures : procedureGroups(events);
-  return { displayOrder: ordered.order, nodes, msgs: events.map(e => [str(e.interface), str(e.message_name), `${ladderParticipant(e.source_participant)} → ${ladderParticipant(e.destination_participant)}`, null, e.semantic_status ? 'semantic_status' : null, e.semantic_status ? str(e.semantic_status) : null]), evidence, procs, links, summary: str(body['summary']), loadedEvents: Number.isFinite(loadedEvents) ? loadedEvents : events.length, totalEvents: Number.isFinite(totalEvents) ? totalEvents : events.length };
+  return { displayOrder: ordered.order, nodes, msgs: events.map(e => [str(e.interface), str(e.message_name), `${ladderParticipant(e.source_participant)} → ${ladderParticipant(e.destination_participant)}`, null, null, null]) /* 2.9.0 (W2) — semantic_status n'est plus une clé de lentille */, evidence, procs, links, summary: str(body['summary']), loadedEvents: Number.isFinite(loadedEvents) ? loadedEvents : events.length, totalEvents: Number.isFinite(totalEvents) ? totalEvents : events.length };
 }
 
 function correlationConfidence(c: Correlation): 'EXACT' | 'OUVERT' | null {

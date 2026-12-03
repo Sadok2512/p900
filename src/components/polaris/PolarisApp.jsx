@@ -4,7 +4,7 @@ import { conditionTone } from '@/lib/polaris-ui/conditionTone';
 import LiveModule from './live/LiveModule';
 import { useHealth, useVersion, useMetrics, useLiveMetrics, useInterfaceRuntime, useStorageSafety, useSessions, useSessionBundle, useLiveTraceCallflow, useProbes, useProbeResources, useDatasets, useAvailableCauses, useTrafficDemo, useKpiCatalogue, useDemoLibrary, usePolarisMode, useSessionFilter, useSessionIdentities, useEvent, useProvenance, usePackets, usePacketDecoded, useCorrelationRules, useQueryCatalog, useQueryCatalogSearch, useSessionColumns, supportsQueryApi, apiPath, records, useCaptureAction, TRAFFIC_ENABLED, UI_VERSION, toLegacySession, toLegacyCallflow, callflowExportPath, toLegacyProbe, available, querySupport, filterSessionRows, versionComponents, decoderVersions, topBarLiveIndicator, identityValue, identityProofs, observedIdentity } from '@/lib/polaris-api';
 import { decodedViewState } from '@/lib/polaris-ui/decoded';
-import { normalizeIeTree } from '@/lib/polaris-ui/ie-tree';
+import { isDisplayLeaf, normalizeIeTree } from '@/lib/polaris-ui/ie-tree';
 import { loadSavedQueries, SAVED_QUERIES_KEY } from '@/lib/saved-queries';
 import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
@@ -613,17 +613,22 @@ function LiveTraceCallflow({traceId,onClose}) {
 }
 
 function DecodeNode({k,v,path,open,toggle,q}) {
-  const leaf = v==null || typeof v!=='object';
+  // 2.9.0 (W1) — une feuille étiquetée (Analyzer 2.29.0) montre son étiquette, la brute en info-bulle.
+  const labelled = isDisplayLeaf(v);
+  const leaf = labelled || v==null || typeof v!=='object';
   const isOpen = open[path] ?? false;
-  const text = leaf ? String(v) : '';
+  const text = labelled ? v.__display : leaf ? String(v) : '';
+  const raw = labelled ? v.__raw : text;
   const hit = q && (String(k).toLowerCase().includes(q) || text.toLowerCase().includes(q));
-  const copy = e => { e.stopPropagation(); try { navigator.clipboard?.writeText(leaf?`${k}: ${text}`:`${k}: ${JSON.stringify(v)}`); } catch(err) {} };
+  const copy = e => { e.stopPropagation(); try { navigator.clipboard?.writeText(leaf?`${k}: ${raw}${labelled?` (${text})`:''}`:`${k}: ${JSON.stringify(v)}`); } catch(err) {} };
   const hex = leaf && typeof v==='number' ? ` (0x${v.toString(16)})` : '';
+  // 2.9.0 (W1) — grille à deux colonnes : libellé de largeur fixe, sur une ligne
+  // (info-bulle si coupé) ; la valeur se replie sous elle-même, jamais sous le libellé.
   return <div>
-    <div onClick={()=>!leaf&&toggle(path)} className={`group flex items-center gap-1 rounded px-1 ${leaf?'':'cursor-pointer'} hover:bg-muted ${hit?'bg-warning-soft':''}`}>
-      <span className="w-3 text-subtle">{leaf?'':isOpen?'▾':'▸'}</span><span className="text-muted-foreground">{k}</span>
-      {leaf ? <span className="text-foreground break-all">: {text}<span className="text-subtle">{hex}</span></span> : <span className="text-subtle">{Array.isArray(v)?`[${v.length}]`:`{${Object.keys(v).length}}`}</span>}
-      <button onClick={copy} title="Copier nom et valeur" className="ml-auto opacity-0 group-hover:opacity-100 text-[11px] text-muted-foreground hover:text-foreground">copier</button>
+    <div onClick={()=>!leaf&&toggle(path)} className={`group grid grid-cols-[12px_minmax(0,11rem)_minmax(0,1fr)_auto] items-start gap-x-1 rounded px-1 ${leaf?'':'cursor-pointer'} hover:bg-muted ${hit?'bg-warning-soft':''}`}>
+      <span className="text-subtle">{leaf?'':isOpen?'▾':'▸'}</span><span className="text-muted-foreground truncate" title={String(k)}>{k}</span>
+      {leaf ? <span className="text-foreground break-words min-w-0" title={labelled?`brut : ${raw}`:undefined}>{text}<span className="text-subtle">{hex}</span></span> : <span className="text-subtle">{Array.isArray(v)?`[${v.length}]`:`{${Object.keys(v).length}}`}</span>}
+      <button onClick={copy} title="Copier nom et valeur" className="opacity-0 group-hover:opacity-100 text-[11px] text-muted-foreground hover:text-foreground">copier</button>
     </div>
     {!leaf && isOpen && <div className="pl-3 border-l border-border ml-1.5">{Object.entries(v).map(([ck,cv])=><DecodeNode key={ck} k={ck} v={cv} path={`${path}.${ck}`} open={open} toggle={toggle} q={q}/>)}</div>}
   </div>;
