@@ -107,6 +107,22 @@ describe('live-validation — validateLiveIdentity', () => {
     expect(validateLiveIdentity('pseudonym', 'ue-xyz').ok).toBe(false);
   });
 
+  // 2.8.21 (cœur #13 7382847507 §2 ; CLAUDE1 7382811976 ; ANR2 7382766393) — le
+  // pseudonyme réel de l'Analyzer est `psn-` + hex ; `ue-xxxx` reste la démo.
+  it('2.8.21 — accepts the Analyzer pseudonym psn-<hex>, keeps the demo ue-xxxx', () => {
+    const real = 'psn-' + '0123456789abcdef'.repeat(2);
+    const accepted = validateLiveIdentity('pseudonym', real);
+    expect(accepted.ok).toBe(true);
+    if (accepted.ok) expect(accepted.normalized).toBe(real);
+    expect(validateLiveIdentity('pseudonym', real.toUpperCase().replace('PSN-', 'psn-')).ok).toBe(true);
+    expect(validateLiveIdentity('pseudonym', 'ue-7f3a').ok).toBe(true);
+    for (const bad of ['psn-xyz', 'psn-0123456789abcde', 'psn-' + 'a'.repeat(65), 'psn-' + real.slice(4) + '-x', 'ue-7f3a1']) {
+      expect(validateLiveIdentity('pseudonym', bad).ok, bad).toBe(false);
+    }
+    const refused = validateLiveIdentity('pseudonym', 'psn-xyz');
+    expect(!refused.ok && refused.reason).toBe('Format pseudonyme : psn-… (ou ue-xxxx en démo).');
+  });
+
   it('M-TMSI 8 hex valide', () => {
     expect(validateLiveIdentity('m_tmsi', '0A7E91F0').ok).toBe(true);
   });
