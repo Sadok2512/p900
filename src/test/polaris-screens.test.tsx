@@ -344,7 +344,12 @@ describe('main screens with simulated REST responses',()=>{
     const consoleError=vi.spyOn(console,'error').mockImplementation(()=>{});
     try {
       open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'})); fireEvent.click(screen.getByRole('button',{name:'Exécuter la requête'}));
-      await screen.findAllByText(/Registration Accept/); fireEvent.click(await screen.findByRole('button',{name:/^Filter/}));
+      await screen.findAllByText(/Registration Accept/);
+      // 2.9.1 (W3) — the analysis panel is folded by default; this guard covers
+      // the procedure group names it renders, so it opens it from the rail
+      // (ANR2 OIRAN-POLARIS #13 7391235388, CLAUDE1 7391292735).
+      fireEvent.click(screen.getByRole('button',{name:'Analyse sessions'}));
+      fireEvent.click(await screen.findByRole('button',{name:/^Filter/}));
       expect(screen.getByRole('dialog',{name:'Filtres du Ladder'})).toBeTruthy();
       expect(await screen.findAllByRole('checkbox',{name:'PFCP Session'})).toHaveLength(1);
       expect(screen.getByRole('complementary',{name:'Analyse sessions'})).toBeTruthy();
