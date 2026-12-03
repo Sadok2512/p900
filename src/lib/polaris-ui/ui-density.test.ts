@@ -46,10 +46,15 @@ describe('2.9.1 — W3 disposition : le Ladder d’abord, tailles relues du stoc
 });
 
 describe('2.9.1 — W5 Informations UE : la cellule depuis l’ULI', () => {
-  it('reads nr_cell_id from the fields, or from the IE string', () => {
+  // Cœur 7390292424 : SEULEMENT le `nr_cell_id` des `fields` de l'ULI ; sans ULI structurée, rien.
+  it('reads nr_cell_id only from the ULI fields, and invents nothing otherwise', () => {
     expect(cellFromTree([{ name: 'UserLocationInformation', value: 'plmn=00101,nr_cell_id=0x000000010',
       fields: [{ name: 'plmn', value: '00101' }, { name: 'nr_cell_id', value: '0x000000010' }] }])).toBe('0x000000010');
-    expect(cellFromTree([{ name: 'UserLocationInformation', value: 'plmn=00101,nr_cell_id=0x0000000a0,tac=0x000001' }])).toBe('0x0000000a0');
+    // La chaîne seule (Analyzer < 2.29.0) n'est pas lue.
+    expect(cellFromTree([{ name: 'UserLocationInformation', value: 'plmn=00101,nr_cell_id=0x0000000a0,tac=0x000001' }])).toBeUndefined();
+    // Un autre IE, ou un autre nom de champ, ne compte pas.
+    expect(cellFromTree([{ name: 'Other', fields: [{ name: 'nr_cell_id', value: '0x1' }] }])).toBeUndefined();
+    expect(cellFromTree([{ name: 'UserLocationInformation', fields: [{ name: 'eutran_cell_id', value: '0x1' }] }])).toBeUndefined();
     expect(cellFromTree([{ name: 'NAS-PDU', value: 'nas_protected=false' }])).toBeUndefined();
   });
 });

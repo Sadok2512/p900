@@ -14,7 +14,7 @@ Ordre cœur OIRAN-POLARIS #13 7390174712 (W3 à W6). Empilé sur 2.9.0 `fa55243`
   - Test adapté, avec justification : la case « Numéro » du gestionnaire de colonnes devient « Session », toujours obligatoire.
 - **(W5) Informations UE.**
   - TMSI / GUTI affiche « non observé dans ce message » : il n'est attribué que dans un Registration Accept.
-  - **Cellule** est remplie depuis l'ULI du message (`nr_cell_id`, ou tout champ `…cell_id`) quand la session ne la porte pas.
+  - **Cellule** (cœur 7390292424, CLAUDE1 7390217398) : **seulement** le `nr_cell_id` des `fields` de l'ULI de l'event affiché (Analyzer 2.29.0), avec la mention « (vu dans ce message) ». Sans ULI structurée, le champ reste vide : aucune valeur inventée, ni lue dans la chaîne. La cellule de session (A6, Analyzer) reste OUVERTE.
 - **(W6) Une seule rangée d'outils au-dessus du Ladder.**
   - Les onglets, les interfaces, le filtre, la navigation ↑ ↓ et le plein écran restent visibles.
   - Les actions rares (Exporter, PCAP, zoom, Timers, Afficher / Masquer le tableau) sont dans un menu « ⋯ ».

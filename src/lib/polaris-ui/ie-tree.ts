@@ -63,20 +63,18 @@ function fieldsNode(fields: unknown[]): Record<string, unknown> {
   return out;
 }
 
-/** 2.9.1 (W5) — la cellule d'un message, lue dans son arbre (ULI). */
+/** 2.9.1 (W5 ; cœur #13 7390292424, CLAUDE1 7390217398) — la cellule d'un
+ * message : SEULEMENT le `nr_cell_id` des `fields` de son ULI (Analyzer 2.29.0).
+ * Sans ULI structurée : rien, jamais une valeur inventée ni lue ailleurs. */
 export function cellFromTree(tree: unknown): string | undefined {
   if (!Array.isArray(tree)) return undefined;
   for (const item of tree) {
     if (!item || typeof item !== 'object') continue;
-    const { fields, value } = item as { fields?: unknown; value?: unknown };
-    if (Array.isArray(fields)) {
-      const cell = fields.find(field => field && typeof field === 'object' && /cell_id$/.test(String((field as { name?: unknown }).name ?? '')));
-      if (cell) return String((cell as { value?: unknown }).value ?? '') || undefined;
-    }
-    if (typeof value === 'string') {
-      const match = value.match(/(?:^|,)\s*\w*cell_id=([^,]+)/);
-      if (match?.[1]) return match[1].trim();
-    }
+    const { name, fields } = item as { name?: unknown; fields?: unknown };
+    if (name !== 'UserLocationInformation' || !Array.isArray(fields)) continue;
+    const cell = fields.find(field => field && typeof field === 'object' && (field as { name?: unknown }).name === 'nr_cell_id');
+    const value = cell ? String((cell as { value?: unknown }).value ?? '').trim() : '';
+    if (value) return value;
   }
   return undefined;
 }
