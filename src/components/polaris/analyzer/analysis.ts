@@ -173,8 +173,29 @@ export function withoutNestedNas(flow: Flow, indexes: number[], on: boolean): nu
  * (« UplinkNASTransport · PDU Session Release Request »), so the Ladder loses
  * nothing. Option off: the original names. */
 export function withNestedNasLabels(flow: Flow, on: boolean): Flow {
-  void on;
-  return flow;
+  if (!on || !flow.evidence?.length) return flow;
+  const index = new Map<string, number>();
+  flow.evidence.forEach((e, k) => {
+    const id = e?.['event_id'];
+    if (typeof id === 'string' && id) index.set(id, k);
+  });
+  const extra = new Map<number, string[]>();
+  flow.evidence.forEach((e, k) => {
+    const parent = e?.['nested_in'];
+    if (typeof parent !== 'string' || !parent) return;
+    const p = index.get(parent);
+    const child = flow.msgs[k]?.[1];
+    if (p === undefined || p === k || !child) return;
+    // Sans le préfixe de procédure : « uplinkNASTransport · X » → « X ».
+    const name = child.split(' · ').pop()!.trim();
+    extra.set(p, [...(extra.get(p) ?? []), name]);
+  });
+  if (extra.size === 0) return flow;
+  const msgs = flow.msgs.map((m, k) => {
+    const names = extra.get(k);
+    return names ? ([m[0], `${m[1]} · ${names.join(' + ')}`, ...m.slice(2)] as typeof m) : m;
+  });
+  return { ...flow, msgs };
 }
 
 export function visibleMessages(flow: Flow, hiddenIfc: string[], f: MsgFilter): number[] {

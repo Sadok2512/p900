@@ -9,6 +9,8 @@ Ordre cœur OIRAN-POLARIS #13 7391000174 (capture de Sadok : 16 lignes pour 8 me
   - Un NAS **seul**, sans NGAP dans son paquet, n'est pas marqué et reste une ligne.
   - Désactiver l'option redonne toutes les lignes.
   - La navigation ↑ ↓ et la recherche suivent les lignes affichées.
+- **La ligne parente porte le nom du NAS** (relecture CLAUDE1 OIRAN-POLARIS #13 7391245993) : sans cela, les 8 lignes restantes auraient toutes affiché `UplinkNASTransport` ou `DownlinkNASTransport`, impossibles à distinguer. Avec l'option, la ligne s'affiche « UplinkNASTransport · PDU Session Release Request » ou « DownlinkNASTransport · NAS chiffré » (nom de l'enfant sans son préfixe de procédure, plusieurs enfants joints par « + »). Option désactivée, les noms d'origine reviennent. Garde `withNestedNasLabels`, rouge à la preuve `test(p900): proof 2.9.2 (2)`.
+- **Le correctif de test de 2.9.1 (`a067b75`) est fusionné** : « Analyse sessions » ouvert depuis le rail.
 - **Avec un Analyzer antérieur à 2.30.0**, rien n'est marqué et rien ne change.
 - **OUVERT** : la Trace live, où les messages arrivent un par un.
 - Garde, rouge à la preuve `test(p900): proof 2.9.2` (`analysis.test.ts`, `withoutNestedNas`) : la ligne imbriquée est masquée par défaut, le NAS seul est gardé, et tout est affiché option désactivée.

@@ -25,7 +25,7 @@ import { INTERFACE_FAMILY_HEX, interfaceFamilyOf } from '@/lib/polaris-ui/interf
 import { APP_THEMES, DEFAULT_THEME, accentOf, normalizeTheme } from '@/lib/polaris-ui/appThemes';
 /* Ladder lines and chips are SVG: they take the family's reference hex. */
 const ifcHex = (name, part) => INTERFACE_FAMILY_HEX[interfaceFamilyOf(name)][part];
-import { visibleMessages, withoutNestedNas, filterOptions, emptyFilter, filterActive, pageItems, pageSlice, verdict, timeOf, toMs, fmtUtc, fmtDuration, sessionNumberLabel } from './analyzer/analysis';
+import { visibleMessages, withoutNestedNas, withNestedNasLabels, filterOptions, emptyFilter, filterActive, pageItems, pageSlice, verdict, timeOf, toMs, fmtUtc, fmtDuration, sessionNumberLabel } from './analyzer/analysis';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 
 /* Données fictives — PLMN de test 001/01. Tri canonique (capture_id, seq). */
@@ -560,6 +560,8 @@ function Detail({s,sel,setSel,lens,ui,onOpenSession}) {
   useEffect(()=>{ const f=e=>{ if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return; if(e.key==='ArrowDown'||e.key==='j'){e.preventDefault();step(1);} if(e.key==='ArrowUp'||e.key==='k'){e.preventDefault();step(-1);} if(e.key==='f'&&tab==='Ladder') ui.setFull(v=>!v); if(e.key==='Escape') ui.setFull(false); }; window.addEventListener('keydown',f); return ()=>window.removeEventListener('keydown',f); });
   const tb = "h-7 px-2 rounded-md text-[12px] flex items-center gap-1.5 border transition";
   const d = s.d, ex = d.links.filter(l=>l[5]==='EXACT').length;
+  // 2.9.2 (relecture CLAUDE1 #13 7391245993) — la ligne parente porte le nom du NAS masqué.
+  const ladderFlow = useMemo(()=>withNestedNasLabels(d,nasAttached),[d,nasAttached]);
   return (
     <section className="flex-1 min-h-0 flex flex-col bg-white rounded-xl border border-border overflow-hidden">
       <div className="px-3 border-b border-border">
@@ -590,7 +592,7 @@ function Detail({s,sel,setSel,lens,ui,onOpenSession}) {
         {s.detailLoading && d.msgs.length===0 && <div role="status" className="p-6 text-center text-[12.5px] text-muted-foreground">Chargement du déroulé de la session…</div>}
         {tab==='Ladder' && d.displayOrder==='probe' && <p className="px-3 py-1 text-[11.5px] text-muted-foreground">Plusieurs sondes : messages regroupés par sonde, sans tri par heure entre sondes.</p>}
         {tab==='Ladder' && d.displayOrder==='canonical' && <p className="px-3 py-1 text-[11.5px] text-muted-foreground">Heures incomplètes : ordre canonique (capture, séquence).</p>}
-        {tab==='Ladder' && !(s.detailLoading && d.msgs.length===0) && <Ladder d={d} sel={sel} setSel={setSel} lens={lens} hidden={hidden} collapsed={collapsed} width={width} zoom={zoom} timers={timers} allowed={shownSet}/>}
+        {tab==='Ladder' && !(s.detailLoading && d.msgs.length===0) && <Ladder d={ladderFlow} sel={sel} setSel={setSel} lens={lens} hidden={hidden} collapsed={collapsed} width={width} zoom={zoom} timers={timers} allowed={shownSet}/>}
         {tab==='Messages' && <table className="w-full text-[12.5px]"><tbody>{d.msgs.map((m,k)=>[m,k]).filter(([,k])=>shownSet.has(k)).map(([m,k])=>(
           <tr key={k} onClick={()=>setSel(k)} className={`cursor-pointer ${sel===k?'bg-[color-mix(in_oklab,var(--app-accent)_9%,white)]':'hover:bg-surface-2'}`}>
             <td className="h-7 px-4 border-b border-border-subtle font-mono text-[11.5px] text-subtle w-12">{available(d.evidence?.[k]?.seq ?? (demoMessageNumber(d,k)))}</td><td className="px-2 border-b border-border-subtle w-20"><Tag i={m[0]}/></td>
