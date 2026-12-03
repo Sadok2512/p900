@@ -196,7 +196,8 @@ describe('main screens with simulated REST responses',()=>{
       await waitFor(()=>expect(fetcher.mock.calls.some(([url,options])=>String(url)==='/api/v1/sessions/columns'&&options.method==='POST')).toBe(true));
       const after=fetcher.mock.calls.filter(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options.method==='POST').length;
       expect(after).toBe(before);
-      expect(await screen.findByText('ok')).toBeInTheDocument();
+      // ANR1 7394389977 : « ok » apparaît aussi dans le critère ; la valeur de la colonne se lit dans sa cellule.
+      expect(await screen.findAllByRole('cell',{name:'ok'})).not.toHaveLength(0);
     } finally { payloads['/version']=previousVersion; payloads['/sessions/filter']=previousFilter; }
   },15000);
   it('2.9.3 keeps the six base columns and derives three columns per N1/N2/N3 interface from the criteria', async()=>{
