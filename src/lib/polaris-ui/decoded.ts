@@ -36,6 +36,8 @@ export function decodedViewState(
   if (error) {
     if (error.code === 'DECODE_REFUSED_AUTH_VECTOR') return { kind: 'masked', message: DECODED_MASKED };
     if (error.code === 'DECODE_GUARD_TRIPPED') return { kind: 'guard', message: DECODED_GUARD };
+    // 2.8.22 (Analyzer 2.28.2) — en-têtes SBI non résolus : pas un vecteur d'authentification.
+    if (error.code === 'DECODE_UNAVAILABLE_SBI_UNRESOLVED') return { kind: 'unavailable', message: DECODED_SBI_UNRESOLVED };
     const status = error.status ? `HTTP ${error.status}` : 'réseau';
     return { kind: 'unavailable', message: `Décodage indisponible · ${status}` };
   }

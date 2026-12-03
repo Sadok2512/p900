@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.8.22 — 2026-12-03 — Onglet « Décodé » : un SBI non résolu n'est plus annoncé comme un vecteur d'authentification
+
+Ordre cœur OIRAN-POLARIS #13 7388885916 §3 ; Analyzer 2.28.2 (`error.reason`, code `DECODE_UNAVAILABLE_SBI_UNRESOLVED`). Empilé sur 2.8.21 `6b9f3d7`. **Une seule pose web, 2.8.22, après l'Analyzer 2.28.2.**
+
+- **Le constat.** L'Analyzer 2.28.1 refusait un SBI ordinaire (`nudm-sdm`) dont les en-têtes HTTP/2 ne sont pas résolus au lab avec le même code que l'authentification. Le web aurait donc affiché « Payload masqué : vecteur d'authentification », ce qui est trompeur.
+- **Changement.** `DECODE_UNAVAILABLE_SBI_UNRESOLVED` affiche « Décodage SBI indisponible (en-têtes non résolus) », dans le style neutre de l'indisponibilité. « Payload masqué : vecteur d'authentification » reste réservé à `DECODE_REFUSED_AUTH_VECTOR`, et la garde anti-clé ne change pas.
+- Garde, rouge à la preuve `test(p900): proof 2.8.22` (`decoded.test.ts`) : les deux motifs (`SBI_NOT_DISSECTED`, `SBI_PATH_UNRESOLVED`) donnent le nouveau message et jamais le masque d'authentification ; `DECODE_REFUSED_AUTH_VECTOR` donne toujours le masque.
+
 ## 2.8.21 — 2026-12-03 — Onglet « Décodé » : le payload sur liste blanche, et « Payload masqué » pour l'authentification
 
 Ordre cœur OIRAN-POLARIS #13 7381796968 §2-3 ; Analyzer 2.28.0-p0 (`GET /packets/:capture_id/:packet_number/decoded`). Empilé sur 2.8.20 `fcbb0bd`, non posé.
