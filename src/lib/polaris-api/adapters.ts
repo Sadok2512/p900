@@ -162,6 +162,13 @@ export type Draft = {
   timeAnchorMs?: number;
   legacyColumns?: boolean;
 };
+/** 2.9.3 (CLAUDE1 OIRAN-POLARIS #13 7392868443 §1) — types d'identité que
+ * l'Analyzer sait chercher. */
+export const IDENTITY_KIND_LABELS: Record<string, string> = { IMSI: 'IMSI / SUPI', TMSI: 'TMSI / GUTI', 'S-TMSI': 'S-TMSI', 'M-TMSI': 'M-TMSI', IMEI: 'IMEI(SV) / PEI', MSISDN: 'MSISDN / GPSI' };
+export function identityKindSupport(kind: string): string | null {
+  void kind;
+  return null;
+}
 export function querySupport(d: Draft, demo: boolean): string | null {
   if (demo) return null;
   if (d.conds.some(c => !['Message','Paramètre'].includes(c[0] ?? '') && c[2] === '≠')) return 'Non disponible : opérateur ≠ hors critère protocolaire';

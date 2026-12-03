@@ -34,3 +34,18 @@ export function loadSavedQueries(storage: Pick<Storage, 'getItem'> = localStorag
 export function saveSavedQueries(saved: unknown, storage: Pick<Storage, 'setItem'> = localStorage): void {
   storage.setItem(SAVED_QUERIES_KEY, JSON.stringify(redact(saved)));
 }
+
+/** 2.9.3 (cœur #13 7392830832 §2 (c)) — favoris, suppressions et dernière
+ * exécution, par nom de requête. Un nom peut porter une valeur saisie. */
+export const SAVED_META_KEY = 'polaris-saved-meta';
+export type SavedMeta = Record<string, { fav?: boolean; deleted?: boolean; r?: number | string; last?: string }>;
+
+export function saveSavedMeta(meta: SavedMeta, storage: Pick<Storage, 'setItem'> = localStorage): void {
+  storage.setItem(SAVED_META_KEY, JSON.stringify(meta));
+}
+
+/** La liste affichée : supprimées retirées, favori, et compteur « Sessions »
+ * de la dernière exécution réelle. */
+export function savedListWithMeta<T extends { n: string; fav?: boolean }>(list: T[], meta: SavedMeta): T[] {
+  return list.filter(x => !meta[x.n]?.deleted).map(x => ({ ...x, fav: meta[x.n]?.fav ?? x.fav }));
+}
