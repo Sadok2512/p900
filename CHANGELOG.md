@@ -37,6 +37,8 @@ Ordre cœur OIRAN-POLARIS #13 7390174712 (W3 à W6). Empilé sur 2.9.0 `fa55243`
   - `polaris-screens` : une seule colonne d'identifiant « Session ».
 - **Gate visuel à la pose** : une capture du Ladder, du tableau et du décodage, publiée sans identité.
 
+- **Test adapted, with justification** (ANR2 OIRAN-POLARIS #13 7391235388, CLAUDE1 7391292735): `renders repeated procedure group names without duplicate React keys` expected the « Analyse sessions » panel open, which W3 now folds by default. The test **opens it from the rail** before its assertions. Both assertions stay: the panel is rendered, and there is no « same key ». The suite at `e7d9775` was 320 PASS and 1 FAIL; this commit is expected to make it 321 of 321.
+
 ## 2.9.0 — 2026-12-03 — Décodage lisible : arbre par champ, étiquettes, plus de lentille « semantic_status »
 
 Ordre cœur OIRAN-POLARIS #13 7389177513 ; audit CLAUDE1 7389254075 (W1, W2) ; Analyzer 2.29.0. Empilé sur 2.8.22 `a1aa757`. **À poser avec l'Analyzer 2.29.0.**
