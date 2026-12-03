@@ -4,6 +4,7 @@ import { conditionTone } from '@/lib/polaris-ui/conditionTone';
 import LiveModule from './live/LiveModule';
 import { useHealth, useVersion, useMetrics, useLiveMetrics, useInterfaceRuntime, useStorageSafety, useSessions, useSessionBundle, useLiveTraceCallflow, useProbes, useProbeResources, useDatasets, useAvailableCauses, useTrafficDemo, useKpiCatalogue, useDemoLibrary, usePolarisMode, useSessionFilter, useSessionIdentities, useEvent, useProvenance, usePackets, usePacketDecoded, useCorrelationRules, useQueryCatalog, useQueryCatalogSearch, useSessionColumns, supportsQueryApi, apiPath, records, useCaptureAction, TRAFFIC_ENABLED, UI_VERSION, toLegacySession, toLegacyCallflow, callflowExportPath, toLegacyProbe, available, querySupport, filterSessionRows, versionComponents, decoderVersions, topBarLiveIndicator, identityValue, identityProofs, observedIdentity } from '@/lib/polaris-api';
 import { decodedViewState } from '@/lib/polaris-ui/decoded';
+import { normalizeIeTree } from '@/lib/polaris-ui/ie-tree';
 import { loadSavedQueries, SAVED_QUERIES_KEY } from '@/lib/saved-queries';
 import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
@@ -627,38 +628,6 @@ function DecodeNode({k,v,path,open,toggle,q}) {
     {!leaf && isOpen && <div className="pl-3 border-l border-border ml-1.5">{Object.entries(v).map(([ck,cv])=><DecodeNode key={ck} k={ck} v={cv} path={`${path}.${ck}`} open={open} toggle={toggle} q={q}/>)}</div>}
   </div>;
 }
-// 2.3.0 — decoded_ie_tree provenant de l'API oiran est un array
-// de {name, value} (ex. PFCP : [{name:"Node ID", value:"..."}, ...]).
-// On normalise ce format en objet {name: value} avant le walking
-// pour que le rendu affiche « Node ID: ... » et non « 0 {6} … 11 {6} »
-// (indices + nombres de sous-clés) qui était le rendu brut avant 2.3.0.
-function normalizeIeTree(input) {
-  if (Array.isArray(input)) {
-    const out = {};
-    const counts = {};
-    for (const item of input) {
-      if (item && typeof item === 'object' && typeof item.name === 'string') {
-        const base = item.name;
-        counts[base] = (counts[base] ?? 0) + 1;
-        const key = counts[base] === 1 ? base : `${base} (${counts[base]})`;
-        const v = Object.prototype.hasOwnProperty.call(item, 'value') ? item.value : item;
-        out[key] = (v && typeof v === 'object') ? normalizeIeTree(v) : v;
-      } else {
-        out[`entry ${Object.keys(out).length}`] = (item && typeof item === 'object') ? normalizeIeTree(item) : item;
-      }
-    }
-    return out;
-  }
-  if (input && typeof input === 'object') {
-    const out = {};
-    for (const [k, v] of Object.entries(input)) {
-      out[k] = (v && typeof v === 'object') ? normalizeIeTree(v) : v;
-    }
-    return out;
-  }
-  return input;
-}
-
 function DecodeTree({tree}) {
   const normalized = useMemo(()=>{
     const v = normalizeIeTree(tree);
