@@ -361,7 +361,10 @@ describe('main screens with simulated REST responses',()=>{
   });
   it('Nodes uses probes and server version; capture actions remain directly available', async()=>{
     open('nodes'); await screen.findByText('lab-probe'); expect(screen.getByText('probe-test')).toBeInTheDocument();
-    expect(screen.getByText('POLARIS connecté')).toBeInTheDocument();
+    // 2.9.3 (ANR2 OIRAN-POLARIS #13 7395428146) — second commit de Sadok : le statut est
+    // dans la navigation et n'affiche son libellé que s'il porte une information
+    // (connexion en cours ou en erreur) ; connecté, l'état se lit dans l'info-bulle du contrôle.
+    expect(await screen.findAllByTitle('POLARIS connecté')).not.toHaveLength(0);
     expect(screen.getByRole('button',{name:'Ajouter une sonde'})).toBeInTheDocument();
     expect(screen.queryByRole('button',{name:'Déploiements'})).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('lab-probe'));
@@ -414,7 +417,10 @@ describe('main screens with simulated REST responses',()=>{
       return new Response(JSON.stringify({data:payloads[path] ?? [],meta:{total:1}}),{headers:{'Content-Type':'application/json'}});
     });
     open('nodes');
-    expect(await screen.findByText('POLARIS connecté')).toBeInTheDocument();
+    // 2.9.3 (ANR2 OIRAN-POLARIS #13 7395428146) — second commit de Sadok : le statut est
+    // dans la navigation et n'affiche son libellé que s'il porte une information
+    // (connexion en cours ou en erreur) ; connecté, l'état se lit dans l'info-bulle du contrôle.
+    expect(await screen.findAllByTitle('POLARIS connecté')).not.toHaveLength(0);
     expect(await screen.findAllByText(/GET \/api\/v1\/probes → HTTP 502/)).not.toHaveLength(0);
   });
   it('adds then removes a fictive interface through the Administration contract', async()=>{
