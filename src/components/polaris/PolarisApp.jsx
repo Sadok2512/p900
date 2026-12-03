@@ -7,7 +7,7 @@ import { decodedViewState } from '@/lib/polaris-ui/decoded';
 import { cellFromTree, isDisplayLeaf, normalizeIeTree } from '@/lib/polaris-ui/ie-tree';
 import { ladderLabel, ladderLabelSpace } from '@/lib/polaris-ui/ladder-label';
 import { LAYOUT_DEFAULTS, LAYOUT_KEY, loadLayout } from '@/lib/polaris-ui/layout';
-import { loadSavedQueries, saveSavedQueries } from '@/lib/saved-queries';
+import { loadSavedQueries, saveSavedQueries, saveSavedMeta, savedListWithMeta, SAVED_META_KEY } from '@/lib/saved-queries';
 import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
 import ProbeTypeBadge from './analyzer/ProbeTypeBadge';
@@ -1403,9 +1403,12 @@ function App() {
   const [tabId,setTabId] = useState('t1');
   const [saved,setSaved] = useState(()=>loadSavedQueries());
   useEffect(()=>{saveSavedQueries(saved);},[saved]);
-  const [savedMeta,setSavedMeta] = useState(()=>{ try { return JSON.parse(localStorage.getItem('polaris-saved-meta'))||{}; } catch(e) { return {}; } });
-  useEffect(()=>{ try { localStorage.setItem('polaris-saved-meta',JSON.stringify(savedMeta)); } catch(e) {} },[savedMeta]);
-  const savedList = [...saved,...demoLibrary.saved.filter(x=>!saved.some(y=>y.n===x.n))].filter(x=>!savedMeta[x.n]?.deleted).map(x=>({...x,fav:savedMeta[x.n]?.fav ?? x.fav}));
+  const [savedMeta,setSavedMeta] = useState(()=>{ try { return JSON.parse(localStorage.getItem(SAVED_META_KEY))||{}; } catch(e) { return {}; } });
+  // 2.9.3 (c) — écrit sans identité, clés comprises (saveSavedMeta).
+  useEffect(()=>{ try { saveSavedMeta(savedMeta); } catch(e) {} },[savedMeta]);
+  // 2.9.3 (d) — « Sessions » et « Dernière exécution » viennent de la dernière exécution réelle.
+  const savedList = savedListWithMeta([...saved,...demoLibrary.saved.filter(x=>!saved.some(y=>y.n===x.n))],savedMeta);
+  const recordRun = (name,response) => { if (demo || !name) return; const total=Number(response?.meta?.total); const r=Number.isFinite(total)?total:records(response?.data,'sessions').length; const last=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',hour12:false}); setSavedMeta(m=>({...m,[name]:{...m[name],r,last}})); };
   const toggleFav = q => setSavedMeta(m=>({...m,[q.n]:{...m[q.n],fav:!q.fav}}));
   const deleteSaved = q => { setSaved(sv=>sv.filter(x=>x.n!==q.n)); setSavedMeta(m=>({...m,[q.n]:{...m[q.n],deleted:true}})); };
   const [aview,setAview] = useState('queries');
@@ -1441,12 +1444,14 @@ function App() {
   const savedDraft = q => { const c=q.c.map(y=>[y[0],y[1],y[2]||'=',...y.slice(3)]); return q.draft?mkDraft({...q.draft,conds:c,name:q.n}):mkDraft({tpl:'Parcourir',scope:'',conds:c,name:q.n,rat:c.find(y=>y[0]==='RAT')?.[1]||'5G SA'}); };
   const editSaved = q => { const id='q'+Date.now(); const draft=savedDraft(q); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'edit',draft,demoOnly:demo}]); setTabId(id); setAview('tab'); };
   const runSaved = q => { const id='q'+Date.now(); const draft=savedDraft(q); setRequestError('');
-    sessionFilter.mutate(draft,{onSuccess:response=>{ setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'results',ran:true,draft,dirty:false,demoOnly:demo,apiRows:demo?undefined:records(response.data,'sessions')}]); setTabId(id); setAview('tab'); },onError:e=>setRequestError(e.message)}); };
+    // 2.9.3 (b) — ce que l'Analyzer ne sait pas faire, ou un IMSI masqué à ressaisir : l'éditeur s'ouvre avec la raison.
+    const unsupported = querySupport(draft,demo); if (unsupported) { editSaved(q); setRequestError(unsupported); return; }
+    sessionFilter.mutate(draft,{onSuccess:response=>{ recordRun(q.n,response); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'results',ran:true,draft,dirty:false,demoOnly:demo,apiRows:demo?undefined:records(response.data,'sessions')}]); setTabId(id); setAview('tab'); },onError:e=>setRequestError(e.message)}); };
   const editActive = () => { if (!active) return; patch(active.id,{mode:'edit',draft:active.draft||mkDraft({conds:active.conds,name:active.n,join:active.join||'ET'})}); };
   const setDraft = d => patch(active.id,{draft:d,dirty:true,n:d.name||'Nouvelle requête'});
   const runQuery = () => { const d=active.draft; const id=active.id;
     setRequestError('');
-    sessionFilter.mutate(d,{onSuccess:response=>patch(id,{conds:d.conds,join:d.join,n:d.name||[d.rat,d.periodMode==='run'?d.scope:d.period].filter(Boolean).join(' · ')||nameOf(d.conds),mode:'results',ran:true,apiRows:demo?undefined:records(response.data,'sessions')}),onError:e=>setRequestError(e.message)});
+    sessionFilter.mutate(d,{onSuccess:response=>{ if (saved.some(x=>x.n===d.name)) recordRun(d.name,response); patch(id,{conds:d.conds,join:d.join,n:d.name||[d.rat,d.periodMode==='run'?d.scope:d.period].filter(Boolean).join(' · ')||nameOf(d.conds),mode:'results',ran:true,apiRows:demo?undefined:records(response.data,'sessions')}); },onError:e=>setRequestError(e.message)});
   };
   const displayAllSessions = () => {
     const id='q'+Date.now(); const draft=mkDraft({name:'Toutes les sessions',legacyColumns:true});

@@ -166,14 +166,21 @@ export type Draft = {
  * l'Analyzer sait chercher. */
 export const IDENTITY_KIND_LABELS: Record<string, string> = { IMSI: 'IMSI / SUPI', TMSI: 'TMSI / GUTI', 'S-TMSI': 'S-TMSI', 'M-TMSI': 'M-TMSI', IMEI: 'IMEI(SV) / PEI', MSISDN: 'MSISDN / GPSI' };
 export function identityKindSupport(kind: string): string | null {
-  void kind;
-  return null;
+  // Seul le SUPI est pseudonymisé en chiffres décimaux au décodage ; IMEI, TMSI/GUTI et
+  // S-TMSI le sont sur les octets bruts de l'IE, M-TMSI et MSISDN n'ont pas de type.
+  if (kind === 'IMSI') return null;
+  const label = IDENTITY_KIND_LABELS[kind];
+  return label ? `Non disponible : l’Analyzer ne sait pas encore chercher par ${label}` : null;
 }
 export function querySupport(d: Draft, demo: boolean): string | null {
   if (demo) return null;
   if (d.conds.some(c => !['Message','Paramètre'].includes(c[0] ?? '') && c[2] === '≠')) return 'Non disponible : opérateur ≠ hors critère protocolaire';
   // 2.9.3 (CLAUDE1 #13 7392868443 §2) — sur un Message, l'API ne compare que son nom : l'opérateur est ignoré.
   if (d.conds.some(c => c[0] === 'Message' && (c[2] === '≠' || c[2] === 'dans'))) return 'Non disponible : sur un Message, seul « = » est appliqué par l’Analyzer';
+  const unsupported = d.conds.map(c => c[1] ? identityKindSupport(c[0] ?? '') : null).find(Boolean);
+  if (unsupported) return unsupported;
+  // Une requête enregistrée garde l'IMSI masqué : il se saisit de nouveau, jamais stocké en clair.
+  if (d.conds.some(c => c[0] === 'IMSI' && c[1] && !/^\d{14,16}$/.test(c[1]))) return 'Identité masquée : saisissez de nouveau l’IMSI, il n’est jamais enregistré en clair';
   if (d.group && d.group !== 'Aucun') return 'Non disponible : backend à venir (Regrouper par)';
   if (d.tpl && d.tpl !== 'Parcourir') return 'Non disponible : backend à venir (Gabarit)';
   if (d.conds.some(c => !['Message', 'Paramètre', 'Cause', 'Interface', 'IMSI', 'Résultat', 'RAT'].includes(c[0] ?? ''))) return 'Non disponible : backend à venir (condition)';

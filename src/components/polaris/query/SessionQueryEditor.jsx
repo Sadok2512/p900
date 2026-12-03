@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { records, supportsQueryApi, useDatasets, useQueryCatalog, useQueryCatalogParam, useSessionEstimate, useVersion, usePolarisMode } from '@/lib/polaris-api';
+import { records, supportsQueryApi, useDatasets, useQueryCatalog, useQueryCatalogParam, useSessionEstimate, useVersion, usePolarisMode, identityKindSupport } from '@/lib/polaris-api';
 import { INTERFACE_PROTOCOL, interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
 
@@ -160,7 +160,7 @@ function ObservedValues({selected,enabled,render}) {
   return render(values, detail.isFetching);
 }
 
-function IdentitySearch({d,up}) {
+function IdentitySearch({d,up,demo}) {
   const [kind,setKindState] = useState('IMSI');
   const [manual,setManual] = useState(false);
   const [value,setValueState] = useState('');
@@ -170,19 +170,22 @@ function IdentitySearch({d,up}) {
   const def = IDENTITY_KINDS.find(x=>x.k===kind);
   const clean = def.digits ? value.replace(/\D/g,'') : value.trim();
   const identities = d.conds.filter(c=>IDENTITY_KEYS.includes(c[0]));
-  const add = () => { if (!clean) return; if (d.conds.some(c=>c[0]===kind&&c[1]===clean)) { setValue(''); return; } up({conds:[...d.conds,[kind,clean,'=']]}); setValue(''); };
+  // 2.9.3 (b) (cœur #13 7392830832, CLAUDE1 7392868443) — seul l'IMSI/SUPI est cherchable par l'Analyzer.
+  const unsupportedOf = k => demo ? null : identityKindSupport(k);
+  const unsupported = unsupportedOf(kind);
+  const add = () => { if (!clean || unsupported) return; if (d.conds.some(c=>c[0]===kind&&c[1]===clean)) { setValue(''); return; } up({conds:[...d.conds,[kind,clean,'=']]}); setValue(''); };
   return <div className="space-y-4">
     <div><Cap>Type d’identifiant <span className="normal-case font-normal tracking-normal">· reconnu à la saisie, modifiable</span></Cap>
       <div role="radiogroup" aria-label="Type d’identifiant" className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
-        {IDENTITY_KINDS.map(item=><button key={item.k} type="button" role="radio" aria-checked={kind===item.k} onClick={()=>setKind(item.k)} className={`h-[52px] rounded-lg border px-3 text-left transition ${kind===item.k?'border-[var(--app-accent)] bg-brand-soft':'border-border bg-white hover:border-border-strong'}`}><div className={`text-[12.5px] font-semibold ${kind===item.k?'text-[var(--app-accent)]':'text-foreground'}`}>{item.l}</div><div className="truncate text-[10.5px] text-muted-foreground">{item.hint}</div></button>)}
+        {IDENTITY_KINDS.map(item=><button key={item.k} type="button" role="radio" aria-checked={kind===item.k} disabled={!!unsupportedOf(item.k)} title={unsupportedOf(item.k)||undefined} onClick={()=>setKind(item.k)} className={`h-[52px] rounded-lg border px-3 text-left transition disabled:opacity-45 disabled:cursor-not-allowed ${kind===item.k?'border-[var(--app-accent)] bg-brand-soft':'border-border bg-white hover:border-border-strong'}`}><div className={`text-[12.5px] font-semibold ${kind===item.k?'text-[var(--app-accent)]':'text-foreground'}`}>{item.l}</div><div className="truncate text-[10.5px] text-muted-foreground">{item.hint}</div></button>)}
       </div>
     </div>
     <div><Cap>Valeur exacte <span className="normal-case font-normal tracking-normal">· collez directement un IMSI, un IMEI, un MSISDN ou un TMSI</span></Cap>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="h-10 px-3 rounded-lg border border-border bg-surface-2 flex items-center text-[12.5px] font-semibold text-ink-2">{def.l}</span>
         <input aria-label={`Valeur ${def.l}`} value={value} onChange={e=>setValue(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter') add(); }} placeholder={def.hint} className="h-10 min-w-[280px] flex-1 rounded-lg border border-border bg-white px-3 font-mono text-[13px] outline-none focus:border-[var(--app-accent)]"/>
-        <button type="button" onClick={add} disabled={!clean} className="h-10 px-4 rounded-lg bg-[var(--app-accent)] text-white text-[13px] font-semibold disabled:opacity-40">Ajouter</button>
+        <button type="button" onClick={add} disabled={!clean||!!unsupported} className="h-10 px-4 rounded-lg bg-[var(--app-accent)] text-white text-[13px] font-semibold disabled:opacity-40">Ajouter</button>
       </div>
+      {unsupported&&<div role="status" className="mt-2 text-[11.5px] text-warning">{unsupported}</div>}
       {detected&&<div className="mt-2 text-[11.5px] text-[var(--app-accent)]">Type reconnu automatiquement : <b>{IDENTITY_KINDS.find(x=>x.k===detected).l}</b> — cliquez un autre type pour le corriger.</div>}
       <p className="mt-2 text-[11.5px] text-muted-foreground">Recherche sur tous les plans de contrôle du périmètre. La valeur est masquée dès qu’elle est ajoutée ; plusieurs identifiants peuvent être cumulés.</p>
     </div>
@@ -357,7 +360,7 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,save,cancel
       {mode==='all' ? <div className="rounded-lg border border-dashed border-border bg-surface-2 px-4 py-4 text-[12.5px] text-ink-2">
         {criteria.length ? <div className="flex flex-wrap items-center gap-3"><span><b className="font-semibold">{criteria.length} critère{criteria.length>1?'s':''} actif{criteria.length>1?'s':''}</b> — la requête ne rendra pas toutes les sessions.</span><button type="button" onClick={()=>up({conds:[]})} className="h-8 px-3 rounded-md border border-border bg-white text-[12px] text-ink-2 hover:bg-white">Retirer tous les critères</button></div>
           : <><b className="font-semibold">Aucun critère : la requête rend toutes les sessions</b> <span className="text-muted-foreground">— {d.rat}{d.nodes.length?`, ${d.nodes.join(' · ')}`:', tous les éléments de réseau'}, {scopeLabel}.</span><div className="mt-1 text-[11.5px] text-muted-foreground">Vous pouvez exécuter tout de suite, puis filtrer dans la liste. Pour cibler un abonné ou un message, choisissez un des deux autres onglets.</div></>}
-      </div> : mode==='identity' ? <IdentitySearch d={d} up={up}/> : <ProtocolExplorer d={d} up={up} messages={messages} demo={demo&&!catalogMessages(catalog.data?.data).length} queryApiEnabled={queryApiEnabled} catalog={catalog.data?.data}/>}
+      </div> : mode==='identity' ? <IdentitySearch d={d} up={up} demo={demo}/> : <ProtocolExplorer d={d} up={up} messages={messages} demo={demo&&!catalogMessages(catalog.data?.data).length} queryApiEnabled={queryApiEnabled} catalog={catalog.data?.data}/>}
     </Card>
 
     {criteria.length>0&&<Card n="4" title="Critères retenus" sub={`${criteria.length} critère${criteria.length>1?'s':''}`}>
