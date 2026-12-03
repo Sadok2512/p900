@@ -537,17 +537,40 @@ describe('main screens with simulated REST responses',()=>{
   it('Settings reads every lab component and UI package version', async()=>{
     open('settings'); fireEvent.click(screen.getByRole('button',{name:/À propos/})); await screen.findAllByText('2.11.6'); expect(screen.getAllByText(UI_VERSION).length).toBeGreaterThan(0); expect(screen.getByText('0.6.6')).toBeInTheDocument(); expect(screen.getByText('ngap')).toBeInTheDocument(); expect(screen.getByText(`POLARIS ${UI_VERSION}`)).toBeInTheDocument(); expect(screen.queryByRole('button',{name:/Sécurité/})).not.toBeInTheDocument();
   });
-  it('Dashboard sits under KPI and is gone from the top menu', async()=>{
+  it('Dashboards sit under KPI, are gone from the top menu, and show no simulated data in real mode', async()=>{
     open('kpi');
     const nav = screen.getByRole('navigation', { name: 'Navigation principale' });
-    expect(within(nav).queryByRole('button', { name: 'Dashboard' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Dashboard' }));
-    expect(screen.getByText('local à ce navigateur')).toBeInTheDocument();
-    expect(screen.getByText('Aucune requête enregistrée.')).toBeInTheDocument();
+    expect(within(nav).queryByRole('button', { name: /^Dashboards?$/ })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('navigation',{name:'Navigation KPI'})).getByRole('button',{name:'Dashboards'})).toBeDisabled();
+    expect(screen.queryByRole('button',{name:/Nouveau tableau de bord|Créer/})).not.toBeInTheDocument();
   });
-  it('legacy #templates opens the KPI Dashboard tab', async()=>{
-    open('templates'); await screen.findByText('local à ce navigateur');
+  // 2.9.3 (cœur #13 7394347496 §3) — point de sécurité : en mode réel, aucun compte
+  // fictif ni changement de compte ; le rôle affiché vient de l'API (/auth/me).
+  it('in real mode the account menu offers no account switch and shows the role from /auth/me', async()=>{
+    open('home');
+    fireEvent.click(await screen.findByRole('button',{name:/^Compte : /}));
+    expect(screen.queryByText('Changer de compte (démo)')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument();
+    expect(await screen.findAllByText('Rôle : operator')).not.toHaveLength(0);
+    expect(screen.queryByText('Analyste démo')).not.toBeInTheDocument();
+  });
+  // 2.9.3 (cœur #13 7394347496 §3) — le contrôle Démo, désormais dans la navigation
+  // principale, ne bascule jamais en silence : en Démo, « Données de démo » est affiché.
+  it('the Demo control always says when fictitious data is shown', async()=>{
+    open('home');
+    expect(screen.queryByText('Données de démo')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox',{name:'Démo'}));
+    expect(await screen.findByText('Données de démo')).toBeInTheDocument();
+  });
+  // 2.9.3 (cœur #13 7394347496 §4) — second commit de Sadok : la page KPI a une
+  // navigation compacte et les tableaux de bord (Dashboards.jsx) n'ont pas d'API
+  // réelle. En mode réel, l'ancien #templates mène à KPI, onglet Dashboards désactivé.
+  it('legacy #templates opens KPI, where the dashboards are disabled in real mode', async()=>{
+    open('templates');
     await waitFor(()=>expect(window.location.hash).toBe('#kpi'));
+    const tab=await screen.findByRole('button',{name:'Dashboards'});
+    expect(tab).toBeDisabled();
+    expect(tab.getAttribute('title')).toBe('Non disponible : l’Analyzer n’a pas encore d’API de tableaux de bord');
   });
   it('offline remains empty, no automatic demo fallback', async()=>{
     fetcher.mockRejectedValue(new TypeError('offline')); open('home'); await screen.findAllByText(/Erreur réseau pour GET \/health/);
