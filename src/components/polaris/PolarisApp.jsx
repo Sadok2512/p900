@@ -1,4 +1,5 @@
 import KpiModule from './kpi/KpiModule';
+import { Modal as LibModal, Menu as LibMenu, Ic as LibIc, IC as LIBIC, btn as libBtn, btnP as libBtnP, ibtn as libIbtn, inp as libInp, useStore as useLibStore } from './kpi/Dashboards';
 import { ConditionBadge } from './ui/ConditionBadge';
 import { conditionTone } from '@/lib/polaris-ui/conditionTone';
 import LiveModule from './live/LiveModule';
@@ -103,7 +104,38 @@ function TopBarVersion({version}) {
   return <div title={title} className="flex flex-col justify-center leading-none whitespace-nowrap"><span className="text-[17px] font-semibold tracking-tight text-foreground leading-[20px]">POLARIS</span><span className="text-[10.5px] text-muted-foreground font-mono leading-[14px] mt-0.5">{UI_VERSION}</span></div>;
 }
 
-function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,version,demo,hidden=[]}) {
+// Comptes fictifs de démonstration : l'application n'a pas encore de comptes côté serveur.
+const DEMO_USERS = [
+  {id:'u1',name:'Analyste démo',role:'Analyste réseau',initials:'AD'},
+  {id:'u2',name:'Équipe cœur 5G',role:'Ingénierie cœur',initials:'C5'},
+  {id:'u3',name:'Équipe EPC',role:'Ingénierie 4G',initials:'EP'},
+];
+const DEMO_OWNERS = {'Sessions passant par N4':'u2','Erreurs S6a':'u3'};
+const userName = id => DEMO_USERS.find(u=>u.id===id)?.name || 'Utilisateur';
+function AccountMenu({user,onSwitch,onMine,onSettings,accent}) {
+  const [open,setOpen] = useState(false); const box = useRef(null);
+  useEffect(()=>{ if(!open) return; const close=e=>{ if(box.current && !box.current.contains(e.target)) setOpen(false); }; const esc=e=>{ if(e.key==='Escape') setOpen(false); }; document.addEventListener('mousedown',close); document.addEventListener('keydown',esc); return ()=>{ document.removeEventListener('mousedown',close); document.removeEventListener('keydown',esc); }; },[open]);
+  const item='w-full h-9 px-3 flex items-center gap-2.5 text-left text-[13px] text-foreground hover:bg-surface-2 outline-none focus-visible:bg-surface-2';
+  return (
+    <div ref={box} className="relative">
+      <button type="button" onClick={()=>setOpen(o=>!o)} aria-haspopup="menu" aria-expanded={open} aria-label={`Compte : ${user.name}`} className="h-9 pl-1 pr-2 flex items-center gap-2 rounded-md hover:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]">
+        <span style={{background:accent}} className="w-7 h-7 rounded-full grid place-items-center text-white text-[11px] font-semibold tracking-wide">{user.initials}</span>
+        <span className="hidden lg:flex flex-col items-start leading-none"><span className="text-[12.5px] font-semibold text-foreground">{user.name}</span><span className="text-[10.5px] text-muted-foreground mt-0.5">{user.role}</span></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5 text-muted-foreground"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      {open && <div role="menu" className="absolute right-0 top-11 z-50 w-[260px] rounded-xl border border-border bg-white shadow-lg overflow-hidden">
+        <div className="px-3 py-3 flex items-center gap-2.5 border-b border-border-subtle"><span style={{background:accent}} className="w-9 h-9 rounded-full grid place-items-center text-white text-[12px] font-semibold">{user.initials}</span><span className="min-w-0"><span className="block truncate text-[13.5px] font-semibold text-foreground">{user.name}</span><span className="block truncate text-[12px] text-muted-foreground">{user.role}</span></span></div>
+        <button role="menuitem" type="button" className={item} onClick={()=>{ setOpen(false); onMine?.(); }}>Mes requêtes</button>
+        <button role="menuitem" type="button" className={item} onClick={()=>{ setOpen(false); onSettings?.(); }}>Paramètres</button>
+        <div className="px-3 pt-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground border-t border-border-subtle">Changer de compte (démo)</div>
+        {DEMO_USERS.map(u=><button key={u.id} role="menuitemradio" aria-checked={u.id===user.id} type="button" className={item} onClick={()=>{ setOpen(false); onSwitch?.(u); }}><span className="w-6 h-6 rounded-full bg-surface-2 border border-border grid place-items-center text-[10px] font-semibold text-ink-2">{u.initials}</span><span className="flex-1 truncate">{u.name}</span>{u.id===user.id && <span className="text-[11px] text-[var(--app-accent)] font-semibold">actif</span>}</button>)}
+        <div className="h-9 px-3 flex items-center text-[13px] text-muted-foreground border-t border-border-subtle" title="Inactif dans la démonstration">Se déconnecter</div>
+      </div>}
+    </div>
+  );
+}
+
+function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,version,demo,hidden=[],user,onSwitchUser,onMine}) {
   return (
     <header className="h-14 shrink-0 bg-white border-b border-border flex items-center px-4 lg:px-5 gap-4 lg:gap-8 min-w-0">
       <div className="flex items-center gap-2.5 shrink-0">
@@ -117,9 +149,11 @@ function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,version,demo,
         })}
       </nav>
       <div className="ml-auto shrink-0 flex items-center gap-2 lg:gap-4 text-[13px]">
+        <DataStatus t={t} inline/>
         <TopBarLive metrics={metrics} demo={demo} onOpen={()=>setPage('live')}/>
         <button type="button" title={t("Notifications")} className="w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground"><I d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" c="w-[18px] h-[18px]"/></button>
         <button type="button" onClick={onSettings} title={t("Paramètres")} className="w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground"><I d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v4h-.1a1.7 1.7 0 0 0-1.5 1Z" c="w-[18px] h-[18px]"/></button>
+        {user && <><span className="w-px h-6 bg-border"/><AccountMenu user={user} onSwitch={onSwitchUser} onMine={onMine} onSettings={onSettings} accent={accent}/></>}
       </div>
     </header>
   );
@@ -541,7 +575,7 @@ function Detail({s,sel,setSel,lens,ui,onOpenSession}) {
         <div className="min-h-[42px] flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
           {['Ladder','Messages','Corrélation','Plan usager','Comparer'].map(t => <button key={t} onClick={()=>setTab(t)} className={`h-[42px] shrink-0 whitespace-nowrap text-[12.5px] border-b-2 ${tab===t?'border-[var(--app-accent)] text-foreground font-medium':'border-transparent text-muted-foreground hover:text-foreground'}`}>{t}</button>)}
           <div className="ml-auto flex items-center gap-1 shrink-0">
-            {ifs.map(i=>{const off=hidden.includes(i); return <button key={i} aria-pressed={!off} onClick={()=>setHidden(off?hidden.filter(x=>x!==i):[...hidden,i])} title={off?`Afficher ${i}`:`Masquer ${i}`} className={`h-6 px-0.5 rounded-md border transition ${off?'opacity-35 border-transparent':'border-border bg-white'}`}><Tag i={i}/></button>;})}
+
           </div>
           <LadderFilter flow={d} value={mf} onApply={setMf}/>
           <LadderMore>{!s.provisional && <><button disabled={demo} onClick={()=>{window.location.href=apiPath(callflowExportPath(String(s.id), s.dataset_id));}} className={tb+" border-border"}>Exporter</button><button disabled={demo || s.cap==='—'} onClick={()=>{if(window.confirm('Télécharger cet extrait pcap ?')) window.location.href=apiPath(`/captures/${encodeURIComponent(s.cap)}/download`);}} className={tb+" border-border"}>PCAP</button></>}
@@ -573,6 +607,8 @@ function Detail({s,sel,setSel,lens,ui,onOpenSession}) {
           <tr key={k}><td className="h-8 px-4 border-b border-border-subtle"><Tag i={l[2]}/></td><td className="px-4 border-b border-border-subtle"><Tag i={l[3]}/></td><td className="px-4 border-b border-border-subtle font-mono text-[12px]">{l[4]}</td><td className="px-4 border-b border-border-subtle font-mono text-[12px] text-muted-foreground">{l[0]===null?'—':l[0]+1}{l[1]!==null?` ↔ ${l[1]+1}`:' → aucun'}</td><td className="px-4 border-b border-border-subtle"><Stat s={l[5]}/></td></tr>))}</tbody></table>}
         {(tab==='Plan usager'||tab==='Comparer') && <div className="p-8 text-[13px] text-muted-foreground">{tab==='Plan usager' ? 'Volumes UL / DL par TEID, comparés aux règles N4 et aux rapports d’usage PFCP.' : 'Choisis une session réussie de même procédure pour aligner les deux flux et voir le point de bifurcation.'}</div>}
       </div>
+    
+      <div className="shrink-0 h-7 px-3 flex items-center gap-1.5 border-t border-border bg-white overflow-x-auto scroll-thin" aria-label="Légende des interfaces"><span className="text-[11px] text-muted-foreground shrink-0">Interfaces</span>{ifs.map(i=>{const off=hidden.includes(i); return <button key={i} aria-pressed={!off} onClick={()=>setHidden(off?hidden.filter(x=>x!==i):[...hidden,i])} title={off?`Afficher ${i}`:`Masquer ${i}`} className={`h-6 px-0.5 rounded-md border transition ${off?'opacity-35 border-transparent':'border-border bg-white'}`}><Tag i={i}/></button>;})}<span className="ml-auto text-[11px] text-muted-foreground shrink-0 hidden lg:inline">cliquer pour masquer ou afficher une interface</span></div>
     </section>
   );
 }
@@ -1069,69 +1105,90 @@ const mkDraft = (o={}) => ({tpl:'Parcourir',scope:'',conds:[],join:'ET',group:'A
 // et une ligne enregistrée peut être lancée, modifiée, mise en favori ou supprimée.
 const savedScope = x => { const d=x.draft; const rat=d?.rat ?? x.c.find(c=>c[0]==='RAT')?.[1] ?? null; const period=d ? (d.periodMode==='run' ? (d.scope||'run non choisi') : d.period==='personnalisée' ? 'période personnalisée' : d.period==='24 h' ? '24 dernières heures' : d.period==='15 min' ? '15 dernières minutes' : 'dernière heure') : (x.p||null); return [rat,period]; };
 const savedCondBadge = (y,k) => { const identity=['IMSI','TMSI','S-TMSI','M-TMSI','IMEI','MSISDN'].includes(y[0]); const param=y[0]==='Paramètre'&&y[5]; return <ConditionBadge key={k} field={param?y[5]:y[0]} value={identity?(String(y[1]).length>4?'••••'+String(y[1]).slice(-4):y[1]):param?String(y[7]).split(' | ').join(' ou '):y[1]} op={y[2]==='dans'?'=':(y[2]||'=')}/>; };
-function QueryLibrary({saved,onNew,onOpen,onRun,onEdit,onToggleFav,onDelete,onDisplayAll,displayingAll=false}) {
-  const [q,setQ] = useState(''); const [flt,setFlt] = useState('Toutes'); const [confirm,setConfirm] = useState(null);
-  const needle = q.trim().toLowerCase();
-  const list = saved.filter(x=>(flt==='Toutes'||(flt==='Favoris'?x.fav:x.shared)) && (!needle || `${x.n} ${x.c.map(c=>c.join(' ')).join(' ')} ${savedScope(x).join(' ')}`.toLowerCase().includes(needle))).sort((x,y)=>(y.fav?1:0)-(x.fav?1:0));
-  const counts = { Toutes:saved.length, Favoris:saved.filter(x=>x.fav).length, Partagées:saved.filter(x=>x.shared).length };
-  const empty = saved.length===0 ? 'Aucune requête enregistrée pour l’instant.' : needle ? `Aucune requête ne correspond à « ${q.trim()} ».` : flt==='Favoris' ? 'Aucune requête en favori : cliquez l’étoile d’une requête pour l’y ajouter.' : flt==='Partagées' ? 'Aucune requête partagée.' : 'Aucune requête.';
-  const focus = 'outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] focus-visible:ring-offset-1';
-  const run = x => (onRun||onOpen)(x); const edit = x => (onEdit||onOpen)(x);
-  const act = `h-7 px-2.5 rounded-md border border-border bg-white text-[12px] text-ink-2 hover:border-[var(--app-accent)] hover:text-[var(--app-accent)] ${focus}`;
+// Page « Requêtes » v3 (simulation) : même bibliothèque que KPI et Dashboards — System / My / Shared / Favorites à gauche,
+// tableau compact pleine largeur à droite, actions dans un menu à trois points. Plus de bandeau ni de cartes de modèles.
+function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onDelete,onTogglePub,onDuplicate,onRename,user,flt:fltProp,setFlt:setFltProp,onDisplayAll,displayingAll=false}) {
+  const [q,setQ] = useState(''); const [catLocal,setCatLocal] = useState('all'); const LEGACY={Toutes:'all','Mes requêtes':'my',Publiques:'shared',Favoris:'fav'};
+  const cat = LEGACY[fltProp] ?? fltProp ?? catLocal; const setCat = setFltProp ?? setCatLocal;
+  const [side,setSide] = useLibStore('polaris-query-side',true); const [sideW,setSideW] = useLibStore('polaris-query-sidew',260);
+  const [open,setOpen] = useState({system:true,my:true,shared:true}); const [sel,setSel] = useState(null); const [menu,setMenu] = useState(null); const [modal,setModal] = useState(null); const [sort,setSort] = useState(['',1]);
+  const mine = x => !x.sys && (!user || x.owner===user.id);
+  const cats = { system, my:saved.filter(mine), shared:saved.filter(x=>!mine(x)) }; const everything=[...system,...saved];
+  const needle = q.trim().toLowerCase(); const match = x => !needle || `${x.n} ${x.sys?'système':userName(x.owner)} ${x.c.map(c=>c.join(' ')).join(' ')} ${savedScope(x).join(' ')}`.toLowerCase().includes(needle);
+  const base = cat==='all'?everything:cat==='fav'?everything.filter(x=>x.fav):cats[cat]||[];
+  const val = (x,k) => k==='n'?x.n.toLowerCase():k==='o'?(x.sys?'0':mine(x)?'1':userName(x.owner)):k==='t'?(savedScope(x)[0]||''):k==='r'?(typeof x.r==='number'?x.r:-1):'';
+  const list = base.filter(match).sort((a,b)=>sort[0]?(val(a,sort[0])>val(b,sort[0])?1:val(a,sort[0])<val(b,sort[0])?-1:0)*sort[1]:0);
+  const CATS=[['system','SYSTEM QUERIES'],['my','MY QUERIES'],['shared','SHARED QUERIES']]; const title = cat==='all'?'Toutes les requêtes':cat==='fav'?'Favorites':CATS.find(c=>c[0]===cat)?.[1];
+  const run = x => x.all ? onDisplayAll?.() : (onRun||onOpen)(x); const edit = x => (onEdit||onOpen)(x);
+  const dup = x => x.sys ? onNew(mkDraft({tpl:'Parcourir',conds:x.c.map(y=>[y[0],y[1],'=']),name:x.n+' (copie)'}),x.n+' (copie)') : (onDuplicate||edit)(x);
+  const why = x => x.sys ? 'Requête système protégée : dupliquez-la pour la modifier' : 'Réservé au propriétaire';
+  const actions = x => { const own=mine(x); return [
+    ['Exécuter',()=>run(x)], ['Modifier',own?()=>edit(x):null,false,why(x)], ['Renommer',own&&onRename?()=>setModal({k:'rename',x,name:x.n}):null,false,why(x)], ['Dupliquer',()=>dup(x)],
+    [x.pub&&own?'Rendre privée':'Partager (rendre publique)',own&&onTogglePub?()=>onTogglePub(x):null,false,why(x)], [x.fav?'Retirer des favoris':'Ajouter aux favoris',onToggleFav?()=>onToggleFav(x):null],
+    ['Exporter (JSON)',()=>setModal({k:'export',x})], ['Supprimer',own&&onDelete?()=>setModal({k:'delete',x}):null,true,why(x)]]; };
+  const drag = e => { const x0=e.clientX,w0=sideW; const mv=ev=>setSideW(Math.max(200,Math.min(420,w0+ev.clientX-x0))); const up=()=>{ removeEventListener('pointermove',mv); removeEventListener('pointerup',up); }; addEventListener('pointermove',mv); addEventListener('pointerup',up); };
+  const vis = x => x.sys ? <span className="text-[10.5px] font-semibold tracking-wide text-ink-2 border border-border rounded px-1 h-[18px] inline-flex items-center">SYSTÈME</span> : mine(x)&&onTogglePub ? <button type="button" onClick={e=>{e.stopPropagation(); onTogglePub(x);}} aria-pressed={!!x.pub} title={x.pub?'Publique : les autres utilisateurs peuvent la lancer et la dupliquer. Cliquer pour la rendre privée.':'Privée : visible par vous seul. Cliquer pour la rendre publique.'} className={`text-[10.5px] font-semibold tracking-wide rounded px-1 h-[18px] inline-flex items-center border ${x.pub?'border-success/40 bg-success/10 text-success':'border-border text-muted-foreground hover:border-[var(--app-accent)]'}`}>{x.pub?'PUBLIQUE':'PRIVÉE'}</button> : <span className="text-[10.5px] font-semibold tracking-wide rounded px-1 h-[18px] inline-flex items-center border border-success/40 bg-success/10 text-success">PUBLIQUE</span>;
+  const sideRow = on => `w-full h-7 pr-2.5 flex items-center gap-1.5 text-left text-[12.5px] ${on?'bg-surface-2 font-semibold text-foreground shadow-[inset_2px_0_0_var(--app-accent)]':'text-ink-2 hover:bg-surface-2'}`;
+  const COLS=[['','w-8'],['Nom','','n'],['Propriétaire','','o'],['Technologie','','t'],['Période',''],['Conditions',''],['Dernière exécution','hidden xl:table-cell text-left'],['Résultats','text-right','r'],['','w-[124px]']];
   return (
-    <div className="flex-1 overflow-auto scroll-thin bg-surface-2">
-      <div className="polaris-content-shell px-8 py-5 space-y-4">
-        <header className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <div className="min-w-0"><h1 className="text-[22px] font-semibold tracking-[-0.02em] leading-tight text-foreground">Requêtes</h1>
-            <div className="text-[13px] text-muted-foreground mt-0.5">Lancez une requête enregistrée, partez d’un modèle, ou créez la vôtre. Chaque résultat s’ouvre dans un onglet.</div></div>
-          <div className="ml-auto flex items-center gap-2">
-            {onDisplayAll && <button onClick={onDisplayAll} disabled={displayingAll} className={`h-9 px-4 rounded-lg border border-border bg-white text-foreground text-[13px] font-medium hover:border-[var(--app-accent)] disabled:opacity-50 ${focus}`}>{displayingAll?'Chargement…':t("Afficher toutes les sessions")}</button>}
-            <button onClick={()=>onNew()} className={`h-9 px-4 rounded-lg bg-[var(--app-accent)] text-white text-[13px] font-semibold flex items-center gap-2 hover:opacity-90 ${focus}`}><I d={ic.plus} c="w-4 h-4"/>Nouvelle requête</button>
+    <div className="flex-1 min-h-0 flex bg-surface-2">
+      {side && <>
+        <aside style={{width:sideW}} className="shrink-0 flex flex-col min-h-0 bg-white border-r border-border">
+          <div className="h-9 shrink-0 px-2 flex items-center gap-1.5 border-b border-border">
+            <div className="flex-1 min-w-0 h-[26px] flex items-center gap-1.5 px-1.5 rounded-[5px] border border-border focus-within:border-[var(--app-accent)]"><LibIc d={LIBIC.search} c="w-3.5 h-3.5 text-muted-foreground shrink-0"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Rechercher…" aria-label="Rechercher une requête" className="flex-1 min-w-0 text-[12.5px] outline-none bg-transparent"/>{q&&<button type="button" onClick={()=>setQ('')} aria-label="Effacer la recherche" className="text-muted-foreground hover:text-foreground"><LibIc d={LIBIC.x} c="w-3 h-3"/></button>}</div>
+            <button onClick={()=>onNew()} title="Nouvelle requête" aria-label="Nouvelle requête" className="w-[26px] h-[26px] grid place-items-center rounded-[5px] bg-[var(--app-accent)] text-white hover:opacity-90"><LibIc d={LIBIC.plus}/></button>
+            <button onClick={()=>setSide(false)} title="Masquer la bibliothèque" aria-label="Masquer la bibliothèque" className="w-[26px] h-[26px] grid place-items-center rounded-[5px] text-muted-foreground hover:bg-surface-2"><LibIc d={LIBIC.side}/></button>
           </div>
-        </header>
-        <section aria-label="Modèles">
-          <div className="flex items-baseline gap-3 mb-2"><h2 className="text-[14px] font-semibold text-foreground">Modèles</h2><span className="text-[12.5px] text-muted-foreground">Ouvrent une nouvelle requête déjà remplie, à ajuster avant de lancer</span></div>
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-            {STARTERS.map(([tt,d,c]) => (
-              <button key={tt} onClick={()=>onNew(mkDraft({tpl:'Parcourir',conds:c.map(x=>[x[0],x[1],'=']),name:tt,group:c[0][0]==='Résultat'?'Cause':'Résultat'}),tt)} className={`group flex items-center gap-3 text-left bg-white rounded-xl border border-border hover:border-[var(--app-accent)] px-3.5 py-3 transition-colors ${focus}`}>
-                <span data-cond={conditionTone(c[0][0],c[0][1])} className="polaris-cond w-8 h-8 shrink-0 rounded-lg border grid place-items-center"><I d={ic.plus} c="w-4 h-4"/></span>
-                <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-semibold text-foreground group-hover:text-[var(--app-accent)]">{tt}</span><span className="block truncate text-[12px] text-muted-foreground" title={d}>{d}</span><span className="mt-1.5 flex flex-wrap gap-1">{c.map(x=><ConditionBadge key={x[1]} field={x[0]} value={x[1]}/>)}</span></span>
-              </button>
-            ))}
+          <div className="flex-1 min-h-0 overflow-auto scroll-thin py-1">
+            {[['all','Toutes les requêtes',everything.length],['fav','Favorites',everything.filter(x=>x.fav).length]].map(([k,n,c])=><button key={k} onClick={()=>setCat(k)} className={sideRow(cat===k)+' pl-3'}>{n}<span className="ml-auto text-[11px] tabular-nums text-muted-foreground">{c}</span></button>)}
+            {CATS.map(([k,label])=>{ const items=cats[k].filter(match); return <div key={k} className="mt-1">
+              <div className={`h-7 pl-1.5 pr-2.5 flex items-center gap-1 ${cat===k?'bg-surface-2 shadow-[inset_2px_0_0_var(--app-accent)]':'hover:bg-surface-2'}`}>
+                <button onClick={()=>setOpen(o=>({...o,[k]:!o[k]}))} aria-label={open[k]?'Replier':'Déplier'} className="w-5 h-5 grid place-items-center text-muted-foreground"><LibIc d={LIBIC.chev} c={`w-3 h-3 transition-transform ${open[k]?'rotate-90':''}`}/></button>
+                <button onClick={()=>setCat(k)} className="flex-1 text-left text-[10.5px] font-bold tracking-[0.07em] text-ink-2">{label}</button><span className="text-[11px] tabular-nums text-muted-foreground">{items.length}</span></div>
+              {open[k] && items.map(x=><button key={k+x.n} onClick={()=>{ setCat(k); setSel(x.n); }} onDoubleClick={()=>run(x)} title={`${x.n} — clic : sélectionner · bouton Exécuter pour l'ouvrir dans un onglet`} className={sideRow(sel===x.n)+' pl-8'}><span className="truncate">{x.n}</span>{x.fav&&<span className="text-warning text-[11px]">★</span>}</button>)}
+              {open[k] && !items.length && <div className="pl-8 h-7 flex items-center text-[11.5px] text-muted-foreground">{needle?'Aucun résultat':k==='my'?'Aucune requête enregistrée':k==='shared'?'Aucune requête partagée':'Vide'}</div>}
+            </div>; })}
           </div>
-        </section>
-        <section aria-label="Requêtes enregistrées" className="polaris-card overflow-hidden">
-          <div className="px-4 py-2.5 flex flex-wrap items-center gap-3 border-b border-border">
-            <h2 className="text-[14px] font-semibold text-foreground">Requêtes enregistrées</h2>
-            <div role="tablist" aria-label="Filtrer les requêtes" className="flex rounded-lg border border-border p-[3px] bg-white">{['Toutes','Favoris','Partagées'].map(f=><button key={f} role="tab" aria-selected={flt===f} onClick={()=>setFlt(f)} className={`h-7 px-3 rounded-md text-[12.5px] flex items-center gap-1.5 transition-colors ${focus} ${flt===f?'bg-[var(--app-accent)] text-white font-semibold':'text-muted-foreground hover:text-foreground hover:bg-surface-2'}`}>{f}<span className={`tabular-nums text-[11px] ${flt===f?'text-white/80':'text-muted-foreground'}`}>{counts[f]}</span></button>)}</div>
-            <div className="ml-auto h-8 min-w-[240px] flex-1 max-w-[420px] rounded-lg border border-border bg-white flex items-center gap-2 px-2.5 focus-within:border-[var(--app-accent)]"><I d={ic.search} c="w-4 h-4 text-muted-foreground shrink-0"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Rechercher par nom, critère ou périmètre…" aria-label="Rechercher une requête" className="flex-1 min-w-0 outline-none text-[12.5px] bg-transparent text-foreground placeholder:text-muted-foreground"/>{q&&<button type="button" onClick={()=>setQ('')} aria-label="Effacer la recherche" className="text-muted-foreground hover:text-foreground"><I d={ic.x} c="w-3.5 h-3.5"/></button>}</div>
-          </div>
-          <div className="overflow-x-auto scroll-thin">
-          <table className="w-full text-[13px]">
-            <thead><tr>{[['','w-10'],['Nom',''],['Périmètre · période',''],['Critères',''],['Dernière exécution','hidden xl:table-cell text-left'],['Sessions','text-right'],['','text-right sticky right-0']].map(([h,cl],k)=><th key={k} title={h==='Sessions'?'Nombre de sessions à la dernière exécution':undefined} className={`h-8 px-4 font-semibold text-[11.5px] text-muted-foreground bg-surface-2 border-b border-border whitespace-nowrap ${cl||'text-left'}`}>{h}</th>)}</tr></thead>
+        </aside>
+        <div onPointerDown={drag} onDoubleClick={()=>setSideW(260)} title="Glisser pour redimensionner" className="w-1 shrink-0 cursor-col-resize hover:bg-[var(--app-accent)]"/>
+      </>}
+      <div className="flex-1 min-w-0 flex flex-col min-h-0">
+        <div className="h-9 shrink-0 px-2 flex items-center gap-2 border-b border-border bg-white">
+          {!side && <button onClick={()=>setSide(true)} title="Afficher la bibliothèque" aria-label="Afficher la bibliothèque" className={libIbtn}><LibIc d={LIBIC.side}/></button>}
+          <span className="text-[13px] font-semibold">{title}</span><span className="text-[12px] text-muted-foreground tabular-nums">{list.length}</span>
+          {!side && <div className="h-[28px] w-[240px] flex items-center gap-1.5 px-2 rounded-[5px] border border-border focus-within:border-[var(--app-accent)]"><LibIc d={LIBIC.search} c="w-3.5 h-3.5 text-muted-foreground shrink-0"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Rechercher…" aria-label="Rechercher une requête" className="flex-1 min-w-0 text-[12.5px] outline-none bg-transparent"/></div>}
+          <span className="ml-auto"/>
+          {onDisplayAll && <button onClick={onDisplayAll} disabled={displayingAll} className={libBtn}>{displayingAll?'Chargement…':t("Afficher toutes les sessions")}</button>}
+          <button onClick={()=>onNew()} className={libBtnP}><LibIc d={LIBIC.plus}/>Nouvelle requête</button>
+        </div>
+        <div className="flex-1 min-h-0 overflow-auto scroll-thin bg-white">
+          <table className="w-full text-[12.5px]">
+            <thead className="sticky top-0 z-10 bg-surface-2"><tr>{COLS.map(([h,cl,k],i)=><th key={i} onClick={k?()=>setSort(s=>s[0]===k?[k,-s[1]]:[k,1]):undefined} aria-sort={sort[0]===k?(sort[1]>0?'ascending':'descending'):undefined} title={k?'Cliquer pour trier':h==='Résultats'?'Sessions à la dernière exécution':undefined} className={`h-7 px-2.5 text-[11px] font-semibold text-muted-foreground border-b border-border whitespace-nowrap ${k?'cursor-pointer select-none hover:text-foreground':''} ${cl||'text-left'}`}>{h}{sort[0]===k&&k?(sort[1]>0?' ↑':' ↓'):''}</th>)}</tr></thead>
             <tbody>
-              {list.length===0 && <tr><td colSpan={7} className="h-16 px-5 text-[13px] text-muted-foreground">{empty}{saved.length===0 && <button onClick={()=>onNew()} className="ml-2 font-medium text-[var(--app-accent)] hover:underline">Nouvelle requête →</button>}{needle && <button onClick={()=>setQ('')} className="ml-2 font-medium text-[var(--app-accent)] hover:underline">Effacer la recherche</button>}</td></tr>}
-              {list.map(x => { const [rat,period]=savedScope(x); const asking=confirm===x.n; return (
-                <tr key={x.n} className="hover:bg-surface-2 group">
-                  <td className="h-11 pl-3 pr-0 border-b border-border-subtle w-10"><button type="button" disabled={!onToggleFav} onClick={()=>onToggleFav?.(x)} aria-pressed={!!x.fav} aria-label={x.fav?`Retirer « ${x.n} » des favoris`:`Ajouter « ${x.n} » aux favoris`} title={x.fav?'Retirer des favoris':'Ajouter aux favoris'} className={`w-7 h-7 rounded-md grid place-items-center hover:bg-muted ${focus}`}><svg viewBox="0 0 24 24" fill={x.fav?'currentColor':'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" className={`w-4 h-4 ${x.fav?'text-warning':'text-faint group-hover:text-muted-foreground'}`}><path d={ic.star}/></svg></button></td>
-                  <td className="px-4 border-b border-border-subtle max-w-[320px]"><span className="flex items-center gap-2 min-w-0"><button type="button" onClick={()=>run(x)} title={`Lancer « ${x.n} »`} className={`truncate rounded text-left font-semibold text-foreground hover:text-[var(--app-accent)] hover:underline ${focus}`}>{x.n}</button>{x.shared && <span className="shrink-0 text-[11px] h-5 inline-flex items-center rounded-md border border-border px-1.5 text-muted-foreground">partagée</span>}</span></td>
-                  <td className="px-4 border-b border-border-subtle text-[12.5px] text-ink-2 whitespace-nowrap">{rat&&<span className="font-medium">{rat}</span>}{rat&&period&&<span className="text-muted-foreground"> · </span>}{period&&<span className="text-muted-foreground">{period}</span>}{!rat&&!period&&<span className="text-muted-foreground">—</span>}</td>
-                  <td className="px-4 py-1.5 border-b border-border-subtle">{x.c.filter(y=>y[0]!=='RAT').length ? <span className="flex flex-wrap gap-1">{x.c.filter(y=>y[0]!=='RAT').map(savedCondBadge)}</span> : <span className="text-[12.5px] text-muted-foreground">toutes les sessions</span>}</td>
-                  <td className="hidden xl:table-cell px-4 border-b border-border-subtle text-ink-2 whitespace-nowrap">{x.last||<span className="text-muted-foreground">jamais</span>}</td>
-                  <td className="px-4 border-b border-border-subtle text-right tabular-nums font-medium text-foreground">{x.r==null||x.r===''||x.r==='—'?<span className="text-muted-foreground" title="Pas encore exécutée">—</span>:x.r}</td>
-                  <td className="px-3 border-b border-border-subtle text-right whitespace-nowrap sticky right-0 bg-white group-hover:bg-surface-2">{asking ? <span className="inline-flex items-center gap-1.5 text-[12px]"><span className="text-danger font-medium">Supprimer ?</span><button type="button" onClick={()=>{ onDelete?.(x); setConfirm(null); }} className={`h-7 px-2.5 rounded-md bg-danger text-white text-[12px] font-medium ${focus}`}>Oui</button><button type="button" onClick={()=>setConfirm(null)} className={act}>Non</button></span> : <span className="inline-flex items-center gap-1.5">
-                    <button type="button" onClick={()=>run(x)} className={`h-7 px-3 rounded-md bg-[var(--app-accent)] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 hover:opacity-90 ${focus}`}><I d={ic.play} c="w-3 h-3"/>Lancer</button>
-                    <button type="button" onClick={()=>edit(x)} className={act}>Modifier</button>
-                    {onDelete && <button type="button" onClick={()=>setConfirm(x.n)} aria-label={`Supprimer « ${x.n} »`} title="Supprimer" className={`h-7 w-7 rounded-md border border-border bg-white grid place-items-center text-muted-foreground hover:border-danger hover:text-danger ${focus}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>}
-                  </span>}</td>
-                </tr>
-              ); })}
+              {list.map(x=>{ const [rat,period]=savedScope(x); const conds=x.c.filter(y=>y[0]!=='RAT'); return (
+                <tr key={(x.sys?'s:':'u:')+x.n} onClick={()=>setSel(x.n)} onDoubleClick={()=>run(x)} className={`h-8 cursor-pointer border-b border-border-subtle group ${sel===x.n?'bg-surface-2 shadow-[inset_2px_0_0_var(--app-accent)]':'hover:bg-surface-2'}`}>
+                  <td className="pl-2.5"><button type="button" disabled={!onToggleFav} onClick={e=>{e.stopPropagation(); onToggleFav?.(x);}} aria-pressed={!!x.fav} aria-label={x.fav?`Retirer « ${x.n} » des favoris`:`Ajouter « ${x.n} » aux favoris`} title={x.fav?'Retirer des favoris':'Ajouter aux favoris'} className={`w-6 h-6 grid place-items-center rounded hover:bg-muted ${x.fav?'text-warning':'text-faint'}`}>{x.fav?'★':'☆'}</button></td>
+                  <td className="px-2.5 max-w-[360px]"><span className="flex items-baseline gap-2 min-w-0"><span className="shrink-0 max-w-full truncate font-semibold text-foreground" title={x.n}>{x.n}</span>{x.desc&&<span className="truncate text-muted-foreground hidden 2xl:inline" title={x.desc}>{x.desc}</span>}</span></td>
+                  <td className="px-2.5 whitespace-nowrap"><span className="inline-flex items-center gap-1.5"><span className="text-ink-2">{x.sys?'Système':mine(x)?'Vous':userName(x.owner)}</span>{!x.sys&&vis(x)}</span></td>
+                  <td className="px-2.5 whitespace-nowrap">{rat?<span className="font-medium">{rat}</span>:<span className="text-muted-foreground">toutes</span>}</td>
+                  <td className="px-2.5 whitespace-nowrap text-muted-foreground">{period||'—'}</td>
+                  <td className="px-2.5 py-0.5">{conds.length?<span className="flex flex-wrap gap-1">{conds.map(savedCondBadge)}</span>:<span className="text-muted-foreground">toutes les sessions</span>}</td>
+                  <td className="hidden xl:table-cell px-2.5 text-ink-2 whitespace-nowrap">{x.last||<span className="text-muted-foreground">—</span>}</td>
+                  <td className="px-2.5 text-right tabular-nums font-medium">{x.r==null||x.r===''||x.r==='—'?<span className="text-muted-foreground" title="Pas encore exécutée">—</span>:x.r}</td>
+                  <td className="px-1.5 whitespace-nowrap text-right" onClick={e=>e.stopPropagation()}><span className="inline-flex items-center gap-1 relative">
+                    <button type="button" onClick={()=>run(x)} title="Exécuter et ouvrir dans un onglet" className="h-6 px-2 rounded-[5px] bg-[var(--app-accent)] text-white text-[11.5px] font-semibold inline-flex items-center gap-1 hover:opacity-90"><I d={ic.play} c="w-2.5 h-2.5"/>Exécuter</button>
+                    <button type="button" onClick={()=>setMenu(menu===x.n?null:x.n)} aria-label={`Actions pour ${x.n}`} title="Actions" className="w-6 h-6 grid place-items-center rounded text-muted-foreground hover:bg-muted"><LibIc d={LIBIC.dots} c="w-4 h-4"/></button>
+                    {menu===x.n && <LibMenu items={actions(x)} onClose={()=>setMenu(null)}/>}</span></td>
+                </tr>); })}
+              {!list.length && <tr><td colSpan={9} className="h-20 text-center text-muted-foreground">{needle?`Aucune requête ne correspond à « ${q.trim()} ».`:cat==='my'?'Aucune requête personnelle : créez-en une ou dupliquez une requête système.':cat==='shared'?'Aucune requête partagée avec vous.':cat==='fav'?'Aucun favori : cliquez l’étoile d’une requête.':'Aucune requête.'}</td></tr>}
             </tbody>
           </table>
-          </div>
-          <div className="px-4 h-9 flex items-center gap-2 border-t border-border-subtle text-[11.5px] text-muted-foreground"><span className="tabular-nums">{list.length} requête{list.length>1?'s':''}{list.length!==saved.length?` sur ${saved.length}`:''}</span><span>·</span><span>Vos requêtes sont enregistrées dans ce navigateur ; elles ne suivent pas votre compte sur un autre poste.</span></div>
-        </section>
+        </div>
+        <div className="h-6 shrink-0 px-2.5 flex items-center gap-2 border-t border-border bg-white text-[11px] text-muted-foreground"><span className="tabular-nums">{list.length} requête{list.length>1?'s':''}{list.length!==everything.length?` sur ${everything.length}`:''}</span><span>·</span><span>double-clic ou « Exécuter » : ouverture dans un onglet</span></div>
       </div>
+      {modal?.k==='rename' && <LibModal title="Renommer la requête" onClose={()=>setModal(null)} footer={<><button className={libBtn} onClick={()=>setModal(null)}>Annuler</button><button className={libBtnP} disabled={!modal.name.trim()||everything.some(y=>y.n===modal.name.trim()&&y!==modal.x)} onClick={()=>{ onRename(modal.x,modal.name.trim()); setModal(null); }}>Renommer</button></>}><input autoFocus value={modal.name} onChange={e=>setModal({...modal,name:e.target.value})} className={libInp}/>{everything.some(y=>y.n===modal.name.trim()&&y!==modal.x)&&<div className="text-[11.5px] text-warning">Ce nom est déjà utilisé.</div>}</LibModal>}
+      {modal?.k==='export' && <LibModal w={560} title={`Exporter « ${modal.x.n} » (JSON)`} onClose={()=>setModal(null)} footer={<button className={libBtnP} onClick={()=>setModal(null)}>Fermer</button>}><textarea readOnly onFocus={e=>e.target.select()} value={JSON.stringify({name:modal.x.n,join:modal.x.draft?.join||'ET',rat:savedScope(modal.x)[0],period:savedScope(modal.x)[1],conditions:modal.x.c.map(y=>['IMSI','TMSI','S-TMSI','M-TMSI','IMEI','MSISDN'].includes(y[0])?[y[0],'(identité non exportée)']:y)},null,1)} className="w-full h-[240px] rounded-[5px] border border-border p-2 font-mono text-[11.5px] outline-none"/></LibModal>}
+      {modal?.k==='delete' && <LibModal title="Supprimer la requête" onClose={()=>setModal(null)} footer={<><button className={libBtn} onClick={()=>setModal(null)}>Annuler</button><button className="h-[30px] px-3 rounded-[5px] bg-danger text-white text-[12.5px] font-semibold" onClick={()=>{ onDelete(modal.x); setModal(null); }}>Supprimer</button></>}><div className="text-[13px]">« {modal.x.n} » sera supprimée. Cette action ne peut pas être annulée.</div></LibModal>}
     </div>
   );
 }
@@ -1392,8 +1449,10 @@ function App() {
   useEffect(()=>{localStorage.setItem(SAVED_QUERIES_KEY,JSON.stringify(saved));},[saved]);
   const [savedMeta,setSavedMeta] = useState(()=>{ try { return JSON.parse(localStorage.getItem('polaris-saved-meta'))||{}; } catch(e) { return {}; } });
   useEffect(()=>{ try { localStorage.setItem('polaris-saved-meta',JSON.stringify(savedMeta)); } catch(e) {} },[savedMeta]);
-  const savedList = [...saved,...demoLibrary.saved.filter(x=>!saved.some(y=>y.n===x.n))].filter(x=>!savedMeta[x.n]?.deleted).map(x=>({...x,fav:savedMeta[x.n]?.fav ?? x.fav}));
-  const toggleFav = q => setSavedMeta(m=>({...m,[q.n]:{...m[q.n],fav:!q.fav}}));
+  const [user,setUser] = useState(DEMO_USERS[0]); const [libFilter,setLibFilter] = useState('all');
+  const savedList = [...saved,...demoLibrary.saved.filter(x=>!saved.some(y=>y.n===x.n))].filter(x=>!savedMeta[x.n]?.deleted).map(x=>{ const owner=x.owner||DEMO_OWNERS[x.n]||'u1'; return {...x,owner,pub:savedMeta[x.n]?.pub ?? !!x.shared,fav:savedMeta[user.id+'|'+x.n]?.fav ?? (owner===user.id&&user.id==='u1'?!!x.fav:false)}; }).filter(x=>x.owner===user.id||x.pub);
+  const toggleFav = q => setSavedMeta(m=>({...m,[user.id+'|'+q.n]:{fav:!q.fav}}));
+  const togglePub = q => setSavedMeta(m=>({...m,[q.n]:{...m[q.n],pub:!q.pub}}));
   const deleteSaved = q => { setSaved(sv=>sv.filter(x=>x.n!==q.n)); setSavedMeta(m=>({...m,[q.n]:{...m[q.n],deleted:true}})); };
   const [aview,setAview] = useState('queries');
   const active = tabs.find(x=>x.id===tabId);
@@ -1429,6 +1488,9 @@ function App() {
   const editSaved = q => { const id='q'+Date.now(); const draft=savedDraft(q); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'edit',draft,demoOnly:demo}]); setTabId(id); setAview('tab'); };
   const runSaved = q => { const id='q'+Date.now(); const draft=savedDraft(q); setRequestError('');
     sessionFilter.mutate(draft,{onSuccess:response=>{ setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'results',ran:true,draft,dirty:false,demoOnly:demo,apiRows:demo?undefined:records(response.data,'sessions')}]); setTabId(id); setAview('tab'); },onError:e=>setRequestError(e.message)}); };
+  const systemQueries = [{n:'Toutes les sessions',desc:'Sans critère : toutes les sessions du périmètre et de la période',c:[],all:true},...STARTERS.map(([n,desc,c])=>({n,desc,c}))].map(x=>({...x,sys:true,owner:'system',pub:true,fav:!!savedMeta[user.id+'|'+x.n]?.fav}));
+  const renameSaved = (q,n) => { setSaved(sv=>[{n,g:q.g,p:q.p,c:q.c,draft:q.draft?{...q.draft,name:n}:undefined,owner:q.owner,last:q.last,r:q.r,shared:q.pub},...sv.filter(x=>x.n!==q.n&&x.n!==n)]); setSavedMeta(m=>({...m,[q.n]:{...m[q.n],deleted:true},[n]:{...m[n],deleted:false,pub:q.pub},[user.id+'|'+n]:{fav:q.fav}})); };
+  const duplicateSaved = q => editSaved({...q,n:q.n+' (copie)'});
   const editActive = () => { if (!active) return; patch(active.id,{mode:'edit',draft:active.draft||mkDraft({conds:active.conds,name:active.n,join:active.join||'ET'})}); };
   const setDraft = d => patch(active.id,{draft:d,dirty:true,n:d.name||'Nouvelle requête'});
   const runQuery = () => { const d=active.draft; const id=active.id;
@@ -1444,7 +1506,7 @@ function App() {
     },onError:e=>setRequestError(e.message)});
   };
   const saveQuery = () => { const d=active.draft; const n=d.name||nameOf(d.conds);
-    setSaved(sv=>[{n,g:d.tpl,p:d.scope,c:d.conds,draft:d,last:"à l'instant",r:demo ? sourceRows.filter(x=>matchQ(x,d.conds,d.join)).length : '—',fav:false},...sv.filter(x=>x.n!==n)]);
+    setSaved(sv=>[{n,g:d.tpl,p:d.scope,c:d.conds,draft:d,owner:user.id,last:"à l'instant",r:demo ? sourceRows.filter(x=>matchQ(x,d.conds,d.join)).length : '—',fav:false},...sv.filter(x=>x.n!==n)]);
     setSavedMeta(m=>({...m,[n]:{...m[n],deleted:false}}));
     patch(active.id,{dirty:false,n,draft:{...d,name:n}}); };
   const cancelEdit = () => {
@@ -1501,12 +1563,11 @@ function App() {
   useEffect(()=>{ setMsg(0); setLens(null); },[s?.id]);
   return (
     <div style={{"--app-accent":accent}} className="h-screen flex flex-col bg-surface-2 text-foreground text-base">
-      <TopBar page={page} setPage={setPage} onAnalyzer={()=>setAview('queries')} accent={accent} onSettings={()=>setPage('settings')} metrics={metrics} version={version} demo={demo} hidden={navHidden}/>
-      <DataStatus t={t}/>
+      <TopBar page={page} setPage={setPage} onAnalyzer={()=>setAview('queries')} accent={accent} onSettings={()=>setPage('settings')} metrics={metrics} version={version} demo={demo} hidden={navHidden} user={user} onSwitchUser={setUser} onMine={()=>{ setPage('sessions'); setAview('queries'); setLibFilter('my'); }}/>
       {sessionFilter.publicationRetrySeconds != null ? <div role="status" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div> : requestError && <div role="alert" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">{requestError}</div>}
-      {page==='settings' ? <Settings theme={theme} setTheme={setTheme} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
+      {page==='settings' ? <Settings theme={theme} setTheme={setTheme} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
       {!full && <Tabs tabs={tabs} active={view==='library'?null:tabId} home={view==='library'} onPick={pickTab} onClose={closeTab} onHome={()=>setAview('queries')} onNew={()=>newTab()}/>}
-      {view==='library' ? <QueryLibrary saved={savedList} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onDisplayAll={displayAllSessions} displayingAll={sessionFilter.isPending}/> : view==='edit' ? <SessionQueryEditor key={active.id} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="flex-1 flex min-h-0 p-2 bg-surface-2">
+      {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} displayingAll={sessionFilter.isPending}/> : view==='edit' ? <SessionQueryEditor key={active.id} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="flex-1 flex min-h-0 p-2 bg-surface-2">
         <main ref={mainRef} className={`flex-1 min-w-0 flex-col ${geoMax && selected && !geoHidden && !full ? 'hidden' : 'flex'}`}>
           {!full && !gridHidden && <>
             <Grid rows={rows} sel={s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})}/>

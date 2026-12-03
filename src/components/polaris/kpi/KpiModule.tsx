@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { usePolarisMode, useMetrics, useStorageSafety, healthKpi, useKpiCatalogue, useKpiDemo } from '@/lib/polaris-api';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Dashboards from './Dashboards';
 
 /* ===== Persistence ===== */
 const useStore = (key, init) => {
@@ -39,7 +40,7 @@ const LIBC = { SYSTEM: '#171717', PUBLIC: '#0062A1', PRIVATE: '#A15C07' };
 const Empty = ({ title, sub }) => <div className="h-full min-h-[220px] grid place-items-center text-center px-6"><div><div className="mx-auto w-9 h-9 rounded-full bg-muted grid place-items-center text-subtle">∅</div><div className="mt-3 text-[13px] font-medium text-foreground">{title}</div><div className="mt-1 text-[12.5px] text-muted-foreground max-w-[360px]">{sub}</div></div></div>;
 
 /* ===== Main ===== */
-export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmtV, DashboardView }) {
+export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmtV, DashboardView, user, userName }) {
   const [tab, setTab] = useStore('polaris-kpi-tab', 'catalog');
   const { demo, setDemo } = usePolarisMode();
   const metrics = useMetrics(); const safety = useStorageSafety();
@@ -56,29 +57,22 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
   const byId = (id) => all.find(k => k.id === id);
   const metricEvidence = metrics.data?.data; const storageEvidence = safety.data?.data;
   const ctx = { metricEvidence, storageEvidence, measurement, t, demo, all, byId, custom, setCustom, favs, setFavs, dashes, setDashes, log, audit, mockSeries, MockChart, fmtV, setPage, setTab, setEditKpi, setOpenDash };
-  const TABS = demo ? [['catalog', 'Catalogue KPI'], ['builder', 'KPI Builder'], ['dash', 'Dashboard'], ['anom', 'Anomalies']] : [['catalog', 'Catalogue KPI'], ['dash', 'Dashboard']];
+  const TABS = demo ? [['catalog', 'Catalogue KPI'], ['dash', 'Dashboards'], ['anom', 'Anomalies'], ['builder', 'KPI Builder']] : [['catalog', 'Catalogue KPI'], ['dash', 'Dashboards']];
   useEffect(() => { if (!demo && tab !== 'catalog' && tab !== 'dash') setTab('catalog'); }, [demo, tab, setTab]);
   return (
-    <div className="flex-1 overflow-auto scroll-thin bg-surface-2">
-      <div className="polaris-content-shell min-h-full px-8 pt-6 pb-8 flex flex-col gap-5">
-      <header className="polaris-card px-6 pt-5">
-          <div className="flex flex-wrap items-end gap-4">
-            <div><div className="text-[12px] text-muted-foreground">POLARIS KPI</div><h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-foreground mt-1">{t('KPI & Anomalies')}</h1></div>
-            <div className="ml-auto flex items-center gap-3 pb-1">
-              <button onClick={() => setDemo(!demo)} className={`h-7 px-2.5 rounded-full text-[11.5px] font-medium border flex items-center gap-1.5 ${demo ? 'bg-warning-soft border-warning-line text-warning' : 'border-border text-muted-foreground'}`}><span className={`w-6 h-3.5 rounded-full relative ${demo ? 'bg-warning' : 'bg-track'}`}><span className={`absolute top-[2px] w-2.5 h-2.5 rounded-full bg-white transition-all ${demo ? 'left-[12px]' : 'left-[2px]'}`} /></span>{t('Démo')}</button>
-            </div>
-          </div>
-          <div className="flex gap-6 mt-3">{TABS.map(([k, n]) => <button key={k} onClick={() => { setTab(k); setOpenDash(null); }} className={`h-10 text-[13.5px] border-b-2 ${tab === k ? 'border-[var(--app-accent)] font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{t(n)}</button>)}</div>
-      </header>
-      {!demo && (metrics.isError || safety.isError) && <div className="text-[12.5px] text-subtle flex items-center gap-2"><span className="w-[7px] h-[7px] rounded-full bg-track" />{t('POLARIS non connecté : aucune donnée en direct.')} {t('Activez « Démo » pour un aperçu.')}</div>}
-      <div>
+    <div className="flex-1 min-h-0 flex flex-col bg-surface-2">
+      {/* Navigation secondaire compacte (36 px) : plus de bandeau, plus de titre, plus de second bouton Démo. */}
+      <nav aria-label="Navigation KPI" className="h-9 shrink-0 bg-white border-b border-border flex items-stretch px-3 gap-5">
+        {TABS.map(([k, n]) => <button key={k} onClick={() => { setTab(k); setOpenDash(null); }} aria-current={tab === k ? 'page' : undefined} className={`text-[13px] border-b-2 -mb-px outline-none focus-visible:bg-surface-2 ${tab === k ? 'border-[var(--app-accent)] font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{t(n)}</button>)}
+        {!demo && (metrics.isError || safety.isError) && <span className="ml-auto self-center text-[12px] text-subtle flex items-center gap-2"><span className="w-[7px] h-[7px] rounded-full bg-track" />{t('POLARIS non connecté : aucune donnée en direct.')}</span>}
+      </nav>
+      {tab === 'dash' ? <Dashboards t={t} demo={demo} all={all} byId={byId} mockSeries={mockSeries} fmtV={fmtV} setPage={setPage} user={user} userName={userName} openKpi={id => { try { localStorage.setItem('polaris-kpi-sel', JSON.stringify(id)); } catch {} setTab('catalog'); }} /> :
+      <div className="flex-1 min-h-0 overflow-auto scroll-thin p-2">
         {tab === 'catalog' && <Catalog {...ctx} />}
         {!demo && tab!=='catalog' && tab!=='dash' && <Empty title={t('Non disponible : backend à venir')} sub={t('Source POLARIS indisponible pour cette fonction.')} />}
         {demo && tab === 'builder' && <Builder key={(editKpi?.id || 'new') + bk} {...ctx} initial={editKpi} onNew={() => { setEditKpi(null); setBk(b => b + 1); }} />}
-        {tab === 'dash' && DashboardView}
         {demo && tab === 'anom' && <Anomalies {...ctx} />}
-      </div>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -132,11 +126,11 @@ function Catalog(p) {
             <select value={owner} onChange={e => setOwner(e.target.value)} className="flex-1 h-7 rounded-md border border-border text-[11.5px] px-1.5 bg-white"><option value="all">{t('Propriétaire')}: {t('tous')}</option><option value="system">system</option><option value="me">{t('moi')}</option></select>
           </div>
         </div>
-        <div className="overflow-auto scroll-thin max-h-[calc(100vh-340px)]"><Tree t={t} all={all} favs={favs} sel={sel} setSel={setSel} q={q} tech={tech} owner={owner} /></div>
+        <div className="overflow-auto scroll-thin max-h-[calc(100vh-230px)]"><Tree t={t} all={all} favs={favs} sel={sel} setSel={setSel} q={q} tech={tech} owner={owner} /></div>
       </div>
       <div onPointerDown={drag} onDoubleClick={() => setTreeW(300)} className="w-3 self-stretch cursor-col-resize grid place-items-center group"><span className="w-1 h-10 rounded-full bg-track group-hover:bg-[var(--app-accent)]" /></div>
       </>}
-      <div className="flex-1 min-w-0 overflow-auto scroll-thin max-h-[calc(100vh-220px)]">
+      <div className="flex-1 min-w-0 overflow-auto scroll-thin max-h-[calc(100vh-150px)]">
         {k && <div className={card}>
           <div className="px-5 pt-4 pb-3 border-b border-border-subtle flex flex-wrap items-center gap-3">
             <div className="min-w-0"><div className="flex items-center gap-2"><h2 className="text-[16px] font-semibold text-foreground truncate">{t(k.name)}</h2><Tag c={LIBC[k.lib]}>{k.lib}</Tag>{k.status === 'draft' && <Tag c="#A15C07">{t('Brouillon')}</Tag>}</div><div className="font-mono text-[11px] text-subtle mt-0.5">{k.id} · v{k.ver} · {k.tech} · {k.unit}</div></div>
@@ -152,7 +146,7 @@ function Catalog(p) {
             <span className="ml-auto whitespace-nowrap text-[11.5px] text-subtle">{t("Drill-down")}:</span>
             {DR.map((d, i) => <button key={d} onClick={() => { setDrill(i); if (i > 0 && demo) setPage('sessions'); }} disabled={!demo && i > 0} className={`text-[11.5px] px-2 h-6 whitespace-nowrap rounded ${drill === i ? 'bg-muted font-semibold' : 'text-muted-foreground'} disabled:opacity-40`}>{t(d)}{i < 4 ? ' →' : ''}</button>)}
           </div>
-          <div className="h-[320px] p-5">{measured!=null ? <div><span title={`event_id=${(k.id==='kpi.probe.disk'?p.storageEvidence:p.metricEvidence)?.event_id ?? '—'} · seq=${(k.id==='kpi.probe.disk'?p.storageEvidence:p.metricEvidence)?.seq ?? '—'}`} className="text-[26px] font-semibold tabular-nums">{fmtV(measured,k.unit)}</span><div className="mt-2 text-[12px]">Santé sonde POLARIS</div></div> : series ? <div className="h-full flex flex-col"><div className="flex items-baseline gap-3"><span className="text-[26px] font-semibold tabular-nums text-foreground">{fmtV(series[series.length - 1], k.unit)}</span><span className="text-[12px] text-subtle">{t('moyenne')} {fmtV(series.reduce((a, b) => a + b, 0) / series.length, k.unit)}</span><Tag c="#A15C00">{t('Données de démo')}</Tag></div><div className="flex-1 min-h-0"><MockChart data={series} unit={k.unit} /></div></div> : <Empty title={t('Aucune donnée à afficher')} sub={t(k.id.startsWith('kpi.probe.') ? 'POLARIS non connecté.' : 'Non disponible : backend à venir')} />}</div>
+          <div className="h-[max(320px,calc(100vh-330px))] p-4">{measured!=null ? <div><span title={`event_id=${(k.id==='kpi.probe.disk'?p.storageEvidence:p.metricEvidence)?.event_id ?? '—'} · seq=${(k.id==='kpi.probe.disk'?p.storageEvidence:p.metricEvidence)?.seq ?? '—'}`} className="text-[26px] font-semibold tabular-nums">{fmtV(measured,k.unit)}</span><div className="mt-2 text-[12px]">Santé sonde POLARIS</div></div> : series ? <div className="h-full flex flex-col"><div className="flex items-baseline gap-3"><span className="text-[26px] font-semibold tabular-nums text-foreground">{fmtV(series[series.length - 1], k.unit)}</span><span className="text-[12px] text-subtle">{t('moyenne')} {fmtV(series.reduce((a, b) => a + b, 0) / series.length, k.unit)}</span><Tag c="#A15C00">{t('Données de démo')}</Tag></div><div className="flex-1 min-h-0"><MockChart data={series} unit={k.unit} /></div></div> : <Empty title={t('Aucune donnée à afficher')} sub={t(k.id.startsWith('kpi.probe.') ? 'POLARIS non connecté.' : 'Non disponible : backend à venir')} />}</div>
           <div className="border-t border-border-subtle px-5 py-2.5"><button onClick={() => setQOpen(!qOpen)} className="w-full flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle hover:text-foreground"><span className={`text-[11px] transition ${qOpen ? 'rotate-90' : ''}`}>▶</span>{t('Requête générée')} · v{k.ver}</button>{qOpen && <pre className="mt-2 font-mono text-[11.5px] text-ink-2 bg-surface-2 border border-border-subtle rounded-md p-3 whitespace-pre-wrap">{k.q}</pre>}</div>
         </div>}
       </div>
