@@ -309,6 +309,12 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.click(screen.getByRole('button',{name:'Réinitialiser les colonnes'}));
     expect(screen.getByRole('columnheader',{name:'Cause'})).toBeInTheDocument();
   });
+  it('2.9.1 (W4) — one session identifier column, no separate Session ID column (cœur #13 7390174712)', async()=>{
+    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Afficher toutes les sessions'}));
+    await screen.findAllByText('ue-test');
+    expect(screen.queryByRole('columnheader',{name:'Session ID'})).not.toBeInTheDocument();
+    expect(screen.getAllByRole('columnheader',{name:'Session'})).toHaveLength(1);
+  });
   it('keeps a session without session_id non-clickable and never requests a fallback id', async()=>{
     const previousSessions=payloads['/sessions']; const previousFilter=payloads['/sessions/filter'];
     payloads['/sessions']=[{...session,session_id:undefined}]; payloads['/sessions/filter']=[{...session,session_id:undefined}];

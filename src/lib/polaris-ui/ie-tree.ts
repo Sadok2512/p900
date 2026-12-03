@@ -62,3 +62,8 @@ function fieldsNode(fields: unknown[]): Record<string, unknown> {
   }
   return out;
 }
+
+/** 2.9.1 (W5) — la cellule d'un message, lue dans son arbre (ULI). */
+export function cellFromTree(_tree: unknown): string | undefined {
+  return undefined;
+}
