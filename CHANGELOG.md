@@ -19,6 +19,7 @@ Ordre cœur OIRAN-POLARIS #13 7392830832 §2. Audit CLAUDE1 7392868443 et 739287
 - **IMSI masqué** : une requête enregistrée garde l'IMSI masqué. « Lancer » ouvre alors l'éditeur avec « Identité masquée : saisissez de nouveau l'IMSI… », au lieu de chercher le mot « masqué ».
 - **(c) `polaris-saved-meta`** : il est écrit par `saveSavedMeta`, **clés comprises**, puisqu'un nom de requête peut porter une valeur saisie. Il ne contient aucune suite de 14 à 16 chiffres.
 - **(d) « Sessions » et « Dernière exécution »** viennent de la dernière exécution **réelle** (`meta.total` du `POST /sessions/filter`), depuis la bibliothèque ou depuis l'éditeur d'une requête enregistrée. Ils ne viennent plus des données de démo.
+- **Badges** (CLAUDE1 7393102061 §4) : « dans » s'affiche « ∈ » dans la bibliothèque, comme dans l'éditeur. Avant, « = » était affiché, ce qui était trompeur. Un IMSI masqué s'affiche « masqué », au lieu de « ••••squé ».
 - **(e)** « Partagée » reste une étiquette, sans action : c'est déjà le cas dans le patch.
 - **(f)** Le type d'identité n'est affiché qu'une fois : la tuile reste, et l'étiquette à côté du champ est retirée.
 - **OUVERT** : les tests d'écran existants (`polaris-screens.test.tsx` l. 135 et 216-245) parcourent encore l'ancien éditeur, avec l'étape « Colonnes » que le patch supprime. Ils doivent être adaptés sur la liste des échecs du banc ; rien n'est exécuté ici.
