@@ -14,6 +14,18 @@ export function showsUncertainLink(corr?: string | null): boolean {
   return corr !== 'EXACT' && corr !== 'LIVE';
 }
 
+/** Rattachement d'une ligne reçue par le flux, selon le kind SSE. */
+export function liveMessageCorrelation(kind: string): string {
+  void kind;
+  return 'LIVE';
+}
+
+/** Marqueur affiché après l'interface d'une ligne du Ladder. */
+export function historicalMarker(corr?: string | null): string {
+  void corr;
+  return '';
+}
+
 /** Colonnes du Ladder : celles de la technologie, puis, à droite et dans
  * l'ordre d'apparition, toute extrémité de message qui n'y figure pas
  * (NRF, PCF, adresse sans nom…). En 2.8.18, une extrémité inconnue valait

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { liveAttachment, liveSeedBanner, observedSubscriberPseudonym } from "./live-attachment";
+import { historicalMarker, liveMessageCorrelation, showsUncertainLink } from "./live-ladder";
 
 // 2.8.20 (cœur OIRAN-POLARIS #13 7381613289 ; CLAUDE1 7381551908) — un UE
 // déjà attaché avant la trace : l'amorçage apprend ses tunnels en silence,
@@ -39,5 +40,22 @@ describe("2.8.20 — Live Trace : rattachement, amorçage et identité observée
     expect(observedSubscriberPseudonym(pseudonyms, [], { seed: { done: true, events_learned: 0 } })).toBeNull();
     expect(observedSubscriberPseudonym([], ["psn-other"], seeded)).toBeNull();
     expect(observedSubscriberPseudonym(["001010000000001"], [], seeded)).toBeNull();
+  });
+});
+
+// 2.8.20 (cœur #13 7381613289 ; Analyzer 2.28.0 LT-H lot 3) — l'historique
+// émis à l'armement arrive en event SSE `history` : il s'affiche, marqué
+// HISTORIQUE, jamais comme du direct ni comme un rattachement incertain.
+describe("2.8.20 — Live Trace : historique de l'amorçage (event `history`)", () => {
+  it("marks a `history` line HISTORIQUE, a `message` line LIVE", () => {
+    expect(liveMessageCorrelation("history")).toBe("HISTORIQUE");
+    expect(liveMessageCorrelation("message")).toBe("LIVE");
+  });
+
+  it("labels a historical line in the ladder without the uncertain-link mark", () => {
+    expect(historicalMarker("HISTORIQUE")).toBe(" · HIST");
+    expect(historicalMarker("LIVE")).toBe("");
+    expect(showsUncertainLink("HISTORIQUE")).toBe(false);
+    expect(showsUncertainLink("OUVERT")).toBe(true);
   });
 });
