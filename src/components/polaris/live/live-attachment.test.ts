@@ -10,6 +10,11 @@ const seeded = { seed: { done: true, events_learned: 42 }, gpdu: { attached: 7 }
 describe("2.8.20 — Live Trace : rattachement, amorçage et identité observée", () => {
   it("passes « Rattachement » to EXACT as soon as one event is attached, seeding included", () => {
     expect(liveAttachment({ demo: false, messages: 0, throughputPoints: 0, stats: seeded })).toBe("EXACT");
+    // Relecture CLAUDE1 7382467439 / ANR2 7382437890 (mutation w1) — l'amorçage
+    // SEUL porte le verdict : aucun G-PDU, aucun message, aucune clé.
+    expect(
+      liveAttachment({ demo: false, messages: 0, throughputPoints: 0, stats: { seed: { done: true, events_learned: 5 }, gpdu: { attached: 0 } }, keys: [] }),
+    ).toBe("EXACT");
     expect(
       liveAttachment({ demo: false, messages: 0, throughputPoints: 0, stats: { seed: { done: true, events_learned: 0 }, gpdu: { attached: 3 } } }),
     ).toBe("EXACT");
