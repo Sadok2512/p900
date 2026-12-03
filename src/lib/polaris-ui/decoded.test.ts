@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DECODED_GUARD, DECODED_MASKED, decodedPath, decodedViewState } from './decoded';
+import { DECODED_GUARD, DECODED_MASKED, DECODED_SBI_UNRESOLVED, decodedPath, decodedViewState } from './decoded';
 
 // 2.8.21 (cœur OIRAN-POLARIS #13 7381796968 §2) — l'onglet Hex devient
 // « Décodé » et lit la route `decoded` de l'Analyzer 2.28.0-p0. Un message
@@ -29,5 +29,17 @@ describe('2.8.21 — onglet « Décodé »', () => {
     const other = decodedViewState(null, { status: 410, code: 'DISSECT_DISABLED_SECURITY' });
     expect(other.kind).toBe('unavailable');
     expect(other.kind !== 'fields' && other.message).toContain('HTTP 410');
+  });
+
+  // 2.8.22 (cœur OIRAN-POLARIS #13 7388885916 §3 ; Analyzer 2.28.2) — un SBI
+  // dont les en-têtes n'ont pas été résolus n'est pas un vecteur
+  // d'authentification : il a son propre message, jamais « Payload masqué ».
+  it('shows « Décodage SBI indisponible » for DECODE_UNAVAILABLE_SBI_UNRESOLVED, never the authentication mask', () => {
+    for (const reason of ['SBI_NOT_DISSECTED', 'SBI_PATH_UNRESOLVED']) {
+      const view = decodedViewState(null, { status: 403, code: 'DECODE_UNAVAILABLE_SBI_UNRESOLVED', reason } as { status: number; code: string });
+      expect(view).toEqual({ kind: 'unavailable', message: DECODED_SBI_UNRESOLVED });
+      expect(view.kind !== 'fields' && view.message).not.toBe(DECODED_MASKED);
+    }
+    expect(decodedViewState(null, { status: 403, code: 'DECODE_REFUSED_AUTH_VECTOR' })).toEqual({ kind: 'masked', message: DECODED_MASKED });
   });
 });

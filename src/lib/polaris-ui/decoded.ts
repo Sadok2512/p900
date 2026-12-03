@@ -5,6 +5,7 @@
 
 export const DECODED_MASKED = "Payload masqué : vecteur d'authentification";
 export const DECODED_GUARD = 'Payload masqué : garde anti-clé';
+export const DECODED_SBI_UNRESOLVED = 'Décodage SBI indisponible (en-têtes non résolus)';
 
 export type DecodedField = { protocol: string; field: string; value: string };
 export type DecodedState =
