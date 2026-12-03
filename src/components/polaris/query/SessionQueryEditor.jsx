@@ -1,14 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { records, supportsQueryApi, useDatasets, useQueryCatalog, useQueryCatalogParam, useQueryCatalogSearch, useSessionEstimate, useVersion } from '@/lib/polaris-api';
-
-const STEPS = [
-  ['Périmètre réseau', 'Choisissez la technologie et les éléments de réseau dont les traces sont observées. Site et cellule arrivent en V2.'],
-  ['Période', "Cadrez la recherche sur l’horaire de capture, ou sur un run de scénario."],
-  ['Interface & protocole', 'Choisissez les interfaces réellement observées dans le périmètre.'],
-  ['Critères', 'La session contient… Chaque critère est soit un message entier, soit un paramètre restreint à des valeurs choisies. Reliez-les par ET ou OU.'],
-  ['Colonnes', 'Choisissez les colonnes variables liées aux interfaces. Les six colonnes de base restent verrouillées.'],
-  ['Aperçu & exécuter', 'Vérifiez la requête, puis enregistrez ou exécutez. La sortie est toujours une liste de sessions.'],
-];
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { records, supportsQueryApi, useDatasets, useQueryCatalog, useQueryCatalogParam, useSessionEstimate, useVersion, usePolarisMode } from '@/lib/polaris-api';
+import { INTERFACE_PROTOCOL, interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
+import { InterfaceBadge } from '../ui/InterfaceBadge';
 
 export const SESSION_QUERY_BASE_COLUMN_KEYS = ['start','res','cause','rat','sub','dur'];
 export const SESSION_QUERY_INTERFACE_COLUMNS = {
@@ -27,61 +20,265 @@ const unique = values => [...new Set(values.filter(value => value != null && Str
 const Button = ({active=false,disabled=false,children,...props}) => <button type="button" disabled={disabled} {...props} className={`h-8 px-3 rounded-md border text-[12.5px] transition ${active?'border-[var(--app-accent)] bg-[var(--app-accent)] text-white':'border-border bg-white text-ink-2 hover:border-border-strong'} disabled:cursor-not-allowed disabled:opacity-45`}>{children}</button>;
 const Icon = ({children}) => <span className="w-5 h-5 rounded-full bg-muted text-[11px] font-semibold grid place-items-center text-ink-2 shrink-0">{children}</span>;
 
-const criterionLabel = criterion => {
-  if (!criterion?.[1]) return 'incomplet';
-  if (criterion[0] === 'IMSI') return `IMSI ••••${String(criterion[1]).slice(-4)}`;
-  if (criterion[0] === 'Paramètre') return `${criterion[5] || criterion[1]} présent`;
-  return `${criterion[1]} présent`;
-};
+
+/* ------------------------------------------------------------------ */
+/* Nouvelle requête v2 (simulation) — une seule page :
+ *   1. Périmètre réseau   2. Période
+ *   3. Recherche : soit une identité d'abonné (recherche rapide), soit
+ *      Interface → Protocole → Message → attributs et valeurs (choix multiple)
+ *   4. Critères retenus, puis Exécuter.
+ * Le brouillon garde la forme lue par filterBody (conds = tableaux). */
+
+// Identifiants standard d'un abonné, dans l'ordre des colonnes de l'Analyzer.
+export const IDENTITY_KINDS = [
+  { k:'IMSI', l:'IMSI / SUPI', hint:'15 chiffres · ex. 001010000000001', digits:true },
+  { k:'TMSI', l:'TMSI / GUTI', hint:'5G-GUTI ou GUTI · hexadécimal' },
+  { k:'S-TMSI', l:'S-TMSI', hint:'MMEC + M-TMSI · hexadécimal' },
+  { k:'M-TMSI', l:'M-TMSI', hint:'32 bits · hexadécimal' },
+  { k:'IMEI', l:'IMEI(SV) / PEI', hint:'15 ou 16 chiffres', digits:true },
+  { k:'MSISDN', l:'MSISDN / GPSI', hint:'numéro E.164, sans « + »', digits:true },
+];
+const IDENTITY_KEYS = IDENTITY_KINDS.map(x=>x.k);
+// Reconnaît le type d'identifiant à la saisie ; l'utilisateur peut toujours le corriger d'un clic.
+export const detectIdentityKind = raw => { const v=String(raw??'').trim().replace(/^(imsi|supi|imei|imeisv|pei|msisdn|gpsi|tmsi|guti)[-:\s]*/i,''); const named=/^(imsi|supi)/i.test(raw)?'IMSI':/^(imei|pei)/i.test(raw)?'IMEI':/^(msisdn|gpsi)/i.test(raw)?'MSISDN':/^(tmsi|guti)/i.test(raw)?'TMSI':null; if(named) return named; if(/^\d{16}$/.test(v)) return 'IMEI'; if(/^\d{15}$/.test(v)) return 'IMSI'; if(/^\+?\d{9,13}$/.test(v)) return 'MSISDN'; if(/^(0x)?[0-9a-f]{8}$/i.test(v)&&/[a-f]/i.test(v)) return 'M-TMSI'; if(/^(0x)?[0-9a-f]{10}$/i.test(v)&&/[a-f]/i.test(v)) return 'S-TMSI'; if(/^(0x)?[0-9a-f-]{16,}$/i.test(v)&&/[a-f-]/i.test(v)) return 'TMSI'; return null; };
+const maskValue = value => { const v=String(value??''); return v.length>4 ? `••••${v.slice(-4)}` : v; };
+
+// Plans de contrôle proposés par technologie (le plan usager n'a pas de message à chercher).
+const CONTROL_INTERFACES = { '5G SA':['N1','N2','N4','SBI'], 'LTE':['S1-MME','S11','S5-C','S6a'] };
+
+// Attributs de démonstration — valeurs fictives, PLMN de test 001/01. En service, la liste vient du
+// catalogue observé (GET /sessions/catalog) et les valeurs de la fiche du paramètre.
+const DEMO_ATTRIBUTES = [
+  [/^NGAP InitialUEMessage/, [
+    ['NAS-PDU / message_type','énuméré',[['Registration Request',9],['Service Request',4],['Deregistration Request',1]]],
+    ['RRCEstablishmentCause','énuméré',[['mo-Signalling',8],['mo-Data',4],['mt-Access',1],['emergency',1]]],
+    ['UserLocationInformation / nr_cell_id','hex',[['0x000000001',10],['0x000000002',4]]],
+    ['UserLocationInformation / tAC','hex',[['000001',14]]],
+    ['UserLocationInformation / pLMNIdentity','PLMN',[['001/01',14]]],
+    ['FiveG-S-TMSI','présence',[['présent',5],['absent',9]]],
+    ['UEContextRequest','énuméré',[['requested',14]]],
+    ['RAN-UE-NGAP-ID','entier',[['1',5],['2',4],['3',3],['7',2]]],
+  ]],
+  [/^S1AP InitialUEMessage/, [
+    ['NAS-PDU / message_type','énuméré',[['Attach Request',5],['Service Request',2],['Tracking Area Update Request',1]]],
+    ['RRC-Establishment-Cause','énuméré',[['mo-Signalling',5],['mo-Data',2],['mt-Access',1]]],
+    ['EUTRAN-CGI / cell-ID','hex',[['0x0000101',6],['0x0000102',2]]],
+    ['TAI / tAC','hex',[['0001',8]]],
+    ['TAI / pLMNidentity','PLMN',[['001/01',8]]],
+    ['S-TMSI','présence',[['présent',3],['absent',5]]],
+    ['eNB-UE-S1AP-ID','entier',[['1',4],['2',3],['5',1]]],
+  ]],
+  [/^(NGAP|S1AP) (Uplink|Downlink)NASTransport/, [
+    ['NAS-PDU / message_type','énuméré',[['Authentication Request',6],['Authentication Response',6],['Security Mode Command',5],['Security Mode Complete',5],['PDU Session Establishment Request',4],['PDU Session Establishment Reject',1]]],
+    ['NAS-PDU / cause','énuméré',[['#27 Missing or unknown DNN',1],['#7 5GS services not allowed',1]]],
+    ['AMF-UE-NGAP-ID / MME-UE-S1AP-ID','entier',[['1',9],['2',7],['3',4]]],
+  ]],
+  [/InitialContextSetup|PDUSessionResourceSetup/, [
+    ['Cause','énuméré',[['radioNetwork / radio-connection-with-ue-lost',1],['misc / unspecified',1]]],
+    ['PDUSessionID / E-RAB-ID','entier',[['1',5],['5',3]]],
+    ['QosFlowIdentifier / QCI','entier',[['9',6],['5',2]]],
+    ['UEAggregateMaximumBitRate','débit',[['1 Gbit/s',6],['100 Mbit/s',2]]],
+  ]],
+  [/^PFCP/, [
+    ['Cause','énuméré',[['Request accepted (1)',6],['Session context not found (65)',1]]],
+    ['SEID','hex',[['0x0000000000000001',3],['0x0000000000000002',3]]],
+    ['Node ID','FQDN',[['smf.demo.lab',4],['upf.demo.lab',3]]],
+    ['Create PDR / PDR ID','entier',[['1',3],['2',3]]],
+    ['Create FAR / Apply Action','énuméré',[['FORW',5],['BUFF',1],['DROP',1]]],
+  ]],
+  [/^(Nsmf|Nudm|Nausf|Namf)/, [
+    ['http.status','entier',[['200',6],['201',4],['403',1]]],
+    ['http.method','énuméré',[['POST',6],['GET',4],['PUT',1]]],
+    ['dnn','chaîne',[['internet',5],['ims',1],['absent',1]]],
+    ['sNssai / sst','entier',[['1',7]]],
+    ['problemDetails / cause','chaîne',[['DNN_NOT_SUPPORTED',1]]],
+    ['pduSessionId','entier',[['1',5],['5',1]]],
+  ]],
+  [/^GTPv2/, [
+    ['Cause','énuméré',[['Request accepted (16)',6],['Context not found (64)',1]]],
+    ['APN','chaîne',[['internet',5],['ims',1]]],
+    ['EPS Bearer ID','entier',[['5',6]]],
+    ['Bearer QoS / QCI','entier',[['9',5],['5',1]]],
+    ['RAT Type','énuméré',[['EUTRAN (6)',6]]],
+  ]],
+  [/^Registration Request$/, [
+    ['5GS registration type','énuméré',[['initial registration',6],['mobility registration updating',2],['periodic registration updating',1]]],
+    ['5GS mobile identity / type','énuméré',[['SUCI',6],['5G-GUTI',3]]],
+    ['ngKSI / TSC','énuméré',[['native',9]]],
+    ['Requested NSSAI / sst','entier',[['1',9]]],
+    ['UE security capability / 5G-EA','liste',[['EA0, EA1, EA2',9]]],
+  ]],
+  [/^Attach Request$/, [
+    ['EPS attach type','énuméré',[['EPS attach',4],['combined EPS/IMSI attach',1]]],
+    ['EPS mobile identity / type','énuméré',[['IMSI',3],['GUTI',2]]],
+    ['ESM container / PDN type','énuméré',[['IPv4',4],['IPv4v6',1]]],
+  ]],
+  [/^PDU Session Establishment (Request|Accept|Reject)/, [
+    ['PDU session type','énuméré',[['IPv4',4],['IPv4v6',1]]],
+    ['DNN','chaîne',[['internet',4],['absent',1]]],
+    ['SSC mode','énuméré',[['SSC mode 1',5]]],
+    ['5GSM cause','énuméré',[['#27 Missing or unknown DNN',1]]],
+  ]],
+  [/^(Authentication|Security Mode|Identity)/, [
+    ['Security header type','énuméré',[['plain',6],['integrity protected',5],['integrity protected and ciphered',4]]],
+    ['ngKSI / KSI','entier',[['0',9],['1',3]]],
+    ['Selected NAS security algorithms','énuméré',[['5G-EA0 / 5G-IA2',5],['EEA0 / EIA2',3]]],
+  ]],
+  [/^Diameter/, [
+    ['Result-Code','entier',[['2001 DIAMETER_SUCCESS',4],['5001 USER_UNKNOWN',1]]],
+    ['Visited-PLMN-Id','PLMN',[['001/01',5]]],
+    ['RAT-Type','énuméré',[['EUTRAN (1004)',5]]],
+    ['Origin-Host','FQDN',[['mme.demo.lab',3],['hss.demo.lab',2]]],
+  ]],
+];
+const demoAttributes = message => (DEMO_ATTRIBUTES.find(([re])=>re.test(String(message)))?.[1] ?? [['Cause','énuméré',[]]]).map(([path,type,values])=>({ path, type, values: values.map(([value,occurrences])=>({ value, occurrences })) }));
+const protocolOf = (name, messages) => INTERFACE_PROTOCOL[name] ?? messages.find(m=>m.interface===name)?.protocol ?? '—';
 
 const catalogMessages = catalog => records(catalog?.protocol_tree).flatMap(iface=>records(iface.protocols).flatMap(protocol=>records(protocol.messages).map(message=>({interface:iface.interface,protocol:protocol.protocol,name:message.message,occurrences:message.detail?.occurrences??0,params:records(message.detail?.params)}))));
-const catalogFields = (catalog,messageName,interfaceName) => catalogMessages(catalog).filter(item=>item.name===messageName&&(!interfaceName||item.interface===interfaceName)).flatMap(item=>item.params.map(param=>({...param,interface:item.interface,protocol:item.protocol,message:item.name,path:param.param_path})));
+// Démo : les messages réellement présents dans les sessions fictives, comptés par interface.
+// Une interface peut porter plusieurs protocoles : NAS dans N2 et S1-MME, un service par API sur SBI.
+const NAS_PROTOCOL = { N2:'NAS-5GS', 'S1-MME':'NAS-EPS' };
+const demoMessages = (rows) => { const map=new Map(); const add=(iface,protocol,name)=>{ const key=`${iface}|${protocol}|${name}`; const cur=map.get(key)??{interface:iface,protocol,name,occurrences:0}; cur.occurrences+=1; map.set(key,cur); };
+  rows.forEach(row=>records(row.d?.msgs).forEach(m=>{ const iface=String(m[0]); const name=String(m[1]).replace(/ ×[\d  ]+ \((UL|DL)\)$/,''); add(iface, iface==='SBI' ? name.split(' ')[0] : (INTERFACE_PROTOCOL[iface]??'—'), name); if (NAS_PROTOCOL[iface] && m[3]) add(iface, NAS_PROTOCOL[iface], String(m[3])); })); return [...map.values()]; };
 
-function CriteriaStep({draft,update,observedInterfaces,queryApiEnabled,catalog}) {
-  const criteria=draft.conds.length?draft.conds:[['Message','','=','','Message']];
-  const [current,setCurrent]=useState(0);
-  const [parameterSearch,setParameterSearch]=useState('');
-  const [treeFilter,setTreeFilter]=useState('');
-  const index=Math.min(current,criteria.length-1);
-  const criterion=criteria[index];
-  const mode=criterion[0]==='IMSI'?'Identité':criterion[4]||criterion[0]||'Message';
-  const messages=catalogMessages(catalog);
-  const fields=catalogFields(catalog,criterion[1],criterion[3]);
-  const visibleFields=fields.filter(item=>!treeFilter.trim()||`${item.path} ${item.name||''}`.toLowerCase().includes(treeFilter.trim().toLowerCase()));
-  const search=useQueryCatalogSearch(parameterSearch,observedInterfaces,queryApiEnabled&&mode==='Paramètre');
-  const searchResults=records(search.data?.data?.results);
-  const selected={interface:criterion[3],protocol:criterion[6],message:criterion[1],param_path:criterion[5]};
-  const detail=useQueryCatalogParam(selected,queryApiEnabled&&mode==='Paramètre');
-  const observedValues=records(detail.data?.data?.observed_values);
-  useEffect(()=>{if(current>=criteria.length)setCurrent(Math.max(0,criteria.length-1));},[criteria.length,current]);
-  const replace=next=>{const values=[...criteria];values[index]=next;update({conds:values});};
-  const setMode=next=>replace([next==='Paramètre'?'Paramètre':'Message','', '=', criterion[3]||'',next,'','','']);
-  const selectResult=item=>replace([item.param_path?'Paramètre':'Message',item.message,'=',item.interface,item.param_path?'Paramètre':'Message',item.param_path||'',item.protocol,'']);
-  const add=()=>{update({conds:[...criteria,['Message','','=','','Message']]});setCurrent(criteria.length);};
-  const remove=()=>{const values=criteria.filter((_,position)=>position!==index);update({conds:values});setCurrent(Math.max(0,index-1));};
+const Card = ({n,title,sub,children,className=''}) => <section className={`polaris-card px-5 py-4 ${className}`}><div className="flex items-baseline gap-2.5 mb-3"><Icon>{n}</Icon><h2 className="text-[14px] font-semibold text-foreground">{title}</h2>{sub&&<span className="text-[12px] text-muted-foreground">{sub}</span>}</div>{children}</section>;
+const Cap = ({children}) => <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-2">{children}</div>;
+const Column = ({step,title,unit,children}) => <div className="flex min-h-0 min-w-0 flex-col border-r border-border last:border-r-0"><div className="h-8 shrink-0 px-3 flex items-center gap-2 border-b border-border bg-surface-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{step&&<span className="grid h-4 w-4 place-items-center rounded-full bg-white border border-border font-mono text-[10px] normal-case text-ink-2">{step}</span>}{title}{unit&&<span className="ml-auto normal-case font-normal tracking-normal text-muted-foreground">{unit}</span>}</div><div className="flex-1 min-h-0 overflow-auto scroll-thin p-1.5">{children}</div></div>;
+const Pick = ({active,children,right,...props}) => <button type="button" {...props} className={`w-full min-h-8 px-2.5 py-1 rounded-md flex items-center gap-2 text-left text-[12.5px] ${active?'bg-brand-soft text-[var(--app-accent)] font-semibold':'text-ink-2 hover:bg-surface-2'}`}><span className="min-w-0 flex-1 truncate">{children}</span>{right}</button>;
+
+export const criterionLabel = criterion => {
+  if (!criterion?.[1]) return 'incomplet';
+  if (IDENTITY_KEYS.includes(criterion[0])) return `${IDENTITY_KINDS.find(x=>x.k===criterion[0]).l} = ${maskValue(criterion[1])}`;
+  if (criterion[0] === 'Paramètre') return `${criterion[1]} · ${criterion[5]} = ${String(criterion[7]).split(' | ').join(' ou ')}`;
+  if (criterion[0] === 'Message') return `${criterion[1]} présent`;
+  return `${criterion[0]} ${criterion[2]||'='} ${criterion[1]}`;
+};
+
+function ObservedValues({selected,enabled,render}) {
+  const detail = useQueryCatalogParam(selected, enabled);
+  const values = records(detail.data?.data?.observed_values).map(item=>({ value:String(item.value ?? item), occurrences:item.occurrences ?? item.count ?? null }));
+  return render(values, detail.isFetching);
+}
+
+function IdentitySearch({d,up}) {
+  const [kind,setKindState] = useState('IMSI');
+  const [manual,setManual] = useState(false);
+  const [value,setValueState] = useState('');
+  const setKind = next => { setKindState(next); setManual(true); };
+  const setValue = next => { setValueState(next); if(!next) setManual(false); else if(!manual) { const found=detectIdentityKind(next); if(found) setKindState(found); } };
+  const detected = !manual && value.trim() ? detectIdentityKind(value) : null;
+  const def = IDENTITY_KINDS.find(x=>x.k===kind);
+  const clean = def.digits ? value.replace(/\D/g,'') : value.trim();
+  const identities = d.conds.filter(c=>IDENTITY_KEYS.includes(c[0]));
+  const add = () => { if (!clean) return; if (d.conds.some(c=>c[0]===kind&&c[1]===clean)) { setValue(''); return; } up({conds:[...d.conds,[kind,clean,'=']]}); setValue(''); };
   return <div className="space-y-4">
-    <section className="polaris-card p-4">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
-        {criteria.map((_,position)=><button key={position} type="button" onClick={()=>setCurrent(position)} className={`h-8 min-w-10 rounded-md border px-3 text-[12px] font-semibold ${position===index?'border-[var(--app-accent)] bg-brand-soft text-[var(--app-accent)]':'border-border bg-white text-muted-foreground'}`}>C{position+1}</button>)}
-        <div className="ml-2 inline-flex rounded-md border border-border p-0.5">
-          {['Message','Paramètre'].map(value=><button key={value} type="button" onClick={()=>setMode(value)} disabled={mode==='Identité'} className={`h-7 rounded px-3 text-[12px] ${mode===value?'bg-[var(--app-accent)] text-white font-semibold':'text-muted-foreground'} disabled:opacity-45`}>{value}</button>)}
-          {mode==='Identité'&&<button type="button" className="h-7 rounded bg-[var(--app-accent)] px-3 text-[12px] font-semibold text-white">Identité</button>}
-        </div>
-        <button type="button" onClick={add} className="ml-auto h-8 rounded-md border border-border bg-white px-3 text-[12px] hover:bg-surface-2">+ Critère</button>
-        {criteria.length>1&&<button type="button" onClick={remove} className="h-8 rounded-md border border-border bg-white px-3 text-[12px] hover:bg-surface-2">Supprimer C{index+1}</button>}
+    <div><Cap>Type d’identifiant <span className="normal-case font-normal tracking-normal">· reconnu à la saisie, modifiable</span></Cap>
+      <div role="radiogroup" aria-label="Type d’identifiant" className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
+        {IDENTITY_KINDS.map(item=><button key={item.k} type="button" role="radio" aria-checked={kind===item.k} onClick={()=>setKind(item.k)} className={`h-[52px] rounded-lg border px-3 text-left transition ${kind===item.k?'border-[var(--app-accent)] bg-brand-soft':'border-border bg-white hover:border-border-strong'}`}><div className={`text-[12.5px] font-semibold ${kind===item.k?'text-[var(--app-accent)]':'text-foreground'}`}>{item.l}</div><div className="truncate text-[10.5px] text-muted-foreground">{item.hint}</div></button>)}
       </div>
+    </div>
+    <div><Cap>Valeur exacte <span className="normal-case font-normal tracking-normal">· collez directement un IMSI, un IMEI, un MSISDN ou un TMSI</span></Cap>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="h-10 px-3 rounded-lg border border-border bg-surface-2 flex items-center text-[12.5px] font-semibold text-ink-2">{def.l}</span>
+        <input aria-label={`Valeur ${def.l}`} value={value} onChange={e=>setValue(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter') add(); }} placeholder={def.hint} className="h-10 min-w-[280px] flex-1 rounded-lg border border-border bg-white px-3 font-mono text-[13px] outline-none focus:border-[var(--app-accent)]"/>
+        <button type="button" onClick={add} disabled={!clean} className="h-10 px-4 rounded-lg bg-[var(--app-accent)] text-white text-[13px] font-semibold disabled:opacity-40">Ajouter</button>
+      </div>
+      {detected&&<div className="mt-2 text-[11.5px] text-[var(--app-accent)]">Type reconnu automatiquement : <b>{IDENTITY_KINDS.find(x=>x.k===detected).l}</b> — cliquez un autre type pour le corriger.</div>}
+      <p className="mt-2 text-[11.5px] text-muted-foreground">Recherche sur tous les plans de contrôle du périmètre. La valeur est masquée dès qu’elle est ajoutée ; plusieurs identifiants peuvent être cumulés.</p>
+    </div>
+    {identities.length>0&&<div><Cap>Identifiants ajoutés</Cap><div className="flex flex-wrap gap-2">{identities.map((c,i)=><span key={`${c[0]}-${c[1]}-${i}`} className="inline-flex items-center gap-2 h-8 pl-3 pr-1 rounded-full border border-border bg-white text-[12px]"><b className="font-semibold">{IDENTITY_KINDS.find(x=>x.k===c[0]).l}</b><span className="font-mono">{maskValue(c[1])}</span><button type="button" aria-label="Retirer" onClick={()=>up({conds:d.conds.filter(x=>x!==c)})} className="w-6 h-6 rounded-full grid place-items-center text-subtle hover:bg-muted hover:text-danger">×</button></span>)}</div></div>}
+  </div>;
+}
 
-      {mode==='Identité'?<div className="mt-4 rounded-md border border-border bg-surface-2 p-3 text-[12.5px]"><span className="mr-2 rounded bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-[var(--app-accent)]">ACTIF</span>IMSI ••••{String(criterion[1]).slice(-4)}<div className="mt-1 text-[11.5px] text-muted-foreground">Jamais d’écho en clair hors UI authentifiée.</div></div>:<>
-        {mode==='Paramètre'&&<div className="mt-4"><label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Explorateur de protocoles <span className="normal-case font-normal">· messages et paramètres observés</span></label><input aria-label="Chercher un paramètre" disabled={!queryApiEnabled} value={parameterSearch} onChange={event=>setParameterSearch(event.target.value)} placeholder="Rechercher cause, message, paramètre…" className="mt-2 h-9 w-full rounded-md border border-border px-3 text-[12.5px] disabled:bg-surface-2 disabled:opacity-60"/>{!queryApiEnabled&&<div className="mt-2 rounded-md border border-dashed border-border bg-surface-2 px-3 py-2 text-[11.5px] text-muted-foreground">Catalogue des paramètres disponible avec oiran-api 2.19.0 — aucune suggestion inventée.</div>}{parameterSearch&&queryApiEnabled&&<div className="mt-2 max-h-44 overflow-auto rounded-md border border-border bg-white p-1">{search.isFetching?<div className="p-2 text-[12px] text-muted-foreground">Recherche…</div>:searchResults.length?searchResults.map((item,position)=><button type="button" key={`${item.interface}-${item.protocol}-${item.message}-${item.param_path}-${position}`} onClick={()=>selectResult(item)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11.5px] hover:bg-surface-2"><span className="rounded bg-brand-soft px-1.5 py-0.5 font-semibold text-[var(--app-accent)]">{item.interface}</span><span className="font-mono">{item.protocol} · {item.message}{item.param_path?` · ${item.param_path}`:''}</span><span className="ml-auto tabular-nums text-muted-foreground">{item.occurrences}</span></button>):<div className="p-2 text-[12px] text-muted-foreground">Aucun résultat observé.</div>}</div>}</div>}
-        <div className="mt-4"><label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Message <span className="normal-case font-normal">· recherche exacte — catalogue disponible avec oiran-api 2.19.0</span></label><div className="mt-2 flex flex-wrap gap-2"><input aria-label="Message du critère" list={queryApiEnabled?'polaris-query-messages':undefined} value={criterion[1]||''} onChange={event=>replace([mode==='Paramètre'?'Paramètre':'Message',event.target.value,criterion[2]||'=',criterion[3]||'',mode,criterion[5]||'',criterion[6]||'',criterion[7]||''])} placeholder="Nom exact du message" className="h-9 min-w-[320px] flex-1 rounded-md border border-border px-3 font-mono text-[12px]"/>{queryApiEnabled&&<datalist id="polaris-query-messages">{messages.map((item,position)=><option key={`${item.interface}-${item.protocol}-${item.name}-${position}`} value={item.name}/>)}</datalist>}<select aria-label="Interface du critère" value={criterion[3]||''} onChange={event=>replace([criterion[0],criterion[1],criterion[2]||'=',event.target.value,mode,criterion[5]||'',criterion[6]||'',criterion[7]||''])} className="h-9 rounded-md border border-border bg-white px-3 text-[12px]"><option value="">Toutes interfaces</option>{observedInterfaces.map(name=><option key={name}>{name}</option>)}</select></div>{mode==='Message'&&<div className="mt-2 text-[11.5px] text-muted-foreground">Le critère porte sur le message entier. La saisie reste libre et exige une correspondance exacte.</div>}</div>
-        {mode==='Paramètre'&&<div className="mt-4"><div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Arbre du message</div><div className="mt-2 overflow-hidden rounded-md border border-border"><div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface-2 p-2"><input aria-label="Filtrer dans le message" disabled={!queryApiEnabled} value={treeFilter} onChange={event=>setTreeFilter(event.target.value)} placeholder={`Filtrer dans ${criterion[1]?.split('.').at(-1)||'le message'}…`} className="h-8 min-w-[260px] flex-1 rounded border border-border bg-white px-2 text-[12px] disabled:bg-surface-2 disabled:opacity-60"/><span className="text-[11.5px] text-muted-foreground">{queryApiEnabled?visibleFields.length:0} paramètre{visibleFields.length>1?'s':''}</span><button type="button" disabled className="h-7 px-2 text-[11.5px] opacity-45">Tout déplier</button><button type="button" disabled className="h-7 px-2 text-[11.5px] opacity-45">Replier</button></div><div className="min-h-28 p-4 text-[12px] text-muted-foreground">{!queryApiEnabled?'Arbre non chargé : GET /api/v1/sessions/catalog est disponible avec oiran-api 2.19.0.':visibleFields.length?<div className="grid gap-1">{visibleFields.map(item=><button type="button" key={`${item.interface}-${item.protocol}-${item.path}`} onClick={()=>replace(['Paramètre',criterion[1],criterion[2]||'=',item.interface,'Paramètre',item.path,item.protocol,criterion[7]||''])} className="rounded px-2 py-1 text-left font-mono hover:bg-surface-2">{item.path} <span className="font-sans text-muted-foreground">· {item.type} · {item.occurrences}</span></button>)}</div>:'Aucun paramètre renvoyé par le catalogue pour ce message.'}</div><div className="border-t border-border bg-surface-2 px-3 py-2 text-[11.5px] text-muted-foreground">{criterion[5]?`Paramètre sélectionné : ${criterion[5]}`:'Aucun paramètre sélectionné — le critère porte sur le message entier.'}</div></div>{criterion[5]&&<div className="mt-3 rounded-md border border-border bg-surface-2 p-3"><div className="flex items-center gap-2 text-[12px]"><b>Fiche observée</b>{detail.isFetching&&<span className="text-muted-foreground">chargement…</span>}{detail.data?.data?.type&&<span className="rounded bg-white px-2 py-0.5 font-mono">{detail.data.data.type}</span>}<span className="ml-auto tabular-nums text-muted-foreground">{detail.data?.data?.occurrences??'—'} occurrence(s)</span></div><div className="mt-2 flex flex-wrap gap-2"><select aria-label="Opérateur du paramètre" value={criterion[2]||'='} onChange={event=>replace([criterion[0],criterion[1],event.target.value,criterion[3],mode,criterion[5],criterion[6],criterion[7]||''])} className="h-8 rounded border border-border bg-white px-2 text-[12px]"><option>=</option><option>≠</option><option>&gt;</option><option>&lt;</option><option>contient</option></select><input aria-label="Valeur du paramètre" list="polaris-query-values" value={criterion[7]||''} onChange={event=>replace([criterion[0],criterion[1],criterion[2]||'=',criterion[3],mode,criterion[5],criterion[6],event.target.value])} placeholder="Valeur observée" className="h-8 min-w-56 rounded border border-border bg-white px-2 font-mono text-[12px]"/><datalist id="polaris-query-values">{observedValues.map((item,position)=><option key={`${item.value}-${position}`} value={item.value}>{item.count}</option>)}</datalist></div><div className="mt-2 flex flex-wrap gap-1">{observedValues.slice(0,12).map((item,position)=><button type="button" key={`${item.value}-${position}`} onClick={()=>replace([criterion[0],criterion[1],criterion[2]||'=',criterion[3],mode,criterion[5],criterion[6],String(item.value)])} className="rounded border border-border bg-white px-2 py-1 font-mono text-[11px]">{String(item.value)} <span className="text-muted-foreground">×{item.count}</span></button>)}</div></div>}</div>}
-      </>}
-    </section>
-    {criteria.length>1&&<><div className="flex items-center gap-2 rounded-lg border border-border bg-white p-3 text-[12px]"><span className="text-muted-foreground">critères reliés par</span>{['ET','OU'].map(value=><button key={value} type="button" onClick={()=>update({join:value})} className={`h-8 rounded-md border px-3 font-semibold ${draft.join===value?'border-[var(--app-accent)] bg-[var(--app-accent)] text-white':'border-border bg-white text-muted-foreground'}`}>{value}</button>)}{draft.join==='OU'&&<span className="text-[11.5px] text-warning">Exécution disponible avec oiran-api 2.19.0</span>}</div><div className="grid gap-2">{criteria.map((value,position)=><div key={position} className="flex items-center gap-2 rounded-md border border-border bg-white px-3 py-2 text-[12px]"><span className="rounded bg-brand-soft px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--app-accent)]">C{position+1}</span><span className="font-mono">{criterionLabel(value)}</span>{position<criteria.length-1&&<span className="ml-auto text-[10.5px] font-semibold text-muted-foreground">{draft.join}</span>}</div>)}</div></>}
+function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,catalog}) {
+  const interfaces = useMemo(()=>{ const allowed=CONTROL_INTERFACES[d.rat]??[]; const seen=unique(messages.map(m=>m.interface)); const list=allowed.filter(name=>seen.includes(name)); return list.length?list:seen.filter(name=>!['N3','S1-U','S5-U','N6','SGi'].includes(name)); },[messages,d.rat]);
+  const [iface,setIface] = useState(null);
+  const [proto,setProto] = useState(null);
+  const [message,setMessage] = useState(null);
+  const [filter,setFilter] = useState('');
+  const [attrFilter,setAttrFilter] = useState('');
+  const [openAttr,setOpenAttr] = useState(null);
+  const current = interfaces.includes(iface) ? iface : interfaces[0] ?? null;
+  const jumping = useRef(false);
+  const [query,setQuery] = useState('');
+  const [pending,setPending] = useState(null);
+  const controlMessages = useMemo(()=>messages.filter(m=>interfaces.includes(m.interface)),[messages,interfaces]);
+  const q = query.trim().toLowerCase();
+  const hits = useMemo(()=>{ if(!q) return []; const out=[]; controlMessages.forEach(m=>{ if(`${m.name} ${m.protocol} ${m.interface}`.toLowerCase().includes(q)) out.push({m,attr:null}); (demo?demoAttributes(m.name):records(m.params).map(x=>({path:x.param_path}))).forEach(a=>{ if(String(a.path).toLowerCase().includes(q)) out.push({m,attr:a.path}); }); }); return out.sort((a,b)=>(a.attr?1:0)-(b.attr?1:0)||b.m.occurrences-a.m.occurrences).slice(0,12); },[q,controlMessages,demo]);
+  const frequent = useMemo(()=>[...controlMessages].sort((a,b)=>b.occurrences-a.occurrences).slice(0,6),[controlMessages]);
+  const jump = (m,attr=null) => { jumping.current=true; setIface(m.interface); setPending({protocol:m.protocol,name:m.name,attr}); setQuery(''); };
+  const protocols = useMemo(()=>{ const names=unique(messages.filter(m=>m.interface===current).map(m=>m.protocol)); const main=INTERFACE_PROTOCOL[current]; return names.sort((a,b)=>(a===main?-1:b===main?1:a.localeCompare(b))); },[messages,current]);
+  const protocol = current ? (protocols.includes(proto) ? proto : protocols[0] ?? null) : null;
+  // Saut depuis la recherche ou un raccourci : les trois niveaux sont posés ensemble,
+  // et les remises à zéro en cascade sont suspendues le temps que la sélection se stabilise.
+  useEffect(()=>{ if(jumping.current) return; setProto(null); },[current]);
+  useEffect(()=>{ if(jumping.current) return; setMessage(null); setOpenAttr(null); setFilter(''); },[current,protocol]);
+  useEffect(()=>{ if(jumping.current) return; setOpenAttr(null); setAttrFilter(''); },[message]);
+  useEffect(()=>{ if(!pending) return; jumping.current=true; setProto(pending.protocol); setMessage(pending.name); setFilter(''); setAttrFilter(''); setOpenAttr(pending.attr); setPending(null); const timer=setTimeout(()=>{ jumping.current=false; document.querySelector('[data-picked-message="true"]')?.scrollIntoView({block:'nearest'}); },60); return ()=>clearTimeout(timer); },[pending]);
+  const list = messages.filter(m=>m.interface===current&&m.protocol===protocol).filter(m=>!filter.trim()||m.name.toLowerCase().includes(filter.trim().toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name));
+  const picked = message ? messages.find(m=>m.interface===current&&m.protocol===protocol&&m.name===message) : null;
+  const attributes = useMemo(()=>{ if(!picked) return []; if(demo) return demoAttributes(picked.name); return records(picked.params).map(param=>({ path:param.param_path, type:param.type??'', occurrences:param.occurrences, values:null })); },[picked,demo]);
+  const shownAttributes = attributes.filter(a=>!attrFilter.trim()||a.path.toLowerCase().includes(attrFilter.trim().toLowerCase()));
+  const isWhole = picked && d.conds.some(c=>c[0]==='Message'&&c[1]===picked.name&&c[3]===current);
+  const condOf = path => d.conds.find(c=>c[0]==='Paramètre'&&c[1]===picked?.name&&c[3]===current&&c[5]===path);
+  const valuesOf = path => { const c=condOf(path); return c?String(c[7]).split(' | '):[]; };
+  const anyValue = picked && d.conds.some(c=>c[0]==='Paramètre'&&c[1]===picked.name&&c[3]===current);
+  const toggleWhole = () => up({conds:isWhole?d.conds.filter(c=>!(c[0]==='Message'&&c[1]===picked.name&&c[3]===current)):[...d.conds,['Message',picked.name,'=',current,'Message','',protocol,'']]});
+  const toggleValue = (path,value) => {
+    const existing=condOf(path); const values=valuesOf(path); const next=values.includes(value)?values.filter(v=>v!==value):[...values,value];
+    const rest=d.conds.filter(c=>c!==existing&&!(c[0]==='Message'&&c[1]===picked.name&&c[3]===current));
+    up({conds:next.length?[...rest,['Paramètre',picked.name,next.length>1?'dans':'=',current,'Paramètre',path,protocol,next.join(' | ')]]:rest});
+  };
+  const setAll = (path,values) => { const existing=condOf(path); const rest=d.conds.filter(c=>c!==existing); up({conds:values.length?[...rest,['Paramètre',picked.name,values.length>1?'dans':'=',current,'Paramètre',path,protocol,values.join(' | ')]]:rest}); };
+  const valueList = (attribute,values,loading) => loading ? <div className="px-2 py-1.5 text-[11.5px] text-muted-foreground">Chargement des valeurs observées…</div> : values.length===0 ? <div className="px-2 py-1.5 text-[11.5px] text-muted-foreground">Aucune valeur observée pour cet attribut.</div> : <div>
+    <div className="flex items-center gap-3 px-2 pb-1 text-[11px]"><button type="button" onClick={()=>setAll(attribute.path,values.map(v=>v.value))} className="text-[var(--app-accent)]">Tout cocher</button><button type="button" onClick={()=>setAll(attribute.path,[])} className="text-[var(--app-accent)]">Tout décocher</button><span className="ml-auto text-subtle">occurrences</span></div>
+    {values.map(item=>{ const on=valuesOf(attribute.path).includes(item.value); return <label key={item.value} className={`flex items-center gap-2 h-7 px-2 rounded cursor-pointer text-[12px] ${on?'bg-brand-soft':'hover:bg-surface-2'}`}><input type="checkbox" checked={on} onChange={()=>toggleValue(attribute.path,item.value)} aria-label={`${attribute.path} = ${item.value}`}/><span className="min-w-0 flex-1 truncate font-mono" title={item.value}>{item.value}</span>{item.occurrences!=null&&<span className="font-mono text-[11px] text-muted-foreground tabular-nums">{item.occurrences}</span>}</label>; })}
+  </div>;
+  return <div>
+    <div className="relative mb-2.5 flex flex-wrap items-center gap-3">
+      <div className="relative min-w-[300px] flex-1 max-w-[560px]">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"><path d="M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm10 2-4.35-4.35"/></svg>
+        <input aria-label="Rechercher un message ou un attribut" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter'&&hits[0]) jump(hits[0].m,hits[0].attr); if(e.key==='Escape') setQuery(''); }} placeholder="Aller directement à un message ou un attribut : Initial UE, Registration, cause, DNN…" className="h-10 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-[13px] outline-none focus:border-[var(--app-accent)]"/>
+        {q&&<div role="listbox" aria-label="Résultats" className="absolute inset-x-0 top-11 z-30 max-h-72 overflow-auto scroll-thin rounded-lg border border-border bg-white p-1 shadow-lg">{hits.length?hits.map((hit,position)=><button type="button" role="option" aria-selected={position===0} key={`${hit.m.interface}-${hit.m.protocol}-${hit.m.name}-${hit.attr??''}`} onClick={()=>jump(hit.m,hit.attr)} className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] hover:bg-surface-2 ${position===0?'bg-surface-2':''}`}><InterfaceBadge name={hit.m.interface}/><span className="text-muted-foreground">{hit.m.protocol}</span><span className="min-w-0 flex-1 truncate"><b className="font-semibold">{hit.m.name.startsWith(hit.m.protocol+' ')?hit.m.name.slice(hit.m.protocol.length+1):hit.m.name}</b>{hit.attr&&<span className="font-mono text-[11.5px] text-ink-2"> · {hit.attr}</span>}</span><span className="text-[11px] text-muted-foreground">{hit.attr?'attribut':'message'}</span></button>):<div className="p-2 text-[12.5px] text-muted-foreground">Aucun message ni attribut observé ne correspond à « {query.trim()} ».</div>}</div>}
+      </div>
+      <nav aria-label="Sélection en cours" className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">{current&&<InterfaceBadge name={current}/>}{protocol&&<><span>›</span><span className="font-semibold text-ink-2">{protocol}</span></>}{picked&&<><span>›</span><span className="truncate font-semibold text-foreground">{picked.name.startsWith(protocol+' ')?picked.name.slice(protocol.length+1):picked.name}</span><button type="button" onClick={()=>setMessage(null)} className="ml-1 text-[11.5px] text-[var(--app-accent)]">changer</button></>}</nav>
+    </div>
+    <div className="overflow-x-auto rounded-lg border border-border bg-white"><div className="grid" style={{gridTemplateColumns:'minmax(150px,0.7fr) minmax(130px,0.6fr) minmax(230px,1.3fr) minmax(320px,1.8fr)',minWidth:840,height:'clamp(288px, calc(100vh - 470px), 460px)'}}>
+      <Column step="a" title="Interface" unit="messages">
+        {interfaces.map(name=><Pick key={name} active={current===name} onClick={()=>setIface(name)} right={<span className="font-mono text-[11px] text-muted-foreground tabular-nums">{messages.filter(m=>m.interface===name).length}</span>}><InterfaceBadge name={name}/></Pick>)}
+        {!interfaces.length&&<div className="p-2 text-[12px] text-muted-foreground">Aucun plan de contrôle observé pour {d.rat}.</div>}
+      </Column>
+      <Column step="b" title="Protocole" unit="messages">
+        {current ? protocols.map(name=><Pick key={name} active={protocol===name} onClick={()=>setProto(name)} right={<span className="font-mono text-[11px] text-muted-foreground tabular-nums">{messages.filter(m=>m.interface===current&&m.protocol===name).length}</span>}>{name}</Pick>) : <div className="p-2 text-[12px] text-muted-foreground">Choisissez une interface.</div>}
+      </Column>
+      <Column step="c" title="Message" unit="occurrences">
+        {current ? <><input aria-label="Rechercher un message" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Rechercher un message…" className="mb-1.5 h-8 w-full rounded-md border border-border px-2.5 text-[12px] outline-none focus:border-[var(--app-accent)]"/>
+          {list.map(m=><Pick key={m.name} data-picked-message={message===m.name} active={message===m.name} onClick={()=>setMessage(m.name)} right={<span className="font-mono text-[11px] text-muted-foreground tabular-nums">{m.occurrences}</span>}>{m.name.startsWith(protocol+' ')?m.name.slice(protocol.length+1):m.name}</Pick>)}
+          {!list.length&&<div className="p-2 text-[12px] text-muted-foreground">Aucun message ne correspond.</div>}</> : <div className="p-2 text-[12px] text-muted-foreground">Les messages observés apparaissent ici.</div>}
+      </Column>
+      <Column step="d" title="Attributs et valeurs" unit={picked?`${attributes.length} attribut${attributes.length>1?'s':''}`:null}>
+        {!picked ? <div className="p-2">
+          <div className="text-[12.5px] text-ink-2">Choisissez un message dans la colonne <b className="font-semibold">c</b> : ses attributs et leurs valeurs observées s’affichent ici, à cocher.</div>
+          {frequent.length>0&&<><div className="mt-4 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Messages les plus observés</div><div className="flex flex-wrap gap-1.5">{frequent.map(m=><button type="button" key={`${m.interface}-${m.protocol}-${m.name}`} onClick={()=>jump(m)} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-white pl-1.5 pr-3 text-[12px] text-ink-2 hover:border-[var(--app-accent)] hover:text-[var(--app-accent)]"><InterfaceBadge name={m.interface}/>{m.protocol!==INTERFACE_PROTOCOL[m.interface]&&<span className="text-[11px] text-muted-foreground">{m.protocol}</span>}{m.name.startsWith(m.protocol+' ')?m.name.slice(m.protocol.length+1):m.name}</button>)}</div></>}
+        </div> : <>
+          <label className={`flex items-center gap-2 min-h-9 px-2.5 rounded-md border cursor-pointer text-[12.5px] ${isWhole?'border-[var(--app-accent)] bg-brand-soft':'border-border hover:bg-surface-2'}`}><input type="checkbox" checked={!!isWhole||!!anyValue} disabled={!!anyValue} onChange={toggleWhole} aria-label="Message entier"/><span><b className="font-semibold">Message présent</b> <span className="text-muted-foreground">{anyValue?'— déjà exigé par les valeurs cochées':'— quelles que soient ses valeurs'}</span></span></label>
+          <input aria-label="Filtrer les attributs" value={attrFilter} onChange={e=>setAttrFilter(e.target.value)} placeholder="Filtrer les attributs…" className="my-1.5 h-8 w-full rounded-md border border-border px-2.5 text-[12px] outline-none focus:border-[var(--app-accent)]"/>
+          {shownAttributes.map(attribute=>{ const open=openAttr===attribute.path; const chosen=valuesOf(attribute.path); return <div key={attribute.path} className={`mb-1 rounded-md border ${chosen.length?'border-[var(--app-accent)]':'border-border'}`}>
+            <button type="button" aria-expanded={open} onClick={()=>setOpenAttr(open?null:attribute.path)} className="w-full min-h-8 px-2.5 py-1 flex items-center gap-2 text-left text-[12px]"><span className="text-subtle w-3">{open?'▾':'▸'}</span><span className="min-w-0 flex-1 truncate font-mono" title={attribute.path}>{attribute.path}</span>{attribute.type&&<span className="text-[10.5px] text-subtle">{attribute.type}</span>}{chosen.length>0&&<span className="rounded bg-[var(--app-accent)] px-1.5 text-[10.5px] font-semibold text-white">{chosen.length}</span>}</button>
+            {open&&<div className="border-t border-border-subtle p-1.5">{attribute.values ? valueList(attribute,attribute.values,false) : <ObservedValues selected={{interface:current,protocol,message:picked.name,param_path:attribute.path}} enabled={queryApiEnabled} render={(values,loading)=>valueList(attribute,values,loading)}/>}</div>}
+          </div>; })}
+          {!shownAttributes.length&&<div className="p-2 text-[12px] text-muted-foreground">Aucun attribut ne correspond.</div>}
+        </>}
+      </Column>
+    </div></div>
+    <p className="mt-2 text-[11.5px] text-muted-foreground">{demo?'Mode Démo : messages des sessions fictives, attributs et valeurs d’exemple (PLMN de test 001/01).':'Messages, attributs et valeurs réellement observés dans le périmètre et la période choisis.'} Plusieurs valeurs cochées d’un même attribut = l’une ou l’autre.</p>
   </div>;
 }
 
 function normalizeDraft(draft) {
+  // Un modèle ou une ancienne requête peut porter la technologie comme condition : elle devient le périmètre.
+  const ratCond = Array.isArray(draft.conds) ? draft.conds.find(c=>c[0]==='RAT'&&['5G SA','LTE'].includes(c[1])) : null;
+  if (ratCond) draft = { ...draft, rat: ratCond[1], conds: draft.conds.filter(c=>c!==ratCond) };
   return {
     ...draft,
     rat: draft.rat || '5G SA',
@@ -96,89 +293,84 @@ function normalizeDraft(draft) {
   };
 }
 
+
 export default function SessionQueryEditor({draft,setDraft,dirty,run,save,cancel,sessionRows=[]}) {
   const d = normalizeDraft(draft);
+  const { demo } = usePolarisMode();
   const datasets = useDatasets();
   const version = useVersion();
   const queryApiEnabled = supportsQueryApi(version.data);
-  const catalogScope = useMemo(()=>({...(d.interfaces.length?{interfaces:d.interfaces.join(',')}:{}),...(d.rat?{technologies:d.rat}:{}),...(d.periodMode==='run'&&d.scope?{run_id:d.scope}:{})}),[d.interfaces,d.rat,d.periodMode,d.scope]);
+  const catalogScope = useMemo(()=>({...(d.rat?{technologies:d.rat}:{}),...(d.periodMode==='run'&&d.scope?{run_id:d.scope}:{})}),[d.rat,d.periodMode,d.scope]);
   const catalog = useQueryCatalog(queryApiEnabled,catalogScope);
-  const [step,setStep] = useState(0);
-  const [search,setSearch] = useState('');
-  const [customFrom,setCustomFrom] = useState('');
-  const [customTo,setCustomTo] = useState('');
-  const [columnSearch,setColumnSearch] = useState('');
-  const [columnMode,setColumnMode] = useState('last');
-  const columnResults = useQueryCatalogSearch(columnSearch,d.interfaces,queryApiEnabled);
-  const up = patch => setDraft({...d,...patch});
+  const [mode,setMode] = useState(()=>d.conds.some(c=>c[0]==='Message'||c[0]==='Paramètre')?'protocol':d.conds.some(c=>IDENTITY_KEYS.includes(c[0]))?'identity':'all');
+  const [customFrom,setCustomFrom] = useState(d.from||'');
+  const [customTo,setCustomTo] = useState(d.to||'');
+  // Les colonnes variables suivent les interfaces des critères : aucune étape « Colonnes » à remplir.
+  const up = patch => { const next={...d,...patch}; if (patch.conds) { const used=unique(patch.conds.filter(c=>c[0]==='Message'||c[0]==='Paramètre').map(c=>c[3])); next.interfaces=used; next.variableColumns=defaultVariableColumns(used); } setDraft(next); };
   const toggle = (key,value) => up({[key]:d[key].includes(value)?d[key].filter(item=>item!==value):[...d[key],value]});
-  const toggleInterface = value => {
-    const selected=d.interfaces.includes(value);
-    const keys=(SESSION_QUERY_INTERFACE_COLUMNS[value]||[]).map(([key])=>key);
-    up({
-      interfaces:selected?d.interfaces.filter(item=>item!==value):[...d.interfaces,value],
-      variableColumns:selected?d.variableColumns.filter(key=>!keys.includes(key)):[...new Set([...d.variableColumns,...keys])],
-    });
-  };
 
   const rowsForRat = useMemo(()=>sessionRows.filter(row=>!row.rat || row.rat===d.rat || row.technology===d.rat),[sessionRows,d.rat]);
-  const observedNodes = useMemo(()=>unique(records(catalog.data?.data?.network_elements).map(item=>item.role)).sort(),[catalog.data]);
-  const observedInterfaces = useMemo(()=>{const fromCatalog=records(catalog.data?.data?.protocol_tree).map(item=>item.interface);return unique(fromCatalog.length?fromCatalog:rowsForRat.flatMap(row=>Array.isArray(row.interfaces)?row.interfaces:[])).sort();},[catalog.data,rowsForRat]);
-  const runOptions = useMemo(()=>records(datasets.data?.data,'datasets').map(item=>({
-    id:item.dataset_id ?? item.id ?? null,
-    label:item.name ?? item.label ?? item.dataset_id ?? item.id ?? null,
-  })).filter(item=>item.id && item.label),[datasets.data]);
-  const digits = search.replace(/\D/g,'');
-  const identitySearch = digits.length >= 5 || /^imsi\b/i.test(search.trim());
-  const parameterSearch = search.trim() && !identitySearch;
-  const addIdentity = () => {
-    if (!digits) return;
-    up({conds:[...d.conds,['IMSI',digits,'=']]});
-    setSearch('');
-    setStep(3);
-  };
-  const estimateKey=JSON.stringify({conds:d.conds,join:d.join,rat:d.rat,nodes:d.nodes,periodMode:d.periodMode,period:d.period,from:d.from,to:d.to,scope:d.scope,interfaces:d.interfaces});
+  const observedNodes = useMemo(()=>{ const fromCatalog=unique(records(catalog.data?.data?.network_elements).map(item=>item.role)); return (fromCatalog.length?fromCatalog:unique(rowsForRat.flatMap(row=>Array.isArray(row.d?.nodes)?row.d.nodes:[]))).sort(); },[catalog.data,rowsForRat]);
+  const messages = useMemo(()=>{ const fromCatalog=catalogMessages(catalog.data?.data); return fromCatalog.length?fromCatalog:demoMessages(rowsForRat); },[catalog.data,rowsForRat]);
+  const runOptions = useMemo(()=>records(datasets.data?.data,'datasets').map(item=>({ id:item.dataset_id ?? item.id ?? null, label:item.name ?? item.label ?? item.dataset_id ?? item.id ?? null })).filter(item=>item.id && item.label),[datasets.data]);
+
+  const estimateKey=JSON.stringify({conds:d.conds,join:d.join,rat:d.rat,nodes:d.nodes,periodMode:d.periodMode,period:d.period,from:d.from,to:d.to,scope:d.scope});
   const [estimateDraft,setEstimateDraft]=useState(d);
   useEffect(()=>{const timer=setTimeout(()=>setEstimateDraft(d),350);return()=>clearTimeout(timer);},[estimateKey]);
   const estimate=useSessionEstimate(estimateDraft);
   const estimateTotal=Number(estimate.data?.meta?.total);
-  const estimateLabel=estimate.isFetching?'calcul…':Number.isFinite(estimateTotal)?estimateTotal.toLocaleString('fr-FR'):'—';
-  const addCustomColumn=item=>{
-    if(!item?.param_path)return;
-    const id=`${item.interface}|${item.protocol}|${item.message}|${item.param_path}|${columnMode}`;
-    if(d.customColumns.some(column=>column.id===id))return;
-    up({customColumns:[...d.customColumns,{id,label:`${item.interface} · ${item.param_path.split('/').at(-1)}`,interface:item.interface,protocol:item.protocol,message:item.message,param_path:item.param_path,mode:columnMode}]});
-  };
+  const hasMessage = (row,name) => records(row.d?.msgs).some(m=>String(m[1]).startsWith(name)||m[3]===name);
+  const demoTotal = useMemo(()=>{ if(!demo) return null; const pass=(row,c)=>c[0]==='Message'||c[0]==='Paramètre'?hasMessage(row,c[1]):c[0]==='Résultat'?row.res===c[1]:c[0]==='Procédure'?String(row.proc??'').includes(c[1]):c[0]==='Cause'?String(row.cause??'').includes(c[1]):c[0]==='Interface'?records(row.d?.msgs).some(m=>m[0]===c[1]):true; const tests=d.conds.filter(c=>c[1]&&!IDENTITY_KEYS.includes(c[0])); return rowsForRat.filter(row=>!tests.length||(d.join==='OU'?tests.some(c=>pass(row,c)):tests.every(c=>pass(row,c)))).length; },[demo,rowsForRat,d.conds,d.join]);
+  const estimateLabel=demoTotal!=null?demoTotal.toLocaleString('fr-FR'):estimate.isFetching?'calcul…':Number.isFinite(estimateTotal)?estimateTotal.toLocaleString('fr-FR'):'—';
 
-  const scopeLabel = d.periodMode==='run' ? (runOptions.find(item=>String(item.id)===String(d.scope))?.label || 'Run non sélectionné') : d.period;
-  const summary = [d.rat,...d.nodes,scopeLabel,...d.interfaces,...d.conds.filter(c=>c[1]).map(c=>`${c[0]} ${c[2]||'='} ${c[0]==='IMSI'?'••••'+String(c[1]).slice(-4):c[1]}`)];
+  const criteria = d.conds.filter(c=>c[1]);
+  const scopeLabel = d.periodMode==='run' ? (runOptions.find(item=>String(item.id)===String(d.scope))?.label || 'Run non sélectionné') : d.period==='personnalisée' ? 'période personnalisée' : (d.period==='24 h'?'24 dernières heures':d.period==='1 h'?'dernière heure':'15 dernières minutes');
+  const identityCount = criteria.filter(c=>IDENTITY_KEYS.includes(c[0])).length;
 
-  const stepBody = [
-    <div key="network" className="space-y-6">
-      <section><div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-2">Technologie (RAT)</div><div className="flex gap-2">{['5G SA','LTE'].map(rat=><Button key={rat} active={d.rat===rat} onClick={()=>up({rat,nodes:[],interfaces:[],variableColumns:[]})}>{rat}</Button>)}</div></section>
-      <section><div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-2">Éléments de réseau observés</div><div className="flex flex-wrap gap-2">{observedNodes.map(node=><Button key={node} active={d.nodes.includes(node)} onClick={()=>toggle('nodes',node)}>{node}</Button>)}{!observedNodes.length&&<span className="text-[12.5px] text-muted-foreground">Aucun élément remonté par les sessions observées.</span>}</div><p className="mt-2 text-[11.5px] text-subtle">Site / Cellule : V2 — aucune valeur inventée.</p></section>
-    </div>,
-    <div key="period" className="space-y-5">
-      <div className="inline-flex rounded-lg border border-border p-1">{[['period','Plage horaire'],['run','Run de scénario']].map(([mode,label])=><button type="button" key={mode} onClick={()=>up({periodMode:mode,scope:mode==='run'?d.scope:''})} className={`h-8 px-3 rounded-md text-[12.5px] ${d.periodMode===mode?'bg-[var(--app-accent)] text-white font-semibold':'text-muted-foreground'}`}>{label}</button>)}</div>
-      {d.periodMode==='period'?<><div className="flex flex-wrap gap-2">{['15 min','1 h','24 h','personnalisée'].map(period=><Button key={period} active={d.period===period} onClick={()=>up({period})}>{period}</Button>)}</div>{d.period==='personnalisée'&&<div className="flex flex-wrap gap-3"><label className="text-[12px] text-muted-foreground">Début<input aria-label="Début personnalisé" type="datetime-local" value={customFrom} onChange={e=>{setCustomFrom(e.target.value);up({from:e.target.value});}} className="block mt-1 h-9 rounded-md border border-border px-2 text-foreground"/></label><label className="text-[12px] text-muted-foreground">Fin<input aria-label="Fin personnalisée" type="datetime-local" value={customTo} onChange={e=>{setCustomTo(e.target.value);up({to:e.target.value});}} className="block mt-1 h-9 rounded-md border border-border px-2 text-foreground"/></label></div>}</>:<div>{runOptions.length?<select aria-label="Run de scénario" value={d.scope||''} onChange={e=>up({scope:e.target.value})} className="h-9 min-w-[320px] rounded-md border border-border bg-white px-3 text-[12.5px]"><option value="">Sélectionner un run observé</option>{runOptions.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select>:<div className="text-[12.5px] text-muted-foreground">Aucun run exploitable renvoyé par l’API.</div>}</div>}
-    </div>,
-    <div key="interfaces" className="space-y-4"><div><div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-2">Interfaces observées · {d.rat}</div><div className="flex flex-wrap gap-2">{observedInterfaces.map(name=><Button key={name} active={d.interfaces.includes(name)} onClick={()=>toggleInterface(name)}>{name}</Button>)}{!observedInterfaces.length&&<span className="text-[12.5px] text-muted-foreground">Aucune interface observée.</span>}</div></div><p className="text-[11.5px] text-subtle">Aucune sélection = toutes les interfaces. Le protocole reste celui observé par l’API ; aucune correspondance n’est fabriquée.</p></div>,
-    <CriteriaStep key="criteria" draft={d} update={up} observedInterfaces={observedInterfaces} queryApiEnabled={queryApiEnabled} catalog={catalog.data?.data}/>,
-    <div key="columns" className="space-y-5">
-      <section className="rounded-lg border border-border p-4"><div className="flex items-center gap-2"><div className="font-semibold text-[13px]">Base</div><span className="rounded bg-muted px-2 py-0.5 text-[10.5px] font-semibold text-muted-foreground">VERROUILLÉE</span></div><div className="mt-3 flex flex-wrap gap-2">{['Début','Résultat','Cause','RAT','Abonné (IMSI)','Durée'].map(label=><label key={label} className="inline-flex items-center gap-2 rounded-md border border-border bg-surface-2 px-3 py-2 text-[12px]"><input type="checkbox" checked disabled/>{label}</label>)}</div></section>
-      {d.interfaces.map(name=><details key={name} open className="rounded-lg border border-border p-4"><summary className="cursor-pointer font-semibold text-[13px]">{name} · {(SESSION_QUERY_INTERFACE_COLUMNS[name]||[]).length} colonnes</summary><div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{(SESSION_QUERY_INTERFACE_COLUMNS[name]||[]).map(([key,label])=><label key={key} className="flex items-center gap-2 rounded-md border border-border px-3 py-2 text-[12px]"><input type="checkbox" aria-label={`${name} · ${label}`} checked={d.variableColumns.includes(key)} onChange={()=>toggle('variableColumns',key)}/>{label}<select aria-label={`Agrégation ${name} · ${label}`} value="dernière" disabled className="ml-auto max-w-[92px] rounded border border-border bg-surface-2 px-1 py-0.5 text-[10.5px]"><option>dernière</option><option>première</option><option>toutes</option><option>nombre</option></select></label>)}</div></details>)}
-      {!d.interfaces.length&&<div className="rounded-lg border border-dashed border-border p-4 text-[12.5px] text-muted-foreground">Sélectionnez une interface à l’étape 3 pour ajouter ses colonnes variables.</div>}
-      <section className={`rounded-lg border border-dashed border-border bg-surface-2 p-4 ${queryApiEnabled?'':'opacity-70'}`}><div className="font-semibold text-[13px]">Colonnes protocolaires</div><p className="mt-1 text-[12px] text-muted-foreground">{queryApiEnabled?'Valeurs et preuves calculées par POST /sessions/columns.':'Arbre de paramètres et agrégations disponibles avec oiran-api 2.19.0.'}</p>{d.customColumns.length>0&&<div className="mt-3 grid gap-2">{d.customColumns.map(column=><div key={column.id} className="flex items-center gap-2 rounded border border-border bg-white px-3 py-2 text-[12px]"><span className="font-mono">{column.label}</span><span className="rounded bg-surface-2 px-2 py-0.5">{column.mode}</span><button type="button" onClick={()=>up({customColumns:d.customColumns.filter(item=>item.id!==column.id)})} className="ml-auto text-danger">Retirer</button></div>)}</div>}<div className="mt-3 flex flex-wrap gap-2"><input aria-label="Rechercher une colonne protocolaire" disabled={!queryApiEnabled} value={columnSearch} onChange={event=>setColumnSearch(event.target.value)} placeholder="Rechercher un paramètre observé" className="h-8 min-w-72 flex-1 rounded border border-border bg-white px-2 text-[12px]"/><select aria-label="Mode de la colonne protocolaire" disabled={!queryApiEnabled} value={columnMode} onChange={event=>setColumnMode(event.target.value)} className="h-8 rounded border border-border bg-white px-2 text-[12px]"><option value="last">dernière</option><option value="first">première</option><option value="all">toutes</option><option value="count">nombre</option></select></div>{columnSearch&&<div className="mt-2 max-h-40 overflow-auto rounded border border-border bg-white p-1">{records(columnResults.data?.data?.results).filter(item=>item.param_path).map((item,position)=><button type="button" key={`${item.interface}-${item.protocol}-${item.message}-${item.param_path}-${position}`} onClick={()=>addCustomColumn(item)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11.5px] hover:bg-surface-2"><span className="rounded bg-brand-soft px-1.5 py-0.5 font-semibold text-[var(--app-accent)]">{item.interface}</span><span className="font-mono">{item.protocol} · {item.message} · {item.param_path}</span><span className="ml-auto">+</span></button>)}</div>}</section>
-    </div>,
-    <div key="review" className="space-y-5"><div><div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-2">Récapitulatif</div><div className="flex flex-wrap gap-2">{summary.map((value,index)=><span key={`${value}-${index}`} className="rounded-full border border-border bg-surface-2 px-3 py-1.5 text-[12px]">{value}</span>)}</div></div><div><div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-2">Colonnes</div><div className="text-[12px] text-ink-2">6 colonnes de base + {d.variableColumns.length} variable{d.variableColumns.length>1?'s':''}</div></div><div className="rounded-lg border border-dashed border-border p-4 bg-surface-2"><div className="text-[12px] font-semibold">Sessions correspondantes</div><div className="mt-1 text-[12px] text-muted-foreground">Compte via <code>limit: 0</code> disponible avec oiran-api 2.19.0. L’exécution charge la liste réelle paginée.</div></div><div className="flex flex-wrap items-center gap-2"><input aria-label="Nom de la requête" value={d.name||''} onChange={e=>up({name:e.target.value})} placeholder="Nom de la requête" className="h-9 min-w-[280px] rounded-md border border-border px-3 text-[12.5px]"/><Button onClick={save}>Enregistrer</Button><button type="button" onClick={run} className="h-9 px-5 rounded-md bg-[var(--app-accent)] text-white text-[13px] font-semibold">Exécuter →</button></div></div>,
-  ][step];
-
-  return <div className="flex-1 min-h-0 overflow-auto scroll-thin bg-surface-2"><div className="w-full px-8 py-6">
-    <header className="polaris-card px-6 py-5"><div className="flex flex-wrap items-start gap-4"><div><div className="text-[12px] text-muted-foreground">POLARIS Analyzer · Requête de sessions</div><input value={d.name||''} onChange={e=>up({name:e.target.value})} placeholder="Nouvelle requête" className="mt-1 w-[520px] max-w-full bg-transparent text-[28px] font-semibold tracking-[-0.02em] outline-none"/><p className="mt-1 text-[13px] text-muted-foreground">La sortie est toujours une liste de sessions.</p></div><div className="ml-auto text-right"><div className="text-[10.5px] text-muted-foreground">estimation · sans exécution</div><div className="mt-0.5 text-[24px] font-semibold tabular-nums text-foreground" aria-label="Estimation des sessions">{estimateLabel}</div><div className="text-[10.5px] text-muted-foreground">sessions trouvées</div>{dirty&&<div className="mt-1 text-[11.5px] text-warning">● Modifications non enregistrées</div>}</div></div>
-      <div className="relative mt-5"><input aria-label="Recherche directe IMSI ou paramètre" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Recherche directe : IMSI ou nom de paramètre" className="h-10 w-full rounded-lg border border-border bg-white px-3 text-[13px] outline-none focus:border-[var(--app-accent)]"/>{search.trim()&&<div className="absolute inset-x-0 top-11 z-20 rounded-lg border border-border bg-white p-2 shadow-lg">{identitySearch?<button type="button" onClick={addIdentity} className="w-full rounded-md px-3 py-2 text-left text-[12.5px] hover:bg-surface-2"><b>Identité</b> · IMSI se terminant par ••••{digits.slice(-4)} → ajouter une condition identité</button>:parameterSearch?<div className="rounded-md px-3 py-2 text-[12.5px] text-muted-foreground">{queryApiEnabled?'Recherche dans le catalogue oiran-api 2.19.0 activée.':'Catalogue de paramètres disponible avec oiran-api 2.19.0 — aucune valeur suggérée localement.'}</div>:null}</div>}</div>
+  return <div className="flex-1 min-h-0 flex flex-col bg-surface-2">
+   <div className="flex-1 min-h-0 overflow-auto scroll-thin"><div className="w-full px-8 py-5 space-y-3.5">
+    <header className="flex flex-wrap items-end gap-x-4 gap-y-2">
+      <label className="min-w-[280px] flex-1 max-w-[640px]"><span className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-1">Nom de la requête</span><input aria-label="Nom de la requête" value={d.name||''} onChange={e=>up({name:e.target.value})} placeholder="Nouvelle requête" className="h-10 w-full rounded-lg border border-border bg-white px-3 text-[16px] font-semibold tracking-[-0.01em] outline-none focus:border-[var(--app-accent)]"/></label>
+      <p className="pb-2.5 text-[12.5px] text-muted-foreground">Le périmètre et la période suffisent : la requête rend alors toutes les sessions.</p>
+      {dirty&&<span className="ml-auto pb-2.5 text-[11.5px] text-warning">● Modifications non enregistrées</span>}
     </header>
-    <div className="mt-4 grid gap-4 lg:grid-cols-[250px_minmax(0,1fr)]"><aside className="polaris-card p-4"><div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Progression</div><ol className="mt-3 space-y-1">{STEPS.map(([title],index)=><li key={title}><button type="button" onClick={()=>setStep(index)} aria-current={step===index?'step':undefined} className={`w-full flex items-center gap-2 rounded-md px-2 py-2 text-left text-[12.5px] ${step===index?'bg-brand-soft font-semibold text-[var(--app-accent)]':'text-muted-foreground hover:bg-surface-2'}`}><Icon>{index+1}</Icon>{title}</button></li>)}</ol></aside>
-      <main className="polaris-card p-6"><div className="mb-6"><div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--app-accent)]">Étape {String(step+1).padStart(2,'0')} / 06</div><h1 className="mt-1 text-[22px] font-semibold">{STEPS[step][0]}</h1><p className="mt-1 text-[13px] text-muted-foreground">{STEPS[step][1]}</p></div>{stepBody}</main></div>
-    <footer className="sticky bottom-0 mt-4 flex items-center gap-2 rounded-xl border border-border bg-white/95 p-3 shadow-sm backdrop-blur"><button type="button" onClick={cancel} className="h-9 px-3 rounded-md border border-border text-[12.5px]">← Retour aux requêtes</button><button type="button" disabled={step===0} onClick={()=>setStep(value=>Math.max(0,value-1))} className="ml-auto h-9 px-3 rounded-md border border-border text-[12.5px] disabled:opacity-40">← Retour</button>{step<5?<button type="button" onClick={()=>setStep(value=>Math.min(5,value+1))} className="h-9 px-4 rounded-md bg-[var(--app-accent)] text-white text-[12.5px] font-semibold">Suivant →</button>:null}<button type="button" onClick={run} className="h-9 px-4 rounded-md bg-[var(--app-accent)] text-white text-[12.5px] font-semibold">Exécuter la requête</button></footer>
-  </div></div>;
+
+    <div className="grid gap-3.5 lg:grid-cols-2">
+      <Card n="1" title="Périmètre réseau" sub="technologie et éléments observés">
+        <div className="space-y-4">
+          <div><Cap>Technologie (RAT)</Cap><div className="flex gap-2">{['5G SA','LTE'].map(rat=><Button key={rat} active={d.rat===rat} onClick={()=>up({rat,nodes:[],conds:d.conds.filter(c=>IDENTITY_KEYS.includes(c[0]))})}>{rat}</Button>)}</div></div>
+          <div><Cap>Éléments de réseau <span className="normal-case font-normal tracking-normal">· aucun choix = tous</span></Cap><div className="flex flex-wrap gap-2">{observedNodes.map(node=><Button key={node} active={d.nodes.includes(node)} onClick={()=>toggle('nodes',node)}>{node}</Button>)}{!observedNodes.length&&<span className="text-[12.5px] text-muted-foreground">Aucun élément remonté par les sessions observées.</span>}</div></div>
+        </div>
+      </Card>
+      <Card n="2" title="Période" sub="horaire de capture ou run de scénario">
+        <div className="space-y-4">
+          <div className="inline-flex rounded-lg border border-border p-1">{[['period','Plage horaire'],['run','Run de scénario']].map(([value,label])=><button type="button" key={value} onClick={()=>up({periodMode:value,scope:value==='run'?d.scope:''})} className={`h-8 px-3 rounded-md text-[12.5px] ${d.periodMode===value?'bg-[var(--app-accent)] text-white font-semibold':'text-muted-foreground'}`}>{label}</button>)}</div>
+          {d.periodMode==='period'?<><div className="flex flex-wrap gap-2">{['15 min','1 h','24 h','personnalisée'].map(period=><Button key={period} active={d.period===period} onClick={()=>up({period})}>{period}</Button>)}</div>{d.period==='personnalisée'&&<div className="flex flex-wrap gap-3"><label className="text-[12px] text-muted-foreground">Début · heure locale<input aria-label="Début personnalisé" type="datetime-local" value={customFrom} onChange={e=>{setCustomFrom(e.target.value);up({from:e.target.value});}} className="block mt-1 h-9 rounded-md border border-border px-2 text-foreground"/></label><label className="text-[12px] text-muted-foreground">Fin · heure locale<input aria-label="Fin personnalisée" type="datetime-local" value={customTo} onChange={e=>{setCustomTo(e.target.value);up({to:e.target.value});}} className="block mt-1 h-9 rounded-md border border-border px-2 text-foreground"/></label></div>}</>:<div>{runOptions.length?<select aria-label="Run de scénario" value={d.scope||''} onChange={e=>up({scope:e.target.value})} className="h-9 min-w-[320px] rounded-md border border-border bg-white px-3 text-[12.5px]"><option value="">Sélectionner un run observé</option>{runOptions.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}</select>:<div className="text-[12.5px] text-muted-foreground">Aucun run exploitable renvoyé par l’API.</div>}</div>}
+        </div>
+      </Card>
+    </div>
+
+    <Card n="3" title="Affiner la recherche" sub="facultatif — sans critère, toutes les sessions du périmètre et de la période sont affichées">
+      <div role="tablist" aria-label="Mode de recherche" className="mb-4 inline-flex flex-wrap rounded-lg border border-border p-1 bg-white">
+        {[['all','Toutes les sessions','par défaut'],['identity','Identité abonné','recherche rapide'],['protocol','Interface · Protocole · Message','attributs et valeurs']].map(([value,label,hint])=><button key={value} type="button" role="tab" aria-selected={mode===value} onClick={()=>setMode(value)} className={`h-9 px-4 rounded-md text-[12.5px] flex items-center gap-2 ${mode===value?'bg-[var(--app-accent)] text-white font-semibold':'text-muted-foreground hover:text-foreground'}`}>{label}<span className={`text-[11px] font-normal ${mode===value?'text-white/80':'text-subtle'}`}>{hint}</span></button>)}
+      </div>
+      {mode==='all' ? <div className="rounded-lg border border-dashed border-border bg-surface-2 px-4 py-4 text-[12.5px] text-ink-2">
+        {criteria.length ? <div className="flex flex-wrap items-center gap-3"><span><b className="font-semibold">{criteria.length} critère{criteria.length>1?'s':''} actif{criteria.length>1?'s':''}</b> — la requête ne rendra pas toutes les sessions.</span><button type="button" onClick={()=>up({conds:[]})} className="h-8 px-3 rounded-md border border-border bg-white text-[12px] text-ink-2 hover:bg-white">Retirer tous les critères</button></div>
+          : <><b className="font-semibold">Aucun critère : la requête rend toutes les sessions</b> <span className="text-muted-foreground">— {d.rat}{d.nodes.length?`, ${d.nodes.join(' · ')}`:', tous les éléments de réseau'}, {scopeLabel}.</span><div className="mt-1 text-[11.5px] text-muted-foreground">Vous pouvez exécuter tout de suite, puis filtrer dans la liste. Pour cibler un abonné ou un message, choisissez un des deux autres onglets.</div></>}
+      </div> : mode==='identity' ? <IdentitySearch d={d} up={up}/> : <ProtocolExplorer d={d} up={up} messages={messages} demo={demo&&!catalogMessages(catalog.data?.data).length} queryApiEnabled={queryApiEnabled} catalog={catalog.data?.data}/>}
+    </Card>
+
+    {criteria.length>0&&<Card n="4" title="Critères retenus" sub={`${criteria.length} critère${criteria.length>1?'s':''}`}>
+      {criteria.length>1&&<div className="mb-3 flex items-center gap-2 text-[12px]"><span className="text-muted-foreground">critères reliés par</span>{['ET','OU'].map(value=><button key={value} type="button" onClick={()=>up({join:value})} aria-pressed={d.join===value} className={`h-7 rounded-md border px-3 font-semibold ${d.join===value?'border-[var(--app-accent)] bg-[var(--app-accent)] text-white':'border-border bg-white text-muted-foreground'}`}>{value}</button>)}</div>}
+      <div className="grid gap-1.5">{criteria.map((c,position)=><div key={position} className="flex items-center gap-2 rounded-md border border-border bg-white px-3 min-h-9 text-[12px]"><span className="rounded bg-brand-soft px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--app-accent)]">C{position+1}</span>{c[3]&&(c[0]==='Message'||c[0]==='Paramètre')?<><InterfaceBadge name={c[3]}/>{c[6]&&c[6]!==INTERFACE_PROTOCOL[c[3]]&&<span className="rounded-[3px] border border-border bg-surface-2 px-1.5 py-[3px] font-mono text-[11px] font-semibold leading-none text-ink-2">{c[6]}</span>}</>:<span className="rounded-[3px] border border-border bg-surface-2 px-1.5 py-[3px] text-[11px] font-semibold text-ink-2">{IDENTITY_KEYS.includes(c[0])?'Identité':'Filtre'}</span>}<span className="min-w-0 flex-1 truncate font-mono" title={criterionLabel(c)}>{criterionLabel(c)}</span>{position<criteria.length-1&&<span className="text-[10.5px] font-semibold text-muted-foreground">{d.join}</span>}<button type="button" aria-label={`Retirer le critère C${position+1}`} onClick={()=>up({conds:d.conds.filter(x=>x!==c)})} className="w-6 h-6 rounded grid place-items-center text-subtle hover:bg-muted hover:text-danger">×</button></div>)}</div>
+    </Card>}
+   </div></div>
+   <footer className="shrink-0 bg-white border-t border-border px-8 h-14 flex items-center gap-3">
+     <div className="min-w-0 flex-1 flex items-center gap-1.5 overflow-hidden text-[12px] text-muted-foreground"><span className="shrink-0 rounded-full border border-border bg-surface-2 px-2.5 py-1 text-ink-2">{d.rat}</span>{d.nodes.length>0&&<span className="shrink-0 rounded-full border border-border bg-surface-2 px-2.5 py-1 text-ink-2">{d.nodes.join(' · ')}</span>}<span className="shrink-0 rounded-full border border-border bg-surface-2 px-2.5 py-1 text-ink-2">{scopeLabel}</span><span className={`shrink-0 rounded-full border px-2.5 py-1 ${criteria.length?'border-border bg-surface-2 text-ink-2':'border-success-line bg-success-soft text-success font-medium'}`}>{criteria.length?`${criteria.length} critère${criteria.length>1?'s':''}${identityCount?` dont ${identityCount} identité${identityCount>1?'s':''}`:''}`:'toutes les sessions'}</span></div>
+     <div className="shrink-0 text-right leading-tight" title="Estimation sans exécution"><div className="text-[18px] font-semibold tabular-nums text-foreground" aria-label="Estimation des sessions">{estimateLabel}</div><div className="text-[10.5px] text-muted-foreground">sessions estimées</div></div>
+     <button type="button" onClick={cancel} className="h-9 px-4 rounded-md border border-border bg-white text-[13px] text-ink-2 hover:bg-surface-2">Annuler</button>
+     <button type="button" onClick={save} className="h-9 px-4 rounded-md border border-border bg-white text-[13px] text-ink-2 hover:bg-surface-2">Enregistrer</button>
+     <button type="button" onClick={run} className="h-9 px-5 rounded-md bg-[var(--app-accent)] text-white text-[13px] font-semibold">{criteria.length?'Exécuter →':'Afficher toutes les sessions →'}</button>
+   </footer>
+  </div>;
 }
