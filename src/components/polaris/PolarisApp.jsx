@@ -4,7 +4,9 @@ import { conditionTone } from '@/lib/polaris-ui/conditionTone';
 import LiveModule from './live/LiveModule';
 import { useHealth, useVersion, useMetrics, useLiveMetrics, useInterfaceRuntime, useStorageSafety, useSessions, useSessionBundle, useLiveTraceCallflow, useProbes, useProbeResources, useDatasets, useAvailableCauses, useTrafficDemo, useKpiCatalogue, useDemoLibrary, usePolarisMode, useSessionFilter, useSessionIdentities, useEvent, useProvenance, usePackets, usePacketDecoded, useCorrelationRules, useQueryCatalog, useQueryCatalogSearch, useSessionColumns, supportsQueryApi, apiPath, records, useCaptureAction, TRAFFIC_ENABLED, UI_VERSION, toLegacySession, toLegacyCallflow, callflowExportPath, toLegacyProbe, available, querySupport, filterSessionRows, versionComponents, decoderVersions, topBarLiveIndicator, identityValue, identityProofs, observedIdentity } from '@/lib/polaris-api';
 import { decodedViewState } from '@/lib/polaris-ui/decoded';
-import { isDisplayLeaf, normalizeIeTree } from '@/lib/polaris-ui/ie-tree';
+import { cellFromTree, isDisplayLeaf, normalizeIeTree } from '@/lib/polaris-ui/ie-tree';
+import { ladderLabel, ladderLabelSpace } from '@/lib/polaris-ui/ladder-label';
+import { LAYOUT_DEFAULTS, LAYOUT_KEY, loadLayout } from '@/lib/polaris-ui/layout';
 import { loadSavedQueries, SAVED_QUERIES_KEY } from '@/lib/saved-queries';
 import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
@@ -200,9 +202,10 @@ const GRID_GROUPS = [
 const firstObserved = (row,keys) => { for (const key of keys) { const value=row[key]; if(value!==undefined&&value!==null&&value!=='') return value; } return '—'; };
 const joinedObserved = (row,left,right,unit='') => { const a=firstObserved(row,left), b=firstObserved(row,right); return a==='—'&&b==='—'?'—':`${a==='—'?'—':a}${unit} / ${b==='—'?'—':b}${unit}`; };
 const GRID_COLS = [
-  {k:'num',l:'Numéro',g:'session',w:112,v:r=>sessionNumberLabel(r),mono:true,required:true},
+  // 2.9.1 (W4) — Numéro et Session ID fusionnés : une seule colonne d'identifiant,
+  // l'identifiant complet en info-bulle.
+  {k:'num',l:'Session',g:'session',w:132,v:r=>sessionNumberLabel(r),t:r=>r.session_id??sessionNumberLabel(r),mono:true,required:true},
   {k:'start',l:'Début UTC',g:'session',w:118,v:r=>fmtUtc(toMs(r.start_timestamp)),mono:true},
-  {k:'sid',l:'Session ID',g:'session',w:120,v:r=>r.session_id??'—',mono:true},
   // 2.8.13 (lot 28, défaut 5) — « — » quand aucun résultat de procédure n'est connu ; jamais `state`.
   {k:'res',l:'Résultat',g:'session',w:96,v:r=>r.res==='—'?'—':verdict(r.res)},
   {k:'dur',l:'Durée',g:'session',w:112,v:r=>{if(r.multiCapture) return 'multi-sonde'; const d=durOf(r);return d==null?(r.dur??'—'):fmtDuration(d);},sort:r=>durOf(r)??-1},
@@ -371,8 +374,9 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
           </div>}</>}
         </div>
       </div>
-      <div className="flex-1 overflow-auto scroll-thin">
-        <table className="text-[12px] whitespace-nowrap border-separate border-spacing-0 table-fixed" style={{width:visibleCols.reduce((a,c)=>a+W(c),0)}}>
+      <div className="flex-1 overflow-y-auto overflow-x-hidden scroll-thin">
+        {/* 2.9.1 (W4) — aucun défilement horizontal : la table prend la largeur du panneau, les largeurs de colonnes deviennent des proportions, et toute valeur coupée a son info-bulle. */}
+        <table className="text-[12px] whitespace-nowrap border-separate border-spacing-0 table-fixed" style={{width:'100%'}}>
           <colgroup>{visibleCols.map(c=><col key={c.k} style={{width:W(c)}}/>)}</colgroup>
           <thead className="sticky top-0 z-20">
             {queryMode&&<tr>{queryHeaderGroups.map(group=><th key={group.label} colSpan={group.count} className="h-6 border-b border-r border-border bg-white px-2 text-left text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{group.label}</th>)}</tr>}
@@ -387,7 +391,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
               const clickable = r.id != null;
               return (
                 <tr key={r.key ?? r.id ?? `missing-session-${rowIndex}`} onClick={()=>{if(clickable)setSel(r.key ?? r.id);}} aria-selected={on} aria-disabled={!clickable} className={`group ${clickable?'cursor-pointer':'cursor-default opacity-70'}`}>
-                  {visibleCols.map((c,k)=>{ const v=c.v(r); const content=cell(c,r); return <td key={c.k} title={String(v)} className={`${c.identity?'min-h-7 py-1 overflow-hidden':'h-7 overflow-hidden'} px-2 border-b border-border-subtle ${c.mono?'font-mono text-[11.5px]':''} ${k===0?'sticky left-0 z-10 border-r border-r-[#E2E8F0] text-muted-foreground':'text-foreground'} ${on?'bg-[color-mix(in_oklab,var(--app-accent)_8%,white)]':'bg-white group-hover:bg-surface-2'} ${on&&k===0?'shadow-[inset_3px_0_0_var(--app-accent)]':''}`}>{c.identity?content:<span className="block truncate w-full">{content}</span>}</td>; })}
+                  {visibleCols.map((c,k)=>{ const v=c.v(r); const content=cell(c,r); return <td key={c.k} title={String(c.t?c.t(r):v)} className={`${c.identity?'min-h-7 py-1 overflow-hidden':'h-7 overflow-hidden'} px-2 border-b border-border-subtle ${c.mono?'font-mono text-[11.5px]':''} ${k===0?'sticky left-0 z-10 border-r border-r-[#E2E8F0] text-muted-foreground':'text-foreground'} ${on?'bg-[color-mix(in_oklab,var(--app-accent)_8%,white)]':'bg-white group-hover:bg-surface-2'} ${on&&k===0?'shadow-[inset_3px_0_0_var(--app-accent)]':''}`}>{c.identity?content:<span className="block truncate w-full">{content}</span>}</td>; })}
                 </tr>
               );
             })}
@@ -422,7 +426,19 @@ function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,al
   const procedureKey = p => `${p[0]}:${p[3] ?? p[1]}`;
   const inCollapsed = k => d.procs.some(p=>collapsed.includes(procedureKey(p)) && k>=p[1] && k<=p[2]);
   const vis = d.msgs.map((m,k)=>k).filter(k=>!hidden.includes(d.msgs[k][0]) && !inCollapsed(k) && (!allowed || allowed.has(k)));
-  const H = TOP + Math.max(1,vis.length)*ROW + 16;
+  // 2.9.1 (W3) — libellé complet : place jusqu'au bord droit, deux lignes
+  // au besoin (rangée plus haute), « … » seulement au-delà.
+  const ROW2 = 42;
+  const labels = vis.map(k => {
+    const m = d.msgs[k];
+    const [a,b] = m[2].split(' → ').map(s=>nodeIdx(d.nodes,s));
+    const full = m[1] + (m[3] ? '  ·  '+m[3] : '');
+    const space = isCause(m) ? Math.abs(x(b)-x(a))-14 : ladderLabelSpace(W, x(a), x(b));
+    return { full, ...ladderLabel(full, space) };
+  });
+  const tops = []; let acc = TOP;
+  for (const label of labels) { tops.push(acc); acc += label.lines.length > 1 ? ROW2 : ROW; }
+  const H = acc + 16;
   const lensCause = lens && d.msgs.some(m=>m[5]===lens && isCause(m));
   return (
     <svg width={W} height={H} className="block select-none">
@@ -431,17 +447,16 @@ function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,al
       {vis.map((k,row) => {
         const m = d.msgs[k];
         const [a,b] = m[2].split(' → ').map(s=>nodeIdx(d.nodes,s));
-        const y = TOP + row*ROW + 18, x1 = x(a), x2 = x(b), dir = x2>x1?1:-1, c = ifcHex(m[0],'fg');
+        const { full, lines } = labels[row];
+        const rowH = lines.length > 1 ? ROW2 : ROW;
+        const y = tops[row] + rowH - 12, x1 = x(a), x2 = x(b), dir = x2>x1?1:-1, c = ifcHex(m[0],'fg');
         const on = sel===k, lit = lens && m[5]===lens, cause = isCause(m);
-        const full = m[1] + (m[3] ? '  ·  '+m[3] : '');
-        const maxc = Math.max(8, Math.floor((Math.abs(x2-x1)-14)/6.1));
-        const label = full.length>maxc ? full.slice(0,maxc-1)+'…' : full;
         const pstart = d.procs.find(p=>p[1]===k);
         return (
           <g key={k} onClick={()=>setSel(k)} className="cursor-pointer">
             <title>{`${k+1}. ${m[0]} · ${full} · ${m[2]}${m[4]?` · ${m[4]} ${m[5]}`:''}`}</title>
-            <rect x="0" y={y-18} width={W} height={ROW} fill={on?'color-mix(in oklab, var(--app-accent) 9%, white)':lit?(lensCause?'#FDEFEE':'#FDF6E7'):'transparent'}/>
-            {on && <rect x="0" y={y-18} width="3" height={ROW} fill="var(--app-accent)"/>}
+            <rect x="0" y={y-rowH+12} width={W} height={rowH} fill={on?'color-mix(in oklab, var(--app-accent) 9%, white)':lit?(lensCause?'#FDEFEE':'#FDF6E7'):'transparent'}/>
+            {on && <rect x="0" y={y-rowH+12} width="3" height={rowH} fill="var(--app-accent)"/>}
             <text x="12" y={y+4} fontSize="10.5" fill="#94A3B8" fontFamily="Geist Mono">{String(d.evidence?.[k]?.seq ?? k+1).padStart(2,'0')}</text>
             <text x="40" y={y+4} fontSize="10.5" fill="#64748B" fontFamily="Geist Mono">{fmtUtc(timeOf(d.evidence?.[k]))}</text>
             <g>
@@ -467,7 +482,7 @@ function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,al
             {timers && row>0 && (()=>{const a=timeOf(d.evidence?.[vis[row-1]]), b=timeOf(d.evidence?.[k]); return a!=null&&b!=null ? <text x={W-8} y={y+4} textAnchor="end" fontSize="10" fill="#94A3B8" fontFamily="Geist Mono">+{fmtDuration(b-a)}</text> : null;})()}
             <line x1={x1} x2={x2 - dir*7} y1={y} y2={y} stroke={c} strokeWidth={on?2.5:1.2}/>
             <path d={`M${x2},${y} l${-dir*7},-3.5 l0,7 z`} fill={c}/>
-            <text x={Math.min(x1,x2)+7} y={y-5} fontSize="11.5" fill={on?'#171717':'#333'} fontWeight={on?600:450}>{label}</text>
+            <text x={Math.min(x1,x2)+7} y={y-5-(lines.length-1)*13} fontSize="11.5" fill={on?'#171717':'#333'} fontWeight={on?600:450}>{lines.map((line,i)=><tspan key={i} x={Math.min(x1,x2)+7} dy={i===0?0:13}>{line}</tspan>)}</text>
             {cause && <g><rect x={Math.max(x1,x2)+8} y={y-9} width={(m[5].length+7)*6.4} height="17" rx="4" fill="#FDEFEE" stroke="#F5C6C2"/><text x={Math.max(x1,x2)+14} y={y+3} fontSize="10.5" fill="#B42318" fontWeight="600">{m[4].replace(/^cause /,'')} {m[5]}</text></g>}
           </g>
         );
@@ -482,8 +497,14 @@ function usePopover() {
     document.addEventListener('mousedown',down); document.addEventListener('keydown',key); return ()=>{ document.removeEventListener('mousedown',down); document.removeEventListener('keydown',key); }; },[open]);
   return [open,setOpen,ref];
 }
+// 2.9.1 (W6) — une seule rangée d'outils : les actions rares dans un menu « … »,
+// aucune fonction retirée.
 function LadderMore({children}) {
-  return <div className="flex flex-wrap items-center gap-1 shrink-0 [&_button]:h-7">{children}</div>;
+  const [open,setOpen,ref] = usePopover();
+  return <div ref={ref} className="relative shrink-0">
+    <button onClick={()=>setOpen(v=>!v)} aria-expanded={open} aria-haspopup="menu" title="Plus d'outils du Ladder" className="h-7 w-7 rounded-md border border-border text-ink-2 hover:bg-surface-2">⋯</button>
+    {open && <div role="menu" aria-label="Outils du Ladder" className="absolute right-0 top-8 z-40 min-w-[13rem] rounded-lg border border-border bg-white p-1.5 shadow-lg flex flex-col gap-1 [&_button]:h-7 [&_button]:w-full [&_button]:justify-start">{children}</div>}
+  </div>;
 }
 function LadderFilter({flow,value,onApply}) {
   const [open,setOpen,ref] = usePopover(); const [draft,setDraft] = useState(value); const [pq,setPq] = useState('');
@@ -539,9 +560,9 @@ function Detail({s,sel,setSel,lens,ui,onOpenSession}) {
     <section className="flex-1 min-h-0 flex flex-col bg-white rounded-xl border border-border overflow-hidden">
       <div className="px-3 border-b border-border">
         {s.detailErrors?.map(error => <div key={error.endpoint} role="alert" className="pt-1.5 text-[12px] text-danger">Détail indisponible · {error.endpoint} · {error.message}</div>)}
-        <div className="min-h-[42px] flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
+        <div className="min-h-[42px] flex flex-nowrap items-center gap-x-3 min-w-0 overflow-hidden">
           {['Ladder','Messages','Corrélation','Plan usager','Comparer'].map(t => <button key={t} onClick={()=>setTab(t)} className={`h-[42px] shrink-0 whitespace-nowrap text-[12.5px] border-b-2 ${tab===t?'border-[var(--app-accent)] text-foreground font-medium':'border-transparent text-muted-foreground hover:text-foreground'}`}>{t}</button>)}
-          <div className="ml-auto flex items-center gap-1 shrink-0">
+          <div className="ml-auto flex items-center gap-1 min-w-0 overflow-hidden">
             {ifs.map(i=>{const off=hidden.includes(i); return <button key={i} aria-pressed={!off} onClick={()=>setHidden(off?hidden.filter(x=>x!==i):[...hidden,i])} title={off?`Afficher ${i}`:`Masquer ${i}`} className={`h-6 px-0.5 rounded-md border transition ${off?'opacity-35 border-transparent':'border-border bg-white'}`}><Tag i={i}/></button>;})}
           </div>
           <LadderFilter flow={d} value={mf} onApply={setMf}/>
@@ -550,11 +571,11 @@ function Detail({s,sel,setSel,lens,ui,onOpenSession}) {
           <button onClick={()=>setZoom(1)} title="Ajuster à la largeur" className={`${tb} border-border text-ink-2 tabular-nums`}>{zoom===1?'Ajusté':`${Math.round(zoom*100)} %`}</button>
           <button onClick={()=>setZoom(z=>Math.min(3,+(z+0.2).toFixed(1)))} title="Zoom avant" className={`${tb} border-border text-ink-2`}>+</button>
           <button onClick={()=>setTimers(v=>!v)} aria-pressed={timers} title="Afficher les délais entre messages" className={`${tb} ${timers?'border-[var(--app-accent)] text-[var(--app-accent)]':'border-border text-ink-2'}`}>Timers</button>
-          <button onClick={()=>step(-1)} title="Message précédent (↑)" className={`${tb} border-border text-ink-2 hover:bg-surface-2`}>↑</button>
-          <button onClick={()=>step(1)} title="Message suivant (↓)" className={`${tb} border-border text-ink-2 hover:bg-surface-2`}>↓</button>
           {!ui.full && <button onClick={()=>ui.setGridHidden(v=>!v)} className={`${tb} border-border text-ink-2 hover:bg-surface-2`}>{ui.gridHidden?'Afficher le tableau':'Masquer le tableau'}</button>}
-          <button onClick={()=>ui.setFull(v=>!v)} title="Plein écran (F)" className={`${tb} ${ui.full?'border-transparent bg-[var(--app-accent)] text-white':'border-border text-ink-2 hover:bg-surface-2'}`}><I d={ui.full?'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5':'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} c="w-3.5 h-3.5"/>{ui.full?'Quitter':'Plein écran'}</button>
 </LadderMore>
+          <button onClick={()=>step(-1)} title="Message précédent (↑)" className={`${tb} shrink-0 border-border text-ink-2 hover:bg-surface-2`}>↑</button>
+          <button onClick={()=>step(1)} title="Message suivant (↓)" className={`${tb} shrink-0 border-border text-ink-2 hover:bg-surface-2`}>↓</button>
+          <button onClick={()=>ui.setFull(v=>!v)} title="Plein écran (F)" className={`${tb} shrink-0 ${ui.full?'border-transparent bg-[var(--app-accent)] text-white':'border-border text-ink-2 hover:bg-surface-2'}`}><I d={ui.full?'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5':'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} c="w-3.5 h-3.5"/>{ui.full?'Quitter':'Plein écran'}</button>
           {s.detailLoading && d.msgs.length===0
             ? <span className="shrink-0 whitespace-nowrap text-[12px] text-muted-foreground">chargement…</span>
             : <span title={`${shownIdx.length} messages affichés ; ${d.loadedEvents ?? d.msgs.length} événements chargés sur ${d.totalEvents ?? d.msgs.length}`} className="shrink-0 whitespace-nowrap text-[12px] text-muted-foreground"><b className="text-foreground tabular-nums">{d.loadedEvents ?? d.msgs.length} / {d.totalEvents ?? d.msgs.length}</b> événements chargés</span>}
@@ -653,6 +674,9 @@ function DecodeTree({tree}) {
   </div>;
 }
 
+// 2.9.1 (W5) — TMSI / GUTI n'est attribué que dans un Registration Accept
+// (chiffré au lab) : « non observé » seul laissait croire à un défaut.
+const temporaryInMessage = value => /^non observé$/i.test(String(value ?? '')) ? 'non observé dans ce message' : value;
 function Inspector({s,sel,lens,setLens,width,onHide}) {
   // 2.8.21 — l'onglet « Hex » mémorisé devient « Décodé ».
   const [tab,setTab] = useState(()=>{ try { const saved=localStorage.getItem('polaris-insp-tab')||'Décodage'; return saved==='Hex'?'Décodé':saved; } catch(e) { return 'Décodage'; } });
@@ -688,7 +712,7 @@ function Inspector({s,sel,lens,setLens,width,onHide}) {
             {m[4] && <div className="pl-8">{m[4]} : <span className="text-warning">{m[5]}</span></div>}
           </div>}
           <div><Lbl>Informations UE</Lbl><dl className="grid grid-cols-[100px_1fr] gap-y-0.5 text-[11.5px]">
-            {[['IMSI / SUPI',observedIdentity(ids,'subscriber')],['TMSI / GUTI',observedIdentity(ids,'temporary')],['S-TMSI',observedIdentity(ids,'s_tmsi')],['M-TMSI',observedIdentity(ids,'m_tmsi')],['IMEI(SV) / PEI',observedIdentity(ids,'equipment')],['MSISDN / GPSI',observedIdentity(ids,'directory')],['Identifiant UE',s.ue],['Technologie',s.rat],['Cellule',s.cell],['PCI',s.pci],['EARFCN / ARFCN',s.arfcn ?? s.earfcn ?? s.nr_arfcn],['MME / AMF',s.core_node ?? s.serving_node],['PDU Session ID',s.pdu_session_id]].map(([k,v])=><React.Fragment key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-mono break-all" title={String(available(v))}>{available(v)}</dd></React.Fragment>)}
+            {[['IMSI / SUPI',observedIdentity(ids,'subscriber')],['TMSI / GUTI',temporaryInMessage(observedIdentity(ids,'temporary'))],['S-TMSI',observedIdentity(ids,'s_tmsi')],['M-TMSI',observedIdentity(ids,'m_tmsi')],['IMEI(SV) / PEI',observedIdentity(ids,'equipment')],['MSISDN / GPSI',observedIdentity(ids,'directory')],['Identifiant UE',s.ue],['Technologie',s.rat],['Cellule',s.cell ?? cellFromTree(eventQuery.data?.data?.decoded_ie_tree ?? evidence?.decoded_ie_tree)],['PCI',s.pci],['EARFCN / ARFCN',s.arfcn ?? s.earfcn ?? s.nr_arfcn],['MME / AMF',s.core_node ?? s.serving_node],['PDU Session ID',s.pdu_session_id]].map(([k,v])=><React.Fragment key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-mono break-all" title={String(available(v))}>{available(v)}</dd></React.Fragment>)}
           </dl></div>
           <details className="rounded-md border border-border"><summary className="px-2 h-7 flex items-center cursor-pointer text-[11.5px] font-medium text-ink-2">Métadonnées techniques</summary>
             <dl className="grid grid-cols-[110px_1fr] gap-y-1 font-mono text-[11.5px] p-2 pt-0">
@@ -1429,8 +1453,9 @@ function App() {
   };
   const [msg,setMsg] = useState(0);
   const [lens,setLens] = useState(null);
-  const L0 = (()=>{ try { return JSON.parse(localStorage.getItem('polaris-layout-v2'))||{}; } catch(e) { return {}; } })();
-  const DEF = {gridPct:25,insPct:22,anaPct:21,jouPct:24,geoPct:26};
+  // 2.9.1 (W3) — tailles relues du stockage (`layout.ts`), le Ladder d'abord par défaut.
+  const L0 = (()=>{ try { return loadLayout(localStorage.getItem(LAYOUT_KEY)); } catch(e) { return loadLayout(null); } })();
+  const DEF = LAYOUT_DEFAULTS;
   const [gridPct,setGridPct] = useState(L0.gridPct ?? DEF.gridPct);
   const [gridHidden,setGridHidden] = useState(L0.gridHidden ?? false);
   const [insPct,setInsPct] = useState(L0.insPct ?? DEF.insPct);
@@ -1443,7 +1468,7 @@ function App() {
   const [geoHidden,setGeoHidden] = useState(L0.geoHidden ?? true);
   const [geoMax,setGeoMax] = useState(false);
   const [full,setFull] = useState(false);
-  useEffect(()=>{ try { localStorage.setItem('polaris-layout-v2',JSON.stringify({gridPct,gridHidden,insPct,anaPct,insHidden,anaHidden,jouPct,jouHidden,geoPct,geoHidden})); } catch(e) {} },[gridPct,gridHidden,insPct,anaPct,insHidden,anaHidden,jouPct,jouHidden,geoPct,geoHidden]);
+  useEffect(()=>{ try { localStorage.setItem(LAYOUT_KEY,JSON.stringify({gridPct,gridHidden,insPct,anaPct,insHidden,anaHidden,jouPct,jouHidden,geoPct,geoHidden})); } catch(e) {} },[gridPct,gridHidden,insPct,anaPct,insHidden,anaHidden,jouPct,jouHidden,geoPct,geoHidden]);
   const mainRef = useRef(null), lowRef = useRef(null), rowRef = useRef(null);
   const resetLayout = () => { setGridPct(DEF.gridPct); setInsPct(DEF.insPct); setAnaPct(DEF.anaPct); setJouPct(DEF.jouPct); setGeoPct(DEF.geoPct); };
   const drag = (e,kind) => { e.preventDefault(); const r = (kind==='h'?mainRef:rowRef).current.getBoundingClientRect();

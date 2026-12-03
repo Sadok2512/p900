@@ -64,6 +64,19 @@ function fieldsNode(fields: unknown[]): Record<string, unknown> {
 }
 
 /** 2.9.1 (W5) — la cellule d'un message, lue dans son arbre (ULI). */
-export function cellFromTree(_tree: unknown): string | undefined {
+export function cellFromTree(tree: unknown): string | undefined {
+  if (!Array.isArray(tree)) return undefined;
+  for (const item of tree) {
+    if (!item || typeof item !== 'object') continue;
+    const { fields, value } = item as { fields?: unknown; value?: unknown };
+    if (Array.isArray(fields)) {
+      const cell = fields.find(field => field && typeof field === 'object' && /cell_id$/.test(String((field as { name?: unknown }).name ?? '')));
+      if (cell) return String((cell as { value?: unknown }).value ?? '') || undefined;
+    }
+    if (typeof value === 'string') {
+      const match = value.match(/(?:^|,)\s*\w*cell_id=([^,]+)/);
+      if (match?.[1]) return match[1].trim();
+    }
+  }
   return undefined;
 }

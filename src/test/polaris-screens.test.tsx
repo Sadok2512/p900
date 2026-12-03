@@ -302,7 +302,8 @@ describe('main screens with simulated REST responses',()=>{
     expect(manager).toHaveTextContent('NAS — 5GS / EPS');
     expect(manager).toHaveTextContent('NGAP / S1AP');
     expect(manager).toHaveTextContent('Corrélation multi-protocole');
-    expect(screen.getByRole('checkbox',{name:'Numéro'})).toBeDisabled();
+    // 2.9.1 (W4, cœur #13 7390174712) — colonne « Numéro » renommée « Session » (fusion avec Session ID), toujours obligatoire.
+    expect(screen.getByRole('checkbox',{name:'Session'})).toBeDisabled();
     fireEvent.click(screen.getByRole('checkbox',{name:'Cause'}));
     await waitFor(()=>expect(screen.queryByRole('columnheader',{name:'Cause'})).not.toBeInTheDocument());
     fireEvent.click(screen.getByLabelText('Retour aux actions'));

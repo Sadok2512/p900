@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.9.1 — 2026-12-03 — Revue UI de Sadok : Ladder d'abord, noms complets, tableau sans défilement horizontal, une rangée d'outils
+
+Ordre cœur OIRAN-POLARIS #13 7390174712 (W3 à W6). Empilé sur 2.9.0 `fa55243`. L'identité visuelle ne change pas : seule la densité change.
+
+- **(W3) Ladder, P0.**
+  - **Noms de messages complets.** Le libellé dispose de la place jusqu'au **bord droit du Ladder**, et non plus de la seule largeur de la flèche (`InitialUEM…`, `Generat…`). S'il le faut, il passe sur **deux lignes**, coupées sur un mot ou une majuscule (la rangée devient plus haute). « … » n'apparaît qu'au-delà de deux lignes, avec le nom complet en info-bulle. C'est le module `ladder-label.ts`. Sur une ligne de cause, la largeur de la flèche est gardée, pour ne pas recouvrir le badge.
+  - **Le Ladder d'abord.** Les tailles sont gardées par l'utilisateur (`layout.ts`, clé `polaris-layout-v3`), relues avec des bornes, et les valeurs invalides retombent sur les défauts. Par défaut, le tableau des sessions prend 24 % de la hauteur (≈ 6 lignes) et le panneau d'analyse est **replié** (il se rouvre). Le Ladder prend ainsi **≈ 59 %** de l'espace de travail. Les séparateurs restent redimensionnables, et un double-clic restaure.
+  - **Déclaré** : la clé passe de v2 à v3, donc une disposition sauvegardée en v2 n'est plus relue et chacun repart des nouveaux défauts.
+- **(W4) Tableau des sessions, P1.**
+  - « Numéro » et « Session ID » sont **fusionnés** en une colonne « Session », avec l'identifiant complet en info-bulle.
+  - **Aucun défilement horizontal** : la table prend la largeur du panneau, et les largeurs de colonnes deviennent des proportions. Toute valeur coupée a son info-bulle, comme avant.
+  - Test adapté, avec justification : la case « Numéro » du gestionnaire de colonnes devient « Session », toujours obligatoire.
+- **(W5) Informations UE.**
+  - TMSI / GUTI affiche « non observé dans ce message » : il n'est attribué que dans un Registration Accept.
+  - **Cellule** est remplie depuis l'ULI du message (`nr_cell_id`, ou tout champ `…cell_id`) quand la session ne la porte pas.
+- **(W6) Une seule rangée d'outils au-dessus du Ladder.**
+  - Les onglets, les interfaces, le filtre, la navigation ↑ ↓ et le plein écran restent visibles.
+  - Les actions rares (Exporter, PCAP, zoom, Timers, Afficher / Masquer le tableau) sont dans un menu « ⋯ ».
+  - Aucune fonction n'est retirée.
+- Gardes, rouges à la preuve `test(p900): proof 2.9.1` :
+  - `ui-density.test.ts` : `PDUSessionResourceSetupRequest` n'est jamais rendu avec « … » à la largeur par défaut ; coupure sur deux lignes ; Ladder ≥ 50 % ; tailles relues du stockage ; cellule tirée de l'ULI ;
+  - `polaris-screens` : une seule colonne d'identifiant « Session ».
+- **Gate visuel à la pose** : une capture du Ladder, du tableau et du décodage, publiée sans identité.
+
 ## 2.9.0 — 2026-12-03 — Décodage lisible : arbre par champ, étiquettes, plus de lentille « semantic_status »
 
 Ordre cœur OIRAN-POLARIS #13 7389177513 ; audit CLAUDE1 7389254075 (W1, W2) ; Analyzer 2.29.0. Empilé sur 2.8.22 `a1aa757`. **À poser avec l'Analyzer 2.29.0.**
