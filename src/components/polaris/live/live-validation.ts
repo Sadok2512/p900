@@ -69,8 +69,9 @@ const IMEI_RE = /^\d{15,16}$/;
 const TMSI_HEX_RE = /^0?[xX]?[0-9A-Fa-f]{8}$/;
 const TMSI_DEC_RE = /^\d{1,10}$/;
 const S_TMSI_LONG_RE = /^[0-9A-Fa-f-]{10,}$/;
-// Pseudonyme UE court : ue-xxxx (4 hex).
-const PSEUDONYM_RE = /^ue-[0-9a-fA-F]{4}$/;
+// Pseudonyme d'abonné de l'Analyzer : psn- + 16 à 64 hex (2.8.21, CLAUDE1
+// #13 7382811976). ue-xxxx (4 hex) reste la forme des données de démo.
+const PSEUDONYM_RE = /^(?:ue-[0-9a-f]{4}|psn-[0-9a-f]{16,64})$/i;
 
 export function validateLiveIdentity(
   keyType: LiveKeyType,
@@ -83,7 +84,7 @@ export function validateLiveIdentity(
   switch (keyType) {
     case 'pseudonym':
       if (!PSEUDONYM_RE.test(value)) {
-        return { ok: false, reason: 'Format pseudonyme : ue-xxxx (4 hex).' };
+        return { ok: false, reason: 'Format pseudonyme : psn-… (ou ue-xxxx en démo).' };
       }
       return { ok: true, normalized: value.toLowerCase() };
     case 'imsi': {

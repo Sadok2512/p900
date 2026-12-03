@@ -14,6 +14,12 @@ Ordre cœur OIRAN-POLARIS #13 7381796968 §2-3 ; Analyzer 2.28.0-p0 (`GET /packe
   - `decoded.test.ts` : chemin, champs, « Payload masqué » pour 403 et 500, « HTTP 410 » ;
   - `polaris-screens` : l'onglet « Décodé » lit `/decoded` sans appeler `/dissect`, et un 403 affiche « Payload masqué ».
 - Déclaré : le détail de la trace live garde son bloc « Décodage complet » désactivé. Il passera à `decoded` dans un lot suivant si le cœur le veut.
+- **Trace live : ouverture par le pseudonyme réel de l'Analyzer `psn-…`** (cœur 7382847507 §2 ; CLAUDE1 7382811976 ; ANR2 7382766393). Ce défaut est antérieur à 2.8.20 : le formulaire n'acceptait que `ue-xxxx`, la forme de la démo, et refusait donc tout pseudonyme réel avant l'appel.
+  - `PSEUDONYM_RE = /^(?:ue-[0-9a-f]{4}|psn-[0-9a-f]{16,64})$/i`, avec normalisation en minuscules comme avant.
+  - Nouveau message : « Format pseudonyme : psn-… (ou ue-xxxx en démo). ».
+  - La recherche de la démo (`DIR`) ne change pas.
+  - Garde, rouge à la preuve `test(p900): proof 2.8.21 (3)` : `psn-` avec 32 hex accepté, `ue-7f3a` accepté ; refusés : `psn-xyz`, 15 hex, 65 hex, un suffixe, `ue-7f3a1`. Mutation : revenir à l'ancienne expression rend la garde rouge.
+  - Livré dans 2.8.21, sur ordre (pose de 2.8.21 seulement) ; la version ne change pas.
 
 ## 2.8.20 — 2026-12-03 — Trace live : « Rattachement » réel, bandeau d'amorçage, abonné observé par son pseudonyme
 
