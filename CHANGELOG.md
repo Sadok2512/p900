@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.8.20 — 2026-12-03 — Trace live : « Rattachement » réel, bandeau d'amorçage, abonné observé par son pseudonyme
+
+Ordre cœur OIRAN-POLARIS #13 7381613289 §1 ; lecture au code CLAUDE1 7381551908. Empilé sur 2.8.19 `21f5544`, non posé.
+
+- **Le constat (Sadok, 03/12 14:27Z).** Une trace 5G active : 0 message, « Rattachement » OUVERT, identités « non observé », mais un débit GTP-U N3 visible. L'UE était attaché **avant** la trace : l'amorçage de l'Analyzer apprend ses tunnels sans rien émettre, puis seul le G-PDU arrive. Le moteur se comporte comme attendu ; l'écran ne le disait pas.
+- **« Rattachement ».** En mode réel, il passe à **EXACT** dès que la trace a rattaché au moins un event : un message, un point de débit (chacun vient d'un G-PDU rattaché), un event appris à l'amorçage (`seed.events_learned`), un G-PDU compté (`gpdu.attached`) ou une clé exposée par `ue_info`. Avant, il ne lisait que le statut de démo et restait figé à OUVERT (`liveAttachment`). La démo garde sa règle.
+- **Bandeau d'amorçage.** « UE déjà attaché avant la trace : N events appris, signalisation antérieure non rejouée », dès que l'amorçage a appris au moins un event (`liveSeedBanner`).
+- **Compteurs.** La page écoute désormais l'event SSE `stats` de l'Analyzer (compteurs, sans identité), remis à zéro à chaque nouvelle trace.
+- **Identité observée.** La ligne IMSI / SUPI affiche « observé · psn-… » quand la trace a vu l'abonné : son pseudonyme figure dans les clés de `ue_info`, ou l'amorçage a appris au moins un event. **Seul un pseudonyme `psn-…`** est retenu ; aucune valeur en clair n'est dérivée (`observedSubscriberPseudonym`). Déclaré : les autres natures (temporaire, équipement, annuaire) ne se déduisent pas des clés, qui ne portent pas leur nature ; elles restent « non observé » sauf valeur fournie par l'API.
+- Gardes, rouges à la preuve `test(p900): proof 2.8.20` : `live-attachment.test.ts` (rattachement, bandeau, pseudonyme ; un IMSI en clair n'est jamais rendu).
+
 ## 2.8.19 — 2026-12-02 — Trace live : une trace 5G s'affiche en 5G, chaque message a ses colonnes, plus de « ·? » sur le direct, 60 min ; badges « Interface·Protocole »
 
 Ordre cœur OIRAN-POLARIS #13 7359127817 A et C ; audit 7359271489. Empilé sur 2.8.18 `8e2052d`, non posé.
