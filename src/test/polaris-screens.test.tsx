@@ -84,6 +84,29 @@ describe('main screens with simulated REST responses',()=>{
     await new Promise(resolve=>setTimeout(resolve,50));
     expect(fetcher.mock.calls.filter(([url])=>String(url).includes('/dissect'))).toEqual([]);
   });
+  it('2.8.21 — the « Décodé » tab reads /decoded and never calls /dissect (cœur #13 7381796968)', async()=>{
+    payloads['/packets/c1/45/decoded']={protocols:['ngap'],fields:[{protocol:'ngap',field:'ngap.procedureCode',value:'15'}]};
+    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
+    fireEvent.click(screen.getByRole('button',{name:'Exécuter la requête'}));
+    await screen.findAllByText('Registration Accept');
+    fireEvent.click(screen.getByRole('button',{name:'Décodé'}));
+    expect(await screen.findByText('ngap.procedureCode')).toBeInTheDocument();
+    expect(fetcher.mock.calls.some(([url])=>String(url).endsWith('/packets/c1/45/decoded'))).toBe(true);
+    expect(fetcher.mock.calls.filter(([url])=>String(url).includes('/dissect'))).toEqual([]);
+    delete payloads['/packets/c1/45/decoded'];
+  });
+  it('2.8.21 — an authentication message shows « Payload masqué », not an error (cœur #13 7381796968)', async()=>{
+    const base=fetcher.getMockImplementation();
+    fetcher.mockImplementation(async (url: string, init?: RequestInit) => String(url).includes('/decoded')
+      ? new Response(JSON.stringify({error:{code:'DECODE_REFUSED_AUTH_VECTOR',message:'refused'}}),{status:403,headers:{'Content-Type':'application/json'}})
+      : base!(url,init));
+    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
+    fireEvent.click(screen.getByRole('button',{name:'Exécuter la requête'}));
+    await screen.findAllByText('Registration Accept');
+    fireEvent.click(screen.getByRole('button',{name:'Décodé'}));
+    expect(await screen.findByText("Payload masqué : vecteur d'authentification")).toBeInTheDocument();
+    expect(screen.queryByRole('alert',{name:/decoded/i})).toBeNull();
+  });
   it('2.8.3 rend les 3 lots 100/100/58, le compteur complet et les 58 badges vTAP', async()=>{
     const makeEvents=(start:number,count:number,probeType?:string)=>Array.from({length:count},(_,offset)=>({
       ...event,
