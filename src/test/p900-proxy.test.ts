@@ -144,6 +144,19 @@ describe('p900 proxy request target validation', () => {
     }
   });
 
+  // 2.8.21 (relecture CLAUDE1 OIRAN-POLARIS #13 7382311456) — la route
+  // `decoded` est réservée à l'opérateur, comme les routes d'identité : hors
+  // accès ouvert, le proxy la refuse lui-même (403) sans authentification.
+  it('decoded-operator: the decoded route is operator-only when open access is off, and open in open access', () => {
+    const spellings=['/api/v1/packets/c-1/4/decoded','/api/v1/packets/c-1/4/decoded/','/api/v1/packets/c-1/4/decoded?dataset_id=d1',
+      '/api/v1/packets/sha256:ab/4/DECODED','/api/v1/packets/c-1/4/deco%64ed','/api/v1/packets/c-1/./4/../4/decoded'];
+    for (const url of spellings) {
+      expect(proxyAccess(url,'GET',{},'sadok',null,false,false),`closed ${url}`).toEqual({authenticated:false,status:403});
+      expect(proxyAccess(url,'GET',{}),`open ${url}`).toEqual({authenticated:true,status:200});
+    }
+    expect(proxyAccess('/api/v1/packets/c-1/4','GET',{},'sadok',null,false,false).status).toBe(200);
+  });
+
   it('never emits a Basic challenge when open access is explicitly disabled', () => {
     expect(proxyAccess('/api/v1/identities','GET',{},'sadok',null,false,false)).toEqual({authenticated:false,status:403});
   });
