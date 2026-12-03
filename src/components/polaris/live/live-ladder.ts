@@ -11,19 +11,20 @@ export const LIVE_TRACE_DURATION_S = 60 * 60;
  * Un message live (`corr: 'LIVE'`) n'est pas incertain : 2.8.18 marquait
  * « ·? » toutes les lignes réelles, faute d'`EXACT` côté API. */
 export function showsUncertainLink(corr?: string | null): boolean {
-  return corr !== 'EXACT' && corr !== 'LIVE';
+  return corr !== 'EXACT' && corr !== 'LIVE' && corr !== 'HISTORIQUE';
 }
 
-/** Rattachement d'une ligne reçue par le flux, selon le kind SSE. */
+/** Rattachement d'une ligne reçue par le flux, selon le kind SSE.
+ * 2.8.20 (Analyzer 2.28.0 LT-H lot 3) — `history` : message de l'abonné
+ * relu dans l'anneau à l'armement, avant la trace. */
 export function liveMessageCorrelation(kind: string): string {
-  void kind;
-  return 'LIVE';
+  return kind === 'history' ? 'HISTORIQUE' : 'LIVE';
 }
 
-/** Marqueur affiché après l'interface d'une ligne du Ladder. */
+/** Marqueur affiché après l'interface d'une ligne du Ladder : « · HIST »
+ * pour une ligne d'historique, rien sinon. */
 export function historicalMarker(corr?: string | null): string {
-  void corr;
-  return '';
+  return corr === 'HISTORIQUE' ? ' · HIST' : '';
 }
 
 /** Colonnes du Ladder : celles de la technologie, puis, à droite et dans

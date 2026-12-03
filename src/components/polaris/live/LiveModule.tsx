@@ -15,7 +15,7 @@ import {
 } from './live-validation';
 import { decideLiveMessage, upsertLiveMessage } from './live-message-dedup';
 import { appendLiveThroughputPoint, liveThroughputPoint } from './live-throughput';
-import { LIVE_TRACE_DURATION_S, ladderNodes, liveTechnology, showsUncertainLink } from './live-ladder';
+import { LIVE_TRACE_DURATION_S, historicalMarker, ladderNodes, liveMessageCorrelation, liveTechnology, showsUncertainLink } from './live-ladder';
 import { interfaceProtocolLabel, interfaceSearchText } from '@/lib/polaris-ui/interfaceProtocol';
 import { liveAttachment, liveSeedBanner, observedSubscriberPseudonym } from './live-attachment';
 
@@ -131,15 +131,15 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
         let data;try{data=JSON.parse(event.data)}catch{return}
         if(event?.lastEventId)lastEventId.current=event.lastEventId;
         if(countsAsLiveTraffic(kind)){setLastLiveEventAt(Date.now());setSseClock(Date.now());}
-        if(kind==='message'){
+        if(kind==='message'||kind==='history'){
           const decision=decideLiveMessage(deliveredMessageRevisions.current,data);
           if(decision.action==='ignore')return;
           lastOrderKey.current={captureId:data.capture_id,seq:data.packet_number};
           if(deliveredMessageRevisions.current.size>LIVE_BUFFER_MAX*2)deliveredMessageRevisions.current=new Map(Array.from(deliveredMessageRevisions.current).slice(-LIVE_BUFFER_MAX));
-          const m={cap:data.capture_id,seq:data.packet_number,eventId:data.event_id,liveKey:decision.key,revision:decision.revision,renderKey:decision.key||`${String(data.capture_id??'')}\u0000${String(data.packet_number??'')}\u0000${String(data.event_id??'')}\u0000${Date.now()}-${Math.random()}`,ts:new Date().toLocaleTimeString('fr-FR'),rel:'—',ifc:data.interface,proto:data.protocol,from:endpointLabel(data.source),to:endpointLabel(data.destination),name:data.message_name,proc:data.procedure||data.message_name,res:data.result||'En cours',cause:data.cause||'',kind:data.phase||'message',corr:'LIVE',decoded:data.decoded_ie_tree};if(runningRef.current)setMsgs(x=>upsertLiveMessage(x,m,decision.action,LIVE_BUFFER_MAX));else setBuf(x=>[...x,{m,action:decision.action}].slice(-LIVE_BUFFER_MAX));
+          const m={cap:data.capture_id,seq:data.packet_number,eventId:data.event_id,liveKey:decision.key,revision:decision.revision,renderKey:decision.key||`${String(data.capture_id??'')}\u0000${String(data.packet_number??'')}\u0000${String(data.event_id??'')}\u0000${Date.now()}-${Math.random()}`,ts:new Date().toLocaleTimeString('fr-FR'),rel:'—',ifc:data.interface,proto:data.protocol,from:endpointLabel(data.source),to:endpointLabel(data.destination),name:data.message_name,proc:data.procedure||data.message_name,res:data.result||'En cours',cause:data.cause||'',kind:data.phase||'message',corr:liveMessageCorrelation(kind),decoded:data.decoded_ie_tree};if(runningRef.current)setMsgs(x=>upsertLiveMessage(x,m,decision.action,LIVE_BUFFER_MAX));else setBuf(x=>[...x,{m,action:decision.action}].slice(-LIVE_BUFFER_MAX));
         }else if(kind==='throughput'){const p=liveThroughputPoint(data);if(!p)return;if(runningRef.current)setThr(x=>appendLiveThroughputPoint(x,p));else setBuf(x=>[...x,{p}].slice(-LIVE_BUFFER_MAX));}else if(kind==='ue_info'){setRealUe({tech:data.technology||'5G',info:data});}else if(kind==='status'){setTtl(Math.max(0,Number(data.expires_at||0)-Math.floor(Date.now()/1000)));}else if(kind==='stats'){setTraceStats(data);}
       };
-      ['message','throughput','ue_info','procedure','marker','status','stats'].forEach(k=>source.addEventListener(k,receive(k)));
+      ['message','history','throughput','ue_info','procedure','marker','status','stats'].forEach(k=>source.addEventListener(k,receive(k)));
       source.onerror=()=>{if(stopped)return;source?.close();setSseReconnecting(true);setStreamError('Flux SSE interrompu — reconnexion en cours');const delay=Math.min(1000*(2**retryAttempt),10_000);retryAttempt+=1;retryTimer=setTimeout(async()=>{
         if(stopped)return;
         // Une trace survit aux coupures réseau ordinaires : on reprend alors
@@ -328,7 +328,7 @@ function Ladder({ t, msgs, nodes, colors = {}, sel, setSel, marks, atEnd }) {
           <path d={b > a ? `M${b},${y} l-7,-3.5 v7z` : `M${b},${y} l7,-3.5 v7z`} fill={c} />
           <text x={(a + b) / 2} y={y - 6} fontSize="11" textAnchor="middle" fill={fail ? '#B42318' : '#171717'} fontWeight={on ? 600 : 400}>{m.name}{m.cause ? ' · ' + m.cause.split(' ').slice(0, 2).join(' ') : ''}</text>
           <text x={6} y={y + 4} fontSize="9.5" fill="#A3A3A3" fontFamily="monospace">{m.seq}</text>
-          <text x={W - 6} y={y + 4} fontSize="9.5" textAnchor="end" fill={c}>{interfaceProtocolLabel(m.ifc)}{showsUncertainLink(m.corr) ? ' ·?' : ''}</text>
+          <text x={W - 6} y={y + 4} fontSize="9.5" textAnchor="end" fill={c}>{interfaceProtocolLabel(m.ifc)}{historicalMarker(m.corr)}{showsUncertainLink(m.corr) ? ' ·?' : ''}</text>
         </g>; })}
     </svg></div>;
 }
