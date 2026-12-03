@@ -5,6 +5,8 @@
 export type ConnectionDot = { tone: 'success' | 'warning' | 'danger'; className: string } | null;
 
 export function connectionDot(state: { demo: boolean; isPending: boolean; isError: boolean }): ConnectionDot {
-  void state;
-  return null;
+  if (state.demo) return null;
+  if (state.isError) return { tone: 'danger', className: 'bg-danger' };
+  if (state.isPending) return { tone: 'warning', className: 'bg-warning' };
+  return { tone: 'success', className: 'bg-success' };
 }
