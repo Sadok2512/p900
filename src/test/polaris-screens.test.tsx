@@ -577,6 +577,14 @@ describe('main screens with simulated REST responses',()=>{
   });
   // 2.9.3 (cœur #13 7394347496 §3) — le contrôle Démo, désormais dans la navigation
   // principale, ne bascule jamais en silence : en Démo, « Données de démo » est affiché.
+  // 2.9.3 (cœur #13 7395522501 §2) — connecté, l'état se voit d'un coup d'œil : une
+  // pastille verte, sans texte, nommée « POLARIS connecté ».
+  it('shows a green connection dot named « POLARIS connecté » when connected', async()=>{
+    open('home');
+    const dot=await screen.findByRole('img',{name:'POLARIS connecté'});
+    expect(dot.getAttribute('title')).toBe('POLARIS connecté');
+    expect(dot.className).toContain('bg-success');
+  });
   it('the Demo control always says when fictitious data is shown', async()=>{
     open('home');
     expect(screen.queryByText('Données de démo')).not.toBeInTheDocument();
