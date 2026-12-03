@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { verdict, steps, overall, failures, sessionKpis, sessionNumberLabel, type Flow } from './analysis';
+import { verdict, steps, overall, failures, sessionKpis, sessionNumberLabel, withoutNestedNas, type Flow } from './analysis';
 const flow = (msgs: Flow['msgs'], procs: Flow['procs'], evidence: Record<string, unknown>[] = []): Flow => ({ msgs, procs, evidence });
 
 describe('sessionNumberLabel — ANR1 #10 6884587508 (2.3.1 FAIL)', () => {
@@ -142,5 +142,19 @@ describe('2.8.15 durations across captures of one probe (lot 28)', () => {
   it('gives N/A across two probes', () => {
     const f = flow([['N2', 'A Request', '', null, null, null], ['N4', 'A Response', '', null, null, null]], [['A', 0, 1]], [at('c1', 0, 'probe-a'), at('c2', 9_900, 'probe-b')]);
     expect(sessionSummary({}, f)).toMatchObject({ durationMs: null, multiCapture: true });
+  });
+});
+
+describe('2.9.2 — « NAS rattaché » (cœur OIRAN-POLARIS #13 7391000174)', () => {
+  const nested = flow(
+    [['N2', 'InitialUEMessage', 'gNB → AMF', null, null, null], ['N2', 'Registration Request', 'gNB → AMF', null, null, null], ['N2', 'Security Mode Command', 'AMF → gNB', null, null, null]] as unknown as Flow['msgs'],
+    [],
+    [{ event_id: 'p' }, { event_id: 'n', nested_in: 'p' }, { event_id: 'alone' }],
+  );
+  it('hides the row of a NAS nested under its NGAP by default, keeps a NAS alone', () => {
+    expect(withoutNestedNas(nested, [0, 1, 2], true)).toEqual([0, 2]);
+  });
+  it('shows every row when the option is off', () => {
+    expect(withoutNestedNas(nested, [0, 1, 2], false)).toEqual([0, 1, 2]);
   });
 });

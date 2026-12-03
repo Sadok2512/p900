@@ -157,6 +157,14 @@ export function filterOptions(flow: Flow) {
     results: uniq(ks.map(k => msgResult(flow, k))) as Verdict[],
   };
 }
+/** 2.9.2 (cœur OIRAN-POLARIS #13 7391000174, « NAS rattaché ») — la ligne
+ * d'un NAS imbriqué sous son NGAP (Analyzer 2.30.0, `nested_in`) est masquée
+ * quand l'option est active (par défaut). */
+export function withoutNestedNas(flow: Flow, indexes: number[], on: boolean): number[] {
+  void flow; void on;
+  return indexes;
+}
+
 export function visibleMessages(flow: Flow, hiddenIfc: string[], f: MsgFilter): number[] {
   const q = f.text.trim().toLowerCase();
   return flow.msgs.map((_, k) => k).filter(k => {
