@@ -2,8 +2,8 @@ import KpiModule from './kpi/KpiModule';
 import { ConditionBadge } from './ui/ConditionBadge';
 import { conditionTone } from '@/lib/polaris-ui/conditionTone';
 import LiveModule from './live/LiveModule';
-import { useHealth, useVersion, useMetrics, useLiveMetrics, useInterfaceRuntime, useStorageSafety, useSessions, useSessionBundle, useLiveTraceCallflow, useProbes, useProbeResources, useDatasets, useAvailableCauses, useTrafficDemo, useKpiCatalogue, useDemoLibrary, usePolarisMode, useSessionFilter, useSessionIdentities, useEvent, useProvenance, usePackets, useCorrelationRules, useQueryCatalog, useQueryCatalogSearch, useSessionColumns, supportsQueryApi, apiPath, records, useCaptureAction, TRAFFIC_ENABLED, UI_VERSION, toLegacySession, toLegacyCallflow, callflowExportPath, toLegacyProbe, available, querySupport, filterSessionRows, versionComponents, decoderVersions, topBarLiveIndicator, identityValue, identityProofs, observedIdentity } from '@/lib/polaris-api';
-import { DISSECTION_DISABLED } from '@/lib/polaris-ui/dissection';
+import { useHealth, useVersion, useMetrics, useLiveMetrics, useInterfaceRuntime, useStorageSafety, useSessions, useSessionBundle, useLiveTraceCallflow, useProbes, useProbeResources, useDatasets, useAvailableCauses, useTrafficDemo, useKpiCatalogue, useDemoLibrary, usePolarisMode, useSessionFilter, useSessionIdentities, useEvent, useProvenance, usePackets, usePacketDecoded, useCorrelationRules, useQueryCatalog, useQueryCatalogSearch, useSessionColumns, supportsQueryApi, apiPath, records, useCaptureAction, TRAFFIC_ENABLED, UI_VERSION, toLegacySession, toLegacyCallflow, callflowExportPath, toLegacyProbe, available, querySupport, filterSessionRows, versionComponents, decoderVersions, topBarLiveIndicator, identityValue, identityProofs, observedIdentity } from '@/lib/polaris-api';
+import { decodedViewState } from '@/lib/polaris-ui/decoded';
 import { loadSavedQueries, SAVED_QUERIES_KEY } from '@/lib/saved-queries';
 import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
@@ -680,12 +680,13 @@ function DecodeTree({tree}) {
 }
 
 function Inspector({s,sel,lens,setLens,width,onHide}) {
-  const [tab,setTab] = useState(()=>{ try { return localStorage.getItem('polaris-insp-tab')||'Décodage'; } catch(e) { return 'Décodage'; } });
+  // 2.8.21 — l'onglet « Hex » mémorisé devient « Décodé ».
+  const [tab,setTab] = useState(()=>{ try { const saved=localStorage.getItem('polaris-insp-tab')||'Décodage'; return saved==='Hex'?'Décodé':saved; } catch(e) { return 'Décodage'; } });
   useEffect(()=>{ try { localStorage.setItem('polaris-insp-tab',tab); } catch(e) {} },[tab]);
   const d = s.d, m = d.msgs[Math.min(sel,d.msgs.length-1)];
   const evidence = d.evidence?.[Math.min(sel,d.msgs.length-1)];
   const identities=useSessionIdentities(s.session_id,true,s.dataset_id);
-  const eventQuery = useEvent(evidence?.event_id ?? evidence?.id,true,s.dataset_id); const provenance = useProvenance(evidence?.event_id ?? evidence?.id,s.dataset_id); const packetRef=provenance.data?.data?.packet_references?.[0]??evidence?.packet_references?.[0]??{}; const packetCapture=provenance.data?.data?.capture_id??evidence?.capture_id; const packetNumber=packetRef.packet_number??evidence?.seq; const packets = usePackets({capture_id:packetCapture,packet_number:packetNumber}, packetCapture!=null && packetNumber!=null); const rules = useCorrelationRules(); const versions = useVersion();
+  const eventQuery = useEvent(evidence?.event_id ?? evidence?.id,true,s.dataset_id); const provenance = useProvenance(evidence?.event_id ?? evidence?.id,s.dataset_id); const packetRef=provenance.data?.data?.packet_references?.[0]??evidence?.packet_references?.[0]??{}; const packetCapture=provenance.data?.data?.capture_id??evidence?.capture_id; const packetNumber=packetRef.packet_number??evidence?.seq; const packets = usePackets({capture_id:packetCapture,packet_number:packetNumber}, packetCapture!=null && packetNumber!=null); const decoded = usePacketDecoded(packetCapture, packetNumber, tab==='Décodé'); const rules = useCorrelationRules(); const versions = useVersion();
   const proof = provenance.data?.data ?? evidence ?? {};
   const probeType = eventQuery.data?.data?.probe_type ?? evidence?.probe_type ?? proof?.probe_type;
   const ids=identities.data?.data??{};
@@ -694,7 +695,7 @@ function Inspector({s,sel,lens,setLens,width,onHide}) {
   return (
     <aside style={{width}} aria-label="Décodage" className="shrink-0 bg-white flex flex-col min-w-0 rounded-xl border border-border overflow-hidden">
       <div className="h-10 shrink-0 flex items-end gap-5 px-4 border-b border-border">
-        {['Décodage','Preuves','Hex','Identité'].map(t => <button key={t} onClick={()=>setTab(t)} className={`h-9 text-[12.5px] border-b-2 ${tab===t?'border-[var(--app-accent)] text-foreground font-medium':'border-transparent text-muted-foreground hover:text-foreground'}`}>{t}</button>)}
+        {['Décodage','Preuves','Décodé','Identité'].map(t => <button key={t} onClick={()=>setTab(t)} className={`h-9 text-[12.5px] border-b-2 ${tab===t?'border-[var(--app-accent)] text-foreground font-medium':'border-transparent text-muted-foreground hover:text-foreground'}`}>{t}</button>)}
         <button onClick={onHide} title="Masquer le panneau" className="ml-auto mb-2 w-7 h-7 rounded-md grid place-items-center text-subtle hover:bg-muted hover:text-foreground"><I d="M15 4v16M4 4h16v16H4z" c="w-3.5 h-3.5"/></button>
       </div>
       <div className="flex-1 overflow-auto scroll-thin p-3 text-[12px]">
@@ -733,7 +734,12 @@ function Inspector({s,sel,lens,setLens,width,onHide}) {
         {tab==='Preuves' && <div className="space-y-2"><div>event_id : {available(proof.event_id ?? evidence?.id)} · seq : {available(proof.seq)}</div>{provenance.isError && <div>{provenance.error.message}</div>}{packets.data && <div>Paquets : {records(packets.data.data,'packets').length}</div>}<div>Règles : {rules.isError ? rules.error.message : JSON.stringify(rules.data?.data ?? [])}</div>{d.links.map((l,k)=>(
           <div key={k} className="rounded-md border border-border p-3"><div className="flex items-center gap-2"><Tag i={l[2]}/><span className="text-subtle">→</span><Tag i={l[3]}/><span className="ml-auto"><Stat s={l[5]}/></span></div>
           <div className="font-mono text-[11.5px] mt-2 text-ink-2">{l[4]}</div><div className="text-[11.5px] text-subtle mt-0.5">messages {l[0]===null?'—':l[0]+1}{l[1]!==null?` ↔ ${l[1]+1}`:' → aucun message N4'} · matched_rules : {JSON.stringify(l[6] ?? [])}</div></div>))}</div>}
-        {tab==='Hex' && <div role="status" className="text-muted-foreground">{DISSECTION_DISABLED}</div>}
+        {tab==='Décodé' && (()=>{ if(decoded.isPending && decoded.fetchStatus!=='idle') return <div className="text-muted-foreground">Chargement du décodage…</div>;
+          if(!decoded.data && !decoded.error) return <div role="status" className="text-muted-foreground">Paquet non identifié : décodage indisponible.</div>;
+          const view=decodedViewState(decoded.data?.data, decoded.error); if(view.kind!=='fields') return <div role="status" className={view.kind==='unavailable'?'text-muted-foreground':'rounded-md border border-border bg-surface-2 px-2 py-1.5 text-ink-2'}>{view.message}</div>;
+          if(!view.fields.length) return <div role="status" className="text-muted-foreground">Aucun champ décodé sur la liste blanche.</div>;
+          return <table className="w-full text-[11.5px]"><thead><tr className="text-left text-subtle"><th className="py-1 pr-2 font-medium">Protocole</th><th className="py-1 pr-2 font-medium">Champ</th><th className="py-1 font-medium">Valeur</th></tr></thead>
+            <tbody>{view.fields.map((f,k)=><tr key={k} className="border-t border-border-subtle align-top"><td className="py-1 pr-2 text-muted-foreground">{f.protocol}</td><td className="py-1 pr-2 font-mono break-all">{f.field}</td><td className="py-1 font-mono break-all">{f.value}</td></tr>)}</tbody></table>; })()}
         {tab==='Identité' && <div><Lbl>Pseudonyme</Lbl><span className="font-mono">{s.ue}</span><dl className="mt-3 grid grid-cols-[120px_1fr] gap-1">{[['IMSI / SUPI','subscriber'],['TMSI / GUTI','temporary'],['S-TMSI','s_tmsi'],['M-TMSI','m_tmsi'],['IMEI(SV) / PEI','equipment'],['MSISDN / GPSI','directory']].map(([k,kind])=><React.Fragment key={k}><dt className="text-muted-foreground">{k}</dt><dd className="font-mono break-all">{observedIdentity(ids,kind)}</dd></React.Fragment>)}</dl></div>}
       </div>
     </aside>

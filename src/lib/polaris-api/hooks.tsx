@@ -9,6 +9,7 @@ import { DIR, S5G, SLTE, NODES, IFC_C } from './demo/live';
 import { records, toLegacyCallflow, filterBody, querySupport, type Draft } from './adapters';
 import type { Health, Version, Metrics, Safety, Session, Event, Probe, RecordData, QueryParams, Envelope, Correlation, SessionIdentities } from './types';
 import { fetchCatalogParam, fetchQueryCatalog, fetchSessionColumns, searchQueryCatalog, type SessionColumnsRequest } from './query-contract';
+import { decodedPath } from '@/lib/polaris-ui/decoded';
 const Mode = createContext({ demo: false, setDemo: (_value: boolean) => {} });
 export function PolarisDataProvider({ children }: { children: ReactNode }) { const [demo, setDemo] = useState(false); return <Mode.Provider value={{ demo, setDemo }}>{children}</Mode.Provider>; }
 export const usePolarisMode = () => useContext(Mode);
@@ -247,7 +248,12 @@ export const useSubscriberJourney = (p?: string | null) => useResource<RecordDat
 export const useSubscriberTmsi = (p?: string | null, clearIdentities=false) => useQuery({ queryKey:['polaris','api','subscriber-tmsi',p,clearIdentities?'clear':'redacted'], queryFn:({signal})=>request<RecordData[]>(`/subscribers/${pseudoPath(p)}/tmsi`,{signal,clearIdentityResponse:clearIdentities}), enabled:!!p, retry:false, refetchOnWindowFocus:false });
 export const useSessionIdentities = (id?: string | null, enabled = true, dataset?: string | null) => useQuery({ queryKey:['polaris','clear-identities','session',id,dataset ?? null], queryFn:({signal})=>request<SessionIdentities>(`/sessions/${idPath(id)}/identities`,{signal,clearIdentityResponse:true,...detailRequest,params:datasetParams(dataset)}), enabled:!!id&&enabled, retry:false, refetchOnWindowFocus:false });
 export const useIdentityLookup = (q: string, enabled=true) => useQuery({ queryKey:['polaris','clear-identities','lookup',q], queryFn:({signal})=>request<RecordData>('/identities/lookup',{method:'POST',body:{value:q.trim(),page:1,page_size:50},signal,clearIdentityResponse:true}), enabled:enabled&&q.trim().length>=4, retry:false, refetchOnWindowFocus:false });
-// 2.8.19 (cœur #13 7360123658) — plus de hook de dissection : la route Analyzer est coupée (410), l'onglet Hex affiche DISSECTION_DISABLED.
+// 2.8.19 (cœur #13 7360123658) — plus de hook de dissection : la route Analyzer est coupée (410).
+// 2.8.21 (cœur #13 7381796968) — l'onglet « Décodé » lit la route `decoded` (liste blanche, Analyzer 2.28.0-p0).
+export const usePacketDecoded = (captureId?: unknown, packetNumber?: unknown, enabled = true) => {
+  const path = decodedPath(captureId, packetNumber);
+  return useQuery({ queryKey:['polaris','packet-decoded',path], queryFn:({signal})=>request<RecordData>(path ?? '',{signal,...detailRequest}), enabled:enabled&&!!path, retry:false, refetchOnWindowFocus:false });
+};
 // Administration (no demo): users, roles and audit come only from the lab server, which enforces permissions.
 export const useAdminUsers = () => useResource<RecordData[]>('/users', {}, true, false);
 export const useAdminRoles = () => useResource<RecordData[]>('/roles', {}, true, false);

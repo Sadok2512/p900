@@ -75,15 +75,10 @@ describe('main screens with simulated REST responses',()=>{
     expect(document.body.textContent).not.toContain('198.51.100.10');
     expect(fetcher.mock.calls.some(([url,options])=>String(url)==='/api/v1/sessions/filter' && options.method==='POST')).toBe(true);
   });
-  it('2.8.19 — the Hex tab is disabled for security and never calls /dissect (cœur #13 7360123658)', async()=>{
-    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));
-    fireEvent.click(screen.getByRole('button',{name:'Exécuter la requête'}));
-    await screen.findAllByText('Registration Accept');
-    fireEvent.click(screen.getByRole('button',{name:'Hex'}));
-    expect(await screen.findByText("Désactivé pour raison de sécurité (vecteurs d'authentification)")).toBeInTheDocument();
-    await new Promise(resolve=>setTimeout(resolve,50));
-    expect(fetcher.mock.calls.filter(([url])=>String(url).includes('/dissect'))).toEqual([]);
-  });
+  // 2.8.21 — test 2.8.19 « Hex désactivé » remplacé, par ordre (cœur #13
+  // 7381796968 §2) : l'onglet devient « Décodé » et lit `/decoded`. Sa garde
+  // « aucun appel à /dissect » est reprise par les deux tests 2.8.21 ci-dessous
+  // et par `dissection.test.ts`.
   it('2.8.21 — the « Décodé » tab reads /decoded and never calls /dissect (cœur #13 7381796968)', async()=>{
     payloads['/packets/c1/45/decoded']={protocols:['ngap'],fields:[{protocol:'ngap',field:'ngap.procedureCode',value:'15'}]};
     open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Nouvelle requête'}));

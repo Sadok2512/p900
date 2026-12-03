@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.8.21 — 2026-12-03 — Onglet « Décodé » : le payload sur liste blanche, et « Payload masqué » pour l'authentification
+
+Ordre cœur OIRAN-POLARIS #13 7381796968 §2-3 ; Analyzer 2.28.0-p0 (`GET /packets/:capture_id/:packet_number/decoded`). Empilé sur 2.8.20 `fcbb0bd`, non posé.
+
+- **Le constat (Sadok, 03/12 14:40Z).** « Le payload n'est pas résolu » : l'onglet **Hex** était coupé pour raison de sécurité depuis 2.8.19, et aucun payload décodé n'était affiché.
+- **L'onglet Hex devient « Décodé ».** Il lit la route `decoded` de l'Analyzer 2.28.0-p0 (hook `usePacketDecoded`, seulement quand l'onglet est ouvert) et affiche les champs de la liste blanche : protocole, champ, valeur. Les identités y sont déjà pseudonymisées par l'Analyzer. Un onglet « Hex » mémorisé devient « Décodé ».
+- **Message d'authentification.** Un refus 403 `DECODE_REFUSED_AUTH_VECTOR`, par exemple `nudm-ueau … generate-auth-data`, est **refusé par conception**. L'onglet l'affiche comme un état normal, « Payload masqué : vecteur d'authentification », et jamais comme une erreur. Un 500 `DECODE_GUARD_TRIPPED` donne « Payload masqué : garde anti-clé ». Tout autre échec donne « Décodage indisponible · HTTP n ».
+- La route `dissect` n'est **jamais** appelée (`dissection.test.ts` inchangé).
+- **Test remplacé, avec justification** : le test 2.8.19 « onglet Hex désactivé » est remplacé par les deux tests 2.8.21. L'onglet change par ordre ; la garde « aucun appel à /dissect » est reprise.
+- Gardes, rouges à la preuve `test(p900): proof 2.8.21` :
+  - `decoded.test.ts` : chemin, champs, « Payload masqué » pour 403 et 500, « HTTP 410 » ;
+  - `polaris-screens` : l'onglet « Décodé » lit `/decoded` sans appeler `/dissect`, et un 403 affiche « Payload masqué ».
+- Déclaré : le détail de la trace live garde son bloc « Décodage complet » désactivé. Il passera à `decoded` dans un lot suivant si le cœur le veut.
+
 ## 2.8.20 — 2026-12-03 — Trace live : « Rattachement » réel, bandeau d'amorçage, abonné observé par son pseudonyme
 
 Ordre cœur OIRAN-POLARIS #13 7381613289 §1 ; lecture au code CLAUDE1 7381551908. Empilé sur 2.8.19 `21f5544`, non posé.
