@@ -26,7 +26,7 @@ const Icon = ({children}) => <span className="w-5 h-5 rounded-full bg-muted text
  *   1. Périmètre réseau   2. Période
  *   3. Recherche : soit une identité d'abonné (recherche rapide), soit
  *      Interface → Protocole → Message → attributs et valeurs (choix multiple)
- *   4. Critères retenus, puis Exécuter.
+ *   Chaque critère est un bloc de l'étape 3 ; « + ET / + OU » en ajoute un. Puis Exécuter.
  * Le brouillon garde la forme lue par filterBody (conds = tableaux). */
 
 // Identifiants standard d'un abonné, dans l'ordre des colonnes de l'Analyzer.
@@ -146,6 +146,12 @@ const Cap = ({children}) => <div className="text-[11px] font-semibold uppercase 
 const Column = ({step,title,unit,children}) => <div className="flex min-h-0 min-w-0 flex-col border-r border-border last:border-r-0"><div className="h-8 shrink-0 px-3 flex items-center gap-2 border-b border-border bg-surface-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{step&&<span className="grid h-4 w-4 place-items-center rounded-full bg-white border border-border font-mono text-[10px] normal-case text-ink-2">{step}</span>}{title}{unit&&<span className="ml-auto normal-case font-normal tracking-normal text-muted-foreground">{unit}</span>}</div><div className="flex-1 min-h-0 overflow-auto scroll-thin p-1.5">{children}</div></div>;
 const Pick = ({active,children,right,...props}) => <button type="button" {...props} className={`w-full min-h-8 px-2.5 py-1 rounded-md flex items-center gap-2 text-left text-[12.5px] ${active?'bg-brand-soft text-[var(--app-accent)] font-semibold':'text-ink-2 hover:bg-surface-2'}`}><span className="min-w-0 flex-1 truncate">{children}</span>{right}</button>;
 
+let blockSeq=0; const newBlockId = () => `b${++blockSeq}`;
+// Reconstruit les blocs d'une requête existante : identités ensemble, un bloc par message, les autres filtres (modèles) à part.
+const initBlocks = conds => { const list=(conds||[]).filter(c=>c[1]); const out=[]; const ids=list.filter(c=>['IMSI','TMSI','S-TMSI','M-TMSI','IMEI','MSISDN'].includes(c[0])); if(ids.length) out.push({id:newBlockId(),mode:'identity',conds:ids});
+  const byMsg=new Map(); for(const c of list.filter(c=>c[0]==='Message'||c[0]==='Paramètre')) { const k=`${c[3]}|${c[1]}`; byMsg.set(k,[...(byMsg.get(k)||[]),c]); } for(const cs of byMsg.values()) out.push({id:newBlockId(),mode:'protocol',conds:cs});
+  const other=list.filter(c=>!out.some(b=>b.conds.includes(c))); for(const c of other) out.push({id:newBlockId(),mode:'generic',conds:[c]});
+  return out.length?out:[{id:newBlockId(),mode:'all',conds:[]}]; };
 export const criterionLabel = criterion => {
   if (!criterion?.[1]) return 'incomplet';
   if (IDENTITY_KEYS.includes(criterion[0])) return `${IDENTITY_KINDS.find(x=>x.k===criterion[0]).l} = ${maskValue(criterion[1])}`;
@@ -305,11 +311,15 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,save,cancel
   const queryApiEnabled = supportsQueryApi(version.data);
   const catalogScope = useMemo(()=>({...(d.rat?{technologies:d.rat}:{}),...(d.periodMode==='run'&&d.scope?{run_id:d.scope}:{})}),[d.rat,d.periodMode,d.scope]);
   const catalog = useQueryCatalog(queryApiEnabled,catalogScope);
-  const [mode,setMode] = useState(()=>d.conds.some(c=>c[0]==='Message'||c[0]==='Paramètre')?'protocol':d.conds.some(c=>IDENTITY_KEYS.includes(c[0]))?'identity':'all');
+  // Étape 3 répétable : chaque critère est un bloc (identité, ou interface · protocole · message) ; « + ET / + OU » en ouvre un nouveau.
+  const [blocks,setBlocks] = useState(()=>initBlocks(d.conds));
+  const [activeB,setActiveB] = useState(()=>null);
   const [customFrom,setCustomFrom] = useState(d.from||'');
   const [customTo,setCustomTo] = useState(d.to||'');
   // Les colonnes variables suivent les interfaces des critères : aucune étape « Colonnes » à remplir.
   const up = patch => { const next={...d,...patch}; if (patch.conds) { const used=unique(patch.conds.filter(c=>c[0]==='Message'||c[0]==='Paramètre').map(c=>c[3])); next.interfaces=used; next.variableColumns=defaultVariableColumns(used); } setDraft(next); };
+  const commit = next => { setBlocks(next); up({conds:next.flatMap(b=>b.conds)}); };
+  const addBlock = join => { const b={id:newBlockId(),mode:'identity',conds:[]}; setBlocks([...blocks,b]); setActiveB(b.id); up({join}); };
   const toggle = (key,value) => up({[key]:d[key].includes(value)?d[key].filter(item=>item!==value):[...d[key],value]});
 
   const rowsForRat = useMemo(()=>sessionRows.filter(row=>!row.rat || row.rat===d.rat || row.technology===d.rat),[sessionRows,d.rat]);
@@ -353,20 +363,30 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,save,cancel
       </Card>
     </div>
 
-    <Card n="3" title="Affiner la recherche" sub="facultatif — sans critère, toutes les sessions du périmètre et de la période sont affichées">
-      <div role="tablist" aria-label="Mode de recherche" className="mb-4 inline-flex flex-wrap rounded-lg border border-border p-1 bg-white">
-        {[['all','Toutes les sessions','par défaut'],['identity','Identité abonné','recherche rapide'],['protocol','Interface · Protocole · Message','attributs et valeurs']].map(([value,label,hint])=><button key={value} type="button" role="tab" aria-selected={mode===value} onClick={()=>setMode(value)} className={`h-9 px-4 rounded-md text-[12.5px] flex items-center gap-2 ${mode===value?'bg-[var(--app-accent)] text-white font-semibold':'text-muted-foreground hover:text-foreground'}`}>{label}<span className={`text-[11px] font-normal ${mode===value?'text-white/80':'text-subtle'}`}>{hint}</span></button>)}
-      </div>
-      {mode==='all' ? <div className="rounded-lg border border-dashed border-border bg-surface-2 px-4 py-4 text-[12.5px] text-ink-2">
-        {criteria.length ? <div className="flex flex-wrap items-center gap-3"><span><b className="font-semibold">{criteria.length} critère{criteria.length>1?'s':''} actif{criteria.length>1?'s':''}</b> — la requête ne rendra pas toutes les sessions.</span><button type="button" onClick={()=>up({conds:[]})} className="h-8 px-3 rounded-md border border-border bg-white text-[12px] text-ink-2 hover:bg-white">Retirer tous les critères</button></div>
-          : <><b className="font-semibold">Aucun critère : la requête rend toutes les sessions</b> <span className="text-muted-foreground">— {d.rat}{d.nodes.length?`, ${d.nodes.join(' · ')}`:', tous les éléments de réseau'}, {scopeLabel}.</span><div className="mt-1 text-[11.5px] text-muted-foreground">Vous pouvez exécuter tout de suite, puis filtrer dans la liste. Pour cibler un abonné ou un message, choisissez un des deux autres onglets.</div></>}
-      </div> : mode==='identity' ? <IdentitySearch d={d} up={up} demo={demo}/> : <ProtocolExplorer d={d} up={up} messages={messages} demo={demo&&!catalogMessages(catalog.data?.data).length} queryApiEnabled={queryApiEnabled} catalog={catalog.data?.data}/>}
-    </Card>
-
-    {criteria.length>0&&<Card n="4" title="Critères retenus" sub={`${criteria.length} critère${criteria.length>1?'s':''}`}>
-      {criteria.length>1&&<div className="mb-3 flex items-center gap-2 text-[12px]"><span className="text-muted-foreground">critères reliés par</span>{['ET','OU'].map(value=><button key={value} type="button" onClick={()=>up({join:value})} aria-pressed={d.join===value} className={`h-7 rounded-md border px-3 font-semibold ${d.join===value?'border-[var(--app-accent)] bg-[var(--app-accent)] text-white':'border-border bg-white text-muted-foreground'}`}>{value}</button>)}</div>}
-      <div className="grid gap-1.5">{criteria.map((c,position)=><div key={position} className="flex items-center gap-2 rounded-md border border-border bg-white px-3 min-h-9 text-[12px]"><span className="rounded bg-brand-soft px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--app-accent)]">C{position+1}</span>{c[3]&&(c[0]==='Message'||c[0]==='Paramètre')?<><InterfaceBadge name={c[3]}/>{c[6]&&c[6]!==INTERFACE_PROTOCOL[c[3]]&&<span className="rounded-[3px] border border-border bg-surface-2 px-1.5 py-[3px] font-mono text-[11px] font-semibold leading-none text-ink-2">{c[6]}</span>}</>:<span className="rounded-[3px] border border-border bg-surface-2 px-1.5 py-[3px] text-[11px] font-semibold text-ink-2">{IDENTITY_KEYS.includes(c[0])?'Identité':'Filtre'}</span>}<span className="min-w-0 flex-1 truncate font-mono" title={criterionLabel(c)}>{criterionLabel(c)}</span>{position<criteria.length-1&&<span className="text-[10.5px] font-semibold text-muted-foreground">{d.join}</span>}<button type="button" aria-label={`Retirer le critère C${position+1}`} onClick={()=>up({conds:d.conds.filter(x=>x!==c)})} className="w-6 h-6 rounded grid place-items-center text-subtle hover:bg-muted hover:text-danger">×</button></div>)}</div>
-    </Card>}
+    {blocks.map((b,i)=>{ const openB=activeB===b.id||blocks.length===1; const scoped={...d,conds:b.conds}; const upB=patch=>patch.conds?commit(blocks.map(x=>x.id===b.id?{...x,conds:patch.conds}:x)):up(patch);
+      const tabs=[...(i===0?[['all','Toutes les sessions','par défaut']]:[]),['identity','Identité abonné','recherche rapide'],['protocol','Interface · Protocole · Message','attributs et valeurs']];
+      const setModeB=value=>{ if(value===b.mode) return; if(value==='all') { const first={id:b.id,mode:'all',conds:[]}; setActiveB(b.id); commit([first]); return; } commit(blocks.map(x=>x.id===b.id?{...x,mode:value,conds:[]}:x)); };
+      const removeB=()=>{ const rest=blocks.filter(x=>x.id!==b.id); const next=rest.length?rest:[{id:newBlockId(),mode:'all',conds:[]}]; setActiveB(next[next.length-1].id); commit(next); };
+      const summary=<div className="grid gap-1.5">{b.conds.length?b.conds.map((c,k)=><div key={k} className="flex items-center gap-2 rounded-md border border-border bg-white px-3 min-h-9 text-[12px]">{c[3]&&(c[0]==='Message'||c[0]==='Paramètre')?<><InterfaceBadge name={c[3]}/>{c[6]&&c[6]!==INTERFACE_PROTOCOL[c[3]]&&<span className="rounded-[3px] border border-border bg-surface-2 px-1.5 py-[3px] font-mono text-[11px] font-semibold leading-none text-ink-2">{c[6]}</span>}</>:<span className="rounded-[3px] border border-border bg-surface-2 px-1.5 py-[3px] text-[11px] font-semibold text-ink-2">{IDENTITY_KEYS.includes(c[0])?'Identité':'Filtre'}</span>}<span className="min-w-0 flex-1 truncate font-mono" title={IDENTITY_KEYS.includes(c[0])?undefined:criterionLabel(c)}>{IDENTITY_KEYS.includes(c[0])?`${c[0]} = ${String(c[1]).length>4?'••••'+String(c[1]).slice(-4):c[1]}`:criterionLabel(c)}</span><button type="button" aria-label="Retirer cette condition" title="Retirer cette condition" onClick={()=>upB({conds:b.conds.filter(x=>x!==c)})} className="w-6 h-6 rounded grid place-items-center text-subtle hover:bg-muted hover:text-danger">×</button></div>):<div className="text-[12.5px] text-muted-foreground">Aucune condition choisie pour ce critère.</div>}</div>;
+      return <React.Fragment key={b.id}>
+        {i>0&&<div className="flex items-center gap-2 pl-5 text-[12px]" role="group" aria-label="Opérateur entre les critères">{['ET','OU'].map(value=><button key={value} type="button" onClick={()=>up({join:value})} aria-pressed={d.join===value} className={`h-7 rounded-md border px-3 font-semibold ${d.join===value?'border-[var(--app-accent)] bg-[var(--app-accent)] text-white':'border-border bg-white text-muted-foreground hover:text-foreground'}`}>{value}</button>)}<span className="text-muted-foreground">{d.join==='OU'?'la session remplit l’un des critères':'la session remplit tous les critères'}{blocks.length>2?' · un seul opérateur pour toute la requête':''}</span></div>}
+        <Card n={i===0?'3':`3.${i+1}`} title={i===0?'Affiner la recherche':`Critère ${i+1}`} sub={i===0?'facultatif — sans critère, toutes les sessions du périmètre et de la période sont affichées':b.conds.length?`${b.conds.length} condition${b.conds.length>1?'s':''}`:'à définir'}>
+          {!openB&&<div className="flex items-start gap-3"><div className="min-w-0 flex-1">{summary}</div>{b.mode!=='generic'&&<button type="button" onClick={()=>setActiveB(b.id)} className="h-8 px-3 rounded-md border border-border bg-white text-[12px] text-ink-2 hover:border-[var(--app-accent)] hover:text-[var(--app-accent)]">Modifier</button>}<button type="button" onClick={removeB} className="h-8 px-3 rounded-md border border-border bg-white text-[12px] text-ink-2 hover:border-danger hover:text-danger">Retirer</button></div>}
+          <div className={openB?'':'hidden'}>
+            {b.mode==='generic' ? <div className="flex items-start gap-3"><div className="min-w-0 flex-1">{summary}</div><button type="button" onClick={removeB} className="h-8 px-3 rounded-md border border-border bg-white text-[12px] text-ink-2 hover:border-danger hover:text-danger">Retirer</button></div> : <>
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <div role="tablist" aria-label="Mode de recherche" className="inline-flex flex-wrap rounded-lg border border-border p-1 bg-white">
+                {tabs.map(([value,label,hint])=><button key={value} type="button" role="tab" aria-selected={b.mode===value} onClick={()=>setModeB(value)} className={`h-9 px-4 rounded-md text-[12.5px] flex items-center gap-2 ${b.mode===value?'bg-[var(--app-accent)] text-white font-semibold':'text-muted-foreground hover:text-foreground'}`}>{label}<span className={`text-[11px] font-normal ${b.mode===value?'text-white/80':'text-subtle'}`}>{hint}</span></button>)}
+              </div>
+              {blocks.length>1&&<button type="button" onClick={removeB} className="ml-auto h-8 px-3 rounded-md border border-border bg-white text-[12px] text-ink-2 hover:border-danger hover:text-danger">Retirer ce critère</button>}
+            </div>
+            {b.mode==='all' ? <div className="rounded-lg border border-dashed border-border bg-surface-2 px-4 py-4 text-[12.5px] text-ink-2"><b className="font-semibold">Aucun critère : la requête rend toutes les sessions</b> <span className="text-muted-foreground">— {d.rat}{d.nodes.length?`, ${d.nodes.join(' · ')}`:', tous les éléments de réseau'}, {scopeLabel}.</span><div className="mt-1 text-[11.5px] text-muted-foreground">Vous pouvez exécuter tout de suite, puis filtrer dans la liste. Pour cibler un abonné ou un message, choisissez un des deux autres onglets.</div></div>
+              : b.mode==='identity' ? <IdentitySearch d={scoped} up={upB} demo={demo}/> : <ProtocolExplorer d={scoped} up={upB} messages={messages} demo={demo&&!catalogMessages(catalog.data?.data).length} queryApiEnabled={queryApiEnabled} catalog={catalog.data?.data}/>}
+            </>}
+          </div>
+        </Card>
+      </React.Fragment>; })}
+    {blocks[blocks.length-1].conds.length>0&&<div className="flex flex-wrap items-center gap-2 pl-5 text-[12.5px]"><span className="font-semibold text-foreground">Ajouter un critère</span>{[['ET','et aussi'],['OU','ou bien']].map(([value,hint])=><button key={value} type="button" onClick={()=>addBlock(value)} title={blocks.length>1&&d.join!==value?`Passe toute la requête en ${value} : un seul opérateur par requête`:undefined} className="h-8 pl-2.5 pr-3 rounded-md border border-border bg-white inline-flex items-center gap-1.5 font-semibold text-ink-2 hover:border-[var(--app-accent)] hover:text-[var(--app-accent)]"><span className="text-[15px] leading-none">+</span>{value}<span className="font-normal text-muted-foreground">{hint}</span></button>)}<span className="text-muted-foreground">ouvre un nouveau choix : identité abonné ou interface · protocole · message</span></div>}
    </div></div>
    <footer className="shrink-0 bg-white border-t border-border px-8 h-14 flex items-center gap-3">
      <div className="min-w-0 flex-1 flex items-center gap-1.5 overflow-hidden text-[12px] text-muted-foreground"><span className="shrink-0 rounded-full border border-border bg-surface-2 px-2.5 py-1 text-ink-2">{d.rat}</span>{d.nodes.length>0&&<span className="shrink-0 rounded-full border border-border bg-surface-2 px-2.5 py-1 text-ink-2">{d.nodes.join(' · ')}</span>}<span className="shrink-0 rounded-full border border-border bg-surface-2 px-2.5 py-1 text-ink-2">{scopeLabel}</span><span className={`shrink-0 rounded-full border px-2.5 py-1 ${criteria.length?'border-border bg-surface-2 text-ink-2':'border-success-line bg-success-soft text-success font-medium'}`}>{criteria.length?`${criteria.length} critère${criteria.length>1?'s':''}${identityCount?` dont ${identityCount} identité${identityCount>1?'s':''}`:''}`:'toutes les sessions'}</span></div>
