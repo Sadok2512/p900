@@ -36,7 +36,7 @@ const FIELDS = [
 ];
 const test = (s,[k,v]) => ({
   'Résultat':()=>s.res===v,'RAT':()=>s.rat===v,'Procédure':()=>String(s.proc ?? '').includes(v),'Cause':()=>String(s.cause ?? '').includes(v),
-  'Interface':()=>s.d.msgs.some(m=>m[0]===v),'Cellule':()=>String(s.cell ?? '').includes(v),'UE':()=>s.ue===v,
+  'Interface':()=>s.d.msgs.some(m=>m[0]===v),'Message':()=>s.d.msgs.some(m=>String(m[1]).startsWith(v)||m[3]===v),'Paramètre':()=>s.d.msgs.some(m=>String(m[1]).startsWith(v)||m[3]===v),'Cellule':()=>String(s.cell ?? '').includes(v),'UE':()=>s.ue===v,
 }[k] || (()=>true))();
 
 /* ------------------------------------------------------------------ */
@@ -343,7 +343,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
         <span className="text-[13px] font-semibold text-foreground">Sessions</span>
         <div className="flex-1 h-7 rounded-md border border-border flex items-center gap-1.5 px-2 focus-within:border-[var(--app-accent)]">
           <I d={ic.search} c="w-[14px] h-[14px] text-muted-foreground"/>
-          {conds.map((c,i) => <ConditionBadge key={i} field={c[0]} value={c[1]} op={c[2]||'='} className="pr-1"><button onClick={()=>setConds(conds.filter((_,j)=>j!==i))} aria-label="Retirer" className="opacity-70 hover:opacity-100"><I d={ic.x} c="w-3 h-3"/></button></ConditionBadge>)}
+          {conds.map((c,i) => { const identity=['IMSI','TMSI','S-TMSI','M-TMSI','IMEI','MSISDN'].includes(c[0]); const param=c[0]==='Paramètre'&&c[5]; return <ConditionBadge key={i} field={param?c[5]:c[0]} value={identity?(String(c[1]).length>4?'••••'+String(c[1]).slice(-4):c[1]):param?c[7]:c[1]} op={param&&c[2]==='dans'?'∈':(c[2]||'=')} className="pr-1"><button onClick={()=>setConds(conds.filter((_,j)=>j!==i))} aria-label="Retirer" className="opacity-70 hover:opacity-100"><I d={ic.x} c="w-3 h-3"/></button></ConditionBadge>; })}
           <input aria-label="Rechercher dans les sessions" value={txt} onChange={e=>setTxt(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter'&&txt){ const f=FIELDS.find(x=>x[1].some(v=>v.toLowerCase()===txt.toLowerCase())); if(f){ setConds([...conds,[f[0],f[1].find(v=>v.toLowerCase()===txt.toLowerCase())]]); setTxt(''); } } }}
             placeholder="Rechercher… (Entrée sur Échec, LTE, N4… ajoute un filtre)" className="flex-1 min-w-[140px] outline-none text-[12.5px] placeholder:text-subtle"/>
         </div>
@@ -1065,62 +1065,72 @@ const SCOPES = ['Run 5G #482','lte-run-976bd44b','Captures c41 → c43','Fenêtr
 const GROUPS = ['Aucun','Procédure','Résultat','Cause','Cellule','UE'];
 const mkDraft = (o={}) => ({tpl:'Parcourir',scope:'',conds:[],join:'ET',group:'Aucun',name:'',rat:'5G SA',nodes:[],periodMode:'period',period:'1 h',timeAnchorMs:Date.now(),interfaces:[],variableColumns:[],customColumns:[],...o});
 
-function QueryLibrary({saved,onNew,onOpen,onDisplayAll,displayingAll=false}) {
-  const [q,setQ] = useState(''); const [flt,setFlt] = useState('Toutes');
-  const list = saved.filter(x=>(flt==='Toutes'||(flt==='Favoris'?x.fav:x.shared)) && x.n.toLowerCase().includes(q.toLowerCase()));
-  const empty = saved.length===0 ? 'Aucune requête enregistrée.' : q ? `Aucune requête ne correspond à « ${q} ».` : flt==='Favoris' ? 'Aucune requête en favori.' : flt==='Partagées' ? 'Aucune requête partagée.' : 'Aucune requête.';
+// Page « Requêtes » v2 (simulation) : les actions d'abord, la recherche dans la liste qu'elle filtre,
+// et une ligne enregistrée peut être lancée, modifiée, mise en favori ou supprimée.
+const savedScope = x => { const d=x.draft; const rat=d?.rat ?? x.c.find(c=>c[0]==='RAT')?.[1] ?? null; const period=d ? (d.periodMode==='run' ? (d.scope||'run non choisi') : d.period==='personnalisée' ? 'période personnalisée' : d.period==='24 h' ? '24 dernières heures' : d.period==='15 min' ? '15 dernières minutes' : 'dernière heure') : (x.p||null); return [rat,period]; };
+const savedCondBadge = (y,k) => { const identity=['IMSI','TMSI','S-TMSI','M-TMSI','IMEI','MSISDN'].includes(y[0]); const param=y[0]==='Paramètre'&&y[5]; return <ConditionBadge key={k} field={param?y[5]:y[0]} value={identity?(String(y[1]).length>4?'••••'+String(y[1]).slice(-4):y[1]):param?String(y[7]).split(' | ').join(' ou '):y[1]} op={y[2]==='dans'?'=':(y[2]||'=')}/>; };
+function QueryLibrary({saved,onNew,onOpen,onRun,onEdit,onToggleFav,onDelete,onDisplayAll,displayingAll=false}) {
+  const [q,setQ] = useState(''); const [flt,setFlt] = useState('Toutes'); const [confirm,setConfirm] = useState(null);
+  const needle = q.trim().toLowerCase();
+  const list = saved.filter(x=>(flt==='Toutes'||(flt==='Favoris'?x.fav:x.shared)) && (!needle || `${x.n} ${x.c.map(c=>c.join(' ')).join(' ')} ${savedScope(x).join(' ')}`.toLowerCase().includes(needle))).sort((x,y)=>(y.fav?1:0)-(x.fav?1:0));
+  const counts = { Toutes:saved.length, Favoris:saved.filter(x=>x.fav).length, Partagées:saved.filter(x=>x.shared).length };
+  const empty = saved.length===0 ? 'Aucune requête enregistrée pour l’instant.' : needle ? `Aucune requête ne correspond à « ${q.trim()} ».` : flt==='Favoris' ? 'Aucune requête en favori : cliquez l’étoile d’une requête pour l’y ajouter.' : flt==='Partagées' ? 'Aucune requête partagée.' : 'Aucune requête.';
   const focus = 'outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] focus-visible:ring-offset-1';
+  const run = x => (onRun||onOpen)(x); const edit = x => (onEdit||onOpen)(x);
+  const act = `h-7 px-2.5 rounded-md border border-border bg-white text-[12px] text-ink-2 hover:border-[var(--app-accent)] hover:text-[var(--app-accent)] ${focus}`;
   return (
     <div className="flex-1 overflow-auto scroll-thin bg-surface-2">
-      <div className="polaris-content-shell px-8 py-6 space-y-5">
-        <header className="polaris-card px-6 py-5 flex flex-wrap items-center gap-x-6 gap-y-3">
-          <div className="min-w-0"><div className="text-[12px] font-medium text-muted-foreground">POLARIS Analyzer</div><h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-foreground mt-0.5">Requêtes</h1>
-            <div className="text-[14px] text-muted-foreground mt-1">Consulte et lance tes requêtes. La création s’ouvre dans un nouvel onglet.</div></div>
+      <div className="polaris-content-shell px-8 py-5 space-y-4">
+        <header className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="min-w-0"><h1 className="text-[22px] font-semibold tracking-[-0.02em] leading-tight text-foreground">Requêtes</h1>
+            <div className="text-[13px] text-muted-foreground mt-0.5">Lancez une requête enregistrée, partez d’un modèle, ou créez la vôtre. Chaque résultat s’ouvre dans un onglet.</div></div>
           <div className="ml-auto flex items-center gap-2">
-            {onDisplayAll && <button onClick={onDisplayAll} disabled={displayingAll} className={`h-9 px-4 rounded-lg border border-border bg-white text-foreground text-[13px] font-medium hover:border-[var(--app-accent)] disabled:opacity-50 ${focus}`}>{t("Afficher toutes les sessions")}</button>}
+            {onDisplayAll && <button onClick={onDisplayAll} disabled={displayingAll} className={`h-9 px-4 rounded-lg border border-border bg-white text-foreground text-[13px] font-medium hover:border-[var(--app-accent)] disabled:opacity-50 ${focus}`}>{displayingAll?'Chargement…':t("Afficher toutes les sessions")}</button>}
             <button onClick={()=>onNew()} className={`h-9 px-4 rounded-lg bg-[var(--app-accent)] text-white text-[13px] font-semibold flex items-center gap-2 hover:opacity-90 ${focus}`}><I d={ic.plus} c="w-4 h-4"/>Nouvelle requête</button>
           </div>
         </header>
-        <div className="flex items-center gap-3">
-          <div className="flex-1 h-10 rounded-lg border border-border bg-white flex items-center gap-2.5 px-3 focus-within:border-[var(--app-accent)] focus-within:ring-2 focus-within:ring-[var(--app-accent)]/15"><I d={ic.search} c="w-4 h-4 text-subtle shrink-0"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Rechercher une requête…" aria-label="Rechercher une requête" className="flex-1 outline-none text-[13px] bg-transparent text-foreground placeholder:text-subtle"/></div>
-          <div role="tablist" className="flex rounded-lg border border-border p-[3px] bg-white">{['Toutes','Favoris','Partagées'].map(f=><button key={f} role="tab" aria-selected={flt===f} onClick={()=>setFlt(f)} className={`h-8 px-3.5 rounded-md text-[13px] transition-colors ${focus} ${flt===f?'bg-[var(--app-accent)] text-white font-semibold':'text-muted-foreground hover:text-foreground hover:bg-surface-2'}`}>{f}</button>)}</div>
-        </div>
-        <section>
-          <div className="flex items-baseline gap-3 mb-2.5"><h2 className="text-[15px] font-semibold text-foreground">Démarrer depuis un modèle</h2><span className="text-[12.5px] text-muted-foreground">Crée une nouvelle requête préconfigurée</span></div>
+        <section aria-label="Modèles">
+          <div className="flex items-baseline gap-3 mb-2"><h2 className="text-[14px] font-semibold text-foreground">Modèles</h2><span className="text-[12.5px] text-muted-foreground">Ouvrent une nouvelle requête déjà remplie, à ajuster avant de lancer</span></div>
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
             {STARTERS.map(([tt,d,c]) => (
-              <button key={tt} onClick={()=>onNew(mkDraft({tpl:'Parcourir',conds:c.map(x=>[x[0],x[1],'=']),name:tt,group:c[0][0]==='Résultat'?'Cause':'Résultat'}),tt)} className={`group h-full flex flex-col text-left bg-white rounded-xl border border-border hover:border-[var(--app-accent)] hover:bg-surface-2/50 px-4 py-3.5 transition-colors ${focus}`}>
-                <div className="flex items-center gap-2"><span data-cond={conditionTone(c[0][0],c[0][1])} className="polaris-cond w-7 h-7 shrink-0 rounded-md border grid place-items-center"><I d={ic.plus} c="w-3.5 h-3.5"/></span><span className="text-[14px] font-semibold text-foreground">{tt}</span></div>
-                <div className="text-[12.5px] text-muted-foreground mt-2 leading-snug flex-1">{d}</div>
-                <div className="flex flex-wrap gap-1 mt-3">{c.map(x=><ConditionBadge key={x[1]} field={x[0]} value={x[1]}/>)}</div>
+              <button key={tt} onClick={()=>onNew(mkDraft({tpl:'Parcourir',conds:c.map(x=>[x[0],x[1],'=']),name:tt,group:c[0][0]==='Résultat'?'Cause':'Résultat'}),tt)} className={`group flex items-center gap-3 text-left bg-white rounded-xl border border-border hover:border-[var(--app-accent)] px-3.5 py-3 transition-colors ${focus}`}>
+                <span data-cond={conditionTone(c[0][0],c[0][1])} className="polaris-cond w-8 h-8 shrink-0 rounded-lg border grid place-items-center"><I d={ic.plus} c="w-4 h-4"/></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-semibold text-foreground group-hover:text-[var(--app-accent)]">{tt}</span><span className="block truncate text-[12px] text-muted-foreground" title={d}>{d}</span><span className="mt-1.5 flex flex-wrap gap-1">{c.map(x=><ConditionBadge key={x[1]} field={x[0]} value={x[1]}/>)}</span></span>
               </button>
             ))}
           </div>
         </section>
-        <section className="polaris-card overflow-hidden">
-          <div className="px-5 h-12 flex items-center gap-3 border-b border-border"><h2 className="text-[15px] font-semibold text-foreground">Requêtes enregistrées</h2><span className="text-[12.5px] text-muted-foreground">Rouvrir une requête existante</span><span className="ml-auto text-[12px] font-medium text-muted-foreground tabular-nums">{list.length} requête{list.length>1?'s':''}</span></div>
+        <section aria-label="Requêtes enregistrées" className="polaris-card overflow-hidden">
+          <div className="px-4 py-2.5 flex flex-wrap items-center gap-3 border-b border-border">
+            <h2 className="text-[14px] font-semibold text-foreground">Requêtes enregistrées</h2>
+            <div role="tablist" aria-label="Filtrer les requêtes" className="flex rounded-lg border border-border p-[3px] bg-white">{['Toutes','Favoris','Partagées'].map(f=><button key={f} role="tab" aria-selected={flt===f} onClick={()=>setFlt(f)} className={`h-7 px-3 rounded-md text-[12.5px] flex items-center gap-1.5 transition-colors ${focus} ${flt===f?'bg-[var(--app-accent)] text-white font-semibold':'text-muted-foreground hover:text-foreground hover:bg-surface-2'}`}>{f}<span className={`tabular-nums text-[11px] ${flt===f?'text-white/80':'text-muted-foreground'}`}>{counts[f]}</span></button>)}</div>
+            <div className="ml-auto h-8 min-w-[240px] flex-1 max-w-[420px] rounded-lg border border-border bg-white flex items-center gap-2 px-2.5 focus-within:border-[var(--app-accent)]"><I d={ic.search} c="w-4 h-4 text-muted-foreground shrink-0"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Rechercher par nom, critère ou périmètre…" aria-label="Rechercher une requête" className="flex-1 min-w-0 outline-none text-[12.5px] bg-transparent text-foreground placeholder:text-muted-foreground"/>{q&&<button type="button" onClick={()=>setQ('')} aria-label="Effacer la recherche" className="text-muted-foreground hover:text-foreground"><I d={ic.x} c="w-3.5 h-3.5"/></button>}</div>
+          </div>
           <div className="overflow-x-auto scroll-thin">
           <table className="w-full text-[13px]">
-            <thead><tr>{[['',''],['Nom',''],['Gabarit',''],['Portée',''],['Conditions',''],['Dernière exécution',''],['Résultats','text-right'],['','']].map(([h,a],k)=><th key={k} className={`h-9 px-4 font-semibold text-[12px] text-muted-foreground bg-surface-2 border-b border-border whitespace-nowrap ${a||'text-left'}`}>{h}</th>)}</tr></thead>
+            <thead><tr>{[['','w-10'],['Nom',''],['Périmètre · période',''],['Critères',''],['Dernière exécution','hidden xl:table-cell text-left'],['Sessions','text-right'],['','text-right sticky right-0']].map(([h,cl],k)=><th key={k} title={h==='Sessions'?'Nombre de sessions à la dernière exécution':undefined} className={`h-8 px-4 font-semibold text-[11.5px] text-muted-foreground bg-surface-2 border-b border-border whitespace-nowrap ${cl||'text-left'}`}>{h}</th>)}</tr></thead>
             <tbody>
-              {list.length===0 && <tr><td colSpan={8} className="h-14 px-5 text-[13px] text-muted-foreground">{empty}{saved.length===0 && <button onClick={()=>onNew()} className="ml-2 font-medium text-[var(--app-accent)] hover:underline">Nouvelle requête →</button>}</td></tr>}
-              {list.map(x => (
-                <tr key={x.n} tabIndex={0} onClick={()=>onOpen(x)} onKeyDown={ev=>{ if(ev.key==='Enter') onOpen(x); }} className="cursor-pointer hover:bg-surface-2 focus-visible:bg-surface-2 outline-none group">
-                  <td className="h-10 pl-4 border-b border-border-subtle w-8" title={x.fav?'Favori':''}><I d={ic.star} c={`w-3.5 h-3.5 ${x.fav?'text-warning':'text-faint'}`}/></td>
-                  <td className="px-4 border-b border-border-subtle max-w-[320px]"><span className="flex items-center gap-2 min-w-0"><span title={x.n} className="truncate font-semibold text-foreground group-hover:text-[var(--app-accent)]">{x.n}</span>{x.shared && <span className="shrink-0 text-[11px] h-5 inline-flex items-center rounded-md border border-border px-1.5 text-muted-foreground">partagée</span>}</span></td>
-                  <td className="px-4 border-b border-border-subtle text-muted-foreground whitespace-nowrap">{x.g}</td>
-                  <td className="px-4 border-b border-border-subtle font-mono text-[11.5px] text-muted-foreground whitespace-nowrap">{x.p}</td>
-                  <td className="px-4 py-1.5 border-b border-border-subtle"><span className="flex flex-wrap gap-1">{x.c.map((y,k)=><ConditionBadge key={k} field={y[0]} value={y[1]} op={y[2]||'='}/>)}</span></td>
-                  <td className="px-4 border-b border-border-subtle text-ink-2 whitespace-nowrap">{x.last}</td>
-                  <td className="px-4 border-b border-border-subtle text-right tabular-nums font-medium text-foreground">{x.r==null||x.r===''?<span className="text-subtle" title="Résultat indisponible">—</span>:x.r}</td>
-                  <td className="px-4 border-b border-border-subtle text-right w-24"><span className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--app-accent)] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">Ouvrir<I d={ic.chev} c="w-3.5 h-3.5 -rotate-90"/></span></td>
+              {list.length===0 && <tr><td colSpan={7} className="h-16 px-5 text-[13px] text-muted-foreground">{empty}{saved.length===0 && <button onClick={()=>onNew()} className="ml-2 font-medium text-[var(--app-accent)] hover:underline">Nouvelle requête →</button>}{needle && <button onClick={()=>setQ('')} className="ml-2 font-medium text-[var(--app-accent)] hover:underline">Effacer la recherche</button>}</td></tr>}
+              {list.map(x => { const [rat,period]=savedScope(x); const asking=confirm===x.n; return (
+                <tr key={x.n} className="hover:bg-surface-2 group">
+                  <td className="h-11 pl-3 pr-0 border-b border-border-subtle w-10"><button type="button" disabled={!onToggleFav} onClick={()=>onToggleFav?.(x)} aria-pressed={!!x.fav} aria-label={x.fav?`Retirer « ${x.n} » des favoris`:`Ajouter « ${x.n} » aux favoris`} title={x.fav?'Retirer des favoris':'Ajouter aux favoris'} className={`w-7 h-7 rounded-md grid place-items-center hover:bg-muted ${focus}`}><svg viewBox="0 0 24 24" fill={x.fav?'currentColor':'none'} stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" className={`w-4 h-4 ${x.fav?'text-warning':'text-faint group-hover:text-muted-foreground'}`}><path d={ic.star}/></svg></button></td>
+                  <td className="px-4 border-b border-border-subtle max-w-[320px]"><span className="flex items-center gap-2 min-w-0"><button type="button" onClick={()=>run(x)} title={`Lancer « ${x.n} »`} className={`truncate rounded text-left font-semibold text-foreground hover:text-[var(--app-accent)] hover:underline ${focus}`}>{x.n}</button>{x.shared && <span className="shrink-0 text-[11px] h-5 inline-flex items-center rounded-md border border-border px-1.5 text-muted-foreground">partagée</span>}</span></td>
+                  <td className="px-4 border-b border-border-subtle text-[12.5px] text-ink-2 whitespace-nowrap">{rat&&<span className="font-medium">{rat}</span>}{rat&&period&&<span className="text-muted-foreground"> · </span>}{period&&<span className="text-muted-foreground">{period}</span>}{!rat&&!period&&<span className="text-muted-foreground">—</span>}</td>
+                  <td className="px-4 py-1.5 border-b border-border-subtle">{x.c.filter(y=>y[0]!=='RAT').length ? <span className="flex flex-wrap gap-1">{x.c.filter(y=>y[0]!=='RAT').map(savedCondBadge)}</span> : <span className="text-[12.5px] text-muted-foreground">toutes les sessions</span>}</td>
+                  <td className="hidden xl:table-cell px-4 border-b border-border-subtle text-ink-2 whitespace-nowrap">{x.last||<span className="text-muted-foreground">jamais</span>}</td>
+                  <td className="px-4 border-b border-border-subtle text-right tabular-nums font-medium text-foreground">{x.r==null||x.r===''||x.r==='—'?<span className="text-muted-foreground" title="Pas encore exécutée">—</span>:x.r}</td>
+                  <td className="px-3 border-b border-border-subtle text-right whitespace-nowrap sticky right-0 bg-white group-hover:bg-surface-2">{asking ? <span className="inline-flex items-center gap-1.5 text-[12px]"><span className="text-danger font-medium">Supprimer ?</span><button type="button" onClick={()=>{ onDelete?.(x); setConfirm(null); }} className={`h-7 px-2.5 rounded-md bg-danger text-white text-[12px] font-medium ${focus}`}>Oui</button><button type="button" onClick={()=>setConfirm(null)} className={act}>Non</button></span> : <span className="inline-flex items-center gap-1.5">
+                    <button type="button" onClick={()=>run(x)} className={`h-7 px-3 rounded-md bg-[var(--app-accent)] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 hover:opacity-90 ${focus}`}><I d={ic.play} c="w-3 h-3"/>Lancer</button>
+                    <button type="button" onClick={()=>edit(x)} className={act}>Modifier</button>
+                    {onDelete && <button type="button" onClick={()=>setConfirm(x.n)} aria-label={`Supprimer « ${x.n} »`} title="Supprimer" className={`h-7 w-7 rounded-md border border-border bg-white grid place-items-center text-muted-foreground hover:border-danger hover:text-danger ${focus}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>}
+                  </span>}</td>
                 </tr>
-              ))}
+              ); })}
             </tbody>
           </table>
           </div>
+          <div className="px-4 h-9 flex items-center gap-2 border-t border-border-subtle text-[11.5px] text-muted-foreground"><span className="tabular-nums">{list.length} requête{list.length>1?'s':''}{list.length!==saved.length?` sur ${saved.length}`:''}</span><span>·</span><span>Vos requêtes sont enregistrées dans ce navigateur ; elles ne suivent pas votre compte sur un autre poste.</span></div>
         </section>
-        <div className="text-[11.5px] text-subtle">local à ce navigateur</div>
       </div>
     </div>
   );
@@ -1380,7 +1390,11 @@ function App() {
   const [tabId,setTabId] = useState('t1');
   const [saved,setSaved] = useState(()=>loadSavedQueries());
   useEffect(()=>{localStorage.setItem(SAVED_QUERIES_KEY,JSON.stringify(saved));},[saved]);
-  const savedList = [...saved,...demoLibrary.saved.filter(x=>!saved.some(y=>y.n===x.n))];
+  const [savedMeta,setSavedMeta] = useState(()=>{ try { return JSON.parse(localStorage.getItem('polaris-saved-meta'))||{}; } catch(e) { return {}; } });
+  useEffect(()=>{ try { localStorage.setItem('polaris-saved-meta',JSON.stringify(savedMeta)); } catch(e) {} },[savedMeta]);
+  const savedList = [...saved,...demoLibrary.saved.filter(x=>!saved.some(y=>y.n===x.n))].filter(x=>!savedMeta[x.n]?.deleted).map(x=>({...x,fav:savedMeta[x.n]?.fav ?? x.fav}));
+  const toggleFav = q => setSavedMeta(m=>({...m,[q.n]:{...m[q.n],fav:!q.fav}}));
+  const deleteSaved = q => { setSaved(sv=>sv.filter(x=>x.n!==q.n)); setSavedMeta(m=>({...m,[q.n]:{...m[q.n],deleted:true}})); };
   const [aview,setAview] = useState('queries');
   const active = tabs.find(x=>x.id===tabId);
   const view = aview==='queries' || !active ? 'library' : (active.mode==='edit' ? 'edit' : 'results');
@@ -1394,7 +1408,8 @@ function App() {
     if (!active) return [];
     const ue = active.ue;
     const data = demo ? sourceRows : (active.apiRows ? active.apiRows.map(adaptSession) : sourceRows);
-    return demo ? data.filter(s=>(!ue || (Array.isArray(ue)?ue.includes(s.ue):s.ue===ue)) && matchQ(s,active.conds,active.join)) : data;
+    const draftRat = active.ran && active.draft && !active.draft.legacyColumns ? active.draft.rat : null;
+    return demo ? data.filter(s=>(!ue || (Array.isArray(ue)?ue.includes(s.ue):s.ue===ue)) && (!draftRat || s.rat===draftRat) && matchQ(s,active.conds,active.join)) : data;
   },[active,demo,sessionsQuery.data]);
   const [sel,setSel] = useState(3);
   const s = rows.find(r=>(r.key ?? r.id)===sel) || rows.find(r=>r.id!=null);
@@ -1410,6 +1425,10 @@ function App() {
   const patch = (id,o) => setTabs(ts=>ts.map(x=>x.id===id?{...x,...o}:x));
   const newTab = (draft=mkDraft(),title) => { const id='q'+Date.now(); setTabs(ts=>[...ts,{id,k:'Requête',n:title||'Nouvelle requête',conds:[],mode:'edit',draft,dirty:!!title,demoOnly:demo}]); setTabId(id); setAview('tab'); };
   const openSaved = q => { const id='q'+Date.now(); const c=q.c.map(y=>[y[0],y[1],y[2]||'=']); const draft=q.draft?mkDraft({...q.draft,conds:c,name:q.n}):mkDraft({tpl:q.g,scope:q.p,conds:c,name:q.n}); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:c,join:draft.join||'ET',mode:demo?'results':'edit',draft,demoOnly:demo}]); setTabId(id); setAview('tab'); };
+  const savedDraft = q => { const c=q.c.map(y=>[y[0],y[1],y[2]||'=',...y.slice(3)]); return q.draft?mkDraft({...q.draft,conds:c,name:q.n}):mkDraft({tpl:'Parcourir',scope:'',conds:c,name:q.n,rat:c.find(y=>y[0]==='RAT')?.[1]||'5G SA'}); };
+  const editSaved = q => { const id='q'+Date.now(); const draft=savedDraft(q); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'edit',draft,demoOnly:demo}]); setTabId(id); setAview('tab'); };
+  const runSaved = q => { const id='q'+Date.now(); const draft=savedDraft(q); setRequestError('');
+    sessionFilter.mutate(draft,{onSuccess:response=>{ setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'results',ran:true,draft,dirty:false,demoOnly:demo,apiRows:demo?undefined:records(response.data,'sessions')}]); setTabId(id); setAview('tab'); },onError:e=>setRequestError(e.message)}); };
   const editActive = () => { if (!active) return; patch(active.id,{mode:'edit',draft:active.draft||mkDraft({conds:active.conds,name:active.n,join:active.join||'ET'})}); };
   const setDraft = d => patch(active.id,{draft:d,dirty:true,n:d.name||'Nouvelle requête'});
   const runQuery = () => { const d=active.draft; const id=active.id;
@@ -1426,6 +1445,7 @@ function App() {
   };
   const saveQuery = () => { const d=active.draft; const n=d.name||nameOf(d.conds);
     setSaved(sv=>[{n,g:d.tpl,p:d.scope,c:d.conds,draft:d,last:"à l'instant",r:demo ? sourceRows.filter(x=>matchQ(x,d.conds,d.join)).length : '—',fav:false},...sv.filter(x=>x.n!==n)]);
+    setSavedMeta(m=>({...m,[n]:{...m[n],deleted:false}}));
     patch(active.id,{dirty:false,n,draft:{...d,name:n}}); };
   const cancelEdit = () => {
     if (active.ran || active.conds.length) { patch(active.id,{mode:'results'}); return; }
@@ -1486,7 +1506,7 @@ function App() {
       {sessionFilter.publicationRetrySeconds != null ? <div role="status" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div> : requestError && <div role="alert" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">{requestError}</div>}
       {page==='settings' ? <Settings theme={theme} setTheme={setTheme} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
       {!full && <Tabs tabs={tabs} active={view==='library'?null:tabId} home={view==='library'} onPick={pickTab} onClose={closeTab} onHome={()=>setAview('queries')} onNew={()=>newTab()}/>}
-      {view==='library' ? <QueryLibrary saved={savedList} onNew={newTab} onOpen={openSaved} onDisplayAll={displayAllSessions} displayingAll={sessionFilter.isPending}/> : view==='edit' ? <SessionQueryEditor key={active.id} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="flex-1 flex min-h-0 p-2 bg-surface-2">
+      {view==='library' ? <QueryLibrary saved={savedList} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onDisplayAll={displayAllSessions} displayingAll={sessionFilter.isPending}/> : view==='edit' ? <SessionQueryEditor key={active.id} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="flex-1 flex min-h-0 p-2 bg-surface-2">
         <main ref={mainRef} className={`flex-1 min-w-0 flex-col ${geoMax && selected && !geoHidden && !full ? 'hidden' : 'flex'}`}>
           {!full && !gridHidden && <>
             <Grid rows={rows} sel={s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})}/>
