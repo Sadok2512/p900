@@ -227,9 +227,17 @@ describe('main screens with simulated REST responses',()=>{
       fireEvent.click(await screen.findByRole('checkbox',{name:'test/cause = ok'}));
       fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
       fireEvent.click(screen.getByTitle('Requêtes')); await screen.findAllByText('Critères sauvegardés');
-      fireEvent.click(screen.getByRole('button',{name:'Modifier'}));
-      expect(await screen.findByText('Critères retenus')).toBeInTheDocument();
-      expect(screen.getByTitle('TEST.Message · test/cause = ok')).toBeInTheDocument();
+      // Bibliothèque v3 (7295331) : « Modifier » est dans le menu d'actions de la ligne.
+      fireEvent.click(screen.getByRole('button',{name:'Actions pour Critères sauvegardés'}));
+      fireEvent.click(screen.getByRole('menuitem',{name:'Modifier'}));
+      // Second commit de Sadok (7295331) : la carte « Critères retenus » est supprimée
+      // (étape 3 répétable). Le critère restauré se prouve par le corps de la requête relancée.
+      expect(await screen.findByDisplayValue('Critères sauvegardés')).toBeInTheDocument();
+      const before=fetcher.mock.calls.length;
+      fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
+      await waitFor(()=>expect(fetcher.mock.calls.slice(before).some(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options.method==='POST'&&JSON.parse(String(options.body)).limit===100)).toBe(true));
+      const rerun=fetcher.mock.calls.slice(before).find(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options.method==='POST'&&JSON.parse(String(options.body)).limit===100);
+      expect(JSON.parse(String(rerun?.[1]?.body))).toEqual(expect.objectContaining({criteria:[expect.objectContaining({interface:'N2',protocol:'NGAP',message:'TEST.Message',param_path:'test/cause',value:'ok'})]}));
     } finally { payloads['/version']=previousVersion; }
   },15000);
   it('2.9.3 turns an IMSI identity criterion into the real identity filter body', async()=>{
