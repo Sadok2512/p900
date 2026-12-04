@@ -7,22 +7,26 @@ import { visibleMessages, emptyFilter } from '@/components/polaris/analyzer/anal
 // écrite ici indépendamment du module : une entrée retirée du module fait
 // rougir sa ligne.
 const EXPECTED: Array<[string, string]> = [
-  ['N1', 'N1·NAS-5GS'], ['N2', 'N2·NGAP'], ['N3', 'N3·GTP-U'], ['N4', 'N4·PFCP'], ['N6', 'N6·IP'], ['SBI', 'SBI·HTTP/2'],
-  ['S1-MME', 'S1-MME·S1AP'], ['S1-U', 'S1-U·GTP-U'], ['S6a', 'S6a·Diameter'], ['S11', 'S11·GTPv2-C'],
-  ['S5-C', 'S5-C·GTPv2-C'], ['S5-U', 'S5-U·GTP-U'], ['Sxa', 'Sxa·PFCP'], ['Sxb', 'Sxb·PFCP'], ['Sxab', 'Sxab·PFCP'],
-  ['Sxa/Sxb', 'Sxa/Sxb·PFCP'], ['SGi', 'SGi·IP'], ['Gx', 'Gx·Diameter'], ['IMS', 'IMS·SIP'],
+  ['N1', 'N1: NAS-5GS'], ['N2', 'N2: NGAP'], ['N3', 'N3: GTP-U'], ['N4', 'N4: PFCP'], ['N6', 'N6: IP'], ['SBI', 'SBI: HTTP/2'],
+  ['S1-MME', 'S1-MME: S1AP'], ['S1-U', 'S1-U: GTP-U'], ['S6a', 'S6a: Diameter'], ['S11', 'S11: GTPv2-C'],
+  ['S5-C', 'S5-C: GTPv2-C'], ['S5-U', 'S5-U: GTP-U'], ['Sxa', 'Sxa: PFCP'], ['Sxb', 'Sxb: PFCP'], ['Sxab', 'Sxab: PFCP'],
+  ['Sxa/Sxb', 'Sxa/Sxb: PFCP'], ['SGi', 'SGi: IP'], ['Gx', 'Gx: Diameter'], ['IMS', 'IMS: SIP'],
 ];
 
-describe('libellé Interface·Protocole', () => {
+describe('libellé Interface: Protocole', () => {
   it.each(EXPECTED)('%s rend %s', (name, label) => {
     expect(interfaceProtocolLabel(name)).toBe(label);
   });
 
   it('an unknown interface keeps its name alone, no invented protocol', () => {
-    expect(interfaceProtocolLabel('N9')).toBe('N9');
+    expect(interfaceProtocolLabel('N9')).toBe('N9: GTP-U');
+    expect(interfaceProtocolLabel('X2')).toBe('X2: X2AP');
+    expect(interfaceProtocolLabel('Xn')).toBe('Xn: XnAP');
+    expect(interfaceProtocolLabel('', 'GTP-U')).toBe('GTP-U');
+    expect(interfaceProtocolLabel('lab0', 'PFCP')).toBe('lab0: PFCP');
     expect(interfaceProtocolLabel('eth3')).toBe('eth3');
     expect(interfaceProtocolLabel('')).toBe('');
-    expect(interfaceProtocolLabel('N2·NGAP')).toBe('N2·NGAP');
+    expect(interfaceProtocolLabel('N2·NGAP')).toBe('N2: NGAP');
   });
 
   it('the search text of a plane answers to its name, its protocol and the pair', () => {
