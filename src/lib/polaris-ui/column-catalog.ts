@@ -8,10 +8,22 @@ export type ColumnStatus = 'served' | 'pending' | 'not_captured';
 export type CatalogColumn = { label: string; status: ColumnStatus; gridKey?: string };
 export type CatalogGroup = { group: string; columns: CatalogColumn[] };
 
-export const COLUMN_CATALOG: CatalogGroup[] = [];
-/** Colonnes servies affichées par défaut à l'ouverture d'une requête. */
-export const CATALOG_DEFAULT_KEYS: string[] = [];
+const served = (label: string, gridKey: string): CatalogColumn => ({ label, status: 'served', gridKey });
+const pending = (label: string): CatalogColumn => ({ label, status: 'pending' });
+const notCaptured = (label: string): CatalogColumn => ({ label, status: 'not_captured' });
+
+export const COLUMN_CATALOG: CatalogGroup[] = [
+  { group: 'Identité', columns: [served('IMEI(SV) / PEI', 'imei'), served('MSISDN / GPSI', 'msisdn'), served('5G-GUTI / S-TMSI', 'tmsi'), served('Identifiant UE', 'ue')] },
+  { group: 'Radio / cellule', columns: [served('Cellule (NCI / ECI)', 'cell'), served('gNB / eNB', 'ran'), pending('TAC'), pending('PLMN'), notCaptured('PCI'), notCaptured('ARFCN / EARFCN')] },
+  { group: 'Cœur', columns: [served('AMF / MME', 'core'), pending('SMF'), pending('UPF'), pending('AMF-UE-NGAP-ID'), pending('RAN-UE-NGAP-ID')] },
+  { group: 'Session', columns: [pending('Procédure principale'), served('PDU Session ID', 'pdu'), served('Jeu de données', 'dataset'), pending('DNN / APN'), pending('S-NSSAI'), pending('5QI / QCI'), pending('Type PDU'), pending('UE-AMBR DL/UL'), pending('Session-AMBR DL/UL')] },
+  { group: 'Signalisation', columns: [served('Nb de messages', 'msgs'), served('Interfaces vues', 'ifc'), pending('Premier message'), pending('Dernier message'), pending('Cause 5GMM / 5GSM'), pending('Cause NGAP'), pending('Statut HTTP SBI')] },
+  { group: 'Performance', columns: [pending("Durée d'enregistrement"), pending("Durée d'établissement PDU"), notCaptured('Volume DL/UL'), notCaptured('Débit DL/UL')] },
+  { group: 'Voix', columns: [pending('Appel IMS'), pending('Code SIP final')] },
+];
+/** Colonnes servies affichées par défaut à l'ouverture d'une requête. Procédure
+ * principale et DNN s'y ajouteront quand l'Analyzer les servira. */
+export const CATALOG_DEFAULT_KEYS: string[] = ['cell', 'msgs', 'ifc'];
 export function catalogStatusLabel(status: ColumnStatus): string | null {
-  void status;
-  return null;
+  return status === 'pending' ? 'à venir' : status === 'not_captured' ? 'non capturé' : null;
 }

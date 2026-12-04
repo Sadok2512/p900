@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { records, supportsQueryApi, useDatasets, useQueryCatalog, useQueryCatalogParam, useSessionEstimate, useVersion, usePolarisMode, identityKindSupport, identityKindNote } from '@/lib/polaris-api';
 import { INTERFACE_PROTOCOL, interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
+import { CATALOG_DEFAULT_KEYS } from '@/lib/polaris-ui/column-catalog';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
 
 export const SESSION_QUERY_BASE_COLUMN_KEYS = ['start','res','cause','rat','sub','dur'];
@@ -16,7 +17,7 @@ export const SESSION_QUERY_INTERFACE_COLUMNS = {
 };
 export const defaultVariableColumns = interfaces => interfaces.flatMap(name=>(SESSION_QUERY_INTERFACE_COLUMNS[name]||[]).map(([key])=>key));
 /** 2.9.6 — les colonnes d'une requête à l'ouverture : catalogue par défaut puis colonnes des interfaces. */
-export const defaultQueryColumns = interfaces => defaultVariableColumns(interfaces);
+export const defaultQueryColumns = interfaces => [...new Set([...CATALOG_DEFAULT_KEYS, ...defaultVariableColumns(interfaces)])];
 
 const unique = values => [...new Set(values.filter(value => value != null && String(value).trim() && String(value) !== '—' && String(value) !== 'undefined').map(String))];
 const Button = ({active=false,disabled=false,children,...props}) => <button type="button" disabled={disabled} {...props} className={`h-8 px-3 rounded-md border text-[12.5px] transition ${active?'border-[var(--app-accent)] bg-[var(--app-accent)] text-white':'border-border bg-white text-ink-2 hover:border-border-strong'} disabled:cursor-not-allowed disabled:opacity-45`}>{children}</button>;
@@ -299,7 +300,7 @@ function normalizeDraft(draft) {
     periodMode: draft.periodMode || 'period',
     period: draft.period || '1 h',
     interfaces: Array.isArray(draft.interfaces) ? draft.interfaces : [],
-    variableColumns: Array.isArray(draft.variableColumns) ? draft.variableColumns : defaultVariableColumns(Array.isArray(draft.interfaces) ? draft.interfaces : []),
+    variableColumns: Array.isArray(draft.variableColumns) ? draft.variableColumns : defaultQueryColumns(Array.isArray(draft.interfaces) ? draft.interfaces : []),
     customColumns: Array.isArray(draft.customColumns) ? draft.customColumns : [],
     conds: Array.isArray(draft.conds) ? draft.conds : [],
     join: draft.join || 'ET',
@@ -321,7 +322,7 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,save,cancel
   const [customFrom,setCustomFrom] = useState(d.from||'');
   const [customTo,setCustomTo] = useState(d.to||'');
   // Les colonnes variables suivent les interfaces des critères : aucune étape « Colonnes » à remplir.
-  const up = patch => { const next={...d,...patch}; if (patch.conds) { const used=unique(patch.conds.filter(c=>c[0]==='Message'||c[0]==='Paramètre').map(c=>c[3])); next.interfaces=used; next.variableColumns=defaultVariableColumns(used); } setDraft(next); };
+  const up = patch => { const next={...d,...patch}; if (patch.conds) { const used=unique(patch.conds.filter(c=>c[0]==='Message'||c[0]==='Paramètre').map(c=>c[3])); next.interfaces=used; next.variableColumns=defaultQueryColumns(used); } setDraft(next); };
   const commit = next => { setBlocks(next); up({conds:next.flatMap(b=>b.conds)}); };
   const addBlock = join => { const b={id:newBlockId(),mode:'identity',conds:[]}; setBlocks([...blocks,b]); setActiveB(b.id); up({join}); };
   const toggle = (key,value) => up({[key]:d[key].includes(value)?d[key].filter(item=>item!==value):[...d[key],value]});

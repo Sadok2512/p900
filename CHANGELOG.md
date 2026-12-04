@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.9.6 — 2026-12-04 — Sessions : liste principale des colonnes, Résultat et Cause, recherche de paramètres explicite
+
+Ordre cœur OIRAN-POLARIS #13 7405107263 et 7405167580, sur un retour de Sadok (« pourquoi il n'y a pas beaucoup de colonnes ? », « Ajouter une colonne de protocole ne marche pas »). Audit de CLAUDE1 en 7405150351, 7405228341 et 7405254930. Empilé sur 2.9.5 `e5c0efc`.
+
+- **Liste principale des colonnes** (`src/lib/polaris-ui/column-catalog.ts`). En mode requête, « Gérer les colonnes » propose, après la Base verrouillée, les 7 groupes fixés par le cœur : Identité, Radio / cellule, Cœur, Session, Signalisation, Performance, Voix.
+  - **Actives**, car servies par ligne par l'Analyzer : IMEI(SV) / PEI, MSISDN / GPSI, 5G-GUTI / S-TMSI (pseudonymisés), Identifiant UE, Cellule, gNB / eNB, AMF / MME, PDU Session ID, Jeu de données, Nb de messages, Interfaces vues.
+  - **Grisées « à venir »** (Analyzer 2.38.0) : TAC, PLMN, SMF, UPF, AMF-UE-NGAP-ID, RAN-UE-NGAP-ID, Procédure principale, DNN / APN, S-NSSAI, 5QI / QCI, Type PDU, les deux AMBR, premier et dernier message, les causes 5GMM / 5GSM et NGAP, le statut HTTP SBI, les deux durées, et la voix.
+  - **Grisées « non capturé »** : PCI, ARFCN / EARFCN, Volume et Débit DL/UL.
+  - **Aucune valeur n'est calculée sans source.** Les colonnes issues des critères (par interface) restent proposées. Le choix est enregistré avec la requête.
+- **Colonnes par défaut** à l'ouverture d'une requête : Base + Cellule + Nb messages + Interfaces vues (`CATALOG_DEFAULT_KEYS`, `defaultQueryColumns`). Procédure principale et DNN s'y ajouteront quand l'Analyzer les servira. `defaultVariableColumns` (colonnes par interface) est inchangé.
+- **Nouvelles colonnes de grille** : « Nb messages » (`message_count`) et « Jeu de données » (`dataset_id`). Elles distinguent les lignes en double apparentes : même session dans deux jeux, ou deux PDU sessions du même UE.
+- **Résultat et Cause** :
+  - Résultat n'est plus codé en dur à « — » : il vaut Échec quand l'Analyzer sert `result: "FAILURE"`. `NO_FAILURE_OBSERVED` reste « — », jamais un « Succès » inventé.
+  - Cause lit `failure_causes` (domaine et valeur), au lieu d'une clé `cause` jamais servie.
+  - Tant que l'Analyzer 2.38.0 n'est pas posé, les deux restent « — ».
+- **« Compl. »** lit `decode_completeness` : la part de `decoded` sur `decoded + partial`. Avant, `available()` appliqué à l'objet rendait toujours « — ».
+- **« Ajouter une colonne de protocole »** : la liste vient de `GET /sessions/catalog/search`, et elle n'est plus jamais vide sans explication.
+  - un champ vide affiche « Tapez un nom de paramètre (ex. amf, cause, snssai) » ;
+  - un refus de l'API s'affiche avec son code, par exemple « Publication en cours : nouvel essai dans 60 s » pour `HEAVY_WORK_IN_PROGRESS`, avec un bouton Réessayer ;
+  - un résultat vide affiche « Aucun paramètre observé pour « … » » ;
+  - les hits de message (`param_path` nul) deviennent des en-têtes de groupe, au lieu d'être retirés ;
+  - une case « Toutes les interfaces » permet de chercher hors des interfaces des critères.
+- **Gardes**, rouges à la preuve `proof 2.9.6` :
+  - `src/lib/requetes-2.9.6.test.ts` (4 tests : catalogue et statuts, colonnes par défaut, Résultat / Cause, complétude) ;
+  - `polaris-screens.test.tsx` « 2.9.6 offers the main column list… » et « 2.9.6 protocol search explains… » (aide sur champ vide, message sur 503, case « Toutes les interfaces »).
+- Version 2.9.6. Aucun nouveau nom exporté par `src/lib/polaris-api` (pas de collision dans `index.ts`).
+
 ## 2.9.5 — 2026-12-04 — Requêtes : la recherche TMSI / GUTI dit que sa correspondance est partielle
 
 Ordre cœur OIRAN-POLARIS #13 7404400001, d'après CLAUDE1 7404041033 et CLAUDE2 7404065321. Empilé sur 2.9.4 `604c191`, qui est en service. À poser après l'Analyzer 2.37.2.
