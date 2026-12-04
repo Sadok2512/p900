@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.26 — 2026-12-04
+
+- Dashboards : menus d’actions en listes flottantes compactes avec icônes, sans agrandir les lignes du tableau ni les widgets. Fermeture après sélection, clic extérieur ou Échap ; action d’archivage séparée visuellement. Actions et permissions inchangées.
+
 ## 2.10.25 — 2026-12-04
 
 - KPI et Dashboards : identité Inter et turquoise, onglets partagés dans la barre latérale, recherche et filtres compacts, arborescences avec dossiers ouverts, guides et unités alignées. Panneaux redimensionnables et repliables, défilement indépendant. Les catégories sans définition réelle ne sont plus proposées ; données, accès et contrats serveur inchangés. Version 2.10.24 réservée au correctif Accueil D2 demandé par le cœur.

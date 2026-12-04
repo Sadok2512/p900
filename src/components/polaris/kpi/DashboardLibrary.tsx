@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Folder, Layers, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Plus, Search, Star, Users } from 'lucide-react';
+import { Archive, Copy, Folder, FolderOpen, Layers, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Pencil, Plus, Search, Settings2, Share2, Star, Trash2, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import ActionMenu from './ActionMenu';
 import { TreeBranch } from './WorkspaceTree';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthMe } from '@/lib/polaris-api';
@@ -183,11 +185,12 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
                 {editable&&<div className="ml-auto flex gap-1">
                   <Button variant="ghost" className={control+' dashboard-drag'} aria-label={t('Déplacer')+' '+title} onKeyDown={e=>keyboard(e,'move')} onPointerDown={e=>start(e,'move')} onPointerMove={move} onLostPointerCapture={()=>setDragging(undefined)}>↔</Button>
                   <Button variant="ghost" className={control+' dashboard-drag'} aria-label={t('Redimensionner')+' '+title} onKeyDown={e=>keyboard(e,'resize')} onPointerDown={e=>start(e,'resize')} onPointerMove={move} onLostPointerCapture={()=>setDragging(undefined)}>⤢</Button>
-                  <details className="dashboard-menu"><summary aria-label={t('Actions')}>⋮</summary><div>
-                    <Button variant="ghost" className={control} onClick={()=>setWidgetEditor({index,widget})}>{t('Configurer')}</Button>
-                    <Button variant="ghost" className={control} disabled={draft.widgets.length>=24} onClick={()=>duplicateWidget(widget)}>{t('Dupliquer')}</Button>
-                    <Button variant="ghost" className={control} onClick={()=>updateWidgets(draft.widgets.filter((_,i)=>i!==index))}>{t('Retirer')}</Button>
-                  </div></details>
+                  <ActionMenu label={t('Actions')+' '+title}>
+                    <DropdownMenuItem onSelect={()=>setWidgetEditor({index,widget})}><Settings2/>{t('Configurer')}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={draft.widgets.length>=24} onSelect={()=>duplicateWidget(widget)}><Copy/>{t('Dupliquer')}</DropdownMenuItem>
+                    <DropdownMenuSeparator/>
+                    <DropdownMenuItem className="dashboard-action-danger" onSelect={()=>updateWidgets(draft.widgets.filter((_,i)=>i!==index))}><Trash2/>{t('Retirer')}</DropdownMenuItem>
+                  </ActionMenu>
                 </div>}
               </header>
               {widget.kpi_available===false||!definition?<p className="p-3 text-xs text-muted-foreground">{t('KPI indisponible')}</p>:<NetworkKpiView id={widget.kpi} t={t} english={english} widget={series(widget,windowOverride)}/>}
@@ -201,11 +204,16 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
           <tbody>{filtered(byCategory(category)).map(item=><tr key={item.id}>
             <td><Button variant="ghost" className={control} aria-label={t('Favori')+' '+item.name} aria-pressed={favoriteIds.includes(item.id)} onClick={()=>toggleFavorite(item.id)}>{favoriteIds.includes(item.id)?'★':'☆'}</Button></td>
             <td><Button variant="ghost" className="font-semibold hover:underline" onClick={()=>select(item.id)}>{item.name}</Button></td><td>{item.owner_role}</td><td>{t(item.visibility==='shared'?'Partagé':'Privé')}</td><td>—</td><td>{item.widget_count}</td><td>{timestamp(item.updated_at_ns)}</td>
-            <td><details className="dashboard-menu"><summary aria-label={t('Actions')+' '+item.name}>⋮</summary><div>
-              <Button variant="ghost" className={control} onClick={()=>select(item.id)}>{t('Ouvrir')}</Button>
-              {write&&<Button variant="ghost" className={control} onClick={()=>ask('duplicate',item)}>{t('Dupliquer')}</Button>}
-              {canEdit(item)&&(['rename','share','archive'] as const).map(action=><Button variant="ghost" className={control} key={action} onClick={()=>ask(action,item)}>{t(actions[action])}</Button>)}
-            </div></details></td>
+            <td><ActionMenu label={t('Actions')+' '+item.name}>
+              <DropdownMenuItem onSelect={()=>select(item.id)}><FolderOpen/>{t('Ouvrir')}</DropdownMenuItem>
+              {write&&<DropdownMenuItem onSelect={()=>ask('duplicate',item)}><Copy/>{t('Dupliquer')}</DropdownMenuItem>}
+              {canEdit(item)&&<>
+                <DropdownMenuItem onSelect={()=>ask('rename',item)}><Pencil/>{t('Renommer')}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={()=>ask('share',item)}><Share2/>{t('Partager')}</DropdownMenuItem>
+                <DropdownMenuSeparator/>
+                <DropdownMenuItem className="dashboard-action-danger" onSelect={()=>ask('archive',item)}><Archive/>{t('Archiver')}</DropdownMenuItem>
+              </>}
+            </ActionMenu></td>
           </tr>)}
           {!filtered(byCategory(category)).length&&<tr><td className="px-3 py-4 text-muted-foreground" colSpan={columns.length}><p role="status">{t(list.isError?getError(list.error):list.isPending?'Chargement des tableaux de bord…':search?'Aucun résultat':category===1?'Aucun favori':category===4?'Aucun tableau partagé':'Aucun tableau de bord')}</p>
             {category===3&&write&&!list.isError&&!list.isPending&&!search&&<Button variant="ghost" className={control+' mt-2'} onClick={()=>ask('create')}>{t('Créer votre premier tableau de bord')}</Button>}</td></tr>}
