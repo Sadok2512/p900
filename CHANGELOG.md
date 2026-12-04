@@ -9,7 +9,12 @@ Ordre cœur OIRAN-POLARIS #13 7405107263 et 7405167580, sur un retour de Sadok (
   - **Grisées « à venir »** (Analyzer 2.38.0) : TAC, PLMN, SMF, UPF, AMF-UE-NGAP-ID, RAN-UE-NGAP-ID, Procédure principale, DNN / APN, S-NSSAI, 5QI / QCI, Type PDU, les deux AMBR, premier et dernier message, les causes 5GMM / 5GSM et NGAP, le statut HTTP SBI, les deux durées, et la voix.
   - **Grisées « non capturé »** : PCI, ARFCN / EARFCN, Volume et Débit DL/UL.
   - **Aucune valeur n'est calculée sans source.** Les colonnes issues des critères (par interface) restent proposées. Le choix est enregistré avec la requête.
-- **Colonnes par défaut** à l'ouverture d'une requête : Base + Cellule + Nb messages + Interfaces vues (`CATALOG_DEFAULT_KEYS`, `defaultQueryColumns`). Procédure principale et DNN s'y ajouteront quand l'Analyzer les servira. `defaultVariableColumns` (colonnes par interface) est inchangé.
+- **Vue xDR par défaut**, demandée par Sadok (cœur 7405300148, sources CLAUDE1 7405354254). Elle remplace les colonnes par défaut d'abord prévues (Cellule + Nb messages + Interfaces).
+  - **Les 20 colonnes, dans l'ordre** : Début UTC, Type de session, Type de trafic, Application / domaine, Résultat, Cause d'échec, Étape en échec, IMSI / SUPI, MSISDN, IMEI, Terminal, RAT, Cellule / TAC, DNN / APN, 5QI / QCI, Durée, Volume DL / UL, Débit moyen DL / UL, Temps d'établissement, Voix.
+  - **Servies** : Début, Résultat, Cause, IMSI, MSISDN (`psn-`), IMEI (`psn-`), RAT, Cellule et Durée. Les 11 autres sont **visibles, avec un en-tête « à venir » et des cellules « — »**, sans aucune valeur inventée.
+  - `orderXdrFirst` place les colonnes xDR en tête et dans leur ordre, puis les autres colonnes choisies. L'en-tête de groupe devient « VUE xDR ».
+  - Dans « Gérer les colonnes », une section « Vue xDR (par défaut) » permet de masquer ou d'afficher chaque colonne xDR hors Base.
+  - `defaultQueryColumns` sert pour un nouveau brouillon, pour un changement de critères, pour « Tout afficher » et pour la réinitialisation. `defaultVariableColumns` (colonnes par interface) est inchangé.
 - **Nouvelles colonnes de grille** : « Nb messages » (`message_count`) et « Jeu de données » (`dataset_id`). Elles distinguent les lignes en double apparentes : même session dans deux jeux, ou deux PDU sessions du même UE.
 - **Résultat et Cause** :
   - Résultat n'est plus codé en dur à « — » : il vaut Échec quand l'Analyzer sert `result: "FAILURE"`. `NO_FAILURE_OBSERVED` reste « — », jamais un « Succès » inventé.
@@ -23,7 +28,8 @@ Ordre cœur OIRAN-POLARIS #13 7405107263 et 7405167580, sur un retour de Sadok (
   - les hits de message (`param_path` nul) deviennent des en-têtes de groupe, au lieu d'être retirés ;
   - une case « Toutes les interfaces » permet de chercher hors des interfaces des critères.
 - **Gardes**, rouges à la preuve `proof 2.9.6` :
-  - `src/lib/requetes-2.9.6.test.ts` (4 tests : catalogue et statuts, colonnes par défaut, Résultat / Cause, complétude) ;
+  - `src/lib/requetes-2.9.6.test.ts` (4 tests : catalogue et statuts, vue xDR (20 colonnes, ordre, statuts, défauts), Résultat / Cause, complétude). La garde « colonnes par défaut » a été changée par `proof 2.9.6 (2)`, ce qui est déclaré ;
+  - `polaris-screens.test.tsx` : ordre des en-têtes xDR et « à venir » sur une colonne non servie ;
   - `polaris-screens.test.tsx` « 2.9.6 offers the main column list… » et « 2.9.6 protocol search explains… » (aide sur champ vide, message sur 503, case « Toutes les interfaces »).
 - Version 2.9.6. Aucun nouveau nom exporté par `src/lib/polaris-api` (pas de collision dans `index.ts`).
 

@@ -21,9 +21,43 @@ export const COLUMN_CATALOG: CatalogGroup[] = [
   { group: 'Performance', columns: [pending("Durée d'enregistrement"), pending("Durée d'établissement PDU"), notCaptured('Volume DL/UL'), notCaptured('Débit DL/UL')] },
   { group: 'Voix', columns: [pending('Appel IMS'), pending('Code SIP final')] },
 ];
-/** Colonnes servies affichées par défaut à l'ouverture d'une requête. Procédure
- * principale et DNN s'y ajouteront quand l'Analyzer les servira. */
-export const CATALOG_DEFAULT_KEYS: string[] = ['cell', 'msgs', 'ifc'];
+/** 2.9.6 (cœur #13 7405300148 ; sources CLAUDE1 7405354254) — la vue xDR de
+ * Sadok : les 20 colonnes par défaut, dans l'ordre. Une colonne non servie est
+ * visible, « à venir », sans valeur. */
+export type XdrColumn = { key: string; label: string; status: ColumnStatus };
+const xdr = (key: string, label: string, status: ColumnStatus = 'served'): XdrColumn => ({ key, label, status });
+export const XDR_COLUMNS: XdrColumn[] = [
+  xdr('start', 'Début UTC'),
+  xdr('xdr_type', 'Type de session', 'pending'),
+  xdr('xdr_traffic', 'Type de trafic', 'pending'),
+  xdr('xdr_app', 'Application / domaine', 'pending'),
+  xdr('res', 'Résultat'),
+  xdr('cause', "Cause d'échec"),
+  xdr('xdr_step', 'Étape en échec', 'pending'),
+  xdr('sub', 'IMSI / SUPI'),
+  xdr('msisdn', 'MSISDN'),
+  xdr('imei', 'IMEI'),
+  xdr('xdr_terminal', 'Terminal', 'pending'),
+  xdr('rat', 'RAT'),
+  xdr('cell', 'Cellule / TAC'),
+  xdr('xdr_dnn', 'DNN / APN', 'pending'),
+  xdr('xdr_5qi', '5QI / QCI', 'pending'),
+  xdr('dur', 'Durée'),
+  xdr('xdr_volume', 'Volume DL / UL', 'pending'),
+  xdr('xdr_rate', 'Débit moyen DL / UL', 'pending'),
+  xdr('xdr_setup', "Temps d'établissement", 'pending'),
+  xdr('xdr_voice', 'Voix (appelé, code SIP, durée)', 'pending'),
+];
+export const XDR_ORDER: string[] = XDR_COLUMNS.map(column => column.key);
+const BASE_KEYS = ['start', 'res', 'cause', 'rat', 'sub', 'dur'];
+/** Colonnes par défaut hors Base (verrouillée) : la vue xDR. */
+export const CATALOG_DEFAULT_KEYS: string[] = XDR_ORDER.filter(key => !BASE_KEYS.includes(key));
+/** Colonnes xDR d'abord, dans l'ordre de la vue, puis les autres dans leur ordre. */
+export function orderXdrFirst(keys: string[]): string[] {
+  const unique = [...new Set(keys)];
+  const xdrKeys = XDR_ORDER.filter(key => unique.includes(key));
+  return [...xdrKeys, ...unique.filter(key => !XDR_ORDER.includes(key))];
+}
 export function catalogStatusLabel(status: ColumnStatus): string | null {
   return status === 'pending' ? 'à venir' : status === 'not_captured' ? 'non capturé' : null;
 }
