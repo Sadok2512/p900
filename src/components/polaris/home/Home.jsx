@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Activity, AlertTriangle, ArrowRight, BarChart3, CircleAlert, HardDrive, Info, Layers, LayoutGrid, Network, Plus, Radar, Search } from 'lucide-react';
+import { AlertTriangle, ArrowRight, BarChart3, CircleAlert, HardDrive, Info, Layers, LayoutGrid, Network, Plus, Radar, Search } from 'lucide-react';
 import { useMetrics } from '@/lib/polaris-api';
+import { accentOf } from '@/lib/polaris-ui/appThemes';
 import { isVisible } from '../admin/modules';
 import { addCaptureSample, CAPTURE_WINDOW, captureRuns, nonNegative } from './telemetry';
 
@@ -9,7 +10,6 @@ const MODULES = [
   ['kpi','POLARIS Monitor',BarChart3,'Performances réseau, KPI, statistiques et détection des anomalies.','Network performance, KPIs, statistics and anomaly detection.'],
   ['live','POLARIS Live',Radar,'Sessions et trafic en temps réel, suivi de l’activité réseau.','Real-time sessions and traffic, with live network activity.'],
   ['nodes','POLARIS Nodes',Network,'Topologie réseau et administration des nœuds.','Network topology and node administration.'],
-  ['trafic','Traffic',Activity,'Débit, santé TCP et congestion.','Throughput, TCP health and congestion.'],
 ];
 
 const SEVERITY = {
@@ -79,7 +79,7 @@ function CaptureActivityChart({samples,lang,L,number}) {
   </div>;
 }
 
-export default function Home({setPage,onNew,hidden,admin,showTraffic,demo,metrics,health,safety,alerts,lang,alertFocus}) {
+export default function Home({setPage,onNew,hidden,admin,demo,metrics,health,safety,alerts,lang,alertFocus}) {
   const L = (fr,en) => lang==='en'?en:fr;
   const number = new Intl.NumberFormat(lang==='en'?'en-GB':'fr-FR',{maximumFractionDigits:1});
   const percent = new Intl.NumberFormat(lang==='en'?'en-GB':'fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1});
@@ -104,7 +104,6 @@ export default function Home({setPage,onNew,hidden,admin,showTraffic,demo,metric
   const quarantine = h?.quarantined_segments?.count;
   const diskBytes = nonNegative(storage?.filesystem?.available_bytes);
   const disk = diskBytes!==null ? `${number.format(diskBytes/1024**3)} ${L('Gio','GiB')}` : pct(storage?.free_percent);
-  const mods = MODULES.filter(([key])=>isVisible(hidden,key) && (key!=='nodes'||admin) && (key!=='trafic'||showTraffic));
   const stock = nonNegative(m?.capture_owned_bytes_percent);
   const kpis = [
     ['capture',L('État de capture','Capture state'),L(capture[0],capture[1]),capture[2]],
@@ -135,15 +134,25 @@ export default function Home({setPage,onNew,hidden,admin,showTraffic,demo,metric
         </div>
       </header>
 
-      {mods.length>0&&<section aria-labelledby="home-modules">
+      <section aria-labelledby="home-modules">
         <h2 className="home-section-title" id="home-modules">{L('Modules POLARIS','POLARIS modules')}</h2>
-        <div className="home-modules">{mods.map(([key,name,Icon,fr,en])=><button type="button" className="home-module" onClick={()=>setPage(key)} key={key}>
-          <span className="home-module-icon"><Icon aria-hidden="true" strokeWidth={1.6}/></span>
-          <span className="home-module-name">{name}</span>
-          <span className="home-module-description">{L(fr,en)}</span>
-          <span className="home-module-open">{L('Ouvrir','Open')} <ArrowRight aria-hidden="true"/></span>
-        </button>)}</div>
-      </section>}
+        <div className="home-modules scroll-thin" style={{'--home-module-teal':accentOf('cyan')}}>
+          {MODULES.map(([key,name,Icon,fr,en])=>{
+            const restricted = key==='nodes'&&!admin;
+            return <button type="button" className="home-module" disabled={restricted} onClick={()=>setPage(key)} key={key}>
+              <span className="home-module-heading">
+                <span className="home-module-icon"><Icon aria-hidden="true" strokeWidth={1.6}/></span>
+                <span>
+                  <span className="home-module-name">{name}</span>
+                  {restricted&&<span className="home-module-role">{L('ADMINISTRATEUR','ADMINISTRATOR')}</span>}
+                </span>
+              </span>
+              <span className="home-module-description">{L(fr,en)}</span>
+              <span className="home-module-open">{L('Ouvrir','Open')} <ArrowRight aria-hidden="true"/></span>
+            </button>;
+          })}
+        </div>
+      </section>
 
       <section aria-labelledby="home-supervision">
         <h2 className="home-section-title" id="home-supervision">{L('Supervision de la plateforme','Platform supervision')}</h2>

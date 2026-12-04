@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.7 — 2026-12-04
+
+- Accueil — restaure les quatre cartes horizontales avec icônes turquoise et conserve la carte Nodes visible, désactivée pour les utilisateurs non autorisés.
+
 ## 2.10.6 — 2026-12-04
 
 - Apparence — thème clair par défaut, bouton soleil/lune dans l’en-tête et conservation du choix explicite par navigateur.
