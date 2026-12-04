@@ -282,9 +282,10 @@ describe('main screens with simulated REST responses',()=>{
     try {
       open('sessions');
       fireEvent.click(screen.getByRole('button',{name:'Afficher toutes les sessions'}));
-      const cell = await screen.findByRole('cell',{name:pseudonym});
-      expect(cell).toHaveAttribute('title',pseudonym);
-      const table = cell.closest('table')!;
+      const header = await screen.findByRole('columnheader',{name:'MSISDN / GPSI'});
+      const table = header.closest('table')!;
+      await waitFor(()=>expect(table.tBodies[0]!.rows[0]!.cells[(header as HTMLTableCellElement).cellIndex]).toHaveTextContent(pseudonym));
+      expect(table.tBodies[0]!.rows[0]!.cells[(header as HTMLTableCellElement).cellIndex]).toHaveAttribute('title',pseudonym);
       expect(within(table).queryByText(clearTemporary)).not.toBeInTheDocument();
       expect(within(table).getAllByText(clearSubscriber)).not.toHaveLength(0);
     } finally { payloads['/sessions/s1/identities']=previous; }
