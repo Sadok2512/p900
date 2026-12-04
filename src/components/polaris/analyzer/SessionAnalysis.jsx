@@ -2,7 +2,7 @@ import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import React, { useMemo } from 'react';
 import { OtherSessions } from './SubscriberJourney';
 import { useSessionIdentities, observedIdentity } from '@/lib/polaris-api';
-import { toMs, steps, backgroundSteps, fmtSpan, overall, failures, sessionKpis, fmtDuration, fmtBytes, fmtRate, fmtUtc, timeOf } from './analysis';
+import { toMs, steps, backgroundSteps, fmtSpan, overall, failures, sessionKpis, fmtDuration, fmtBytes, fmtRate, fmtUtc, timeOf, procedureDisplayName } from './analysis';
 
 const VERDICT_STYLE = {
   SUCCESS: 'text-success bg-success-soft',
@@ -43,7 +43,7 @@ export default function SessionAnalysis({s,width,onPick,onHide,loading,onOpenSes
           <dl className="grid grid-cols-[96px_1fr] gap-x-2 gap-y-1">
             <Row k="Session ID" v={s.session_id ?? '—'}/><Row k="UE" v={!s.ue || /^unknown$/i.test(s.ue) ? '—' : s.ue}/><Row k="IMSI / SUPI" v={observedIdentity(ids,'subscriber')}/><Row k="TMSI / GUTI" v={observedIdentity(ids,'temporary')}/><Row k="S-TMSI" v={observedIdentity(ids,'s_tmsi')}/><Row k="M-TMSI" v={observedIdentity(ids,'m_tmsi')}/><Row k="IMEI(SV) / PEI" v={observedIdentity(ids,'equipment')}/><Row k="MSISDN / GPSI" v={observedIdentity(ids,'directory')}/><Row k="Technologie" v={s.rat ?? '—'}/>
             <Row k="Début" v={start}/><Row k="Fin" v={end}/><Row k="Durée" v={fmtSpan(k.durationMs,k.multiCapture)}/>
-            <Row k="Cellule" v={s.cell ?? '—'}/><Row k="MME / AMF" v={s.core_node ?? s.serving_node ?? '—'}/><Row k="Procédure" v={s.proc ?? '—'}/>
+            <Row k="Cellule" v={s.cell ?? '—'}/><Row k="MME / AMF" v={s.core_node ?? s.serving_node ?? '—'}/><Row k="Procédure" v={procedureDisplayName(s.proc)||'—'}/>
           </dl>
         </section>
         <OtherSessions s={s} onOpen={onOpenSession}/>
@@ -61,7 +61,7 @@ export default function SessionAnalysis({s,width,onPick,onHide,loading,onOpenSes
         <section><H>Analyse des échecs</H>
           {fails.length===0 ? <div className="text-muted-foreground">Aucun échec prouvé par les messages.</div> : fails.map(f=>(
             <button key={f.index} onClick={()=>onPick(f.index)} className="w-full text-left rounded-md border border-danger-line bg-danger-soft/60 p-2 mb-1.5 hover:bg-danger-soft">
-              <div className="font-medium text-danger">{f.procedure} · {f.message}</div>
+              <div className="font-medium text-danger">{procedureDisplayName(f.procedure)} · {f.message}</div>
               <dl className="mt-1 grid grid-cols-[82px_1fr] gap-x-2 text-[11px]"><Row k="Cause" v={f.cause}/><Row k="Cause brute" v={f.raw}/><Row k="Interface" v={interfaceProtocolLabel(f.interface,flow.evidence?.[f.index]?.protocol)||'—'}/><Row k="Entité" v={f.entity}/><Row k="Horodatage" v={fmtUtc(f.time)}/><Row k="Message" v={`#${f.index+1}`}/></dl>
             </button>))}
         </section>

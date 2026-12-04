@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.15 — 2026-12-04
+
+- Analyzer : arbre décodé ouvert par défaut, onglet UE Info séparé et normalisation du libellé SBI: HTTP/2.
+
 ## 2.10.14 — 2026-12-04
 
 - Dashboards : bibliothèque et éditeur connectés au stockage Analyzer, avec widgets KPI réels et disposition persistante.

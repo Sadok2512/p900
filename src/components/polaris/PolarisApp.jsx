@@ -35,7 +35,7 @@ import { interfaceInk } from '@/lib/polaris-ui/interfaceColors';
 import { APP_THEMES, DEFAULT_THEME, POLARIS_TEAL, accentOf, normalizeTheme } from '@/lib/polaris-ui/appThemes';
 import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import { PayloadValue } from './ui/PayloadValue';
-import { visibleMessages, withoutNestedNas, withNestedNasLabels, filterOptions, emptyFilter, filterActive, pageItems, pageSlice, timeOf, toMs, fmtUtc, fmtDuration, sessionNumberLabel } from './analyzer/analysis';
+import { visibleMessages, withoutNestedNas, withNestedNasLabels, filterOptions, emptyFilter, filterActive, pageItems, pageSlice, timeOf, toMs, fmtUtc, fmtDuration, sessionNumberLabel, procedureDisplayName } from './analyzer/analysis';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 
 /* Données fictives — PLMN de test 001/01. Tri canonique (capture_id, seq). */
@@ -278,7 +278,7 @@ function sessionOutcome(row) {
   }
 }
 
-const compactProcedure = value => String(value ?? '')
+const compactProcedure = value => procedureDisplayName(value)
   .replace(/\b(?:background|lifecycle)\b/gi,'')
   .replace(/\(\s*\)/g,'')
   .replace(/^[\s·:/–—-]+|[\s·:/–—-]+$/g,'')
@@ -320,7 +320,7 @@ const GRID_COLS = [
   {k:'res',l:'Résultat',g:'session',w:96,v:sessionOutcome},
   {k:'dur',l:'Durée',g:'session',w:112,v:r=>{if(r.multiCapture) return 'multi-sonde'; const d=durOf(r);return d==null?(r.dur??'—'):fmtDuration(d);},sort:r=>durOf(r)??-1},
   {k:'ue',l:'UE',g:'session',w:96,v:r=>r.ue,mono:true},
-  {k:'sub',l:'Abonné',g:'session',w:140,required:true,v:r=>identityValue(r.identities,'subscriber') ?? r.subscriber_imsi ?? (r.subscriber_pseudonym?shortPseudo(r.subscriber_pseudonym):'—'),mono:true},
+  {k:'sub',l:'Abonné',g:'session',w:140,required:true,v:r=>identityValue(r.identities,'subscriber') ?? r.subscriber_imsi ?? r.subscriber_pseudonym ?? '—',mono:true},
   {k:'rat',l:'RAT',g:'session',w:64,v:r=>r.rat},
   {k:'proc',l:'Procédure',g:'session',w:130,v:r=>r.proc},
   {k:'imsi',l:'IMSI / SUPI',g:'nas',w:164,v:r=>observedIdentity(r.identities,'subscriber'),identity:true,kind:'subscriber',mono:true},
@@ -608,7 +608,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
           </thead>
           <tbody>
             {(grouped ? groupBySubscriber(pageRows).flatMap(g=>{ const open=g.key==null||openGroups.includes(g.key); return [g.key==null?null:{__group:g.key,n:g.rows.length,open}, ...(open?g.rows:[])].filter(Boolean); }) : pageRows).map((r,rowIndex) => {
-              if (r.__group) return <tr key={`g-${r.__group}`} onClick={()=>setOpenGroups(o=>o.includes(r.__group)?o.filter(x=>x!==r.__group):[...o,r.__group])} className="cursor-pointer"><td colSpan={visibleCols.length} className="h-7 px-2 border-b border-border bg-surface-2 text-[12px] font-medium text-foreground">{r.open?'▾':'▸'} Abonné <span className="font-mono">{shortPseudo(r.__group)}</span> <span className="ml-1 rounded bg-brand-soft text-brand px-1 text-[11px] font-semibold">{r.n} sessions</span></td></tr>;
+              if (r.__group) return <tr key={`g-${r.__group}`} onClick={()=>setOpenGroups(o=>o.includes(r.__group)?o.filter(x=>x!==r.__group):[...o,r.__group])} className="cursor-pointer"><td colSpan={visibleCols.length} className="h-7 px-2 border-b border-border bg-surface-2 text-[12px] font-medium text-foreground">{r.open?'▾':'▸'} Abonné <span className="font-mono" title={r.__group}>{shortPseudo(r.__group)}</span> <span className="ml-1 rounded bg-brand-soft text-brand px-1 text-[11px] font-semibold">{r.n} sessions</span></td></tr>;
               const on = sel===(r.key ?? r.id);
               const clickable = r.id != null;
               return (
@@ -616,9 +616,9 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
                   {visibleCols.map((c,k)=>{
                     const pinned = k<PINNED_SESSION_COLUMNS.length;
                     const value = c.t?c.t(r):c.v(r);
-                    const copyable = (c.k==='num' && clickable) || (c.k==='sub' && value!=='—');
+                    const copyable = (c.k==='num' && clickable) || (['sub','ue'].includes(c.k) && value && value!=='—' && value!=='masqué');
                     return <td key={c.k} title={c.pending?'Donnée pas encore servie par l’Analyzer':String(value??'')} style={pinned?{left:pinnedLeft(c)}:undefined} className={`h-7 overflow-hidden px-2 border-b border-border-subtle ${c.mono?'font-mono text-[11.5px]':''} ${pinned?'sticky z-10 border-r border-r-border':''} ${c.pending?'text-subtle':'text-foreground'}`}>
-                      <span className={copyable?'flex min-w-0 items-center gap-1':'block truncate'}><span className="block min-w-0 truncate">{cell(c,r)}</span>{copyable&&<CopyValue key={String(value)} value={String(value)} label={c.k==='num'?'Copier l’identifiant de session':'Copier l’abonné'}/>}</span>
+                      <span className={copyable?'flex min-w-0 items-center gap-1':'block truncate'}><span className="block min-w-0 truncate">{cell(c,r)}</span>{copyable&&<CopyValue key={String(value)} value={String(value)} label={c.k==='num'?'Copier l’identifiant de session':c.k==='ue'?'Copier l’identifiant UE':'Copier l’abonné'}/>}</span>
                     </td>;
                   })}
                 </tr>
@@ -703,7 +703,7 @@ function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,al
               // en title (tooltip SVG). Colonne élargie 7→14 chars
               // sans redessiner la page ; au-delà on tronque + ellipse
               // pour conserver l'alignement vertical.
-              const full = String(pstart[0]);
+              const full = procedureDisplayName(pstart[0]);
               const compact = compactProcedure(full);
               const limit = 14;
               const shown = compact.length > limit ? compact.slice(0,limit-1)+'…' : compact;
@@ -757,7 +757,7 @@ function LadderFilter({flow,value,onApply}) {
         <section><H>Procédures</H>
           <input aria-label="Rechercher une procédure" value={pq} onChange={e=>setPq(e.target.value)} placeholder="Rechercher…" className={sel+" mb-1.5"}/>
           <div className="flex gap-3 mb-1 text-[11.5px]"><button onClick={()=>setDraft(d=>({...d,procs:[]}))} className="text-brand">Tout sélectionner</button><button onClick={()=>setDraft(d=>({...d,procs:opts.procs}))} className="text-brand">Tout désélectionner</button></div>
-          {opts.procs.filter(p=>p.toLowerCase().includes(pq.toLowerCase())).map(p=><label key={p} className="flex items-center gap-2 h-6 cursor-pointer"><input type="checkbox" checked={!draft.procs.includes(p)} onChange={()=>toggle('procs',p)}/><span className="truncate">{p}</span></label>)}
+          {opts.procs.filter(p=>p.toLowerCase().includes(pq.toLowerCase())).map(p=><label key={p} className="flex items-center gap-2 h-6 cursor-pointer"><input type="checkbox" checked={!draft.procs.includes(p)} onChange={()=>toggle('procs',p)}/><span className="truncate">{procedureDisplayName(p)}</span></label>)}
           {opts.procs.length===0 && <div className="text-muted-foreground">Aucune procédure.</div>}
         </section>
         <section><H>Messages</H><div className="space-y-1.5">
@@ -883,13 +883,13 @@ function LiveTraceCallflow({traceId,onClose}) {
 const cellInMessage = cell => cell ? `${cell} (vu dans ce message)` : undefined;
 const temporaryInMessage = value => /^non observé$/i.test(String(value ?? '')) ? 'non observé dans ce message' : value;
 function Inspector({s,sel,lens,setLens,width,onHide}) {
-  // 2.8.21 — l'onglet « Hex » mémorisé devient « Décodé ».
-  const [tab,setTab] = useState(()=>{ try { const saved=localStorage.getItem('polaris-insp-tab')||'Décodage'; return saved==='Hex'?'Décodé':saved; } catch(e) { return 'Décodage'; } });
+  // Les anciennes préférences renvoient à leur panneau équivalent.
+  const [tab,setTab] = useState(()=>{ try { const saved=localStorage.getItem('polaris-insp-tab')||'Décodage'; return saved==='Décodé'?'Hex':saved==='Identité'?'UE Info':saved; } catch(e) { return 'Décodage'; } });
   useEffect(()=>{ try { localStorage.setItem('polaris-insp-tab',tab); } catch(e) {} },[tab]);
   const d = s.d, m = d.msgs[Math.min(sel,d.msgs.length-1)];
   const evidence = d.evidence?.[Math.min(sel,d.msgs.length-1)];
   const identities=useSessionIdentities(s.session_id,true,s.dataset_id);
-  const eventQuery = useEvent(evidence?.event_id ?? evidence?.id,true,s.dataset_id); const provenance = useProvenance(evidence?.event_id ?? evidence?.id,s.dataset_id); const packetRef=provenance.data?.data?.packet_references?.[0]??evidence?.packet_references?.[0]??{}; const packetCapture=provenance.data?.data?.capture_id??evidence?.capture_id; const packetNumber=packetRef.packet_number??evidence?.seq; const packets = usePackets({capture_id:packetCapture,packet_number:packetNumber}, packetCapture!=null && packetNumber!=null); const decoded = usePacketDecoded(packetCapture, packetNumber, tab==='Décodé'); const rules = useCorrelationRules(); const versions = useVersion();
+  const eventQuery = useEvent(evidence?.event_id ?? evidence?.id,true,s.dataset_id); const provenance = useProvenance(evidence?.event_id ?? evidence?.id,s.dataset_id); const packetRef=provenance.data?.data?.packet_references?.[0]??evidence?.packet_references?.[0]??{}; const packetCapture=provenance.data?.data?.capture_id??evidence?.capture_id; const packetNumber=packetRef.packet_number??evidence?.seq; const packets = usePackets({capture_id:packetCapture,packet_number:packetNumber}, packetCapture!=null && packetNumber!=null); const decoded = usePacketDecoded(packetCapture, packetNumber, tab==='Hex'); const rules = useCorrelationRules(); const versions = useVersion();
   const proof = provenance.data?.data ?? evidence ?? {};
   const probeType = eventQuery.data?.data?.probe_type ?? evidence?.probe_type ?? proof?.probe_type;
   const ids=identities.data?.data??{};
@@ -898,27 +898,27 @@ function Inspector({s,sel,lens,setLens,width,onHide}) {
   return (
     <aside style={{width}} aria-label="Décodage" className="shrink-0 bg-card flex flex-col min-w-0 rounded-xl border border-border overflow-hidden">
       <div className="h-10 shrink-0 flex items-end gap-3 px-3 border-b border-border overflow-x-auto scroll-thin">
-        {['Décodage','Preuves','Décodé','Identité'].map(t => <button key={t} onClick={()=>setTab(t)} className={`h-9 text-[12.5px] border-b-2 ${tab===t?'border-[var(--app-accent)] text-foreground font-medium':'border-transparent text-muted-foreground hover:text-foreground'}`}>{t}</button>)}
-        <button onClick={onHide} title="Masquer le panneau" className="ml-auto mb-2 w-7 h-7 rounded-md grid place-items-center text-subtle hover:bg-muted hover:text-foreground"><I d="M15 4v16M4 4h16v16H4z" c="w-3.5 h-3.5"/></button>
+        {['Décodage','Preuves','Hex','UE Info'].map(t => <button key={t} onClick={()=>setTab(t)} aria-pressed={tab===t} title={t==='Hex'?'Champs décodés autorisés du paquet':undefined} className={`h-9 shrink-0 whitespace-nowrap text-[12.5px] border-b-2 ${tab===t?'border-[var(--app-accent)] text-foreground font-medium':'border-transparent text-muted-foreground hover:text-foreground'}`}>{t}</button>)}
+        <button onClick={onHide} title="Masquer le panneau" className="ml-auto mb-2 w-7 h-7 shrink-0 rounded-md grid place-items-center text-subtle hover:bg-muted hover:text-foreground"><I d="M15 4v16M4 4h16v16H4z" c="w-3.5 h-3.5"/></button>
       </div>
-      <div className="flex-1 overflow-auto scroll-thin p-3 text-[12px]">
+      <div className="flex-1 min-h-0 overflow-auto scroll-thin p-3 text-[12px]">
         {tab==='Décodage' && <div className="space-y-3">
           <div><div className="flex items-center gap-2"><Tag i={m[0]} protocol={eventQuery.data?.data?.protocol ?? evidence?.protocol}/><ProbeTypeBadge probeType={probeType}/><span className="font-mono text-[11.5px] text-muted-foreground">message #<PayloadValue value={available(evidence?.seq ?? Math.min(sel,d.msgs.length-1)+1)}/></span>{evidence?.decoding_status && <span className="ml-auto text-[11px] font-semibold text-muted-foreground border border-border rounded px-1">{String(evidence.decoding_status)}</span>}</div>
             <div className="mt-1 text-[13px] font-semibold text-foreground leading-snug">{m[1]}</div><div className="text-muted-foreground text-[12px]">{m[2]}</div></div>
           {eventQuery.isPending && evidence && <div className="text-muted-foreground">Chargement du décodage…</div>}
           {eventQuery.isError && <div role="alert" className="rounded-md border border-danger-line bg-danger-soft px-2 py-1.5 text-[11.5px] text-danger">Échec <span className="font-mono">GET {apiPath(`/events/${encodeURIComponent(String(evidence?.event_id ?? evidence?.id ?? ''))}`)}</span> → {eventQuery.error.status ? `HTTP ${eventQuery.error.status}` : 'réseau'}{eventQuery.error.code && eventQuery.error.code!=='HTTP_ERROR' ? ` · ${eventQuery.error.code}` : ''}{evidence?.decoded_ie_tree ? ' — arbre affiché depuis le callflow.' : ''}</div>}
-          {(()=>{ const t = eventQuery.data?.data?.decoded_ie_tree ?? evidence?.decoded_ie_tree; return (eventQuery.data || t) ? <DecodeTree key={String(evidence?.event_id ?? sel)} tree={t&&typeof t==='object'?t:t==null?{}:{valeur:t}}/> : null; })()}
+          {(()=>{ const t = eventQuery.data?.data?.decoded_ie_tree ?? evidence?.decoded_ie_tree; return (eventQuery.data || t) ? <DecodeTree key={`${sel}:${evidence?.event_id ?? ""}`} defaultExpanded tree={t&&typeof t==='object'?t:t==null?{}:{valeur:t}}/> : null; })()}
           {!eventQuery.data && !evidence?.decoded_ie_tree && <div className="rounded-md border border-border bg-surface-2 p-3 font-mono text-[11.5px] leading-[1.9] text-ink-2">
             <div>▾ {m[1].split(' ')[0]} PDU</div>
             <div className="pl-4">▾ {m[1].split(' ').slice(1).join(' ')}</div>
-            <div className="pl-8">ue : <PayloadValue value={s.ue}/> <span className="text-subtle">(pseudonyme)</span></div>
-            {m[3] && <><div className="pl-8">▾ NAS-PDU</div><div className="pl-12">message : <PayloadValue value={m[3]}/></div>
-              <div className="pl-12">identité : <PayloadValue value={observedIdentity(ids,'subscriber')}/></div></>}
+            {m[3] && <><div className="pl-8">▾ NAS-PDU</div><div className="pl-12">message : <PayloadValue value={m[3]}/></div></>}
             {m[4] && <div className="pl-8">{m[4]} : <PayloadValue value={m[5]}/></div>}
           </div>}
-          <div><Lbl>Informations UE</Lbl><dl className="grid grid-cols-[100px_1fr] gap-y-0.5 text-[11.5px]">
-            {[['IMSI / SUPI',observedIdentity(ids,'subscriber')],['TMSI / GUTI',temporaryInMessage(observedIdentity(ids,'temporary'))],['S-TMSI',observedIdentity(ids,'s_tmsi')],['M-TMSI',observedIdentity(ids,'m_tmsi')],['IMEI(SV) / PEI',observedIdentity(ids,'equipment')],['MSISDN / GPSI',observedIdentity(ids,'directory')],['Identifiant UE',s.ue],['Technologie',s.rat],['Cellule',cellInMessage(cellFromTree(eventQuery.data?.data?.decoded_ie_tree ?? evidence?.decoded_ie_tree))],['PCI',s.pci],['EARFCN / ARFCN',s.arfcn ?? s.earfcn ?? s.nr_arfcn],['MME / AMF',s.core_node ?? s.serving_node],['PDU Session ID',s.pdu_session_id]].map(([k,v])=><React.Fragment key={k}><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0"><PayloadValue value={available(v)} title={String(available(v))}/></dd></React.Fragment>)}
-          </dl></div>
+        </div>}
+        {tab==='UE Info' && <div><Lbl>Informations UE</Lbl><dl className="grid grid-cols-[100px_1fr] gap-y-0.5 text-[11.5px]">
+            {[['IMSI / SUPI',observedIdentity(ids,'subscriber')],['TMSI / GUTI',temporaryInMessage(observedIdentity(ids,'temporary'))],['S-TMSI',observedIdentity(ids,'s_tmsi')],['M-TMSI',observedIdentity(ids,'m_tmsi')],['IMEI(SV) / PEI',observedIdentity(ids,'equipment')],['MSISDN / GPSI',observedIdentity(ids,'directory')],['Identifiant UE',s.ue],['Technologie',s.rat],['Cellule',cellInMessage(cellFromTree(eventQuery.data?.data?.decoded_ie_tree ?? evidence?.decoded_ie_tree))],['PCI',s.pci],['EARFCN / ARFCN',s.arfcn ?? s.earfcn ?? s.nr_arfcn],['MME / AMF',s.core_node ?? s.serving_node],['PDU Session ID',s.pdu_session_id]].map(([k,v])=><React.Fragment key={k}><dt className="text-muted-foreground">{k}</dt><dd className="flex min-w-0 items-center gap-1"><PayloadValue className="block min-w-0 truncate" value={available(v)} title={String(available(v))}/>{['Identifiant UE','IMSI / SUPI'].includes(k) && v && !/^(?:—|non observé|masqué)$/i.test(String(v)) && <CopyValue key={String(v)} value={String(v)} label={`Copier ${k}`}/>}</dd></React.Fragment>)}
+          </dl></div>}
+        {tab==='Preuves' && <div className="space-y-2">
           <details className="rounded-md border border-border"><summary className="px-2 h-7 flex items-center cursor-pointer text-[11.5px] font-medium text-ink-2">Métadonnées techniques</summary>
             <dl className="grid grid-cols-[110px_1fr] gap-y-1 font-mono text-[11.5px] p-2 pt-0">
               <dt className="text-muted-foreground">capture_id</dt><dd><PayloadValue value={available(proof.capture_id)}/></dd><dt className="text-muted-foreground">seq</dt><dd><PayloadValue value={available(proof.seq)}/></dd>
@@ -933,17 +933,16 @@ function Inspector({s,sel,lens,setLens,width,onHide}) {
             <div className="text-muted-foreground mt-1"><span className="font-mono text-[11.5px] text-subtle">{m[4]}</span> <span className="font-mono text-warning">{m[5]}</span> apparaît dans {shared} message(s) de la session.</div>
             <button onClick={()=>setLens(lens===m[5]?null:m[5])} className={`mt-2 h-7 px-3 rounded-md text-[12px] font-medium ${lens===m[5]?'border border-border text-ink-2':'bg-[var(--app-accent)] text-white'}`}>{lens===m[5]?'Retirer le surlignage':'Surligner dans la session'}</button>
           </div>)}
-        </div>}
-        {tab==='Preuves' && <div className="space-y-2"><div>event_id <PayloadValue value={available(proof.event_id ?? evidence?.id)}/> · seq <PayloadValue value={available(proof.seq)}/></div>{provenance.isError && <div>{provenance.error.message}</div>}{packets.data && <div>Paquets : {records(packets.data.data,'packets').length}</div>}<div>Règles : {rules.isError ? rules.error.message : JSON.stringify(rules.data?.data ?? [])}</div>{d.links.map((l,k)=>(
+          <div>event_id <PayloadValue value={available(proof.event_id ?? evidence?.id)}/> · seq <PayloadValue value={available(proof.seq)}/></div>{provenance.isError && <div>{provenance.error.message}</div>}{packets.data && <div>Paquets : {records(packets.data.data,'packets').length}</div>}<div>Règles : {rules.isError ? rules.error.message : JSON.stringify(rules.data?.data ?? [])}</div>{d.links.map((l,k)=>(
           <div key={k} className="rounded-md border border-border p-3"><div className="flex items-center gap-2"><Tag i={l[2]} protocol={d.evidence?.[l[0]]?.protocol}/><span className="text-subtle">→</span><Tag i={l[3]} protocol={d.evidence?.[l[1]]?.protocol}/><span className="ml-auto"><Stat s={l[5]}/></span></div>
           <div className="font-mono text-[11.5px] mt-2 text-ink-2">{l[4]}</div><div className="text-[11.5px] text-subtle mt-0.5">messages {l[0]===null?'—':l[0]+1}{l[1]!==null?` ↔ ${l[1]+1}`:` → aucun message ${interfaceProtocolLabel('N4')}`} · matched_rules : {JSON.stringify(l[6] ?? [])}</div></div>))}</div>}
-        {tab==='Décodé' && (()=>{ if(decoded.isPending && decoded.fetchStatus!=='idle') return <div className="text-muted-foreground">Chargement du décodage…</div>;
+        {tab==='Hex' && (()=>{ if(decoded.isPending && decoded.fetchStatus!=='idle') return <div className="text-muted-foreground">Chargement du décodage…</div>;
           if(!decoded.data && !decoded.error) return <div role="status" className="text-muted-foreground">Paquet non identifié : décodage indisponible.</div>;
           const view=decodedViewState(decoded.data?.data, decoded.error); if(view.kind!=='fields') return <div role="status" className={view.kind==='unavailable'?'text-muted-foreground':'rounded-md border border-border bg-surface-2 px-2 py-1.5 text-ink-2'}>{view.message}</div>;
           if(!view.fields.length) return <div role="status" className="text-muted-foreground">Aucun champ décodé sur la liste blanche.</div>;
           return <table className="w-full text-[11.5px]"><thead><tr className="text-left text-subtle"><th className="py-1 pr-2 font-medium">Protocole</th><th className="py-1 pr-2 font-medium">Champ</th><th className="py-1 font-medium">Valeur</th></tr></thead>
             <tbody>{view.fields.map((f,k)=><tr key={k} className="border-t border-border-subtle align-top"><td className="py-1 pr-2"><InterfaceBadge name={m[0]} protocol={f.protocol}/></td><td className="py-1 pr-2 font-mono text-ink-2 break-all">{f.field}</td><td className="py-1"><PayloadValue value={f.value}/></td></tr>)}</tbody></table>; })()}
-        {tab==='Identité' && <div><Lbl>Pseudonyme</Lbl><PayloadValue value={s.ue}/><dl className="mt-3 grid grid-cols-[120px_1fr] gap-1">{[['IMSI / SUPI','subscriber'],['TMSI / GUTI','temporary'],['S-TMSI','s_tmsi'],['M-TMSI','m_tmsi'],['IMEI(SV) / PEI','equipment'],['MSISDN / GPSI','directory']].map(([k,kind])=><React.Fragment key={k}><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0"><PayloadValue value={observedIdentity(ids,kind)}/></dd></React.Fragment>)}</dl></div>}
+
       </div>
     </aside>
   );
@@ -1824,13 +1823,13 @@ function App() {
   const ui = {full,setFull,gridHidden,setGridHidden};
   useEffect(()=>{ setMsg(0); setLens(null); },[s?.id]);
   return (
-    <div style={{"--app-accent":accent}} className="h-screen flex flex-col bg-surface-2 text-foreground text-base">
+    <div style={{"--app-accent":accent}} className={`h-screen flex flex-col bg-surface-2 text-foreground text-base ${page==='sessions'?'overflow-hidden':''}`}>
       <TopBar page={page} setPage={setPage} onAnalyzer={()=>setAview('queries')} accent={accent} onSettings={()=>setPage('settings')} metrics={metrics} version={version} demo={demo} hidden={navHidden} user={user} onSwitchUser={setUser} displayMode={displayMode} onToggleDisplayMode={()=>setDisplayMode(mode=>mode==='dark'?'light':'dark')} alertCount={homeAlerts.length} onOpenAlerts={()=>{setPage('home');setAlertFocus(value=>value+1);}} onMine={()=>{ setPage('sessions'); setAview('queries'); setLibFilter('my'); }}/>
       {sessionFilter.publicationRetrySeconds != null ? <div role="status" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div> : requestError && <div role="alert" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">{requestError}</div>}
       {page==='settings' ? <Settings theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} admin={admin} demo={demo} metrics={metrics} health={health} safety={storageSafety} alerts={homeAlerts} lang={lang} alertFocus={alertFocus} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} admin={admin} lang={lang} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
       {!full && <Tabs tabs={tabs} active={view==='library'?null:tabId} home={view==='library'} onPick={pickTab} onClose={closeTab} onHome={()=>setAview('queries')} onNew={()=>newTab()}/>}
       {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="flex-1 flex min-h-0 p-2 bg-surface-2">
-        <main ref={mainRef} className={`flex-1 min-w-0 flex-col ${geoMax && selected && !geoHidden && !full ? 'hidden' : 'flex'}`}>
+        <main ref={mainRef} className={`flex-1 min-h-0 min-w-0 overflow-hidden flex-col ${geoMax && selected && !geoHidden && !full ? 'hidden' : 'flex'}`}>
           {!full && !gridHidden && <>
             <Grid key={active?.id} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})}/>
             <div role="separator" aria-label="Hauteur du tableau des sessions" aria-orientation="horizontal" aria-valuenow={Math.round(gridPct)} aria-valuemin={12} aria-valuemax={70} tabIndex={0}
@@ -1844,7 +1843,7 @@ function App() {
               onMouseDown={e=>drag(e,'h')} onDoubleClick={resetLayout} title="Glisser pour redimensionner · double-clic pour restaurer" className="group h-2 shrink-0 cursor-row-resize relative"><div className="absolute left-1/2 -translate-x-1/2 top-[3px] h-[2px] w-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:w-full transition-all"/></div>
           </>}
           <div ref={lowRef} className="flex-1 min-h-0 flex">
-            <div className="flex-1 min-w-[280px] flex flex-col">{selected ? <Detail s={selected} sel={msg} setSel={setMsg} lens={lens} ui={ui} onOpenSession={id=>setSel(id)}/> : <div className="p-8 text-muted-foreground polaris-card flex-1">{sessionsQuery.isError ? sessionsQuery.error.message : sessionsQuery.isPending ? "Connexion POLARIS…" : "Aucune session"}</div>}</div>
+            <div className="flex-1 min-h-0 min-w-0 flex flex-col">{selected ? <Detail s={selected} sel={msg} setSel={setMsg} lens={lens} ui={ui} onOpenSession={id=>setSel(id)}/> : <div className="p-8 text-muted-foreground polaris-card flex-1">{sessionsQuery.isError ? sessionsQuery.error.message : sessionsQuery.isPending ? "Connexion POLARIS…" : "Aucune session"}</div>}</div>
           </div>
         </main>
         {selected && !full && (geoHidden ? null : <>{!geoMax && <div onMouseDown={e=>drag(e,'geo')} onDoubleClick={resetLayout} title="Glisser pour redimensionner · double-clic pour restaurer" className="group w-2 shrink-0 cursor-col-resize relative"><div className="absolute top-1/2 -translate-y-1/2 left-[3px] w-[2px] h-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:h-full transition-all"/></div>}<aside style={geoMax?undefined:{width:`${geoPct}%`}} aria-label="Geolocating" className={`${geoMax?'flex-1':'shrink-0'} bg-card flex flex-col min-w-0 rounded-xl border border-border overflow-hidden`}><GeoPanel s={selected} msg={msg} setMsg={k=>setMsg(Math.max(0,k))} onHide={()=>{setGeoHidden(true); setGeoMax(false);}} max={geoMax} setMax={setGeoMax}/></aside></>)}

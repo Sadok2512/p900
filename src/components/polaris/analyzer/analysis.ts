@@ -132,6 +132,8 @@ export const OTHER_EVENTS = 'Autres événements';
 export type MsgFilter = { procs: string[]; text: string; type: string; dir: string; results: Verdict[] };
 export const emptyFilter = (): MsgFilter => ({ procs: [], text: '', type: '', dir: '', results: [] });
 export const filterActive = (f: MsgFilter) => !!(f.procs.length || f.text.trim() || f.type || f.dir || f.results.length);
+export const procedureDisplayName = (value: unknown) => String(value ?? '').replace(/^\s*(?:\+\s*)+/, '');
+
 export function procOf(flow: Flow, k: number): string {
   const g = flow.evidence?.[k]?.['procedure_group'];
   const p = flow.procs.find(([, a, b]) => a >= 0 && k >= a && k <= b)?.[0] ?? (typeof g === 'string' ? g : undefined);

@@ -8,7 +8,7 @@ export const INTERFACE_PROTOCOL: Record<string, string> = {
 
 const BY_LOWER = new Map(Object.entries(INTERFACE_PROTOCOL).map(([name, protocol]) => [name.toLowerCase(), protocol]));
 const PROTOCOL_CASE = new Map(Object.values(INTERFACE_PROTOCOL).map(protocol=>[protocol.toLowerCase(),protocol]));
-const PROTOCOL_ALIASES = new Map([['http2','HTTP/2'],['http/2.0','HTTP/2'],['gtpu','GTP-U'],['gtpv2c','GTPv2-C']]);
+const PROTOCOL_ALIASES = new Map([['sbi-http2','HTTP/2'],['sbi-http/2','HTTP/2'],['http2','HTTP/2'],['http/2.0','HTTP/2'],['gtpu','GTP-U'],['gtpv2c','GTPv2-C']]);
 const present = (value: unknown) => {
   const text = String(value ?? '').trim();
   return text === '—' ? '' : text;
