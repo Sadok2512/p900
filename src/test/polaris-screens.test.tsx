@@ -916,10 +916,10 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.click(within(detail).getByRole('button',{name:'Déplier session_identifiers'}));
     expect(within(detail).getByText('psn-approved')).toBeInTheDocument();
     fireEvent.click(within(detail).getByRole('button',{name:'Déplier Equipment'}));
+    expect(detail).not.toHaveTextContent(/raw-unflagged-field|raw-string-flag|raw-unflagged-flat|raw-session-field|raw-equipment-field|raw-equipment-label|raw-top-level-field/);
     expect(screen.getByText(clearSubscriber,{exact:true})).toBeInTheDocument();
     expect(screen.queryByText(clearTemporary,{exact:true})).not.toBeInTheDocument();
     expect(screen.queryByText('raw-device-identifier',{exact:true})).not.toBeInTheDocument();
-    expect(detail).not.toHaveTextContent(/raw-unflagged-field|raw-string-flag|raw-unflagged-flat|raw-session-field|raw-equipment-field|raw-equipment-label|raw-top-level-field/);
   });
   it('Live keeps the throughput interface free of preset bearer and QoS claims', async()=>{
     open('live');
