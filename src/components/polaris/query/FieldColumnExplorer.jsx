@@ -7,7 +7,7 @@ import { InterfaceBadge } from '../ui/InterfaceBadge';
 // observés (catalogue de l'Analyzer, sans liste écrite à la main).
 const unique = list => [...new Set(list)];
 const Level = ({title,children}) => <div className="flex min-h-0 min-w-0 flex-col border-r border-border last:border-r-0"><div className="h-7 shrink-0 px-2 flex items-center border-b border-border bg-surface-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{title}</div><div className="flex-1 min-h-0 overflow-auto scroll-thin p-1">{children}</div></div>;
-const Choice = ({active,children,...props}) => <button type="button" {...props} className={`w-full min-h-7 px-2 py-0.5 rounded flex items-center gap-1.5 text-left text-[11.5px] ${active?'bg-brand-soft text-[var(--app-accent)] font-semibold':'text-ink-2 hover:bg-surface-2'}`}>{children}</button>;
+const Choice = ({active,children,...props}) => <button type="button" {...props} className={`w-full min-h-7 px-2 py-0.5 rounded flex items-center gap-1.5 text-left text-[11.5px] ${active?'bg-brand-soft text-brand font-semibold':'text-ink-2 hover:bg-surface-2'}`}>{children}</button>;
 
 export default function FieldColumnExplorer({catalog,loading=false,error=null,onRetry,onPick}) {
   const fields = useMemo(()=>catalogFields(catalog),[catalog]);
@@ -31,7 +31,7 @@ export default function FieldColumnExplorer({catalog,loading=false,error=null,on
       <Level title="Interface">{interfaces.map(name=><Choice key={name} aria-label={`Interface ${name}`} active={name===currentIface} onClick={()=>{setIface(name);setProto(null);setMessage(null);}}><InterfaceBadge name={name}/></Choice>)}</Level>
       <Level title="Protocole">{protocols.map(name=><Choice key={name} aria-label={`Protocole ${name}`} active={name===currentProto} onClick={()=>{setProto(name);setMessage(null);}}>{name}</Choice>)}</Level>
       <Level title="Message">{messages.map(name=><Choice key={name} aria-label={`Message ${name}`} active={name===currentMessage} onClick={()=>setMessage(name)}><span className="truncate">{name}</span></Choice>)}</Level>
-      <Level title="Champ">{leaves.map(field=>{ const header=protocolColumnHeader(field); return <Choice key={field.param_path} aria-label={`Ajouter ${header}`} title={field.param_path} onClick={()=>onPick(field)}><span className="min-w-0 flex-1 truncate">{fieldLabel(field.param_path)}</span>{field.occurrences!=null&&<span className="font-mono text-[10.5px] text-muted-foreground tabular-nums">{field.occurrences}</span>}<span className="text-[var(--app-accent)]">+</span></Choice>; })}</Level>
+      <Level title="Champ">{leaves.map(field=>{ const header=protocolColumnHeader(field); return <Choice key={field.param_path} aria-label={`Ajouter ${header}`} title={field.param_path} onClick={()=>onPick(field)}><span className="min-w-0 flex-1 truncate">{fieldLabel(field.param_path)}</span>{field.occurrences!=null&&<span className="font-mono text-[10.5px] text-muted-foreground tabular-nums">{field.occurrences}</span>}<span className="text-brand">+</span></Choice>; })}</Level>
     </div>}
   </div>;
 }

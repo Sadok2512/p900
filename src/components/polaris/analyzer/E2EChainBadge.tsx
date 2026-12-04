@@ -74,7 +74,7 @@ export default function E2EChainBadge({ correlationStatus, title }) {
   const overallColor = STAT_COLOR[chain.overall?.toUpperCase?.() ?? ''] || STAT_COLOR.UNKNOWN;
   const nodes = [chain.hops[0]?.from ?? 'N2', ...chain.hops.map((h) => h.to)];
   return (
-    <div className="inline-flex flex-col gap-1.5 bg-white border border-border rounded-md px-3 py-2">
+    <div className="inline-flex flex-col gap-1.5 bg-card border border-border rounded-md px-3 py-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
           {title ?? 'Chaîne E2E 5G'}

@@ -33,9 +33,9 @@ const wCompat = (type, unit) => {
 };
 /* ===== UI atoms ===== */
 const card = 'polaris-card';
-const Btn = ({ primary, children, className = '', ...p }) => <button {...p} className={`h-8 px-3 rounded-md text-[12.5px] font-medium disabled:opacity-40 disabled:cursor-not-allowed ${primary ? 'bg-[var(--app-accent)] text-white hover:opacity-90' : 'border border-border bg-white text-foreground hover:bg-surface-2'} ${className}`}>{children}</button>;
+const Btn = ({ primary, children, className = '', ...p }) => <button {...p} className={`h-8 px-3 rounded-md text-[12.5px] font-medium disabled:opacity-40 disabled:cursor-not-allowed ${primary ? 'bg-[var(--app-accent)] text-white hover:opacity-90' : 'border border-border bg-card text-foreground hover:bg-surface-2'} ${className}`}>{children}</button>;
 const Field = ({ label, children }) => <label className="block"><span className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle mb-1.5">{label}</span>{children}</label>;
-const inp = 'w-full h-9 px-3 rounded-md border border-border bg-white text-[13px] outline-none focus:border-[var(--app-accent)]';
+const inp = 'w-full h-9 px-3 rounded-md border border-border bg-card text-[13px] outline-none focus:border-[var(--app-accent)]';
 const Tag = ({ c = '#666666', children }) => <span className="text-[11px] font-medium rounded px-1.5 py-[1px] border" style={{ color: c, borderColor: c + '33', background: c + '0D' }}>{children}</span>;
 const LIBC = { SYSTEM: '#171717', PUBLIC: '#0062A1', PRIVATE: '#A15C07' };
 const Empty = ({ title, sub }) => <div className="h-full min-h-[220px] grid place-items-center text-center px-6"><div><div className="mx-auto w-9 h-9 rounded-full bg-muted grid place-items-center text-subtle">∅</div><div className="mt-3 text-[13px] font-medium text-foreground">{title}</div><div className="mt-1 text-[12.5px] text-muted-foreground max-w-[360px]">{sub}</div></div></div>;
@@ -65,7 +65,7 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-surface-2">
       {/* Navigation secondaire compacte (36 px) : plus de bandeau, plus de titre, plus de second bouton Démo. */}
-      <nav aria-label="Navigation KPI" className="h-9 shrink-0 bg-white border-b border-border flex items-stretch px-3 gap-5">
+      <nav aria-label="Navigation KPI" className="h-9 shrink-0 bg-card border-b border-border flex items-stretch px-3 gap-5">
         {TABS.map(([k, n]) => <button key={k} disabled={k === 'dash' && !!dashReason} title={k === 'dash' && dashReason ? dashReason : undefined} onClick={() => { setTab(k); setOpenDash(null); }} aria-current={tab === k ? 'page' : undefined} className={`text-[13px] border-b-2 -mb-px outline-none focus-visible:bg-surface-2 ${tab === k ? 'border-[var(--app-accent)] font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{t(n)}</button>)}
         {!demo && (metrics.isError || safety.isError) && <span className="ml-auto self-center text-[12px] text-subtle flex items-center gap-2"><span className="w-[7px] h-[7px] rounded-full bg-track" />{t('POLARIS non connecté : aucune donnée en direct.')}</span>}
       </nav>
@@ -125,8 +125,8 @@ function Catalog(p) {
             <button onClick={() => setTreeOpen(false)} title={t('Masquer le panneau')} className="w-8 h-8 shrink-0 grid place-items-center rounded-md border border-border text-muted-foreground hover:bg-surface-2 text-[13px]">⟨</button>
           </div>
           <div className="flex gap-1.5">
-            <select value={tech} onChange={e => setTech(e.target.value)} className="flex-1 h-7 rounded-md border border-border text-[11.5px] px-1.5 bg-white"><option value="all">{t('Techno')}: {t('toutes')}</option><option>5G</option><option>4G</option></select>
-            <select value={owner} onChange={e => setOwner(e.target.value)} className="flex-1 h-7 rounded-md border border-border text-[11.5px] px-1.5 bg-white"><option value="all">{t('Propriétaire')}: {t('tous')}</option><option value="system">system</option><option value="me">{t('moi')}</option></select>
+            <select value={tech} onChange={e => setTech(e.target.value)} className="flex-1 h-7 rounded-md border border-border text-[11.5px] px-1.5 bg-card"><option value="all">{t('Techno')}: {t('toutes')}</option><option>5G</option><option>4G</option></select>
+            <select value={owner} onChange={e => setOwner(e.target.value)} className="flex-1 h-7 rounded-md border border-border text-[11.5px] px-1.5 bg-card"><option value="all">{t('Propriétaire')}: {t('tous')}</option><option value="system">system</option><option value="me">{t('moi')}</option></select>
           </div>
         </div>
         <div className="overflow-auto scroll-thin max-h-[calc(100vh-230px)]"><Tree t={t} all={all} favs={favs} sel={sel} setSel={setSel} q={q} tech={tech} owner={owner} /></div>
@@ -186,14 +186,14 @@ function Builder(p) {
     setCustom(c => [...c.filter(x => x.id !== k.id), k]); log((status === 'draft' ? 'Brouillon enregistré ' : 'KPI publié ') + k.id + ' v' + k.ver); setEditKpi(k);
   };
   const Rules = ({ which }) => <div className="space-y-2">{f[which].map((r, i) => <div key={i} className="flex flex-wrap items-center gap-1.5 p-2 rounded-md border border-border-subtle bg-surface-2">
-    {i > 0 ? <select value={r.op} onChange={e => set(which, f[which].map((x, j) => j === i ? { ...x, op: e.target.value } : x))} className="h-7 rounded border border-border text-[11.5px] px-1 bg-white font-semibold">{['AND', 'OR'].map(o => <option key={o}>{o === 'AND' ? 'ET' : 'OU'}</option>)}</select> : <span className="w-9 text-[11px] text-subtle">{t('SI')}</span>}
-    <button onClick={() => set(which, f[which].map((x, j) => j === i ? { ...x, not: !x.not } : x))} className={`h-7 px-1.5 rounded text-[11px] font-semibold border ${r.not ? 'bg-danger text-white border-danger' : 'border-border text-subtle bg-white'}`}>NON</button>
-    <select value={r.proto} onChange={e => set(which, f[which].map((x, j) => j === i ? { ...x, proto: e.target.value, msg: PROTOS[e.target.value][0] } : x))} className="h-7 rounded border border-border text-[11.5px] px-1 bg-white">{Object.keys(PROTOS).map(o => <option key={o}>{o}</option>)}</select>
-    <select value={r.msg} onChange={e => set(which, f[which].map((x, j) => j === i ? { ...x, msg: e.target.value } : x))} className="h-7 rounded border border-border text-[11.5px] px-1 bg-white max-w-[260px]">{PROTOS[r.proto].map(o => <option key={o}>{o}</option>)}</select>
-    <input value={r.param} placeholder={t('paramètre / cause / résultat')} onChange={e => set(which, f[which].map((x, j) => j === i ? { ...x, param: e.target.value } : x))} className="h-7 w-40 rounded border border-border text-[11.5px] px-2 bg-white" />
-    <input value={r.val} placeholder={t('valeur')} onChange={e => set(which, f[which].map((x, j) => j === i ? { ...x, val: e.target.value } : x))} className="h-7 w-24 rounded border border-border text-[11.5px] px-2 bg-white" />
+    {i > 0 ? <select value={r.op} onChange={e => set(which, f[which].map((x, j) => j === i ? { ...x, op: e.target.value } : x))} className="h-7 rounded border border-border text-[11.5px] px-1 bg-card font-semibold">{['AND', 'OR'].map(o => <option key={o}>{o === 'AND' ? 'ET' : 'OU'}</option>)}</select> : <span className="w-9 text-[11px] text-subtle">{t('SI')}</span>}
+    <button onClick={() => set(which, f[which].map((x, j) => j === i ? { ...x, not: !x.not } : x))} className={`h-7 px-1.5 rounded text-[11px] font-semibold border ${r.not ? 'bg-danger text-white border-danger' : 'border-border text-subtle bg-card'}`}>NON</button>
+    <select value={r.proto} onChange={e => set(which, f[which].map((x, j) => j === i ? { ...x, proto: e.target.value, msg: PROTOS[e.target.value][0] } : x))} className="h-7 rounded border border-border text-[11.5px] px-1 bg-card">{Object.keys(PROTOS).map(o => <option key={o}>{o}</option>)}</select>
+    <select value={r.msg} onChange={e => set(which, f[which].map((x, j) => j === i ? { ...x, msg: e.target.value } : x))} className="h-7 rounded border border-border text-[11.5px] px-1 bg-card max-w-[260px]">{PROTOS[r.proto].map(o => <option key={o}>{o}</option>)}</select>
+    <input value={r.param} placeholder={t('paramètre / cause / résultat')} onChange={e => set(which, f[which].map((x, j) => j === i ? { ...x, param: e.target.value } : x))} className="h-7 w-40 rounded border border-border text-[11.5px] px-2 bg-card" />
+    <input value={r.val} placeholder={t('valeur')} onChange={e => set(which, f[which].map((x, j) => j === i ? { ...x, val: e.target.value } : x))} className="h-7 w-24 rounded border border-border text-[11.5px] px-2 bg-card" />
     <button onClick={() => set(which, f[which].filter((_, j) => j !== i))} className="ml-auto text-subtle hover:text-danger px-1">✕</button></div>)}
-    <button onClick={() => set(which, [...f[which], blankRule()])} className="text-[12px] font-medium text-[var(--app-accent)]">+ {t('Condition')}</button></div>;
+    <button onClick={() => set(which, [...f[which], blankRule()])} className="text-[12px] font-medium text-brand">+ {t('Condition')}</button></div>;
   const stage = f.status === 'published' ? 4 : f.status === 'validated' ? 3 : tested?.ok ? 2 : 1;
   return (
     <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_420px] gap-4 items-start">
@@ -205,7 +205,7 @@ function Builder(p) {
             <Field label={t('Nom du KPI')}><input className={inp} value={f.name} onChange={e => set('name', e.target.value)} placeholder="PDU Session Establishment Success Rate" /></Field>
             <Field label={t('Identifiant unique')}><input className={inp + ' font-mono'} value={f.id} onChange={e => set('id', e.target.value)} /></Field>
             <div className="col-span-2"><Field label={t('Description')}><textarea className={inp + ' h-20 py-2'} value={f.desc} onChange={e => set('desc', e.target.value)} /></Field></div>
-            <Field label={t('Technologie')}><div className="flex gap-1.5">{['4G', '5G', 'Both'].map(x => <button type="button" key={x} onClick={() => set('tech', x)} className={`flex-1 h-9 rounded-md border text-[12.5px] ${f.tech === x ? 'border-[var(--app-accent)] text-[var(--app-accent)] font-semibold' : 'border-border'}`}>{x}</button>)}</div></Field>
+            <Field label={t('Technologie')}><div className="flex gap-1.5">{['4G', '5G', 'Both'].map(x => <button type="button" key={x} onClick={() => set('tech', x)} className={`flex-1 h-9 rounded-md border text-[12.5px] ${f.tech === x ? 'border-[var(--app-accent)] text-brand font-semibold' : 'border-border'}`}>{x}</button>)}</div></Field>
             <Field label={t('Catégorie')}><input className={inp} value={f.cat} onChange={e => set('cat', e.target.value)} /></Field>
             <Field label={t('Dossier de destination')}><select className={inp} value={f.folder} onChange={e => set('folder', e.target.value)}>{['My KPI', 'Shared KPI', 'Team KPI'].map(o => <option key={o}>{o}</option>)}</select></Field>
             <Field label={t('Visibilité')}><div className="flex gap-1.5">{['PRIVATE', 'PUBLIC'].map(x => <button type="button" key={x} onClick={() => set('lib', x)} className={`flex-1 h-9 rounded-md border text-[12.5px] ${f.lib === x ? 'font-semibold' : 'border-border'}`} style={f.lib === x ? { borderColor: LIBC[x], color: LIBC[x] } : {}}>{x}</button>)}</div></Field>
@@ -228,7 +228,7 @@ function Builder(p) {
             <div className="flex items-end gap-3"><Field label={t('Portée des données')}><select className={inp + ' w-64'}><option>Run 5G #482</option><option>Run 4G #219</option><option>{t('Dernières 24 h')}</option></select></Field><Btn primary type="button" onClick={() => setTested(errs.length ? { ok: false } : demo ? { ok: true, v: mockSeries({ id: f.id, unit: f.unit }, '15 min') } : { ok: false, src: true })}>{t('Exécuter le KPI')}</Btn></div>
             {errs.length > 0 && <div className="rounded-md bg-danger-soft text-danger text-[12.5px] px-3 py-2">{errs.map(e => <div key={e}>• {t(e)}</div>)}</div>}
             {tested?.src && <div className="rounded-md bg-warning-soft text-warning text-[12.5px] px-3 py-2">{t('Source POLARIS indisponible : exécution impossible. Activez « Démo » pour un aperçu.')}</div>}
-            {tested?.ok && <div className="space-y-2"><div className="flex items-center gap-3"><span className="text-[22px] font-semibold tabular-nums">{fmtV(tested.v[tested.v.length - 1], f.unit)}</span><Tag c="#15803D">{t('Invariant vérifié')}</Tag><Tag c="#A15C00">{t('Données de démo')}</Tag><button type="button" onClick={() => p.setPage('sessions')} className="ml-auto text-[12px] font-medium text-[var(--app-accent)]">{t('Ouvrir les sessions sources →')}</button></div><div className="h-[180px]"><MockChart data={tested.v} unit={f.unit} /></div></div>}
+            {tested?.ok && <div className="space-y-2"><div className="flex items-center gap-3"><span className="text-[22px] font-semibold tabular-nums">{fmtV(tested.v[tested.v.length - 1], f.unit)}</span><Tag c="#15803D">{t('Invariant vérifié')}</Tag><Tag c="#A15C00">{t('Données de démo')}</Tag><button type="button" onClick={() => p.setPage('sessions')} className="ml-auto text-[12px] font-medium text-brand">{t('Ouvrir les sessions sources →')}</button></div><div className="h-[180px]"><MockChart data={tested.v} unit={f.unit} /></div></div>}
           </div>}
           {step === 4 && <div className="space-y-4">
             <div className="flex items-center gap-2">{['Brouillon', 'Testé', 'Validé', 'Publié'].map((s, i) => <React.Fragment key={s}><span className={`h-7 px-3 rounded-full grid place-items-center text-[12px] ${stage > i ? 'bg-[var(--app-accent)] text-white' : 'bg-muted text-subtle'}`}>{t(s)}</span>{i < 3 && <span className="text-faint">→</span>}</React.Fragment>)}</div>
@@ -266,14 +266,14 @@ function Anomalies(p) {
   const close = () => { setList(l => l.map(x => x.id === a.id ? { ...x, st: 'FERMÉ', ev: [...x.ev, [new Date().toLocaleTimeString('fr-FR').slice(0, 5), `Fermée par SD — ${just} — preuve ${proof}`]] } : x)); log('Anomalie fermée ' + a.id); setJust(''); setProof(''); };
   return <div className="space-y-3">
     <div className="flex flex-wrap gap-2 items-center">
-      {[['N1', 'Règles et seuils', true], ['N2', 'Nouveautés protocolaires', true], ['N3', 'Détection statistique', false]].map(([l, n, on]) => <span key={l} className={`text-[12px] px-2.5 h-7 rounded-full border flex items-center gap-1.5 ${on ? 'border-border bg-white' : 'border-dashed border-border text-subtle'}`}><b>{l}</b> {t(n)}{!on && ' · ' + t('lot non disponible')}</span>)}
+      {[['N1', 'Règles et seuils', true], ['N2', 'Nouveautés protocolaires', true], ['N3', 'Détection statistique', false]].map(([l, n, on]) => <span key={l} className={`text-[12px] px-2.5 h-7 rounded-full border flex items-center gap-1.5 ${on ? 'border-border bg-card' : 'border-dashed border-border text-subtle'}`}><b>{l}</b> {t(n)}{!on && ' · ' + t('lot non disponible')}</span>)}
     </div>
     <div className={card + ' px-3 py-2 flex flex-wrap gap-2 items-center'}>
       <input value={f.q} onChange={e => setF({ ...f, q: e.target.value })} placeholder={t('Rechercher…')} className={inp + ' h-8 w-56 text-[12.5px]'} />
-      <select value={f.kpi} onChange={e => setF({ ...f, kpi: e.target.value })} className="h-8 rounded-md border border-border text-[12px] px-1.5 bg-white"><option value="all">KPI: {t('tous')}</option>{[...new Set(ANOMS.map(x => x.kpi))].map(k => <option key={k} value={k}>{t(byId(k)?.name || k)}</option>)}</select>
-      <select value={f.sev} onChange={e => setF({ ...f, sev: e.target.value })} className="h-8 rounded-md border border-border text-[12px] px-1.5 bg-white"><option value="all">{t('Sévérité')}: {t('toutes')}</option>{Object.keys(SEV).map(s => <option key={s}>{s}</option>)}</select>
-      <select value={f.st} onChange={e => setF({ ...f, st: e.target.value })} className="h-8 rounded-md border border-border text-[12px] px-1.5 bg-white"><option value="all">{t('Statut')}: {t('tous')}</option><option>OUVERT</option><option>FERMÉ</option></select>
-      <select value={f.per} onChange={e => setF({ ...f, per: e.target.value })} className="h-8 rounded-md border border-border text-[12px] px-1.5 bg-white">{['1 h', '24 h', '7 j'].map(o => <option key={o}>{t('Période')}: {o}</option>)}</select>
+      <select value={f.kpi} onChange={e => setF({ ...f, kpi: e.target.value })} className="h-8 rounded-md border border-border text-[12px] px-1.5 bg-card"><option value="all">KPI: {t('tous')}</option>{[...new Set(ANOMS.map(x => x.kpi))].map(k => <option key={k} value={k}>{t(byId(k)?.name || k)}</option>)}</select>
+      <select value={f.sev} onChange={e => setF({ ...f, sev: e.target.value })} className="h-8 rounded-md border border-border text-[12px] px-1.5 bg-card"><option value="all">{t('Sévérité')}: {t('toutes')}</option>{Object.keys(SEV).map(s => <option key={s}>{s}</option>)}</select>
+      <select value={f.st} onChange={e => setF({ ...f, st: e.target.value })} className="h-8 rounded-md border border-border text-[12px] px-1.5 bg-card"><option value="all">{t('Statut')}: {t('tous')}</option><option>OUVERT</option><option>FERMÉ</option></select>
+      <select value={f.per} onChange={e => setF({ ...f, per: e.target.value })} className="h-8 rounded-md border border-border text-[12px] px-1.5 bg-card">{['1 h', '24 h', '7 j'].map(o => <option key={o}>{t('Période')}: {o}</option>)}</select>
     </div>
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_420px] gap-4 items-start">
       <div className={card + ' overflow-hidden'}>{rows.length === 0 ? <Empty title={demo ? t('Aucune anomalie pour ces filtres') : t('Aucune anomalie')} sub={demo ? '' : t('Service POLARIS non connecté : aucune règle évaluée.')} /> :

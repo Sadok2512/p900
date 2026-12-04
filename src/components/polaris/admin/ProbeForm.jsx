@@ -10,7 +10,7 @@ import { InterfaceBadge } from '../ui/InterfaceBadge';
  * data, the labels and the enabled actions differ per mode.
  */
 
-const base = 'w-full rounded-md border bg-white px-3 text-[13px] text-foreground outline-none transition focus:border-[var(--app-accent)]';
+const base = 'w-full rounded-md border bg-card px-3 text-[13px] text-foreground outline-none transition focus:border-[var(--app-accent)]';
 const cls = (error, extra = '') => `${base} ${error ? 'border-danger' : 'border-border'} ${extra}`;
 
 export function Field({ label, required, error, help, className = '', children }) {
@@ -53,11 +53,9 @@ function highlightJson(text) {
   JSON_TOKEN.lastIndex = 0;
   while ((match = JSON_TOKEN.exec(text))) {
     if (match.index > last) out.push(text.slice(last, match.index));
-    const [full, str, colon, literal, number] = match;
+    const [full, str, colon] = match;
     if (str && colon) { out.push(<span key={key++} className="text-code-key">{str}</span>); out.push(colon); }
-    else if (str) out.push(<span key={key++} className="text-code-string">{full}</span>);
-    else if (literal) out.push(<span key={key++} className="text-code-literal">{full}</span>);
-    else out.push(<span key={key++} className="text-code-number">{full}</span>);
+    else out.push(<span key={key++} className="polaris-payload-value" data-unavailable={full==='null'}>{full}</span>);
     last = match.index + full.length;
   }
   if (last < text.length) out.push(text.slice(last));
@@ -108,7 +106,7 @@ export function InterfaceTable({ interfaces, onPatch, onRemove, protocols = {}, 
         </td>
         <td className={`${td} text-right`}>
           <button type="button" aria-label={`Retirer l'interface ${index + 1}`} disabled={interfaces.length === 1} onClick={() => onRemove(index)}
-            className="h-9 rounded-md border border-border px-2.5 text-[12.5px] text-danger hover:bg-danger-soft disabled:opacity-40 disabled:hover:bg-white">Retirer</button>
+            className="h-9 rounded-md border border-border px-2.5 text-[12.5px] text-danger hover:bg-danger-soft disabled:opacity-40 disabled:hover:bg-card">Retirer</button>
         </td>
       </tr>;
     })}</tbody>
@@ -120,7 +118,7 @@ export function ProbeDialog({ label, title, subtitle, identifier, onClose, onSub
   // dialog is open (font swaps and async rows otherwise shift the layout under
   // the pointer between mousedown and mouseup).
   return <div className="fixed inset-0 z-[80] grid place-items-center bg-black/20 p-4" role="dialog" aria-modal="true" aria-label={label}>
-    <form onSubmit={onSubmit} className={`flex ${height} w-[min(1040px,95vw)] flex-col overflow-hidden rounded-xl border border-border bg-white shadow-2xl`}>
+    <form onSubmit={onSubmit} className={`flex ${height} w-[min(1040px,95vw)] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl`}>
       <header className="flex shrink-0 items-start gap-4 border-b border-border px-6 py-4">
         <div className="min-w-0">
           <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-foreground">{title}</h2>

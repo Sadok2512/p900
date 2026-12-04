@@ -1,3 +1,4 @@
+import { PayloadValue } from '../ui/PayloadValue';
 // @ts-nocheck
 import { useLiveDemo, usePolarisMode, observedIdentity } from '@/lib/polaris-api';
 import { DISSECTION_DISABLED } from '@/lib/polaris-ui/dissection';
@@ -24,7 +25,7 @@ const fingerprint = (s) => { let h = 5381; for (const c of s) h = ((h << 5) + h 
 
 const useStore = (key, init) => { const [v,setV] = useState(init); useEffect(()=>{ try{ const s=localStorage.getItem(key); if(s) setV(JSON.parse(s)); }catch{} },[key]); const set=(x)=>setV(p=>{ const n=typeof x==='function'?x(p):x; try{localStorage.setItem(key,JSON.stringify(n));}catch{} return n; }); return [v,set]; };
 const card = 'polaris-card';
-const Btn = ({ primary, on, children, className='', ...p }) => <button {...p} className={`h-8 px-3 rounded-md text-[12.5px] font-medium whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed ${primary?'bg-[var(--app-accent)] text-white hover:opacity-90':on?'bg-muted text-foreground border border-border':'border border-border bg-white text-foreground hover:bg-surface-2'} ${className}`}>{children}</button>;
+const Btn = ({ primary, on, children, className='', ...p }) => <button {...p} className={`h-8 px-3 rounded-md text-[12.5px] font-medium whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed ${primary?'bg-[var(--app-accent)] text-white hover:opacity-90':on?'bg-muted text-foreground border border-border':'border border-border bg-card text-foreground hover:bg-surface-2'} ${className}`}>{children}</button>;
 const Tag = ({ c='#666666', children }) => <span className="text-[11px] font-medium rounded px-1.5 py-[1px] border whitespace-nowrap" style={{ color:c, borderColor:c+'33', background:c+'0D' }}>{children}</span>;
 // 2.7.2 — le backend Live envoie `source` / `destination` sous forme
 // d'objet endpoint {address, network_function, port} : affiché tel quel,
@@ -225,7 +226,7 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
 
   const sig = <div className={card+' overflow-hidden flex flex-col'} style={full==='sig'?{height:'calc(100vh - 220px)'}:{}}>
     <div className="h-11 px-3 flex items-center gap-2 border-b border-border-subtle">
-      <div className="flex rounded-md border border-border p-0.5 bg-surface-2">{[['ladder','Flèches'],['table','Lignes']].map(([k,n])=><button key={k} onClick={()=>setMode(k)} className={`h-7 px-3 rounded text-[12px] ${mode===k?'bg-white shadow-sm font-semibold text-foreground':'text-muted-foreground'}`}>{t(n)}</button>)}</div>
+      <div className="flex rounded-md border border-border p-0.5 bg-surface-2">{[['ladder','Flèches'],['table','Lignes']].map(([k,n])=><button key={k} onClick={()=>setMode(k)} className={`h-7 px-3 rounded text-[12px] ${mode===k?'bg-card shadow-sm font-semibold text-foreground':'text-muted-foreground'}`}>{t(n)}</button>)}</div>
       <div className="flex gap-1 ml-1">{ifcs.map(i=>{const off=hide.includes(i);return <button key={i} onClick={()=>setHide(h=>off?h.filter(x=>x!==i):[...h,i])} className={`h-6 px-2 rounded-full text-[11px] font-medium border ${off?'border-border text-subtle line-through':'border-transparent text-white'}`} style={off?{}:{background:IFC_C[i]}}>{interfaceProtocolLabel(i)}</button>;})}</div>
       <input value={fq} onChange={e=>setFq(e.target.value)} placeholder={t('Filtrer messages…')} className="h-7 w-44 px-2.5 rounded-md border border-border text-[12px] outline-none focus:border-[var(--app-accent)]"/>
       <span className="ml-auto text-[11px] text-subtle tabular-nums">{shown.length}/{msgs.length}</span>
@@ -235,14 +236,17 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
     {tracking && seedBanner && <div data-testid="live-seed-banner" className="px-3 py-2 text-[12px] text-warning bg-warning-soft border-b border-warning-line">{t(seedBanner)}</div>}
     <div ref={sigBox} onScroll={onSigScroll} className="overflow-auto scroll-thin flex-1" style={full==='sig'?{}:{height:ladH}}>
       {!tracking ? <Empty t={t} demo={demo} res={res}/> : mode==='ladder' ? <Ladder t={t} msgs={shown} nodes={ladderNodes(NODES[tech], shown)} colors={IFC_C} sel={sel} setSel={setSel} marks={marks} atEnd={atEnd}/> :
-        <table className="w-full text-[12px]"><thead className="sticky top-0 bg-white"><tr className="text-left text-[11px] text-subtle">{['Capture','Seq','t (s)','Interface','Protocole','Message','Source','Destination','Procédure','Résultat','Cause',''].map(h=><th key={h} className="px-2.5 py-2 font-medium border-b border-border-subtle whitespace-nowrap">{t(h)}</th>)}</tr></thead>
+        <table className="w-full text-[12px]"><thead className="sticky top-0 bg-card"><tr className="text-left text-[11px] text-subtle">{['Capture','Seq','t (s)','Interface','Protocole','Message','Source','Destination','Procédure','Résultat','Cause',''].map(h=><th key={h} className="px-2.5 py-2 font-medium border-b border-border-subtle whitespace-nowrap">{t(h)}</th>)}</tr></thead>
           <tbody>{shown.map(m=><tr key={messageRowKey(m)} onClick={()=>setSel(messageRowKey(m))} className={`cursor-pointer whitespace-nowrap ${sel===messageRowKey(m)?'bg-surface-2 shadow-[inset_2px_0_0_var(--app-accent)]':'hover:bg-surface-2'} ${marks.includes(messageRowKey(m))?'bg-warning-soft':''}`}>
             <td className="px-2.5 py-1.5 font-mono text-subtle">{m.cap}</td><td className="px-2.5 font-mono">{m.seq}</td><td className="px-2.5 font-mono text-subtle">{m.rel}</td><td className="px-2.5"><span className="font-medium" style={{color:IFC_C[m.ifc]}}>{interfaceProtocolLabel(m.ifc)}</span></td><td className="px-2.5 text-muted-foreground">{m.proto}</td><td className="px-2.5 text-foreground">{m.name}</td><td className="px-2.5">{m.from}</td><td className="px-2.5">{m.to}</td><td className="px-2.5 text-muted-foreground">{m.proc}</td><td className="px-2.5" style={{color:RES_C(m.res)}}>{m.res}</td><td className="px-2.5 text-danger">{m.cause}</td>
-            <td className="px-2.5"><button onClick={e=>{e.stopPropagation();setSel(messageRowKey(m));setMode('ladder');}} className="text-[11px] text-[var(--app-accent)]">{t('→ ladder')}</button></td></tr>)}</tbody></table>}
+            <td className="px-2.5"><button onClick={e=>{e.stopPropagation();setSel(messageRowKey(m));setMode('ladder');}} className="text-[11px] text-brand">{t('→ ladder')}</button></td></tr>)}</tbody></table>}
     </div>
     {selM && <div className="border-t border-border-subtle px-4 py-3 grid grid-cols-[1fr_auto] gap-3 text-[12px] bg-surface-2">
       <div className="min-w-0"><div className="flex items-center gap-2"><b className="text-[13px]">{selM.name}</b><InterfaceBadge name={selM.ifc}/><Tag c={selM.corr==='EXACT'?'#15803D':'#A15C07'}>{selM.corr}</Tag>{selM.cause&&<Tag c="#B42318">{selM.cause}</Tag>}</div>
-        <pre className="mt-2 font-mono text-[11px] text-ink-2 whitespace-pre-wrap">{`capture_id=${selM.cap}  seq=${selM.seq}  t_rel=${selM.rel}s\n${selM.proto.split('/').map((l,i)=>'  '.repeat(i)+'▸ '+l).join('\n')}\n${'  '.repeat(selM.proto.split('/').length)}▸ ${selM.name}  (${selM.from} → ${selM.to})`}</pre>
+        <div className="mt-2 flex flex-wrap gap-x-3 font-mono text-[11px] text-ink-2">
+          <span>capture_id <PayloadValue value={selM.cap}/></span><span>seq <PayloadValue value={selM.seq}/></span><span>t_rel <PayloadValue value={selM.rel}/></span>
+          <span><PayloadValue value={`${selM.from} → ${selM.to}`}/></span>
+        </div>
         {!demo&&<pre className="mt-2 max-h-56 overflow-auto font-mono text-[11px] whitespace-pre-wrap">{t(DISSECTION_DISABLED)}</pre>}</div>
       <div className="flex flex-col gap-1.5"><Btn onClick={()=>{persistOpenSessionContext(buildOpenSessionContext(selM, correlatedSessions));setPage('sessions');}}>{t('Décodage complet')} →</Btn><Btn onClick={()=>{persistOpenSessionContext(buildOpenSessionContext(selM, correlatedSessions));setPage('sessions');}}>{t('Preuves')} →</Btn><Btn onClick={()=>setSel(null)}>✕</Btn></div>
     </div>}
@@ -255,7 +259,7 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
       <div className="polaris-card">
         <div className="w-full px-6 py-5 flex flex-wrap items-center gap-3">
           <div className="mr-2"><div className="text-[12px] text-muted-foreground">POLARIS Live</div><h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-foreground mt-1">Live Trace</h1></div>
-          <form onSubmit={find} className="flex items-center h-9 rounded-lg border border-border bg-white focus-within:border-[var(--app-accent)] overflow-hidden">
+          <form onSubmit={find} className="flex items-center h-9 rounded-lg border border-border bg-card focus-within:border-[var(--app-accent)] overflow-hidden">
             <select value={ttype} onChange={e=>{setTtype(e.target.value);setQ('');}} className="h-full px-2 text-[12px] bg-surface-2 border-r border-border outline-none">
               <option value="pseudonym">{t('Pseudonyme')}</option><option value="imsi">IMSI / SUPI</option><option value="tmsi">TMSI / GUTI</option><option value="s_tmsi">S-TMSI</option><option value="m_tmsi">M-TMSI</option><option value="imei">IMEI</option><option value="msisdn">MSISDN</option>
             </select>
@@ -270,7 +274,7 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
             <Btn disabled={!tracking||(!msgs.length&&!traceId)} onClick={demo?()=>{const key=messageRowKey(msgs[msgs.length-1]);setMarks(m=>[...m,key]);}:addMarker}>⚑ {t('Marqueur')}</Btn>
             {!demo && traceId && <Btn onClick={()=>onOpenTraceCallflow?.(traceId)}>Call flow de la trace →</Btn>}
             <Btn onClick={()=>{persistOpenSessionContext(buildOpenSessionContext(selM||null, correlatedSessions));setPage('sessions');}}>Session Explorer →</Btn>
-            <button onClick={()=>setDemo(!demo)} className={`h-7 px-2.5 rounded-full text-[11.5px] font-medium border flex items-center gap-1.5 ${demo?'bg-warning-soft border-warning-line text-warning':'border-border text-muted-foreground'}`}><span className={`w-6 h-3.5 rounded-full relative ${demo?'bg-warning':'bg-track'}`}><span className={`absolute top-[2px] w-2.5 h-2.5 rounded-full bg-white transition-all ${demo?'left-[12px]':'left-[2px]'}`}/></span>{t('Démo')}</button>
+            <button onClick={()=>setDemo(!demo)} className={`h-7 px-2.5 rounded-full text-[11.5px] font-medium border flex items-center gap-1.5 ${demo?'bg-warning-soft border-warning-line text-warning':'border-border text-muted-foreground'}`}><span className={`w-6 h-3.5 rounded-full relative ${demo?'bg-warning':'bg-track'}`}><span className={`absolute top-[2px] w-2.5 h-2.5 rounded-full bg-card transition-all ${demo?'left-[12px]':'left-[2px]'}`}/></span>{t('Démo')}</button>
           </div>
         </div>
         {/* compact counters */}
@@ -318,7 +322,7 @@ function Ladder({ t, msgs, nodes, colors = {}, sel, setSel, marks, atEnd }) {
   const box = useRef(null);
   useEffect(() => { const b = box.current?.parentElement; if (b && atEnd.current) b.scrollTop = b.scrollHeight; }, [msgs.length]);
   return <div ref={box}>
-    <div className="sticky top-0 z-10 bg-white grid border-b border-border-subtle" style={{ gridTemplateColumns: `repeat(${nodes.length},1fr)` }}>{nodes.map(n => <div key={n} className="text-center text-[11.5px] font-semibold text-ink-2 py-2">{n}</div>)}</div>
+    <div className="sticky top-0 z-10 bg-card grid border-b border-border-subtle" style={{ gridTemplateColumns: `repeat(${nodes.length},1fr)` }}>{nodes.map(n => <div key={n} className="text-center text-[11.5px] font-semibold text-ink-2 py-2">{n}</div>)}</div>
     <svg viewBox={`0 0 ${W} ${msgs.length * RH + 12}`} className="w-full block" style={{ height: msgs.length * RH + 12 }} preserveAspectRatio="none">
       {nodes.map(n => <line key={n} x1={cx(n)} x2={cx(n)} y1={0} y2={msgs.length * RH + 12} stroke="#EFEFEF" />)}
       {msgs.map((m, i) => { const y = i * RH + 22, a = cx(m.from), b = cx(m.to), c = colors[m.ifc] || '#666', on = sel === messageRowKey(m), fail = m.res === 'Échec';
@@ -375,7 +379,7 @@ function Throughput({ t, data, running, delay, tracking, onFull, full, ue, tech 
           {dragSel && <rect x={Math.min(X(dragSel[0]), X(dragSel[1]))} y={T} width={Math.abs(X(dragSel[1]) - X(dragSel[0]))} height={H - T - B} fill="var(--app-accent)" opacity="0.1" />}
           {hover && <line x1={X(hover.ts)} x2={X(hover.ts)} y1={T} y2={H - B} stroke="#A3A3A3" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />}
         </svg>}
-      {hover && tracking && <div className="absolute top-3 right-6 bg-white border border-border rounded-md shadow-sm px-3 py-2 text-[11.5px] pointer-events-none"><div className="font-mono text-subtle">{new Date(hover.ts).toLocaleTimeString('fr-FR')}</div><div><span style={{ color: 'var(--app-accent)' }}>DL</span> {fmtRate(hover.dl)}</div><div><span className="text-warning">UL</span> {fmtRate(hover.ul)}</div><div className="text-subtle">{t('source GTP-U, 1 s')}</div></div>}
+      {hover && tracking && <div className="absolute top-3 right-6 bg-card border border-border rounded-md shadow-sm px-3 py-2 text-[11.5px] pointer-events-none"><div className="font-mono text-subtle">{new Date(hover.ts).toLocaleTimeString('fr-FR')}</div><div><span style={{ color: 'var(--app-accent)' }}>DL</span> {fmtRate(hover.dl)}</div><div><span className="text-warning">UL</span> {fmtRate(hover.ul)}</div><div className="text-subtle">{t('source GTP-U, 1 s')}</div></div>}
       {tracking && <div className="px-2 text-[11px] text-subtle">{t('Glissez sur le graphique pour zoomer sur une plage.')}</div>}
     </div>
   </div>;
@@ -384,7 +388,7 @@ function Throughput({ t, data, running, delay, tracking, onFull, full, ue, tech 
 function UeInfo({ t, ue, res, tracking, msgs, attachment, subscriberPseudonym, onHide }) {
   const last = msgs[msgs.length - 1]; const lastFail = [...msgs].reverse().find(m => m.res === 'Échec');
   const reg = msgs.find(m => /Registration Accept|Attach Accept/.test(m.name)); const pdu = [...msgs].reverse().find(m => /PDU Session Establishment (Accept|Reject)|Create Session Response/.test(m.name));
-  const Row = ({ n, v, s }) => <div className="flex items-baseline gap-2 py-[5px] text-[12px]"><span className="w-[120px] shrink-0 text-subtle">{n}</span>{v ? <span className="text-foreground font-mono text-[11.5px] break-all" title={s ? 'preuve : seq ' + s : ''}>{v}</span> : <span className="text-subtle italic">{t('Non disponible')}</span>}{v && s && <span className="ml-auto shrink-0 font-mono text-[11px] text-[var(--app-accent)]">#{s}</span>}</div>;
+  const Row = ({ n, v, s }) => <div className="flex items-baseline gap-2 py-[5px] text-[12px]"><span className="w-[120px] shrink-0 text-subtle">{n}</span>{v!=null ? <PayloadValue value={v} className="text-[11.5px]" title={s ? 'preuve : seq ' + s : undefined}/> : <span className="text-subtle italic">{t('Non disponible')}</span>}{v && s && <span className="ml-auto shrink-0 font-mono text-[11px] text-brand">#{s}</span>}</div>;
   const Sec = ({ title, children }) => <div className="px-4 py-2.5 border-b border-border-subtle"><div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle mb-1">{t(title)}</div>{children}</div>;
   const [proof, setProof] = useState(false);
   // 2.6.3 — en mode réel, `ue` reste null jusqu'au premier event ue_info
@@ -403,7 +407,7 @@ function UeInfo({ t, ue, res, tracking, msgs, attachment, subscriberPseudonym, o
           const shown = kind==='subscriber' && observed==='non observé' && subscriberPseudonym ? `observé · ${subscriberPseudonym}` : observed;
           return <Row key={kind} n={label} v={shown} s={null}/>;
         })}
-        <div className="flex items-center gap-2 py-1 text-[12px]"><span className="w-[120px] text-subtle">{t('Rattachement')}</span><Tag c={attachment === 'EXACT' ? '#15803D' : '#A15C07'}>{attachment}</Tag><button onClick={() => setProof(!proof)} className="ml-auto text-[11px] text-[var(--app-accent)]">{proof ? t('masquer') : t('preuve')}</button></div>
+        <div className="flex items-center gap-2 py-1 text-[12px]"><span className="w-[120px] text-subtle">{t('Rattachement')}</span><Tag c={attachment === 'EXACT' ? '#15803D' : '#A15C07'}>{attachment}</Tag><button onClick={() => setProof(!proof)} className="ml-auto text-[11px] text-brand">{proof ? t('masquer') : t('preuve')}</button></div>
         {proof && <div className="text-[11px] text-ink-2 bg-surface-2 rounded p-2 mb-1">{ue?.proof ?? t('Non disponible')}</div>}
       </Sec>
       <Sec title="Réseau radio">{['Technologie', 'PLMN', 'Site', 'Cell Name', tech === 'LTE' ? 'ECGI' : 'NR-CGI', 'TAC', tech === 'LTE' ? 'eNB ID' : 'gNB ID'].map(k => { const [v, s] = has(k); return <Row key={k} n={k} v={v} s={s} />; })}</Sec>

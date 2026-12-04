@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.0 — 2026-12-04
+
+- Identité POLARIS — teal issu du jeton existant, thèmes clair et sombre, valeurs techniques en monospace et sélection dans l’arbre de décodage.
+
 ## 2.9.13 — 2026-12-04
 
 - Sessions — rétablit les pseudonymes `psn-` servis et leurs preuves dans le tableau xDR. Seul l’IMSI/SUPI peut s’afficher en clair.

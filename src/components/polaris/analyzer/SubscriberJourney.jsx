@@ -49,7 +49,7 @@ export default function SubscriberJourney({s, onOpen}) {
     <section><H>Identités</H>
       <dl className="grid grid-cols-[110px_1fr] gap-y-0.5 text-[12px]">
         <dt className="text-muted-foreground">Pseudonyme</dt><dd className="font-mono" title={pseudo??undefined}>{shortPseudo(pseudo)}</dd>
-        {identityRows.map(([label,kind])=>{const proof=identityProofs(ids,kind).at(-1);return <React.Fragment key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-mono break-all" title={proof?.capture_id?`preuve ${proof.capture_id}·${proof.packet_number}`:undefined}>{observedIdentity(ids,kind)}{proof?.event_id&&<span className="ml-1 text-[10px] text-[var(--app-accent)]">#{proof.packet_number}</span>}</dd></React.Fragment>;})}
+        {identityRows.map(([label,kind])=>{const proof=identityProofs(ids,kind).at(-1);return <React.Fragment key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-mono break-all" title={proof?.capture_id?`preuve ${proof.capture_id}·${proof.packet_number}`:undefined}>{observedIdentity(ids,kind)}{proof?.event_id&&<span className="ml-1 text-[10px] text-brand">#{proof.packet_number}</span>}</dd></React.Fragment>;})}
       </dl>
       <div className="mt-1"><Fail q={idQ} path={`/sessions/${s.session_id}/identities`}/></div>
     </section>
@@ -62,7 +62,7 @@ export default function SubscriberJourney({s, onOpen}) {
           {j.sessions.map((x,i)=>{ const l=j.links.find(k=>k.to===x.session_id); const cur=x.session_id===s.session_id;
             return <li key={x.session_id} className="flex flex-col items-stretch">
               {i>0 && <div className="h-5 ml-5 border-l-2" title={l?`${l.status}${l.rule?` · ${l.rule}`:''}${l.proof?` · ${l.proof}`:''}${l.reason?` · ${l.reason}`:''}`:undefined} style={{borderColor:l?.status==='EXACT'?'#16A34A':l?'#D97706':'#E2E8F0',borderStyle:l&&l.status!=='EXACT'?'dashed':'solid'}}/>}
-              <button type="button" onClick={()=>onOpen?.(x.session_id)} className={`text-left rounded-lg border px-3 py-2 transition ${cur?'border-[var(--app-accent)] bg-brand-soft':'border-border bg-white hover:bg-surface-2'}`}>
+              <button type="button" onClick={()=>onOpen?.(x.session_id)} className={`text-left rounded-lg border px-3 py-2 transition ${cur?'border-[var(--app-accent)] bg-brand-soft':'border-border bg-card hover:bg-surface-2'}`}>
                 <div className="flex items-baseline justify-between gap-2"><span className="font-mono text-[12px] text-foreground">{shortPseudo(x.session_id)}</span><span className="font-mono text-[11px] text-muted-foreground">({shortPseudo(x.capture_id)}, {x.seq ?? '—'})</span></div>
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">{x.procedures.map((p,k)=><span key={k} className="inline-flex items-center gap-1 text-[11.5px] text-ink-2"><span className="w-2 h-2 rounded-sm" style={{background:KIND[p.kind][0]}}/>{p.name}</span>)}</div>
               </button></li>; })}

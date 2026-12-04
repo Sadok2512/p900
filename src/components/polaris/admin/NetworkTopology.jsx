@@ -41,8 +41,8 @@ function useTopologyTheme() {
   return [mode,set];
 }
 
-const Seg = ({value,onChange,options,label}) => <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-border bg-surface-2 p-0.5">{options.map(([k,l])=><button key={k} type="button" role="radio" aria-checked={value===k} onClick={()=>onChange(k)} className={`h-6 px-2.5 rounded text-[11.5px] ${value===k?'bg-white shadow-sm text-foreground font-medium':'text-muted-foreground'}`}>{l}</button>)}</div>;
-const ToolBtn = ({children,label,onClick}) => <button type="button" aria-label={label} title={label} onClick={onClick} className="h-7 min-w-7 px-1.5 rounded-md border border-border bg-white text-[12px] text-ink-2 hover:bg-surface-2">{children}</button>;
+const Seg = ({value,onChange,options,label}) => <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-border bg-surface-2 p-0.5">{options.map(([k,l])=><button key={k} type="button" role="radio" aria-checked={value===k} onClick={()=>onChange(k)} className={`h-6 px-2.5 rounded text-[11.5px] ${value===k?'bg-card shadow-sm text-foreground font-medium':'text-muted-foreground'}`}>{l}</button>)}</div>;
+const ToolBtn = ({children,label,onClick}) => <button type="button" aria-label={label} title={label} onClick={onClick} className="h-7 min-w-7 px-1.5 rounded-md border border-border bg-card text-[12px] text-ink-2 hover:bg-surface-2">{children}</button>;
 
 function NodeBox({slot,state,sub,selected,onSelect,dashed,faded}) {
   const [color] = STATE[state] ?? STATE.unknown;

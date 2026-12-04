@@ -12,18 +12,20 @@
 
 export type AppTheme = { id: string; label: string; hex: string };
 
+export const POLARIS_TEAL = '#0F5B56';
+
 export const APP_THEMES: readonly AppTheme[] = [
   { id: 'blue', label: 'Bleu', hex: '#0062A1' },
   { id: 'grey', label: 'Gris', hex: '#4B5563' },
-  { id: 'green', label: 'Vert', hex: '#0F5B56' },
+  { id: 'green', label: 'Vert', hex: POLARIS_TEAL },
   { id: 'pink', label: 'Rose', hex: '#BE185D' },
   { id: 'violet', label: 'Violet', hex: '#6D28D9' },
   { id: 'amber', label: 'Ambre', hex: '#B45309' },
   { id: 'cyan', label: 'Turquoise', hex: '#0E7490' },
 ];
 
-export const DEFAULT_THEME = 'blue';
-export const DEFAULT_HEX = '#0062A1';
+export const DEFAULT_THEME = 'green';
+export const DEFAULT_HEX = POLARIS_TEAL;
 
 /* Relative luminance of a 6-digit hex, then its contrast ratio against white. */
 const channel = (c: number) => {

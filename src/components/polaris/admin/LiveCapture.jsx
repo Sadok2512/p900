@@ -73,7 +73,7 @@ function InterfaceDialog({ mode, row, onClose }) {
       role="dialog"
       aria-modal="true"
     >
-      <form onSubmit={submit} className="bg-white rounded-xl border w-full max-w-lg p-5 space-y-3">
+      <form onSubmit={submit} className="bg-card rounded-xl border w-full max-w-lg p-5 space-y-3">
         <h2 className="font-semibold">
           {mode === "add" ? "Ajouter une interface" : `Modifier ${original}`}
         </h2>
@@ -158,7 +158,7 @@ function DeleteDialog({ row, onClose }) {
       role="dialog"
       aria-modal="true"
     >
-      <div className="bg-white rounded-xl border w-full max-w-md p-5 space-y-3">
+      <div className="bg-card rounded-xl border w-full max-w-md p-5 space-y-3">
         <h2 className="font-semibold">Supprimer {name}</h2>
         <p className="text-[12px] text-muted-foreground">
           Le dumpcap dédié sera arrêté. Les segments déjà capturés ne seront pas supprimés.

@@ -24,7 +24,7 @@ export default function SessionAnalysis({s,width,onPick,onHide,loading,onOpenSes
   const end = iso(toMs(s.end_timestamp) ?? (times.length ? Math.max(...times) : null));
   const kpi = [['Durée session',fmtSpan(k.durationMs,k.multiCapture)],['Setup time',fmtDuration(k.setupMs)],['DL moyen',fmtRate(k.dlAvg)],['DL instantané',fmtRate(k.dlInst)],['DL max',fmtRate(k.dlMax)],['UL moyen',fmtRate(k.ulAvg)],['UL instantané',fmtRate(k.ulInst)],['UL max',fmtRate(k.ulMax)],['Volume DL',fmtBytes(k.dlVolume)],['Volume UL',fmtBytes(k.ulVolume)],['RTT',k.rttMs==null?'N/A':`${k.rttMs} ms`],['Retransmissions',k.retransmissions==null?'N/A':k.retransmissions],['Pertes',k.lossPct==null?'N/A':`${k.lossPct} %`]];
   return (
-    <aside style={{width}} aria-label="Analyse sessions" className="shrink-0 bg-white flex flex-col min-w-0 rounded-xl border border-border overflow-hidden">
+    <aside style={{width}} aria-label="Analyse sessions" className="shrink-0 bg-card flex flex-col min-w-0 rounded-xl border border-border overflow-hidden">
       <div className="h-10 shrink-0 flex items-center gap-2 px-3 border-b border-border">
         <span className="text-[13px] font-semibold text-foreground">Analyse sessions</span><VerdictBadge v={res}/>
         <button onClick={onHide} title="Masquer Analyse sessions" className="ml-auto w-7 h-7 rounded-md grid place-items-center text-muted-foreground hover:bg-muted">×</button>
