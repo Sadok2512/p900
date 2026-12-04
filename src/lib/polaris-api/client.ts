@@ -149,7 +149,8 @@ export async function requestFrom<T>(base: string, path: string, options: Reques
     const error = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
     const detail = error['error'] && typeof error['error'] === 'object' ? error['error'] as Record<string, unknown> : error;
     const serverMessage = typeof detail['message'] === 'string' ? ` · ${redact(detail['message'])}` : '';
-    const code = typeof detail['code'] === 'string' ? detail['code'] : 'HTTP_ERROR';
+    const htmlOnly = response.status === 406 && error['error'] === 'Only HTML requests are supported here';
+    const code = htmlOnly ? 'HTML_ONLY_ROUTE' : typeof detail['code'] === 'string' ? detail['code'] : 'HTTP_ERROR';
     const retrySeconds = response.status === 503 && code === 'HEAVY_WORK_IN_PROGRESS' ? retryAfterSeconds(response) : undefined;
     const message = retrySeconds === undefined ? (response.status === 403 ? 'Action refusée par le serveur (HTTP 403)' : `${method} ${path} · HTTP ${response.status}${serverMessage}`) : `Publication en cours, nouvel essai dans ${retrySeconds} s`;
     throw new PolarisApiError(code, message, response.status, retrySeconds);

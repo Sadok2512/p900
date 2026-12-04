@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.17 — 2026-12-04
+
+- Santé POLARIS : utilise le relais API configuré quand le chemin Control est servi comme une page HTML, et actualise l’état de connexion.
+
 ## 2.10.16 — 2026-12-04
 
 - Analyzer : rétablit l’onglet « Décodé » et l’info-bulle « Champs décodés autorisés du paquet ».

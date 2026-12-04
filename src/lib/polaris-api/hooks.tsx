@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import { queryOptions, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { request, requestFrom, PolarisApiError, type RequestOptions } from './client';
 import { demoResponse } from './demo';
 import { ALL_KPIS, mockSeries, seedRand, SAVED } from './demo/catalogue';
@@ -262,7 +262,29 @@ export const useAdminUsers = () => useResource<RecordData[]>('/users', {}, true,
 export const useAdminRoles = () => useResource<RecordData[]>('/roles', {}, true, false);
 export const useAuditLog = () => useResource<RecordData[]>('/audit', {}, true, false);
 const polarisOptions = <T,>(path: string, options: RequestOptions = {}) => queryOptions({ queryKey: ['polaris-control', path], queryFn: ({ signal }) => requestFrom<T>('/polaris-api/v1', path, { ...options, signal }), staleTime: 5_000, retry: false, refetchOnWindowFocus: false });
-export const usePolarisControlHealth = () => useQuery({ ...polarisOptions<Health>('/health', { timeoutMs: 8_000 }), refetchInterval: BACKGROUND_POLL_MS, refetchIntervalInBackground: false });
+const relayHealthClients = new WeakSet<QueryClient>();
+
+export function usePolarisControlHealth() {
+  const client = useQueryClient();
+  return useQuery({
+    ...polarisOptions<Health>('/health'),
+    queryFn: async ({ signal }) => {
+      const options = { signal, timeoutMs: 8_000 };
+      if (!relayHealthClients.has(client)) {
+        try {
+          return await requestFrom<Health>('/polaris-api/v1', '/health', options);
+        } catch (error) {
+          if (!(error instanceof PolarisApiError) || error.status !== 406 || error.code !== 'HTML_ONLY_ROUTE') throw error;
+          // The hosted preview serves pages at this URL and relays API calls at the configured base.
+          relayHealthClients.add(client);
+        }
+      }
+      return request<Health>('/health', options);
+    },
+    refetchInterval: BACKGROUND_POLL_MS,
+    refetchIntervalInBackground: false,
+  });
+}
 // Unreachable simulator: back off to 60 s so the topology stops flickering every 5 s.
 const simulatorPoll = (q: { state: { status: string } }) => (q.state.status === 'error' ? 60_000 : 15_000);
 export const usePolarisLab = () => useQuery({ ...polarisOptions<RecordData>('/lab'), refetchInterval: simulatorPoll });
