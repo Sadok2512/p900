@@ -957,6 +957,18 @@ describe('main screens with simulated REST responses',()=>{
     expect(fetcher.mock.calls.some(([url])=>String(url).includes(`/live/traces/${traceId}/callflow?limit=100`))).toBe(true);
     expect(fetcher.mock.calls.some(([url])=>String(url).includes(`/sessions/live-${traceId}`))).toBe(false);
   });
+  it.each([['home',true],['settings',true],['sessions',false],['kpi',false],['live',false],['nodes',false]])(
+    'POLARIS watermark scope on %s', (page, expected) => {
+      open(page);
+      const mark = document.querySelector('.polaris-workspace-watermark');
+      if (expected) {
+        expect(mark).toHaveAttribute('aria-hidden','true');
+        expect(mark?.querySelectorAll('path')).toHaveLength(2);
+      } else {
+        expect(mark).not.toBeInTheDocument();
+      }
+    },
+  );
   it('Settings reads every lab component and UI package version', async()=>{
     open('settings'); fireEvent.click(screen.getByRole('button',{name:/À propos/})); await screen.findAllByText('2.11.6'); expect(screen.getAllByText(UI_VERSION).length).toBeGreaterThan(0); expect(screen.getByText('0.6.6')).toBeInTheDocument(); expect(screen.getByText('ngap')).toBeInTheDocument(); expect(screen.getByText(`POLARIS ${UI_VERSION}`)).toBeInTheDocument(); expect(screen.queryByRole('button',{name:/Sécurité/})).not.toBeInTheDocument();
   });
