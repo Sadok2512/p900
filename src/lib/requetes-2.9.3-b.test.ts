@@ -8,14 +8,15 @@ import { saveSavedMeta, savedListWithMeta, SAVED_META_KEY } from './saved-querie
 const imsi = ['001', '01', '000', '000', '0201'].join('');
 
 describe('2.9.3 (b) — identités que l’Analyzer sait chercher', () => {
-  it('keeps IMSI / SUPI, disables the five others with a clear label', () => {
+  // 2.9.4 — IMEI, MSISDN et TMSI réactivés (Analyzer 2.32.0) ; S-TMSI et M-TMSI restent désactivés.
+  it('keeps IMSI / SUPI, disables S-TMSI and M-TMSI with a clear label', () => {
     expect(identityKindSupport('IMSI')).toBeNull();
-    for (const [kind, label] of [['TMSI', 'TMSI / GUTI'], ['S-TMSI', 'S-TMSI'], ['M-TMSI', 'M-TMSI'], ['IMEI', 'IMEI(SV) / PEI'], ['MSISDN', 'MSISDN / GPSI']] as const) {
+    for (const [kind, label] of [['S-TMSI', 'S-TMSI'], ['M-TMSI', 'M-TMSI']] as const) {
       expect(identityKindSupport(kind)).toBe(`Non disponible : l’Analyzer ne sait pas encore chercher par ${label}`);
     }
   });
   it('blocks a query on an unsupported identity, and a masked IMSI until it is typed again', () => {
-    expect(querySupport({ conds: [['IMEI', '35693803564380', '=']] }, false)).toBe('Non disponible : l’Analyzer ne sait pas encore chercher par IMEI(SV) / PEI');
+    expect(querySupport({ conds: [['S-TMSI', '35693803564380', '=']] }, false)).toBe('Non disponible : l’Analyzer ne sait pas encore chercher par S-TMSI');
     expect(querySupport({ conds: [['IMSI', 'masqué', '=']] }, false)).toMatch(/^Identité masquée/);
     expect(querySupport({ conds: [['IMSI', imsi, '=']] }, false)).toBeNull();
     expect(querySupport({ conds: [['IMEI', '35693803564380', '=']] }, true)).toBeNull();

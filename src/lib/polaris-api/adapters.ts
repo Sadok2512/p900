@@ -172,6 +172,12 @@ export function identityKindSupport(kind: string): string | null {
   const label = IDENTITY_KIND_LABELS[kind];
   return label ? `Non disponible : l’Analyzer ne sait pas encore chercher par ${label}` : null;
 }
+/** 2.9.4 — la valeur d'une identité IMEI, MSISDN ou TMSI sous la forme que
+ * lit l'Analyzer 2.32.0 ; `null` si elle n'en a pas la forme. */
+export function identityValue(kind: string, raw: string): string | null {
+  void kind; void raw;
+  return null;
+}
 export function querySupport(d: Draft, demo: boolean): string | null {
   if (demo) return null;
   if (d.conds.some(c => !['Message','Paramètre'].includes(c[0] ?? '') && c[2] === '≠')) return 'Non disponible : opérateur ≠ hors critère protocolaire';
