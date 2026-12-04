@@ -275,6 +275,20 @@ describe('main screens with simulated REST responses',()=>{
       expect(within(table).getByRole('columnheader', {name:'Abonné'})).toHaveStyle({left:'178px'});
     });
   });
+  it('2.9.13 shows protected xDR identities and keeps clear non-subscriber values out of the grid', async()=>{
+    const pseudonym = 'psn-0123456789abcdef0123456789abcdef';
+    const previous = payloads['/sessions/s1/identities'];
+    payloads['/sessions/s1/identities'] = {...identities, msisdn:pseudonym};
+    try {
+      open('sessions');
+      fireEvent.click(screen.getByRole('button',{name:'Afficher toutes les sessions'}));
+      const cell = await screen.findByRole('cell',{name:pseudonym});
+      expect(cell).toHaveAttribute('title',pseudonym);
+      const table = cell.closest('table')!;
+      expect(within(table).queryByText(clearTemporary)).not.toBeInTheDocument();
+      expect(within(table).getAllByText(clearSubscriber)).not.toHaveLength(0);
+    } finally { payloads['/sessions/s1/identities']=previous; }
+  });
   it('2.9.6 offers the main column list in query mode, served columns active and the others greyed', async()=>{
     open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     await screen.findAllByText('ue-test');
