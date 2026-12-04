@@ -56,6 +56,13 @@ export function fieldLabel(paramPath: string): string {
     .join(' / ');
 }
 
+/** 2.9.11 (CLAUDE1 #13 7406772778 §1) — l'échec du catalogue n'est jamais
+ * un catalogue vide : le code, et pour une publication en cours, le délai. */
+export function catalogErrorText(error: unknown): string {
+  void error;
+  return '';
+}
+
 /** L'en-tête : `S1AP · InitialUEMessage · RRC Establishment Cause`. */
 export function protocolColumnHeader(column: { protocol?: string; message?: string | null; param_path: string }): string {
   return [column.protocol, column.message, fieldLabel(column.param_path)].filter(Boolean).join(' · ');

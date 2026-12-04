@@ -322,6 +322,25 @@ describe('main screens with simulated REST responses',()=>{
       await waitFor(()=>expect(headers().some(text=>text.startsWith('S1AP · InitialUEMessage'))).toBe(false));
     } finally { payloads['/version']=previous.version; payloads['/sessions/catalog']=previous.catalog; payloads['/sessions/columns']=previous.columns; }
   },20000);
+  it('2.9.11 the field explorer reports a catalog failure instead of an empty catalog, and retries', async()=>{
+    const base=fetcher.getMockImplementation();
+    let failing=true;
+    fetcher.mockImplementation(async (url: string, options?: RequestInit) => failing&&/\/sessions\/catalog(\?|$)/.test(String(url))
+      ? new Response(JSON.stringify({error:{code:'HEAVY_WORK_IN_PROGRESS',message:'publication'}}),{status:503,headers:{'Content-Type':'application/json','Retry-After':'60'}})
+      : base!(url, options));
+    try {
+      payloads['/version']={...payloads['/version'],backend_api:'2.19.1'};
+      open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
+      await screen.findAllByText('ue-test');
+      fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
+      const explorer=within(screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'})).getByRole('group',{name:'Interface → Protocole → Message → Champ'});
+      expect(await within(explorer).findByRole('alert')).toHaveTextContent('Publication en cours : nouvel essai dans 60 s.');
+      expect(explorer).not.toHaveTextContent('Aucun champ observé');
+      failing=false;
+      fireEvent.click(within(explorer).getByRole('button',{name:'Réessayer'}));
+      expect(await within(explorer).findByRole('button',{name:'Interface N2'})).toBeInTheDocument();
+    } finally { fetcher.mockImplementation(base!); payloads['/version']={...payloads['/version'],backend_api:'2.11.6'}; }
+  },15000);
   it('2.9.6 protocol search explains an empty field and a publication in progress', async()=>{
     const base=fetcher.getMockImplementation();
     fetcher.mockImplementation(async (url: string, options?: RequestInit) => String(url).includes('/sessions/catalog/search')
