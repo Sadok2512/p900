@@ -14,6 +14,30 @@ function record(value: unknown): Telemetry {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
 
+/** Only explicit capture measurements; a job budget is not a capture-stock ceiling. */
+export function captureStock(metrics: Telemetry, health: Telemetry) {
+  const continuous = record(health?.['continuous_import']);
+  const percent = nonNegative(metrics?.['capture_owned_bytes_percent'] ?? continuous?.['owned_bytes_percent']);
+  const usedBytes = nonNegative(metrics?.['capture_owned_bytes'] ?? continuous?.['owned_bytes']);
+  const limitBytes = nonNegative(metrics?.['capture_owned_bytes_limit'] ?? continuous?.['owned_bytes_limit']);
+  const exceeded = (percent !== null && percent > 100) || (usedBytes !== null && limitBytes !== null && usedBytes > limitBytes);
+  return { percent: exceeded ? null : percent, usedBytes, limitBytes, exceeded };
+}
+
+export function captureTraffic(metrics: Telemetry, health: Telemetry) {
+  const rawTime = health?.['last_ue_event_at'];
+  const lastUeEventAt = typeof rawTime === 'string' && Number.isFinite(Date.parse(rawTime)) ? Date.parse(rawTime) : null;
+  const bps = metrics?.['mode'] === 'LIVE_CAPTURE' && metrics?.['active_captures'] === 1
+    ? nonNegative(metrics?.['bitrate_bps']) : null;
+  const active = ['CAPTURING', 'RUNNING', 'ACTIVE'].includes(String(metrics?.['capture_state'] ?? '').toUpperCase());
+  return { bps, lastUeEventAt, noUeTraffic: active && bps === 0 && lastUeEventAt === null };
+}
+
+export function captureActivity(samples: CaptureSample[], currentBps: number | null, earlierTraffic = false) {
+  const observedTraffic = earlierTraffic || samples.some(sample => sample.bps !== null && sample.bps > 0);
+  return { bps: currentBps, inactiveSinceOpen: currentBps === 0 && !observedTraffic, observedTraffic };
+}
+
 export function visibleHomeAlerts(metrics: Telemetry, health: Telemetry, safety: Telemetry, healthError = false): HomeAlert[] {
   const alerts: HomeAlert[] = [];
   if(healthError) alerts.push({id:'health-unavailable',severity:'warning'});
@@ -51,7 +75,8 @@ export function addCaptureSample(samples: CaptureSample[], metrics: Telemetry): 
   const epochSeconds = nonNegative(metrics?.['observed_at_epoch_s']);
   if (epochSeconds === null) return samples;
   const time = epochSeconds * 1000;
-  if (samples.length && samples[samples.length - 1]!.time >= time) return samples;
+  const latest = samples.at(-1);
+  if (latest && latest.time >= time) return samples;
   // /metrics reports a single selected job. It is the whole active scope only with one job.
   const bps = metrics?.['mode'] === 'LIVE_CAPTURE' && metrics?.['active_captures'] === 1
     ? nonNegative(metrics?.['bitrate_bps'])
@@ -68,7 +93,7 @@ export function captureRuns(samples: CaptureSample[]): { time: number; bps: numb
       continue;
     }
     if (previous === null || sample.time-previous > MAX_CAPTURE_GAP) runs.push([]);
-    runs.at(-1)!.push({ time: sample.time, bps: sample.bps });
+    runs.at(-1)?.push({ time: sample.time, bps: sample.bps });
     previous = sample.time;
   }
   return runs;

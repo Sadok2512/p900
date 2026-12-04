@@ -4,3 +4,9 @@
 - [x] Document supported/partial endpoints, feature flags and limitations.
 - [x] Run client, adapter, screen tests and browser checks.
 - [x] Harmonize interface presentation: shared badge, availability, capture-state and metric pieces.
+# Accueil pro — 2.10.20
+- [x] Alléger le filigrane et rendre toute la navigation accessible sans défilement.
+- [x] Corriger stock, état et activité de capture sans inventer de données (taille/plafond non servis : « — »).
+- [x] Harmoniser les libellés et réaligner le verrou npm sans changer de dépendances déclarées.
+- [x] Mettre à jour version, changelog et coordination ; tester et vérifier à l’écran.
+- [x] Simplifier l’en-tête selon la dernière demande : retirer Réglages, Sondes et Retard ; garder l’état Live clignotant.

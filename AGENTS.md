@@ -40,3 +40,5 @@ use the editor.
 - Analyzer geolocation reads coordinates only from POLARIS data via pure rules in src/components/polaris/analyzer/geo.ts; maps use maplibre-gl + OpenFreeMap, lazy-loaded client-side — never derive or fake positions.
 
 - Keep declaration files for JavaScript modules aligned with their public exports so strict TypeScript consumers can validate imports.
+- Home capture stock and traffic presentation stays in pure tested home telemetry rules; explicit server bytes and UE timestamps prevent inferred quotas or invented activity.
+- Main navigation measures available width and moves overflowing tabs into the shared dropdown menu; every module stays reachable without a horizontal menu scrollbar.

@@ -1,5 +1,7 @@
 import Home from './home/Home';
-import { visibleHomeAlerts } from './home/telemetry';
+import { visibleHomeAlerts, captureTraffic } from './home/telemetry';
+import OverflowNavigation from './ui/OverflowNavigation';
+import { Button } from '@/components/ui/button';
 import { ChevronDown, ChevronRight, EllipsisVertical, Layers, LoaderCircle, Moon, Sun, PanelLeftClose, PanelLeftOpen, Play, Plus, Search, Server, Star, UserRound, UsersRound, X } from 'lucide-react';
 import KpiModule from './kpi/KpiModule';
 import { Modal as LibModal, Menu as LibMenu, btn as libBtn, btnP as libBtnP, inp as libInp, useStore as useLibStore } from './kpi/Dashboards';
@@ -99,7 +101,7 @@ const Stat = ({s}) => {
 };
 const Lbl = ({children}) => <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.06em] mb-1.5">{children}</div>;
 
-function TopBarLive({metrics,demo,onOpen}) {
+function TopBarLive({metrics,health,demo,onOpen}) {
   const [pendingHistory,setPendingHistory] = useState([]);
   const lastSample = useRef(0);
   useEffect(()=>{
@@ -110,21 +112,13 @@ function TopBarLive({metrics,demo,onOpen}) {
     setPendingHistory(history=>[...history,pending].slice(-4));
   },[demo,metrics.dataUpdatedAt,metrics.data?.data?.pending_segments]);
   const data=metrics.data?.data;
-  const indicator=topBarLiveIndicator({demo,apiReachable:!(metrics.isError||metrics.isRefetchError)&&!!data,captureState:data?.capture_state,pendingHistory});
+  const baseIndicator=topBarLiveIndicator({demo,apiReachable:!(metrics.isError||metrics.isRefetchError)&&!!data,captureState:data?.capture_state,pendingHistory});
+  const traffic=captureTraffic(data,health.data?.data);
+  const indicator=baseIndicator.state==='live'&&traffic.noUeTraffic?{...baseIndicator,label:'En direct · aucun trafic UE',tone:'warning',pulse:false}:baseIndicator;
   const sampledAt=metrics.dataUpdatedAt ? new Date(metrics.dataUpdatedAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}) : '—';
   const title=`capture_state: ${available(data?.capture_state)}\nsegments ingérés: ${available(data?.segments_ingested)}\npending: ${available(data?.pending_segments)}\ndernier relevé: ${sampledAt}`;
-  // No aggregate probe count is served to every role (/probes is admin-only infrastructure): read it from /metrics when present, otherwise « — ».
-  const probeTotal=typeof data?.probes_total==='number'?data.probes_total:null;
-  const up=typeof data?.probes_online==='number'?data.probes_online:null;
-  const probeList=probeTotal!==null&&up!==null?{length:probeTotal}:null;
-  const probeTone=!probeList||!probeTotal?'muted':up===probeTotal?'success':'warning';
-  const pending=typeof data?.pending_segments==='number'?data.pending_segments:null;
-  const delayTone=indicator.state==='delayed'?'warning':'muted';
-  const fmtN=n=>new Intl.NumberFormat('fr-FR').format(n);
-  return <div role="group" aria-label={t('État de la plateforme')} className="topbar-status">
-    <button type="button" onClick={onOpen} title={title} aria-label={`${t('Capture')} : ${t(indicator.label)}`} className="topbar-status-item" data-tone={indicator.tone}><span aria-hidden="true" className={`topbar-status-dot ${indicator.pulse?'polaris-live-pulse':''}`}/><span className="topbar-status-key">{t('Capture')}</span><span className="topbar-status-value">{t(indicator.label)}</span></button>
-    <span className="topbar-status-item" data-tone={probeTone} title={probeList?`${up} / ${probeList.length}`:t('Comptage agrégé indisponible')}><span aria-hidden="true" className="topbar-status-dot"/><span className="topbar-status-key">{t('Sondes')}</span><span className="topbar-status-value tabular-nums">{probeList?`${up}/${probeList.length}`:'—'}</span></span>
-    <span className="topbar-status-item" data-tone={delayTone} title={t('Segments en attente d’import')}><span aria-hidden="true" className="topbar-status-dot"/><span className="topbar-status-key">{t('Retard d’import')}</span><span className="topbar-status-value tabular-nums">{pending===null?'—':fmtN(pending)}</span></span>
+  return <div role="group" aria-label={t('État de la plateforme')} className="topbar-status topbar-live">
+    <Button variant="ghost" onClick={onOpen} title={`${t(indicator.label)}\n${title}`} aria-label={`${t('Capture')} : ${t(indicator.label)}`} className="topbar-status-item" data-tone={indicator.tone}><span aria-hidden="true" className={`topbar-status-dot ${baseIndicator.state==='live'?'polaris-live-pulse':''}`}/><span className="topbar-status-value">{t(baseIndicator.label)}</span></Button>
   </div>;
 }
 
@@ -150,11 +144,11 @@ function AccountMenu({user,onSwitch,onMine,onSettings,accent}) {
     <div ref={box} className="relative">
       <button type="button" onClick={()=>setOpen(o=>!o)} aria-haspopup="menu" aria-expanded={open} aria-label={`Compte : ${user.name}`} className="h-9 pl-1 pr-2 flex items-center gap-2 rounded-md hover:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]">
         <span style={{background:accent}} className="w-7 h-7 rounded-full grid place-items-center text-white text-[11px] font-semibold tracking-wide">{user.initials}</span>
-        <span className="hidden lg:flex flex-col items-start leading-none"><span className="text-[12.5px] font-semibold text-foreground">{user.name}</span><span className="text-[10.5px] text-muted-foreground mt-0.5">{user.role}</span></span>
+        <span className="hidden lg:flex flex-col items-start leading-none"><span className="text-[12.5px] font-semibold text-foreground">{user.name}</span></span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5 text-muted-foreground"><path d="m6 9 6 6 6-6"/></svg>
       </button>
       {open && <div role="menu" className="absolute right-0 top-11 z-50 w-[260px] rounded-xl border border-border bg-card shadow-lg overflow-hidden">
-        <div className="px-3 py-3 flex items-center gap-2.5 border-b border-border-subtle"><span style={{background:accent}} className="w-9 h-9 rounded-full grid place-items-center text-white text-[12px] font-semibold">{user.initials}</span><span className="min-w-0"><span className="block truncate text-[13.5px] font-semibold text-foreground">{user.name}</span><span className="block truncate text-[12px] text-muted-foreground">{user.role}</span></span></div>
+        <div className="px-3 py-3 flex items-center gap-2.5 border-b border-border-subtle"><span style={{background:accent}} className="w-9 h-9 rounded-full grid place-items-center text-white text-[12px] font-semibold">{user.initials}</span><span className="min-w-0"><span className="block truncate text-[13.5px] font-semibold text-foreground">{user.name}</span></span></div>
         <button role="menuitem" type="button" className={item} onClick={()=>{ setOpen(false); onMine?.(); }}>Mes requêtes</button>
         <button role="menuitem" type="button" className={item} onClick={()=>{ setOpen(false); onSettings?.(); }}>Paramètres</button>
         {/* 2.9.3 (cœur #13 7394347496 §3) — changement de compte en Démo seulement : sans onSwitch (mode réel), aucun compte fictif. */}
@@ -166,33 +160,27 @@ function AccountMenu({user,onSwitch,onMine,onSettings,accent}) {
   );
 }
 
-function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,version,demo,hidden=[],user,onSwitchUser,onMine,alertCount,onOpenAlerts,displayMode,onToggleDisplayMode}) {
+function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,health,version,demo,hidden=[],user,onSwitchUser,onMine,alertCount,onOpenAlerts,displayMode,onToggleDisplayMode}) {
   const dark = displayMode==='dark';
   const ThemeIcon = dark ? Sun : Moon;
   const themeAction = dark ? (LANG==='en'?'Switch to light theme':'Activer le thème clair') : (LANG==='en'?'Switch to dark theme':'Activer le thème sombre');
   return (
-    <header className="h-14 shrink-0 bg-card border-b border-border flex items-center px-4 lg:px-5 gap-4 lg:gap-8 min-w-0">
+    <header className="polaris-topbar h-14 shrink-0 bg-card border-b border-border flex items-center px-3 lg:px-5 gap-2 lg:gap-4 min-w-0">
       <div className="flex items-center gap-2.5 shrink-0">
         <div style={{background:POLARIS_TEAL}} className="w-8 h-8 rounded-[7px] grid place-items-center"><svg viewBox="0 0 24 24" className="w-[18px] h-[18px]"><title>POLARIS</title><path d="M12.00 2.00 L12.88 9.88 L16.67 7.33 L14.12 11.12 L22.00 12.00 L14.12 12.88 L16.67 16.67 L12.88 14.12 L12.00 22.00 L11.12 14.12 L7.33 16.67 L9.88 12.88 L2.00 12.00 L9.88 11.12 L7.33 7.33 L11.12 9.88Z" fill="#fff"/></svg></div>
         <TopBarVersion version={version}/>
       </div>
-      <nav aria-label="Navigation principale" className="flex h-full min-w-0 overflow-x-auto scroll-thin gap-1 lg:gap-2">
-        {[['home','Accueil'],['sessions','Analyzer'],['kpi','KPI'],['live','Live'],...(TRAFFIC_ENABLED && demo ? [['trafic','Traffic']] : [])].filter(([k])=>isVisible(hidden,k)).map(([k,n]) => {
-          const on = page===k, ok = ['home','sessions','nodes','kpi','live','trafic'].includes(k);
-          return <button key={k} type="button" onClick={()=>{ if(ok) { setPage(k); if(k==='sessions' && onAnalyzer) onAnalyzer(); } }} className={`relative shrink-0 px-3 h-full flex items-center text-[14px] outline-none focus-visible:bg-muted rounded-sm transition-colors ${ok?'cursor-pointer':'cursor-default'} ${on?'text-foreground font-semibold':'text-muted-foreground font-medium hover:text-foreground'}`} aria-current={on?'page':undefined}>{t(n)}{on && <span style={{background:accent}} className="absolute inset-x-3 bottom-0 h-[3px] rounded-t-sm"/>}</button>;
-        })}
-      </nav>
-      <div className="ml-auto shrink-0 flex items-center gap-2 lg:gap-4 text-[13px]">
-        <DataStatus t={t} inline/>
-        <TopBarLive metrics={metrics} demo={demo} onOpen={()=>setPage('live')}/>
-        <button type="button" onClick={onOpenAlerts} title={t("Notifications")} aria-label={alertCount?(LANG==='en'?`${alertCount} active alert${alertCount===1?'':'s'}`:`${alertCount} alerte${alertCount===1?'':'s'} active${alertCount===1?'':'s'}`):t("Notifications")} className="relative w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground">
+      <OverflowNavigation page={page} items={[['home','Accueil'],['sessions','Analyzer'],['kpi','KPI'],['live','Live'],...(TRAFFIC_ENABLED && demo ? [['trafic','Traffic']] : [])].filter(([k])=>isVisible(hidden,k)).map(([key,label])=>({key,label:t(label)}))} onSelect={key=>{setPage(key);if(key==='sessions')onAnalyzer?.();}}/>
+      <div className="polaris-topbar-tools ml-auto shrink-0 flex items-center gap-1 lg:gap-2 text-[13px]">
+        <div className="polaris-topbar-connection"><DataStatus t={t} inline/></div>
+        <TopBarLive metrics={metrics} health={health} demo={demo} onOpen={()=>setPage('live')}/>
+        <button type="button" onClick={onOpenAlerts} title={t("Notifications")} aria-label={alertCount?(LANG==='en'?`${alertCount} active alert${alertCount===1?'':'s'}`:`${alertCount} alerte${alertCount===1?'':'s'} active${alertCount===1?'':'s'}`):t("Notifications")} className="polaris-topbar-secondary relative w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground">
           <I d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" c="w-[18px] h-[18px]"/>
           {alertCount>0&&<span className="home-bell-count" aria-hidden="true">{alertCount}</span>}
         </button>
-        <button type="button" onClick={onToggleDisplayMode} title={themeAction} aria-label={themeAction} className="w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--app-accent-ink)]">
+        <button type="button" onClick={onToggleDisplayMode} title={themeAction} aria-label={themeAction} className="polaris-topbar-secondary w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--app-accent-ink)]">
           <ThemeIcon size={18} aria-hidden="true"/>
         </button>
-        <button type="button" onClick={onSettings} title={t("Paramètres")} className="w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground"><I d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v4h-.1a1.7 1.7 0 0 0-1.5 1Z" c="w-[18px] h-[18px]"/></button>
         {user && <><span className="w-px h-6 bg-border"/><AccountMenu user={user} onSwitch={onSwitchUser} onMine={onMine} onSettings={onSettings} accent={accent}/></>}
       </div>
     </header>
@@ -1841,7 +1829,7 @@ function App() {
   useEffect(()=>{ setMsg(0); setLens(null); },[s?.id]);
   return (
     <div style={{"--app-accent":accent}} className={`h-screen flex flex-col bg-surface-2 text-foreground text-base ${page==='sessions'?'overflow-hidden':''}`}>
-      <TopBar page={page} setPage={setPage} onAnalyzer={()=>setAview('queries')} accent={accent} onSettings={()=>setPage('settings')} metrics={metrics} version={version} demo={demo} hidden={navHidden} user={user} onSwitchUser={setUser} displayMode={displayMode} onToggleDisplayMode={()=>setDisplayMode(mode=>mode==='dark'?'light':'dark')} alertCount={homeAlerts.length} onOpenAlerts={()=>{setPage('home');setAlertFocus(value=>value+1);}} onMine={()=>{ setPage('sessions'); setAview('queries'); setLibFilter('my'); }}/>
+      <TopBar page={page} setPage={setPage} onAnalyzer={()=>setAview('queries')} accent={accent} onSettings={()=>setPage('settings')} metrics={metrics} health={health} version={version} demo={demo} hidden={navHidden} user={user} onSwitchUser={setUser} displayMode={displayMode} onToggleDisplayMode={()=>setDisplayMode(mode=>mode==='dark'?'light':'dark')} alertCount={homeAlerts.length} onOpenAlerts={()=>{setPage('home');setAlertFocus(value=>value+1);}} onMine={()=>{ setPage('sessions'); setAview('queries'); setLibFilter('my'); }}/>
       {sessionFilter.publicationRetrySeconds != null ? <div role="status" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div> : requestError && <div role="alert" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">{requestError}</div>}
       {page==='settings' ? <Settings theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} admin={admin} demo={demo} metrics={metrics} health={health} safety={storageSafety} alerts={homeAlerts} lang={lang} alertFocus={alertFocus} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} admin={admin} lang={lang} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
       {!full && <Tabs tabs={tabs} active={view==='library'?null:tabId} home={view==='library'} onPick={pickTab} onClose={closeTab} onHome={()=>setAview('queries')} onNew={()=>newTab()}/>}

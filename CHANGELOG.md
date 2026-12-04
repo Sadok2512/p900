@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.10.20 — 2026-12-04
+
+- Accueil « pro » : filigrane retiré de l’Accueil et réduit à 3,5 % derrière les autres pages ; onglets KPI et Live accessibles, avec menu « Plus » quand la largeur manque et sans défilement sous la navigation.
+- Stock de capture au-delà du quota : taille réelle / plafond en rouge danger, jamais de pourcentage supérieur à 100 ; valeurs non servies laissées à « — ». Débit nul sans événement UE servi : « En direct · aucun trafic UE » en orange ; dernière heure UE uniquement depuis `/health.last_ue_event_at`.
+- Activité de capture sans trafic observé : ligne compacte « 0 bit/s · aucune activité depuis l’ouverture de la page », sans graphique vide ni historique inventé. Libellés français « Sondes » et rôle seul dans le compte.
+- Dernière simplification demandée : indicateur « EN DIRECT » seul et clignotant dans l’en-tête ; retrait des compteurs Sondes / Retard et de l’icône Réglages. Le signal reste orange sans trafic UE, avec son détail en infobulle ; les Paramètres restent accessibles par le menu du compte.
+- `package-lock.json` réaligné sur `package.json` avec `npm install --package-lock-only`, sans changement des versions déclarées ; la configuration Lovable déjà en 2.28.0 est régularisée dans le verrou obsolète, toutes les autres versions verrouillées restent inchangées.
+
 ## 2.10.19 — 2026-12-04
 
 - Requêtes « pro » : mode Compact par défaut (lignes de 30 px) avec sélecteur Confortable / Compact mémorisé. La colonne « Période » est masquée quand elle est vide. Nouvelles colonnes « Dernier lancement », « Sessions trouvées », « Échecs » et « Modifiée le », remplies seulement par les valeurs servies, sinon « — ». La barre de gauche ne liste plus que les catégories et leurs compteurs, et « Toutes les requêtes » devient « Bibliothèque ».

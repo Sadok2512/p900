@@ -1,7 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { addCaptureSample, captureRuns, visibleHomeAlerts } from './telemetry';
+import { addCaptureSample, captureRuns, visibleHomeAlerts, captureStock, captureTraffic, captureActivity } from './telemetry';
 
 describe('Home telemetry presentation', () => {
+  it('above 100 percent shows only the real bytes and ceiling, never an excessive percentage', () => {
+    expect(captureStock({capture_owned_bytes_percent:120,capture_owned_bytes:74.4*1024**3,capture_owned_bytes_limit:62*1024**3},null))
+      .toEqual({percent:null,usedBytes:74.4*1024**3,limitBytes:62*1024**3,exceeded:true});
+    expect(captureStock({capture_owned_bytes_percent:100},null).percent).toBe(100);
+    expect(captureStock({capture_owned_bytes_percent:2809.2},null)).toEqual({percent:null,usedBytes:null,limitBytes:null,exceeded:true});
+  });
+  it('zero bitrate without a served UE event is not evidence of UE traffic', () => {
+    const metrics={mode:'LIVE_CAPTURE',active_captures:1,capture_state:'CAPTURING',bitrate_bps:0};
+    expect(captureTraffic(metrics,{})).toEqual({bps:0,lastUeEventAt:null,noUeTraffic:true});
+    expect(captureTraffic({...metrics,bitrate_bps:5},{}).noUeTraffic).toBe(false);
+    expect(captureTraffic({...metrics,active_captures:2},{}).bps).toBeNull();
+  });
+  it('last UE time comes only from the served health field', () => {
+    const metrics={mode:'LIVE_CAPTURE',active_captures:1,capture_state:'CAPTURING',bitrate_bps:0};
+    expect(captureTraffic(metrics,{last_ue_event_at:'2026-12-04T22:50:00Z'}).lastUeEventAt).toBe(Date.parse('2026-12-04T22:50:00Z'));
+    expect(captureTraffic(metrics,{last_ue_event_at:null}).lastUeEventAt).toBeNull();
+  });
+  it('reports no activity since opening only for observed zero, not missing or previously positive measurements', () => {
+    expect(captureActivity([{time:1,bps:0}],0).inactiveSinceOpen).toBe(true);
+    expect(captureActivity([],null).inactiveSinceOpen).toBe(false);
+    expect(captureActivity([{time:1,bps:12},{time:2,bps:0}],0).inactiveSinceOpen).toBe(false);
+    expect(captureActivity([{time:3,bps:0}],0,true).inactiveSinceOpen).toBe(false);
+  });
   it('keeps observed zero, ignores duplicate samples and never treats one job as a multi-job aggregate', () => {
     const zero = addCaptureSample([], { observed_at_epoch_s: 25, mode: 'LIVE_CAPTURE', active_captures: 1, bitrate_bps: 0 });
     expect(zero).toEqual([{time:25000,bps:0}]);
