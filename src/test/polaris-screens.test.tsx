@@ -858,7 +858,7 @@ describe('main screens with simulated REST responses',()=>{
       expect(screen.getAllByText('Registration Request').length).toBeGreaterThan(0);
     } finally { payloads['/live/traces']=previous; }
   });
-  async function openLiveDesignTrace() {
+  async function openLiveDesignTrace(identities:Record<string,unknown> = {}) {
     const listeners: Record<string,(event:{data:string})=>void> = {};
     class FakeEventSource {
       addEventListener(name:string, listener:(event:{data:string})=>void) { listeners[name]=listener; }
@@ -866,7 +866,7 @@ describe('main screens with simulated REST responses',()=>{
     }
     vi.stubGlobal('EventSource', FakeEventSource);
     const previous=payloads['/live/traces'];
-    payloads['/live/traces']={trace_id:'trace-design',armed:true,expires_at:Math.floor(Date.now()/1000)+1800,subscriber_pseudonyms:['psn-test']};
+    payloads['/live/traces']={trace_id:'trace-design',armed:true,expires_at:Math.floor(Date.now()/1000)+1800,subscriber_pseudonyms:['psn-test'],identities};
     try {
       open('live');
       fireEvent.change(screen.getByPlaceholderText('UE-…'),{target:{value:'001010000000201'}});
@@ -896,13 +896,16 @@ describe('main screens with simulated REST responses',()=>{
     expect(screen.getByRole('cell',{name:'Nested NAS sample'})).toBeInTheDocument();
   });
   it('Live decoding displays the server pseudonym but excludes raw session identifiers', async()=>{
-    const send = await openLiveDesignTrace();
+    const send = await openLiveDesignTrace({imsi:clearSubscriber,tmsi:clearTemporary,imei:'raw-device-identifier'});
     send({interface:'N2',protocol:'NGAP',message_name:'Identity guard sample',
       decoded_ie_tree:[
         {name:'session_identifiers',source:'session_identifiers',fields:[
-          {name:'subscriber_pseudonym',value:'psn-approved'},
+          {name:'subscriber_pseudonym',value:'psn-approved',pseudonymized:true},
+          {name:'unchecked_identifier',value:'raw-unflagged-field'},
+          {name:'string_flag_identifier',value:'raw-string-flag',pseudonymized:'true'},
           {name:'pdu_session_id',value:'raw-session-field',pseudonymized:false},
         ]},
+        {name:'unchecked_flat',source:'session_identifiers',value:'raw-unflagged-flat'},
         {name:'Equipment',fields:[{name:'IMEI',value:'raw-equipment-field',label:'raw-equipment-label'}]},
       ],
       session_identifiers:[{name:'teid',value:'raw-top-level-field',pseudonymized:false}],
@@ -913,7 +916,18 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.click(within(detail).getByRole('button',{name:'Déplier session_identifiers'}));
     expect(within(detail).getByText('psn-approved')).toBeInTheDocument();
     fireEvent.click(within(detail).getByRole('button',{name:'Déplier Equipment'}));
-    expect(detail).not.toHaveTextContent(/raw-session-field|raw-equipment-field|raw-equipment-label|raw-top-level-field/);
+    expect(screen.getByText(clearSubscriber,{exact:true})).toBeInTheDocument();
+    expect(screen.queryByText(clearTemporary,{exact:true})).not.toBeInTheDocument();
+    expect(screen.queryByText('raw-device-identifier',{exact:true})).not.toBeInTheDocument();
+    expect(detail).not.toHaveTextContent(/raw-unflagged-field|raw-string-flag|raw-unflagged-flat|raw-session-field|raw-equipment-field|raw-equipment-label|raw-top-level-field/);
+  });
+  it('Live keeps the throughput interface free of preset bearer and QoS claims', async()=>{
+    open('live');
+    fireEvent.click(screen.getByRole('checkbox',{name:'Démo'}));
+    fireEvent.change(screen.getByPlaceholderText('UE-…'),{target:{value:'482'}});
+    fireEvent.click(screen.getByRole('button',{name:'Rechercher'}));
+    expect(await screen.findByText(/N3: GTP-U/)).toBeInTheDocument();
+    expect(screen.queryByText(/Bearer 5|QCI 9|5QI 9|QFI 1|DNN internet|APN internet/)).not.toBeInTheDocument();
   });
   it('Live pause retains selected message and delivers buffered events on resume', async()=>{
     const send = await openLiveDesignTrace();
