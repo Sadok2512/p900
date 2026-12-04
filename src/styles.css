@@ -414,3 +414,23 @@
   padding-inline-start: 0.625rem;
   border-inline-start: 1px solid var(--border);
 }
+
+.polaris-session-row > td {
+  background: var(--card);
+}
+
+.polaris-session-row[data-striped="true"] > td {
+  background: var(--surface-2);
+}
+
+.polaris-session-row:hover > td {
+  background: var(--muted);
+}
+
+.polaris-session-row[aria-selected="true"] > td {
+  background: var(--brand-soft);
+}
+
+.polaris-session-row[aria-selected="true"] > td:first-child {
+  box-shadow: inset 3px 0 var(--app-accent-ink);
+}

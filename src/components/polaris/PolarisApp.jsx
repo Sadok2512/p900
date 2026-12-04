@@ -23,15 +23,13 @@ import GeoPanel from './analyzer/GeoPanel';
 import SessionQueryEditor, { SESSION_QUERY_BASE_COLUMN_KEYS, SESSION_QUERY_INTERFACE_COLUMNS, defaultQueryColumns } from './query/SessionQueryEditor';
 import { COLUMN_CATALOG, CATALOG_DEFAULT_KEYS, XDR_COLUMNS, catalogStatusLabel, interfaceEventsOf, orderXdrFirst } from '@/lib/polaris-ui/column-catalog';
 import { PROTOCOL_COLUMN_MODES, protocolColumnHeader, protocolFieldDisplay } from '@/lib/polaris-ui/protocol-columns';
-import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
-import { PayloadValue } from './ui/PayloadValue';
 import FieldColumnExplorer from './query/FieldColumnExplorer';
 import { shortPseudo, groupBySubscriber } from './analyzer/subscriber';
 import { InterfaceBadge, AvailabilityStatus, TechnicalValue, BpfFilterDisplay } from './ui/InterfaceBadge';
-import { INTERFACE_FAMILY_HEX, interfaceFamilyOf } from '@/lib/polaris-ui/interfaceColors';
+import { interfaceInk } from '@/lib/polaris-ui/interfaceColors';
 import { APP_THEMES, DEFAULT_THEME, POLARIS_TEAL, accentOf, normalizeTheme } from '@/lib/polaris-ui/appThemes';
-/* Ladder lines and chips are SVG: they take the family's reference hex. */
-const ifcHex = (name, part) => INTERFACE_FAMILY_HEX[interfaceFamilyOf(name)][part];
+import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
+import { PayloadValue } from './ui/PayloadValue';
 import { visibleMessages, withoutNestedNas, withNestedNasLabels, filterOptions, emptyFilter, filterActive, pageItems, pageSlice, verdict, timeOf, toMs, fmtUtc, fmtDuration, sessionNumberLabel } from './analyzer/analysis';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 
@@ -244,6 +242,41 @@ const firstObserved = (row,keys) => { for (const key of keys) { const value=row[
 const joinedObserved = (row,left,right,unit='') => { const a=firstObserved(row,left), b=firstObserved(row,right); return a==='—'&&b==='—'?'—':`${a==='—'?'—':a}${unit} / ${b==='—'?'—':b}${unit}`; };
 /** 2.9.6 (audit CLAUDE1 7405228341) — une recherche de paramètres refusée n'est jamais une liste vide muette. */
 const protocolSearchErrorText = error => error?.code==='HEAVY_WORK_IN_PROGRESS' ? `Publication en cours : nouvel essai dans ${error?.retryAfterSeconds??60} s.` : `Recherche impossible : ${error?.code||'erreur'}.`;
+function sessionOutcome(row) {
+  const reported = String(row.result ?? row.res ?? '').trim().toUpperCase();
+  switch (reported) {
+    case 'SUCCESS': return 'SUCCESS';
+    case 'FAILURE':
+    case 'FAILED': return 'FAILED';
+    case 'PARTIAL':
+    case 'INCOMPLETE': return 'PARTIAL';
+    default: return '—';
+  }
+}
+
+const compactProcedure = value => String(value ?? '')
+  .replace(/\b(?:background|lifecycle)\b/gi,'')
+  .replace(/\(\s*\)/g,'')
+  .replace(/^[\s·:/–—-]+|[\s·:/–—-]+$/g,'')
+  .replace(/\s{2,}/g,' ');
+
+function CopyValue({ value, label }) {
+  const [status,setStatus] = useState('');
+  return <button type="button" aria-label={label} title={status||label} className="shrink-0 rounded px-0.5 text-subtle hover:text-brand focus-visible:text-brand"
+    onClick={async event=>{
+      event.stopPropagation();
+      try {
+        await navigator.clipboard.writeText(value);
+        setStatus('Copié');
+      } catch {
+        setStatus('Copie indisponible');
+      }
+    }}>
+    <I d="M8 8h12v12H8zM16 8V4H4v12h4" c="w-3 h-3"/>
+    <span role="status" className="sr-only">{status}</span>
+  </button>;
+}
+
 const PINNED_SESSION_COLUMNS = ['start','sub'];
 const isGridPseudonym = value => /^psn-[0-9a-f]{32}$/i.test(String(value ?? ''));
 const gridIdentity = (identities,kind) => {
@@ -260,7 +293,7 @@ const GRID_COLS = [
   {k:'num',l:'Session',g:'session',w:132,v:r=>sessionNumberLabel(r),t:r=>r.session_id??sessionNumberLabel(r),mono:true,required:true},
   {k:'start',l:'Début UTC',g:'session',w:118,required:true,v:r=>fmtUtc(toMs(r.start_timestamp)),mono:true},
   // 2.8.13 (lot 28, défaut 5) — « — » quand aucun résultat de procédure n'est connu ; jamais `state`.
-  {k:'res',l:'Résultat',g:'session',w:96,v:r=>r.res==='—'?'—':verdict(r.res)},
+  {k:'res',l:'Résultat',g:'session',w:96,v:sessionOutcome},
   {k:'dur',l:'Durée',g:'session',w:112,v:r=>{if(r.multiCapture) return 'multi-sonde'; const d=durOf(r);return d==null?(r.dur??'—'):fmtDuration(d);},sort:r=>durOf(r)??-1},
   {k:'ue',l:'UE',g:'session',w:96,v:r=>r.ue,mono:true},
   {k:'sub',l:'Abonné',g:'session',w:140,required:true,v:r=>identityValue(r.identities,'subscriber') ?? r.subscriber_imsi ?? (r.subscriber_pseudonym?shortPseudo(r.subscriber_pseudonym):'—'),mono:true},
@@ -457,8 +490,8 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   // N1 : les 6 cellules identity lisent cette shape compacte sans
   // nécessiter l'ouverture de la session.
   const pageRows=useMemo(()=>rawPageRows.map(row=>({...row,identities:identityMap[row.session_id] ?? row.identities})),[rawPageRows,identityMap]);
-  const ko = rows.filter(r=>verdict(r.res)==='FAILED').length;
-  const resultsKnown = rows.some(r=>r.res!=='—' && verdict(r.res)!=='UNKNOWN');
+  const ko = rows.filter(r=>sessionOutcome(r)==='FAILED').length;
+  const resultsKnown = rows.some(r=>sessionOutcome(r)!=='—');
   const cell = (c,r) => {
     const v = c.v(r);
     if (c.protocolColumn) { const field=protocolValues[String(r.session_id??r.id)]?.[fieldKey(c.protocolColumn)]; const proof=records(field?.proof); const raw=protocolFieldDisplay(field).raw; return <button type="button" disabled={!proof.length} onClick={event=>{event.stopPropagation();setSel(r.key ?? r.id);}} title={[raw!=null?`valeur brute : ${raw}`:null,...proof.map(item=>`${item.capture_id}·${item.seq} · ${item.event_id}`)].filter(Boolean).join('\n')||undefined} className="block w-full truncate text-left disabled:cursor-default">{String(v)}</button>; }
@@ -468,6 +501,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
       if(v==='—') return <span className="text-subtle" title="Identité chargée à l’ouverture de la session">—</span>;
       return <>{v}{r.subscriber_session_count!=null && <span className="ml-1 rounded bg-brand-soft text-brand px-1 text-[11px] font-sans font-semibold">{r.subscriber_session_count} sessions</span>}</>;
     }
+    if (c.k==='proc') return compactProcedure(v)||'—';
     if (c.k==='ifc') return <span className="flex gap-1">{[...new Set(r.interfaces ?? [])].map(i=><Tag key={i} i={i}/>)}</span>;
     if (c.k==='ifaces') { const list=interfaceEventsOf(r); return list.length?<span className="whitespace-nowrap">{list.map(item=><span className="mr-1" key={item.name} title={item.events==null?`${interfaceProtocolLabel(item.name)} · nombre non servi`:`${interfaceProtocolLabel(item.name)} · ${item.events} events`}><Tag i={item.name}/></span>)}</span>:<span className="text-subtle">—</span>; }
     if (c.identity) {
@@ -484,7 +518,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
       const title = values.map(x=>`${x.value} — ${x.role} — ${x.capture_id}·${x.packet_number}`).join('\n');
       return <span className="font-mono" title={title||undefined}>{v==='—'?'non observé':v}{extra>0&&<span className="ml-1 rounded bg-brand-soft text-brand px-1 font-sans text-[10px]">+{extra}</span>}</span>;
     }
-    if (c.k==='cause') return <span className={verdict(r.res)==='FAILED'?'text-danger':'text-muted-foreground'}>{v}</span>;
+    if (c.k==='cause') return <span className={sessionOutcome(r)==='FAILED'?'text-danger':'text-muted-foreground'}>{v}</span>;
     return v;
   };
   const queryHeaderGroups = [];
@@ -544,7 +578,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
               <td colSpan={PINNED_SESSION_COLUMNS.length} className="sticky left-0 z-10 h-6 border-b border-r border-border bg-card"/>
               {queryHeaderGroups.map(group=><th key={group.key} colSpan={group.count} className="h-6 overflow-hidden border-b border-r border-border bg-card px-2 text-left text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{interfaceProtocolLabel(group.label)}</th>)}
             </tr>}
-            <tr>{visibleCols.map((c,k) => <th key={c.k} scope="col" title={c.l} aria-sort={sort?.[0]===c.k?(sort[1]>0?'ascending':'descending'):'none'} onClick={()=>setSort(s=>s?.[0]===c.k?(s[1]>0?[c.k,-1]:null):[c.k,1])} style={k<PINNED_SESSION_COLUMNS.length?{left:pinnedLeft(c)}:undefined} className={`h-7 px-2 text-left font-medium text-muted-foreground bg-surface-2 border-b border-border cursor-pointer select-none hover:text-foreground ${k<PINNED_SESSION_COLUMNS.length?'sticky z-10 border-r':'relative'}`}>
+            <tr>{visibleCols.map((c,k) => <th key={c.k} scope="col" title={c.l} aria-sort={sort?.[0]===c.k?(sort[1]>0?'ascending':'descending'):'none'} onClick={()=>setSort(s=>s?.[0]===c.k?(s[1]>0?[c.k,-1]:null):[c.k,1])} style={k<PINNED_SESSION_COLUMNS.length?{left:pinnedLeft(c)}:undefined} className={`h-7 px-2 text-left font-semibold text-ink-2 bg-muted border-b border-border cursor-pointer select-none hover:text-foreground ${k<PINNED_SESSION_COLUMNS.length?'sticky z-10 border-r':'relative'}`}>
               <span className="block truncate">{c.lock && <I d={ic.lock} c="inline w-3 h-3 mr-1"/>}{c.l}{c.pending&&<span className="ml-1 text-[10px] font-normal text-subtle" title="Donnée pas encore servie par l’Analyzer">à venir</span>}{sort?.[0]===c.k && <span className="ml-1 text-foreground">{sort[1]>0?'↑':'↓'}</span>}</span>
               <span onMouseDown={e=>resize(e,c)} onClick={e=>e.stopPropagation()} onDoubleClick={e=>{e.stopPropagation();const next={...widths};delete next[c.k];saveWidths(next);}} title="Redimensionner" className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-[var(--app-accent)]/40"/></th>)}</tr>
           </thead>
@@ -554,11 +588,14 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
               const on = sel===(r.key ?? r.id);
               const clickable = r.id != null;
               return (
-                <tr key={r.key ?? r.id ?? `missing-session-${rowIndex}`} onClick={()=>{if(clickable)setSel(r.key ?? r.id);}} aria-selected={on} aria-disabled={!clickable} className={`group ${clickable?'cursor-pointer':'cursor-default opacity-70'}`}>
+                <tr key={r.key ?? r.id ?? `missing-session-${rowIndex}`} onClick={()=>{if(clickable)setSel(r.key ?? r.id);}} aria-selected={on} aria-disabled={!clickable} data-striped={rowIndex%2===1} className={`polaris-session-row group ${clickable?'cursor-pointer':'cursor-default opacity-70'}`}>
                   {visibleCols.map((c,k)=>{
                     const pinned = k<PINNED_SESSION_COLUMNS.length;
                     const value = c.t?c.t(r):c.v(r);
-                    return <td key={c.k} title={c.pending?'Donnée pas encore servie par l’Analyzer':String(value??'')} style={pinned?{left:pinnedLeft(c)}:undefined} className={`h-7 overflow-hidden px-2 border-b border-border-subtle ${c.mono?'font-mono text-[11.5px]':''} ${pinned?'sticky z-10 border-r border-r-border text-muted-foreground':'text-foreground'} ${c.pending?'text-subtle':''} ${on?'bg-[color-mix(in_oklab,var(--app-accent)_8%,white)]':'bg-card group-hover:bg-surface-2'} ${on&&k===0?'shadow-[inset_3px_0_0_var(--app-accent)]':''}`}><span className="block truncate w-full">{cell(c,r)}</span></td>;
+                    const copyable = (c.k==='num' && clickable) || (c.k==='sub' && value!=='—');
+                    return <td key={c.k} title={c.pending?'Donnée pas encore servie par l’Analyzer':String(value??'')} style={pinned?{left:pinnedLeft(c)}:undefined} className={`h-7 overflow-hidden px-2 border-b border-border-subtle ${c.mono?'font-mono text-[11.5px]':''} ${pinned?'sticky z-10 border-r border-r-border':''} ${c.pending?'text-subtle':'text-foreground'}`}>
+                      <span className={copyable?'flex min-w-0 items-center gap-1':'block truncate'}><span className="block min-w-0 truncate">{cell(c,r)}</span>{copyable&&<CopyValue key={String(value)} value={String(value)} label={c.k==='num'?'Copier l’identifiant de session':'Copier l’abonné'}/>}</span>
+                    </td>;
                   })}
                 </tr>
               );
@@ -589,20 +626,26 @@ function useWidth() {
   return [ref,w];
 }
 function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,allowed}) {
-  const W = Math.max(560, Math.round(width*zoom)), LG = 330, n = Math.max(2,d.nodes.length), ROW = 30, TOP = 46;
-  const x = k => LG + 50 + k*((W-LG-(timers?130:100))/(n-1));
+  const nodeCount = d.nodes.length;
+  const firstNode = 382;
+  const rightMargin = timers ? 130 : 70;
+  const intervals = Math.max(1,nodeCount-1);
+  const W = Math.max(640,firstNode+intervals*105+rightMargin,Math.round(width*zoom));
+  const spacing = Math.min((nodeCount<=2?210:260)*Math.max(1,zoom),(W-firstNode-rightMargin)/intervals);
+  const x = k => firstNode + k*spacing;
+  const ROW = 28, TOP = 42;
   const procedureKey = p => `${p[0]}:${p[3] ?? p[1]}`;
   const inCollapsed = k => d.procs.some(p=>collapsed.includes(procedureKey(p)) && k>=p[1] && k<=p[2]);
   const vis = d.msgs.map((m,k)=>k).filter(k=>!hidden.includes(d.msgs[k][0]) && !inCollapsed(k) && (!allowed || allowed.has(k)));
   // 2.9.1 (W3) — libellé complet : place jusqu'au bord droit, deux lignes
   // au besoin (rangée plus haute), « … » seulement au-delà.
-  const ROW2 = 42;
+  const ROW2 = 40;
   const labels = vis.map(k => {
     const m = d.msgs[k];
     const [a,b] = m[2].split(' → ').map(s=>nodeIdx(d.nodes,s));
     const full = m[1] + (m[3] ? '  ·  '+m[3] : '');
     // Timers affichés à W-8 (ancrés à droite) : 48 px réservés (relecture CLAUDE1 7390329970).
-    const space = isCause(m) ? Math.abs(x(b)-x(a))-14 : ladderLabelSpace(timers ? W-48 : W, x(a), x(b));
+    const space = ladderLabelSpace(timers ? W-58 : W, x(a), x(b));
     return { full, ...ladderLabel(full, space) };
   });
   const tops = []; let acc = TOP;
@@ -610,24 +653,24 @@ function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,al
   const H = acc + 16;
   const lensCause = lens && d.msgs.some(m=>m[5]===lens && isCause(m));
   return (
-    <svg width={W} height={H} className="block select-none">
-      {d.nodes.map((nd,k) => <g key={nd}><line x1={x(k)} x2={x(k)} y1="34" y2={H} stroke="#EDEDED" strokeDasharray="0"/><rect x={x(k)-48} y="8" width="96" height="24" rx="6" fill="#fff" stroke="#E5E5E5"/><text x={x(k)} y="24" textAnchor="middle" fontSize="11.5" fontWeight="600" fill="#171717">{nd}</text></g>)}
-      {vis.length===0 && <text x={W/2} y={TOP+20} textAnchor="middle" fontSize="12" fill="#8F8F8F">Aucun message visible — réaffiche une interface ou déplie une procédure.</text>}
+    <svg width={W} height={H} className="block select-none" aria-label="Call Flow">
+      {d.nodes.map((nd,k) => <g key={nd} data-flow-node={nd}><line x1={x(k)} x2={x(k)} y1="34" y2={H} stroke="var(--border)" strokeDasharray="0"/><rect x={x(k)-48} y="8" width="96" height="24" rx="6" fill="var(--surface-2)" stroke="var(--border)"/><text x={x(k)} y="24" textAnchor="middle" fontSize="11.5" fontWeight="600" fill="var(--foreground)">{nd}</text></g>)}
+      {vis.length===0 && <text x={W/2} y={TOP+20} textAnchor="middle" fontSize="12" fill="var(--muted-foreground)">Aucun message visible — réaffiche une interface ou déplie une procédure.</text>}
       {vis.map((k,row) => {
         const m = d.msgs[k];
         const [a,b] = m[2].split(' → ').map(s=>nodeIdx(d.nodes,s));
         const { full, lines } = labels[row];
         const rowH = lines.length > 1 ? ROW2 : ROW;
-        const y = tops[row] + rowH - 12, x1 = x(a), x2 = x(b), dir = x2>x1?1:-1, c = ifcHex(m[0],'fg');
+        const y = tops[row] + rowH - 12, x1 = x(a), x2 = x(b), dir = x2>x1?1:-1, c = interfaceInk(m[0]);
         const on = sel===k, lit = lens && m[5]===lens, cause = isCause(m);
         const pstart = d.procs.find(p=>p[1]===k);
         return (
-          <g key={k} onClick={()=>setSel(k)} className="cursor-pointer">
+          <g key={k} data-selected={on} onClick={()=>setSel(k)} className="cursor-pointer">
             <title>{`${k+1}. ${interfaceProtocolLabel(m[0],d.evidence?.[k]?.protocol)} · ${full} · ${m[2]}${m[4]?` · ${m[4]} ${m[5]}`:''}`}</title>
-            <rect x="0" y={y-rowH+12} width={W} height={rowH} fill={on?'color-mix(in oklab, var(--app-accent) 9%, white)':lit?(lensCause?'#FDEFEE':'#FDF6E7'):'transparent'}/>
+            <rect x="0" y={y-rowH+12} width={W} height={rowH} fill={on?'var(--brand-soft)':lit?(lensCause?'var(--danger-soft)':'var(--warning-soft)'):'transparent'}/>
             {on && <rect x="0" y={y-rowH+12} width="3" height={rowH} fill="var(--app-accent)"/>}
-            <text x="12" y={y+4} fontSize="10.5" fill="#94A3B8" fontFamily="Geist Mono">{String(d.evidence?.[k]?.seq ?? k+1).padStart(2,'0')}</text>
-            <text x="40" y={y+4} fontSize="10.5" fill="#64748B" fontFamily="Geist Mono">{fmtUtc(timeOf(d.evidence?.[k]))}</text>
+            <text x="12" y={y+4} fontSize="10.5" fill="var(--subtle)" fontFamily="Geist Mono">{String(d.evidence?.[k]?.seq ?? k+1).padStart(2,'0')}</text>
+            <text x="40" y={y+4} fontSize="10.5" fill="var(--muted-foreground)" fontFamily="Geist Mono">{fmtUtc(timeOf(d.evidence?.[k]))}</text>
             <foreignObject x="126" y={y-11} width="142" height="22">
               <InterfaceBadge name={m[0]} protocol={d.evidence?.[k]?.protocol} className="max-w-full truncate"/>
             </foreignObject>
@@ -637,20 +680,21 @@ function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,al
               // sans redessiner la page ; au-delà on tronque + ellipse
               // pour conserver l'alignement vertical.
               const full = String(pstart[0]);
+              const compact = compactProcedure(full);
               const limit = 14;
-              const shown = full.length > limit ? full.slice(0, limit - 1) + '…' : full;
+              const shown = compact.length > limit ? compact.slice(0,limit-1)+'…' : compact;
               return (
                 <g>
                   <title>{full}</title>
-                  <text x="273" y={y+4} fontSize="10.5" fill="#334155" fontWeight="600">{shown}</text>
+                  <text x="273" y={y+4} fontSize="10.5" fill="var(--ink-2)" fontWeight="600">{shown}</text>
                 </g>
               );
             })()}
-            {timers && row>0 && (()=>{const a=timeOf(d.evidence?.[vis[row-1]]), b=timeOf(d.evidence?.[k]); return a!=null&&b!=null ? <text x={W-8} y={y+4} textAnchor="end" fontSize="10" fill="#94A3B8" fontFamily="Geist Mono">+{fmtDuration(b-a)}</text> : null;})()}
+            {timers && row>0 && (()=>{const a=timeOf(d.evidence?.[vis[row-1]]), b=timeOf(d.evidence?.[k]); return a!=null&&b!=null ? <text x={W-8} y={y+4} textAnchor="end" fontSize="10" fill="var(--subtle)" fontFamily="Geist Mono">+{fmtDuration(b-a)}</text> : null;})()}
             <line x1={x1} x2={x2 - dir*7} y1={y} y2={y} stroke={c} strokeWidth={on?2.5:1.2}/>
             <path d={`M${x2},${y} l${-dir*7},-3.5 l0,7 z`} fill={c}/>
-            <text x={Math.min(x1,x2)+7} y={y-5-(lines.length-1)*13} fontSize="11.5" fill={on?'#171717':'#333'} fontWeight={on?600:450}>{lines.map((line,i)=><tspan key={i} x={Math.min(x1,x2)+7} dy={i===0?0:13}>{line}</tspan>)}</text>
-            {cause && <g><rect x={Math.max(x1,x2)+8} y={y-9} width={(m[5].length+7)*6.4} height="17" rx="4" fill="#FDEFEE" stroke="#F5C6C2"/><text x={Math.max(x1,x2)+14} y={y+3} fontSize="10.5" fill="#B42318" fontWeight="600">{m[4].replace(/^cause /,'')} {m[5]}</text></g>}
+            <text x={Math.min(x1,x2)+7} y={y-5-(lines.length-1)*13} fontSize="11.5" fill="var(--foreground)" fontWeight={on?600:450}>{lines.map((line,i)=><tspan key={i} x={Math.min(x1,x2)+7} dy={i===0?0:13}>{line}</tspan>)}</text>
+            {cause && <g><rect x={Math.max(x1,x2)+8} y={y-9} width={(m[5].length+7)*6.4} height="17" rx="4" fill="var(--danger-soft)" stroke="var(--danger-line)"/><text x={Math.max(x1,x2)+14} y={y+3} fontSize="10.5" fill="var(--danger)" fontWeight="600">{m[4].replace(/^cause /,'')} {m[5]}</text></g>}
           </g>
         );
       })}
@@ -735,8 +779,8 @@ function Detail({s,sel,setSel,lens,ui,onOpenSession}) {
     <section className="flex-1 min-h-0 flex flex-col bg-card rounded-xl border border-border overflow-hidden">
       <div className="px-3 border-b border-border">
         {s.detailErrors?.map(error => <div key={error.endpoint} role="alert" className="pt-1.5 text-[12px] text-danger">Détail indisponible · {error.endpoint} · {error.message}</div>)}
-        <div className="min-h-[42px] flex flex-nowrap items-center gap-x-3 min-w-0 overflow-hidden">
-          {['Ladder','Messages','Corrélation','Plan usager','Comparer'].map(t => <button key={t} onClick={()=>setTab(t)} className={`h-[42px] shrink-0 whitespace-nowrap text-[12.5px] border-b-2 ${tab===t?'border-[var(--app-accent)] text-foreground font-medium':'border-transparent text-muted-foreground hover:text-foreground'}`}>{t}</button>)}
+        <div className="min-h-[38px] flex flex-wrap items-center gap-x-3 min-w-0">
+          {['Ladder','Messages','Corrélation','Plan usager','Comparer'].map(t => <button key={t} onClick={()=>setTab(t)} className={`h-[38px] shrink-0 whitespace-nowrap text-[12.5px] border-b-2 ${tab===t?'border-[var(--app-accent)] text-foreground font-medium':'border-transparent text-muted-foreground hover:text-foreground'}`}>{t}</button>)}
           <span className="ml-auto"/>
           <LadderFilter flow={d} value={mf} onApply={setMf}/>
           <LadderMore>{!s.provisional && <><button disabled={demo} onClick={()=>{window.location.href=apiPath(callflowExportPath(String(s.id), s.dataset_id));}} className={tb+" border-border"}>Exporter</button><button disabled={demo || s.cap==='—'} onClick={()=>{if(window.confirm('Télécharger cet extrait pcap ?')) window.location.href=apiPath(`/captures/${encodeURIComponent(s.cap)}/download`);}} className={tb+" border-border"}>PCAP</button></>}
@@ -1765,8 +1809,16 @@ function App() {
       {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} displayingAll={sessionFilter.isPending}/> : view==='edit' ? <SessionQueryEditor key={active.id} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="flex-1 flex min-h-0 p-2 bg-surface-2">
         <main ref={mainRef} className={`flex-1 min-w-0 flex-col ${geoMax && selected && !geoHidden && !full ? 'hidden' : 'flex'}`}>
           {!full && !gridHidden && <>
-            <Grid key={active?.id} rows={rows} sel={s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})}/>
-            <div onMouseDown={e=>drag(e,'h')} onDoubleClick={resetLayout} title="Glisser pour redimensionner · double-clic pour restaurer" className="group h-2 shrink-0 cursor-row-resize relative"><div className="absolute left-1/2 -translate-x-1/2 top-[3px] h-[2px] w-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:w-full transition-all"/></div>
+            <Grid key={active?.id} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})}/>
+            <div role="separator" aria-label="Hauteur du tableau des sessions" aria-orientation="horizontal" aria-valuenow={Math.round(gridPct)} aria-valuemin={12} aria-valuemax={70} tabIndex={0}
+              onKeyDown={event=>{
+                const delta = event.key==='ArrowDown'?2:event.key==='ArrowUp'?-2:0;
+                if(!delta) return;
+                event.preventDefault();
+                event.stopPropagation();
+                setGridPct(value=>Math.min(70,Math.max(12,value+delta)));
+              }}
+              onMouseDown={e=>drag(e,'h')} onDoubleClick={resetLayout} title="Glisser pour redimensionner · double-clic pour restaurer" className="group h-2 shrink-0 cursor-row-resize relative"><div className="absolute left-1/2 -translate-x-1/2 top-[3px] h-[2px] w-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:w-full transition-all"/></div>
           </>}
           <div ref={lowRef} className="flex-1 min-h-0 flex">
             <div className="flex-1 min-w-[280px] flex flex-col">{selected ? <Detail s={selected} sel={msg} setSel={setMsg} lens={lens} ui={ui} onOpenSession={id=>setSel(id)}/> : <div className="p-8 text-muted-foreground polaris-card flex-1">{sessionsQuery.isError ? sessionsQuery.error.message : sessionsQuery.isPending ? "Connexion POLARIS…" : "Aucune session"}</div>}</div>

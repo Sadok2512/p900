@@ -12,10 +12,9 @@ export type Layout = {
   geoPct: number; geoHidden: boolean;
 };
 
-// Tableau des sessions réduit (≈ 6 lignes), panneau d'analyse replié (il se
-// rouvre) : le Ladder prend ≈ 59 % de l'espace de travail.
+// Le Ladder occupe 59 % de la hauteur à gauche. Les panneaux latéraux se redimensionnent indépendamment.
 export const LAYOUT_DEFAULTS: Layout = {
-  gridPct: 24, gridHidden: false,
+  gridPct: 41, gridHidden: false,
   insPct: 22, insHidden: false,
   anaPct: 21, anaHidden: true,
   jouPct: 24, jouHidden: true,
@@ -38,10 +37,7 @@ export function loadLayout(raw: string | null): Layout {
   return out;
 }
 
-/** Part de l'espace de travail occupée par le Ladder (0..1). */
+/** Part de la hauteur du panneau de gauche occupée par le Ladder (0..1). */
 export function ladderShare(layout: Layout): number {
-  const height = 1 - (layout.gridHidden ? 0 : layout.gridPct / 100);
-  const side = (layout.insHidden ? 0 : layout.insPct) + (layout.anaHidden ? 0 : layout.anaPct)
-    + (layout.jouHidden ? 0 : layout.jouPct) + (layout.geoHidden ? 0 : layout.geoPct);
-  return height * (1 - side / 100);
+  return 1 - (layout.gridHidden ? 0 : layout.gridPct / 100);
 }

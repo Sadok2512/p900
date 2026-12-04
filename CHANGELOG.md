@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.2 — 2026-12-04
+
+- Espace Analyzer — enrichit la sélection, la copie et la densité du tableau et donne 55–60 % de la hauteur au Ladder avec espacement adapté aux participants.
+
 ## 2.10.1 — 2026-12-04
 
 - Nommage — centralise les libellés « Interface: Protocol » dans les vues Analyzer, Live, KPI et les filtres à partir des interfaces connues et des protocoles observés.
