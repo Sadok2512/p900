@@ -144,7 +144,7 @@ export default function DashboardLibrary({t,english=false}:{t:Translate;english?
       {error&&<p role="alert" className="px-3 py-2 text-sm text-danger">{t(error)}</p>}
       {id ? detail.isError ? <p role="alert" className="p-3 text-sm text-danger">{t(getError(detail.error))}</p>:!current?<p role="status" className="p-3 text-sm">{t('Chargement du tableau de bord…')}</p>:<>
         <div className="kpi-heading">
-          <label className="flex items-center gap-2 text-xs">{t('Période')}<select className={control} value={time} onChange={e=>setTime(Number(e.target.value))}>{KPI_RANGES.map((r,index)=><option value={index} key={r.minutes}>{r.label}</option>)}</select></label>
+          <label className="flex items-center gap-2 text-xs">{t('Période')}<select aria-label={t('Période')} className={control} value={time} onChange={e=>setTime(Number(e.target.value))}>{KPI_RANGES.map((r,index)=><option value={index} key={r.minutes}>{r.label}</option>)}</select></label>
           <button className={control} onClick={()=>{const range=KPI_RANGES[time]!;if(draft)updateWidgets(draft.widgets.map(widget=>({...widget,window_s:range.minutes*60,step_s:range.step})));setWindowOverride(time);refreshWidgets();}}>{t('Appliquer')}</button>
           <button className={control} onClick={()=>{setWindowOverride(undefined);setTime(0);if(draft&&detail.data)updateWidgets(draft.widgets.map((widget,index)=>{const saved=detail.data?.widgets[index];return saved?{...widget,window_s:saved.window_s,step_s:saved.step_s}:widget;}));}}>{t('Réinitialiser')}</button>
           <button className={control} onClick={refreshWidgets}>{t('Actualiser')}</button>
@@ -225,7 +225,7 @@ export default function DashboardLibrary({t,english=false}:{t:Translate;english?
       {dialog.action==='archive'?<p>{t('Archiver')} « {dialog.target?.name} » ?</p>:<>
         {dialog.action!=='share'&&<label>{t('Nom')}<input className={control} required maxLength={80} autoFocus value={dialog.fields.name} onChange={e=>setDialog({...dialog,fields:{...dialog.fields,name:e.target.value}})}/></label>}
         {dialog.action==='create'&&<label>{t('Description')}<textarea className={control} maxLength={500} value={dialog.fields.description} onChange={e=>setDialog({...dialog,fields:{...dialog.fields,description:e.target.value}})}/></label>}
-        {['create','share'].includes(dialog.action)&&<label>{t('Visibilité')}<select className={control} value={dialog.fields.visibility} onChange={e=>setDialog({...dialog,fields:{...dialog.fields,visibility:e.target.value as Metadata['visibility']}})}><option value="private">{t('Privé')}</option><option value="shared">{t('Partagé')}</option></select></label>}
+        {['create','share'].includes(dialog.action)&&<label>{t('Visibilité')}<select aria-label={t('Visibilité')} className={control} value={dialog.fields.visibility} onChange={e=>setDialog({...dialog,fields:{...dialog.fields,visibility:e.target.value as Metadata['visibility']}})}><option value="private">{t('Privé')}</option><option value="shared">{t('Partagé')}</option></select></label>}
         {['create','share'].includes(dialog.action)&&<p className="text-xs text-muted-foreground">{t('Visibilité gérée par rôle Analyzer')}</p>}
       </>}
       {error&&<p role="alert" className="text-sm text-danger">{t(error)}</p>}
@@ -239,11 +239,11 @@ export default function DashboardLibrary({t,english=false}:{t:Translate;english?
       setWidgetEditor(undefined);
     }}>
       <h3 className="font-semibold">{t('Configurer le widget')}</h3>
-      <label>{t('KPI')}<select className={control} value={widgetEditor.widget.kpi} onChange={e=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,kpi:e.target.value,kpi_available:true}})}>
+      <label>{t('KPI')}<select aria-label={t('KPI')} className={control} value={widgetEditor.widget.kpi} onChange={e=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,kpi:e.target.value,kpi_available:true}})}>
         {NETWORK_KPIS.map(k=><option key={k.id} value={k.id}>{english?k.en:k.name}</option>)}
       </select></label>
       <label>{t('Nom')}<input className={control} maxLength={80} value={widgetEditor.widget.title} onChange={e=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,title:e.target.value}})}/></label>
-      <label>{t('Période')}<select className={control} value={widgetEditor.widget.window_s} onChange={e=>{const range=KPI_RANGES.find(item=>item.minutes*60===Number(e.target.value));if(range)setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,window_s:range.minutes*60,step_s:range.step}});}}>
+      <label>{t('Période')}<select aria-label={t('Période')} className={control} value={widgetEditor.widget.window_s} onChange={e=>{const range=KPI_RANGES.find(item=>item.minutes*60===Number(e.target.value));if(range)setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,window_s:range.minutes*60,step_s:range.step}});}}>
         {!KPI_RANGES.some(range=>range.minutes*60===widgetEditor.widget.window_s)&&<option value={widgetEditor.widget.window_s}>{widgetEditor.widget.window_s} s</option>}
         {KPI_RANGES.map(range=><option key={range.minutes} value={range.minutes*60}>{range.label}</option>)}
       </select></label>
