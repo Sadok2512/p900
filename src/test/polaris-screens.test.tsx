@@ -272,6 +272,56 @@ describe('main screens with simulated REST responses',()=>{
       expect(screen.getByTitle('N2 : 3 events')).toBeInTheDocument();
     } finally { payloads['/sessions/filter']=previousFilter; }
   },15000);
+  it('2.9.10 adds a protocol column from the four-level explorer, with a readable header, labelled values, the raw value in the tooltip, sorting and saving', async()=>{
+    const previous={version:payloads['/version'],catalog:payloads['/sessions/catalog'],columns:payloads['/sessions/columns']};
+    payloads['/version']={...payloads['/version'],backend_api:'2.19.1'};
+    payloads['/sessions/catalog']={...(payloads['/sessions/catalog'] as Record<string,unknown>),protocol_tree:[
+      {interface:'N2',protocols:[{protocol:'NGAP',messages:[{message:'InitialUEMessage',detail:{occurrences:1,params:[{param_path:'RRCEstablishmentCause/rrc_establishment_cause',occurrences:1}]}}]}]},
+      {interface:'S1-MME',protocols:[{protocol:'S1AP',messages:[{message:'InitialUEMessage',detail:{occurrences:1,params:[{param_path:'RRC-Establishment-Cause/rrc_establishment_cause',occurrences:1}]}}]}]},
+    ]};
+    payloads['/sessions/columns']=[{...session,fields:[
+      {interface:'N2',protocol:'NGAP',message:'InitialUEMessage',param_path:'RRCEstablishmentCause/rrc_establishment_cause',mode:'last',value:'3',label:'3 (mo-Signalling)',proof:[{event_id:'e1',capture_id:'c1',seq:45}]},
+      {interface:'S1-MME',protocol:'S1AP',message:'InitialUEMessage',param_path:'RRC-Establishment-Cause/rrc_establishment_cause',mode:'last',value:'6',label:null,proof:[{event_id:'e1',capture_id:'c1',seq:45}]},
+    ]}];
+    try {
+      open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
+      await screen.findAllByText('ue-test');
+      fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Gérer les colonnes'}));
+      const section=screen.getByRole('region',{name:'Colonnes de protocole'});
+      fireEvent.click(within(section).getByRole('button',{name:'+ Ajouter'}));
+      const dialog=screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'});
+      expect(within(dialog).getByRole('combobox',{name:'Agrégation après affichage'})).toHaveValue('last');
+      const explorer=within(dialog).getByRole('group',{name:'Interface → Protocole → Message → Champ'});
+      fireEvent.click(await within(explorer).findByRole('button',{name:'Interface S1-MME'}));
+      fireEvent.click(within(explorer).getByRole('button',{name:'Protocole S1AP'}));
+      fireEvent.click(within(explorer).getByRole('button',{name:'Message InitialUEMessage'}));
+      fireEvent.click(within(explorer).getByRole('button',{name:'Ajouter S1AP · InitialUEMessage · RRC Establishment Cause'}));
+      fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
+      const again=within(screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'})).getByRole('group',{name:'Interface → Protocole → Message → Champ'});
+      fireEvent.click(await within(again).findByRole('button',{name:'Interface N2'}));
+      fireEvent.click(within(again).getByRole('button',{name:'Protocole NGAP'}));
+      fireEvent.click(within(again).getByRole('button',{name:'Message InitialUEMessage'}));
+      fireEvent.click(within(again).getByRole('button',{name:'Ajouter NGAP · InitialUEMessage · RRC Establishment Cause'}));
+      const headers=()=>screen.getAllByRole('columnheader').map(header=>header.textContent||'');
+      await waitFor(()=>expect(headers().some(text=>text.startsWith('S1AP · InitialUEMessage · RRC Establishment Cause'))).toBe(true));
+      expect(headers().some(text=>text.startsWith('NGAP · InitialUEMessage · RRC Establishment Cause'))).toBe(true);
+      const labelled=await screen.findByRole('button',{name:'3 (mo-Signalling)'});
+      expect(labelled.getAttribute('title')).toContain('valeur brute : 3');
+      expect(screen.getAllByRole('button',{name:'6'}).some(button=>(button.getAttribute('title')||'').includes('valeur brute : 6'))).toBe(true);
+      const columnsCall=[...fetcher.mock.calls].reverse().find(([url,options])=>String(url)==='/api/v1/sessions/columns'&&options.method==='POST');
+      expect(JSON.parse(String(columnsCall?.[1]?.body)).fields).toEqual([
+        {interface:'S1-MME',protocol:'S1AP',message:'InitialUEMessage',param_path:'RRC-Establishment-Cause/rrc_establishment_cause',mode:'last'},
+        {interface:'N2',protocol:'NGAP',message:'InitialUEMessage',param_path:'RRCEstablishmentCause/rrc_establishment_cause',mode:'last'},
+      ]);
+      fireEvent.click(screen.getAllByRole('columnheader').find(header=>(header.textContent||'').startsWith('NGAP · InitialUEMessage'))!);
+      expect(screen.getByRole('button',{name:'3 (mo-Signalling)'})).toBeInTheDocument();
+      fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Gérer les colonnes'}));
+      const listed=screen.getByRole('region',{name:'Colonnes de protocole'});
+      expect(within(listed).getByText('S1AP · InitialUEMessage · RRC Establishment Cause')).toBeInTheDocument();
+      fireEvent.click(within(listed).getByRole('button',{name:'Retirer S1AP · InitialUEMessage · RRC Establishment Cause'}));
+      await waitFor(()=>expect(headers().some(text=>text.startsWith('S1AP · InitialUEMessage'))).toBe(false));
+    } finally { payloads['/version']=previous.version; payloads['/sessions/catalog']=previous.catalog; payloads['/sessions/columns']=previous.columns; }
+  },20000);
   it('2.9.6 protocol search explains an empty field and a publication in progress', async()=>{
     const base=fetcher.getMockImplementation();
     fetcher.mockImplementation(async (url: string, options?: RequestInit) => String(url).includes('/sessions/catalog/search')
