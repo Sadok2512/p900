@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.23 — 2026-12-04
+
+- Bibliothèque de requêtes : action « Modifier » ajoutée aux requêtes système et partagées. Pour un modèle système, elle ouvre une copie modifiable sans toucher au modèle. Les boutons « Exécuter » deviennent discrets, sans fond plein, avec icône et libellé conservés.
+
 ## 2.10.22 — 2026-12-04
 
 - Accueil : activité de capture en barres quotidiennes d’événements UE sur les sept derniers jours UTC, journée en cours incluse. Les jours non servis affichent « — » et un contour pointillé, jamais un faux zéro ; historique quotidien absent signalé explicitement. Aucun total déduit du débit instantané ni des compteurs cumulés.

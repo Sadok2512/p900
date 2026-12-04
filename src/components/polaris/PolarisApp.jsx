@@ -1252,7 +1252,7 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
   const actions = x => {
     const own = mine(x);
     return [
-      own&&(onEdit||onOpen)&&[L('Modifier','Edit'),()=>edit(x)],
+      (onEdit||onOpen)&&[L('Modifier','Edit'),()=>x.sys?dup(x):edit(x)],
       own&&onRename&&[L('Renommer','Rename'),()=>setModal({k:'rename',x,name:x.n})],
       [L('Dupliquer','Duplicate'),()=>dup(x)],
       own&&onTogglePub&&[x.pub?L('Rendre privée','Make private'):L('Partager (rendre publique)','Share publicly'),()=>onTogglePub(x)],
@@ -1367,10 +1367,10 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
                 <td className="query-secondary whitespace-nowrap tabular-nums">{modified?<time dateTime={modified.toISOString()} title={modified.toISOString()}>{recordFormat.format(modified)} UTC</time>:'—'}</td>
                 <td onClick={event=>event.stopPropagation()} onDoubleClick={event=>event.stopPropagation()}>
                   <div className="flex items-center justify-end gap-1 relative whitespace-nowrap">
-                    <button type="button" onClick={()=>run(x)} disabled={executing!==null} className="query-run query-primary" aria-busy={running||undefined} title={L('Exécuter et ouvrir dans un onglet','Run and open in a tab')}>
+                    <Button type="button" variant="ghost" size="sm" onClick={()=>run(x)} disabled={executing!==null} className="query-run text-brand font-normal shadow-none hover:bg-brand-soft hover:text-brand" aria-busy={running||undefined} title={L('Exécuter et ouvrir dans un onglet','Run and open in a tab')}>
                       {running?<LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden="true"/>:<Play className="size-3.5" aria-hidden="true"/>}
                       {running?L('En cours…','Running…'):L('Exécuter','Run')}
-                    </button>
+                    </Button>
                     <button type="button" onClick={()=>setMenu(menu===key?null:key)} aria-expanded={menu===key} aria-haspopup="menu" aria-label={L(`Actions pour ${x.n}`,`Actions for ${x.n}`)}
                       title={L('Actions','Actions')} className="query-icon-button"><EllipsisVertical className="size-4" aria-hidden="true"/></button>
                     {menu===key&&<LibMenu items={actions(x)} onClose={()=>setMenu(null)}/>}

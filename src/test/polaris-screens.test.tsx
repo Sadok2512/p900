@@ -38,6 +38,17 @@ function open(hash: string) {
   return render(<QueryClientProvider client={client}><PolarisDataProvider><PolarisApp/></PolarisDataProvider></QueryClientProvider>);
 }
 describe('main screens with simulated REST responses',()=>{
+  it('opens a modifiable copy of a system query without overwriting its template', async()=>{
+    open('sessions');
+    fireEvent.click(await screen.findByRole('button',{name:'Actions pour Toutes les sessions'}));
+    fireEvent.click(screen.getByRole('menuitem',{name:'Modifier'}));
+    const name = await screen.findByRole('textbox',{name:'Nom de la requête'});
+    expect(name).toHaveValue('Toutes les sessions (copie)');
+    fireEvent.change(name,{target:{value:'Ma copie'}});
+    fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
+    const stored = JSON.parse(localStorage.getItem('polaris-saved-queries') ?? '[]') as {n:string}[];
+    expect(stored.map(query=>query.n)).toEqual(['Ma copie']);
+  });
   it('Sessions recovers from a malformed saved-query root without crashing', async()=>{
     localStorage.setItem('polaris-saved-queries','{}');
     open('sessions');

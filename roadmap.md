@@ -17,3 +17,6 @@
 - [x] Présenter les événements UE (choix confirmé) sur sept jours en barres, avec valeurs manquantes distinctes de zéro.
 - [x] Tester les règles et vérifier l’Accueil sur ordinateur et téléphone (83 tests ; 1188 × 724 et 390 × 844).
 - [ ] Totaux journaliers réels : en attente du serveur, aucun historique quotidien servi par /metrics ou /health.
+# Actions de bibliothèque — 2.10.23
+- [x] Ajouter Modifier aux modèles et alléger le bouton Exécuter.
+- [x] Vérifier modification et exécution dans la bibliothèque (copie système, résumé mis à jour, résultats du lab).
