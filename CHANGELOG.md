@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.9.13 — 2026-12-04
+
+- Sessions — rétablit les pseudonymes `psn-` servis et leurs preuves dans le tableau xDR. Seul l’IMSI/SUPI peut s’afficher en clair.
+
 ## 2.9.12 — 2026-12-04
 
 - Sessions (ordre 7409632093) — défilement horizontal, en-tête et colonnes Début UTC et Abonné figés, largeurs ajustables et enregistrées avec la requête, textes tronqués avec info-bulles et identités du tableau masquées hors IMSI/SUPI.

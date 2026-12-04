@@ -243,7 +243,11 @@ const joinedObserved = (row,left,right,unit='') => { const a=firstObserved(row,l
 /** 2.9.6 (audit CLAUDE1 7405228341) — une recherche de paramètres refusée n'est jamais une liste vide muette. */
 const protocolSearchErrorText = error => error?.code==='HEAVY_WORK_IN_PROGRESS' ? `Publication en cours : nouvel essai dans ${error?.retryAfterSeconds??60} s.` : `Recherche impossible : ${error?.code||'erreur'}.`;
 const PINNED_SESSION_COLUMNS = ['start','sub'];
-const maskedGridIdentity = (identities, kind) => identityValue(identities,kind) ? 'masqué' : 'non observé';
+const isGridPseudonym = value => /^psn-[0-9a-f]{32}$/i.test(String(value ?? ''));
+const gridIdentity = (identities,kind) => {
+  const value = observedIdentity(identities,kind);
+  return value==='non observé'||isGridPseudonym(value)?value:'masqué';
+};
 const sessionColumnWidth = (column, width) => Number.isFinite(width)
   ? Math.max(48,Math.min(PINNED_SESSION_COLUMNS.includes(column.k)?280:800,Math.round(width)))
   : column.w;
@@ -261,11 +265,11 @@ const GRID_COLS = [
   {k:'rat',l:'RAT',g:'session',w:64,v:r=>r.rat},
   {k:'proc',l:'Procédure',g:'session',w:130,v:r=>r.proc},
   {k:'imsi',l:'IMSI / SUPI',g:'nas',w:164,v:r=>observedIdentity(r.identities,'subscriber'),identity:true,kind:'subscriber',mono:true},
-  {k:'tmsi',l:'TMSI / GUTI',g:'nas',w:164,v:r=>maskedGridIdentity(r.identities,'temporary'),identity:true,kind:'temporary',mono:true},
-  {k:'s_tmsi',l:'S-TMSI',g:'nas',w:156,v:r=>maskedGridIdentity(r.identities,'s_tmsi'),identity:true,kind:'s_tmsi',mono:true},
-  {k:'m_tmsi',l:'M-TMSI',g:'nas',w:148,v:r=>maskedGridIdentity(r.identities,'m_tmsi'),identity:true,kind:'m_tmsi',mono:true},
-  {k:'imei',l:'IMEI(SV) / PEI',g:'nas',w:164,v:r=>maskedGridIdentity(r.identities,'equipment'),identity:true,kind:'equipment',mono:true},
-  {k:'msisdn',l:'MSISDN / GPSI',g:'nas',w:164,v:r=>maskedGridIdentity(r.identities,'directory'),identity:true,kind:'directory',mono:true},
+  {k:'tmsi',l:'TMSI / GUTI',g:'nas',w:164,v:r=>gridIdentity(r.identities,'temporary'),identity:true,kind:'temporary',mono:true},
+  {k:'s_tmsi',l:'S-TMSI',g:'nas',w:156,v:r=>gridIdentity(r.identities,'s_tmsi'),identity:true,kind:'s_tmsi',mono:true},
+  {k:'m_tmsi',l:'M-TMSI',g:'nas',w:148,v:r=>gridIdentity(r.identities,'m_tmsi'),identity:true,kind:'m_tmsi',mono:true},
+  {k:'imei',l:'IMEI(SV) / PEI',g:'nas',w:164,v:r=>gridIdentity(r.identities,'equipment'),identity:true,kind:'equipment',mono:true},
+  {k:'msisdn',l:'MSISDN / GPSI',g:'nas',w:164,v:r=>gridIdentity(r.identities,'directory'),identity:true,kind:'directory',mono:true},
   {k:'cause',l:'Cause',g:'nas',w:120,v:r=>r.cause||'—'},
   {k:'pdu',l:'PDU Session',g:'nas',w:88,v:r=>r.pdu_session_id??'—',mono:true},
   {k:'cell',l:'Cellule',g:'ran',w:84,v:r=>r.cell??'—'},
@@ -301,9 +305,9 @@ const GRID_COLS = [
   {k:'n4lat',l:'Latence',g:'correlation',w:96,queryOnly:true,v:r=>firstObserved(r,['pfcp_latency_ms','n4_latency_ms'])},
   {k:'sbiservices',l:'Services',g:'correlation',w:150,queryOnly:true,v:r=>firstObserved(r,['sbi_services','services'])},
   {k:'sbihttp',l:'Statut HTTP',g:'correlation',w:104,queryOnly:true,v:r=>firstObserved(r,['http_status','sbi_http_status'])},
-  {k:'sbiidentities',l:'MSISDN / IMEI',g:'nas',w:174,queryOnly:true,v:r=>r.identities?`${maskedGridIdentity(r.identities,'directory')} / ${maskedGridIdentity(r.identities,'equipment')}`:'—',mono:true},
+  {k:'sbiidentities',l:'MSISDN / IMEI',g:'nas',w:174,queryOnly:true,v:r=>r.identities?`${gridIdentity(r.identities,'directory')} / ${gridIdentity(r.identities,'equipment')}`:'—',mono:true},
   {k:'s1cause',l:'Cause S1AP',g:'ran',w:112,queryOnly:true,v:r=>firstObserved(r,['s1ap_cause','cause_s1ap'])},
-  {k:'mtmsi',l:'M-TMSI',g:'nas',w:148,queryOnly:true,v:r=>maskedGridIdentity(r.identities,'m_tmsi'),identity:true,kind:'m_tmsi',mono:true},
+  {k:'mtmsi',l:'M-TMSI',g:'nas',w:148,queryOnly:true,v:r=>gridIdentity(r.identities,'m_tmsi'),identity:true,kind:'m_tmsi',mono:true},
   {k:'s11apn',l:'APN',g:'correlation',w:116,queryOnly:true,v:r=>firstObserved(r,['apn'])},
   {k:'s11qci',l:'QCI',g:'correlation',w:72,queryOnly:true,v:r=>firstObserved(r,['qci'])},
   {k:'s11cause',l:'Cause S11',g:'correlation',w:104,queryOnly:true,v:r=>firstObserved(r,['s11_cause','gtpv2_cause'])},
@@ -473,7 +477,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
       //   object     => shape complète ou compacte 2.15.0, on
       //                extrait valeur + preuves.
       if (r.identities === undefined) return <span className="text-subtle font-sans" title="Identité chargée à l’ouverture de la session">—</span>;
-      const values = c.kind==='subscriber' ? identityProofs(r.identities,c.kind) : [];
+      const values = identityProofs(r.identities,c.kind).filter(proof=>c.kind==='subscriber'||isGridPseudonym(proof.value));
       const extra = Math.max(0, values.length - 1);
       const title = values.map(x=>`${x.value} — ${x.role} — ${x.capture_id}·${x.packet_number}`).join('\n');
       return <span className="font-mono" title={title||undefined}>{v==='—'?'non observé':v}{extra>0&&<span className="ml-1 rounded bg-brand-soft text-brand px-1 font-sans text-[10px]">+{extra}</span>}</span>;
