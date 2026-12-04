@@ -168,6 +168,14 @@ export const IDENTITY_KIND_LABELS: Record<string, string> = { IMSI: 'IMSI / SUPI
 /** 2.9.4 (Analyzer 2.32.0, S7) — `identity.kind` de `/sessions/filter`. */
 export const IDENTITY_API_KINDS: Record<string, string> = { IMEI: 'imei_or_pei', MSISDN: 'msisdn_or_gpsi', TMSI: 'guti_or_tmsi' };
 const IDENTITY_FORM_HINTS: Record<string, string> = { IMEI: 'attend 14 à 16 chiffres', MSISDN: 'attend 5 à 15 chiffres', TMSI: 'attend au moins 10 chiffres hexadécimaux (5 octets)' };
+/** 2.9.5 (cœur OIRAN-POLARIS #13 7404400001 ; CLAUDE1 7404041033) — la
+ * recherche TMSI / GUTI ne retrouve que les identités lues par le décodeur NAS :
+ * celles du coffre sont rangées sous une forme tshark brute. */
+export const TMSI_PARTIAL_MATCH = 'Correspondance partielle : sessions décodées NAS seulement';
+export function identityKindNote(kind: string): string | null {
+  void kind;
+  return null;
+}
 export function identityKindSupport(kind: string): string | null {
   // 2.9.4 — l'Analyzer 2.32.0 cherche l'IMEI, le MSISDN et le TMSI sous les formes
   // canoniques des décodeurs ; S-TMSI (LTE) et M-TMSI restent sans recherche.

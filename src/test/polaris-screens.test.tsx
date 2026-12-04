@@ -168,6 +168,14 @@ describe('main screens with simulated REST responses',()=>{
     // Le type n'est affiché qu'une fois : la tuile, plus d'étiquette à côté du champ (f).
     expect(screen.getAllByText('IMSI / SUPI')).toHaveLength(1);
   },10000);
+  it('2.9.5 shows that the TMSI / GUTI search matches NAS-decoded sessions only', async()=>{
+    open('sessions'); fireEvent.click(newQueryButton());
+    fireEvent.click(await screen.findByRole('tab',{name:/^Identité abonné/}));
+    const tile=screen.getByRole('radio',{name:/^TMSI \/ GUTI/});
+    expect(tile.getAttribute('title')).toBe('Correspondance partielle : sessions décodées NAS seulement');
+    fireEvent.click(tile);
+    expect(await screen.findByRole('note')).toHaveTextContent('Correspondance partielle : sessions décodées NAS seulement');
+  },10000);
   it('does not call the 2.19 catalog before 2.19.0 and enables it automatically at 2.19.0', async()=>{
     open('sessions'); fireEvent.click(newQueryButton());
     await waitFor(()=>expect(fetcher.mock.calls.some(([url])=>String(url)==='/api/v1/version')).toBe(true));
