@@ -1,11 +1,11 @@
 // @ts-nocheck
 import DecodeTree from '../ui/DecodeTree';
 import { accentOf } from '@/lib/polaris-ui/appThemes';
-import { liveDecodedTree, liveTimestampUtc } from './live-display';
+import { liveDecodedTree, liveObservedIdentity, liveTimestampUtc } from './live-display';
 import './live-trace.css';
 import { interfaceInk } from '@/lib/polaris-ui/interfaceColors';
 import { PayloadValue } from '../ui/PayloadValue';
-import { useLiveDemo, usePolarisMode, observedIdentity } from '@/lib/polaris-api';
+import { useLiveDemo, usePolarisMode } from '@/lib/polaris-api';
 import { apiPath, request } from '@/lib/polaris-api/client';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
@@ -372,12 +372,12 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
       </div>
 
       <div className="w-full">
-        {full==='sig' ? <>{sig}{detail}</> : full==='thr' ? <Throughput t={t} data={thr} running={running} delay={demo?delay:null} tracking={tracking} full onFull={()=>setFull(null)} ue={ue} tech={tech}/> :
+        {full==='sig' ? <>{sig}{detail}</> : full==='thr' ? <Throughput t={t} data={thr} running={running} delay={demo?delay:null} tracking={tracking} full onFull={()=>setFull(null)} ue={ue} tech={tech} demo={demo}/> :
         <div ref={split} className="live-trace-split">
           <div className="flex-1 min-w-0 space-y-0">
             {sig}
             <div onPointerDown={e=>drag(e,'h')} onDoubleClick={()=>setLadH(380)} className="h-3 cursor-row-resize grid place-items-center group"><span className="h-1 w-10 rounded-full bg-track group-hover:bg-[var(--app-accent)]"/></div>
-            <Throughput t={t} data={thr} running={running} delay={demo?delay:null} tracking={tracking} onFull={()=>setFull('thr')} ue={ue} tech={tech}/>
+            <Throughput t={t} data={thr} running={running} delay={demo?delay:null} tracking={tracking} onFull={()=>setFull('thr')} ue={ue} tech={tech} demo={demo}/>
           </div>
           {rightOpen || selM ? <>
             <div role="separator" aria-label={t('Largeur du détail')} aria-orientation="vertical" aria-valuenow={rightOpen || selM ? rightW : undefined} aria-valuemin={34} aria-valuemax={72} tabIndex={0}
@@ -423,7 +423,7 @@ function Ladder({ t, msgs, nodes, sel, setSel, marks }) {
     </svg></div>;
 }
 
-function Throughput({ t, data, running, delay, tracking, onFull, full, ue, tech }) {
+function Throughput({ t, data, running, delay, tracking, onFull, full, ue, tech, demo }) {
   const [win, setWin] = useStore('polaris-live-thrwin', 5);
   const [show, setShow] = useState({ dl: true, ul: true });
   const [zoom, setZoom] = useState(null); const [dragSel, setDragSel] = useState(null); const [hover, setHover] = useState(null);
@@ -442,8 +442,7 @@ function Throughput({ t, data, running, delay, tracking, onFull, full, ue, tech 
   return <div className={card + ' overflow-hidden'}>
     <div className="h-11 px-4 flex items-center gap-3 border-b border-border-subtle">
       <h3 className="text-[13px] font-semibold">Throughput UL / DL</h3>
-      {/* 2.6.3 — libellé bearer/PDU figé réservé à la démo (ue.cap) : en réel aucune valeur inventée. */}
-      {ue && <span className="text-[11px] text-subtle font-mono">{ue.cap ? (tech === 'LTE' ? 'Bearer 5 · QCI 9 · APN internet · ' : 'PDU #1 · 5QI 9 · QFI 1 · DNN internet · ') : ''}{ue.cap ? interfaceProtocolLabel(tech === 'LTE' ? 'S1-U' : 'N3') : 'GTP-U'}</span>}
+      {ue && <span className="text-[11px] text-subtle font-mono">{demo ? interfaceProtocolLabel(tech === 'LTE' ? 'S1-U' : 'N3') : 'GTP-U'}</span>}
       <div className="ml-auto flex items-center gap-2">
         {['dl', 'ul'].map(k => <button key={k} onClick={() => setShow(s => ({ ...s, [k]: !s[k] }))} className={`flex items-center gap-1.5 text-[12px] ${show[k] ? 'text-foreground' : 'text-subtle line-through'}`}><span className="w-3 h-[3px] rounded" style={{ background: S[k][1], opacity: show[k] ? 1 : 0.3 }} />{S[k][0]}</button>)}
         <div className="flex rounded-md border border-border overflow-hidden ml-2">{[1, 5, 15, 30].map(w => <button key={w} onClick={() => { setWin(w); setZoom(null); }} className={`h-7 px-2.5 text-[12px] whitespace-nowrap ${win === w && !zoom ? 'bg-[var(--app-accent)] text-white' : 'text-ink-2 hover:bg-surface-2'}`}>{w} min</button>)}</div>
@@ -489,7 +488,7 @@ function UeInfo({ t, ue, res, tracking, msgs, attachment, subscriberPseudonym, o
         {[['IMSI / SUPI','subscriber'],['TMSI / GUTI','temporary'],['S-TMSI','s_tmsi'],['M-TMSI','m_tmsi'],['IMEI(SV) / PEI','equipment'],['MSISDN / GPSI','directory']].map(([label,kind])=>{
           // 2.8.20 — l'abonné observé par la trace s'affiche par son
           // pseudonyme ; aucune valeur en clair n'est dérivée.
-          const observed = observedIdentity(clearIdentities,kind);
+          const observed = liveObservedIdentity(clearIdentities,kind);
           const shown = kind==='subscriber' && observed==='non observé' && subscriberPseudonym ? `observé · ${subscriberPseudonym}` : observed;
           return <Row key={kind} n={label} v={shown} s={null}/>;
         })}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.13 — 2026-12-04
+
+- Live Trace : exige `pseudonymized === true` pour chaque identifiant de session affiché, conserve uniquement l’IMSI/SUPI en clair et retire les libellés de bearer et de QoS prédéfinis du panneau débit.
+
 ## 2.10.12 — 2026-12-04
 
 - Ajout du filigrane POLARIS à huit pointes, fixe et à 10 % d’opacité, sur Accueil et Paramètres.

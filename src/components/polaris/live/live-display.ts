@@ -1,4 +1,5 @@
 import { redact } from '@/lib/polaris-api/client';
+import { identityValue, type IdentityKind } from '@/lib/polaris-api/identities';
 
 /** SSE timestamps come from the captured event. A missing timestamp stays unknown. */
 export function liveTimestampUtc(timestamp: {seconds?: number; nanoseconds?: number} | null | undefined): string {
@@ -9,8 +10,8 @@ export function liveTimestampUtc(timestamp: {seconds?: number; nanoseconds?: num
   return Number.isNaN(date.getTime()) ? '—' : date.toISOString().replace('T', ' ').slice(0, -1);
 }
 
-type ServedIe = { source?: string; fields?: unknown[]; pseudonymized?: boolean };
-const approved = (node: ServedIe | undefined) => !node || !('pseudonymized' in node) || node.pseudonymized === true;
+type ServedIe = { name?: string; source?: string; fields?: unknown[]; pseudonymized?: boolean };
+const approved = (node: ServedIe | undefined) => node?.pseudonymized === true;
 function removeMaskedLabels(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(removeMaskedLabels);
   if (!value || typeof value !== 'object') return value;
@@ -20,18 +21,26 @@ function removeMaskedLabels(value: unknown): unknown {
 }
 const ie = (value: unknown): ServedIe | undefined => value && typeof value === 'object' ? value as ServedIe : undefined;
 
-/** Analyzer supplies this tree after pseudonym filtering and masking.
- * Never merge the separate raw event identifiers into the display.
+/** The grouped node is a structural wrapper. Every identifier value inside
+ * it needs its own explicit boolean flag, regardless of the wrapper's flag.
+ * The separate raw event identifiers are never merged into this display.
  */
 export function liveDecodedTree(tree: unknown): unknown {
   if (!Array.isArray(tree)) return null;
-  const served = tree.filter(item => {
+  const served = tree.flatMap(item => {
     const node = ie(item);
-    return node?.source !== 'session_identifiers' || approved(node);
-  }).map(item => {
-    const node = ie(item);
-    if (node?.source !== 'session_identifiers' || !Array.isArray(node.fields)) return item;
-    return { ...node, fields: node.fields.filter(field => approved(ie(field))) };
+    if (!node || (node.source !== 'session_identifiers' && node.name !== 'session_identifiers')) return [item];
+    if (!Array.isArray(node.fields)) return approved(node) ? [item] : [];
+    const fields = node.fields.filter(field => approved(ie(field)));
+    return fields.length ? [{ name: 'session_identifiers', source: 'session_identifiers', fields }] : [];
   });
   return served.length ? removeMaskedLabels(redact(served)) : null;
+}
+
+const opaqueIdentity = /^(?:psn-[0-9a-f]{16,64}|ue-[0-9a-f]{4}|evt-[0-9a-f]{16,64})$/i;
+
+/** UE Info may show the observed IMSI/SUPI. Other identity rows only show pseudonyms. */
+export function liveObservedIdentity(identities: Record<string, unknown>, kind: IdentityKind): string {
+  const value = identityValue(identities, kind);
+  return value && (kind === 'subscriber' || opaqueIdentity.test(value)) ? value : 'non observé';
 }
