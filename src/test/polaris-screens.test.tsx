@@ -226,6 +226,55 @@ describe('main screens with simulated REST responses',()=>{
     expect(defaultVariableColumns(['N1'])).toEqual(['proc','n1cause','tmsi']);
     expect(defaultVariableColumns(['N2','N3'])).toEqual(['core','ran','ngapcause','n3volume','n3rate','n3qos']);
   });
+  describe('2.9.12 sessions grid', () => {
+    const queryName = 'Test largeur';
+    async function runSavedQuery() {
+      const row = (await screen.findByText(queryName, {selector:'td span'})).closest('tr')!;
+      fireEvent.doubleClick(row);
+      return (await screen.findByRole('columnheader', {name:'Début UTC'})).closest('table')!;
+    }
+    beforeEach(() => {
+      localStorage.setItem('polaris-saved-queries', JSON.stringify([{n:queryName,c:[]}]));
+    });
+
+    it('allows horizontal scrolling', async () => {
+      open('sessions');
+      const table = await runSavedQuery();
+      expect(table.parentElement).toHaveClass('overflow-x-auto');
+      expect(table.parentElement).not.toHaveClass('overflow-x-hidden');
+    });
+
+    it('pins the header and exactly the first two columns, including body cells', async () => {
+      open('sessions');
+      const table = await runSavedQuery();
+      expect(table.tHead).toHaveClass('sticky', 'top-0');
+      const headers = Array.from(table.tHead!.rows[table.tHead!.rows.length - 1]!.cells);
+      expect(headers.filter(header => header.classList.contains('sticky')).map(header => header.textContent)).toEqual(['Début UTC','Abonné']);
+      expect(headers[0]).toHaveStyle({left:'0px'});
+      expect(headers[1]).toHaveStyle({left:'118px'});
+      const row = table.tBodies[0]!.rows[0]!;
+      expect(Array.from(row.cells).filter(cell => cell.classList.contains('sticky'))).toEqual([row.cells[0], row.cells[1]]);
+      expect(row.cells[1]).toHaveStyle({left:'118px'});
+    });
+
+    it('saves a dragged width with the query and reads it on reopening', async () => {
+      const app = open('sessions');
+      let table = await runSavedQuery();
+      const start = within(table).getByRole('columnheader', {name:'Début UTC'});
+      fireEvent.mouseDown(within(start).getByTitle('Redimensionner'), {clientX:100});
+      fireEvent.mouseMove(window, {clientX:160});
+      fireEvent.mouseUp(window, {clientX:160});
+      expect(table.querySelector('col')).toHaveStyle({width:'178px'});
+      fireEvent.click(screen.getByRole('button', {name:'Modifier la requête'}));
+      fireEvent.click(screen.getByRole('button', {name:'Enregistrer'}));
+      expect(JSON.parse(localStorage.getItem('polaris-saved-queries')!)[0].draft.columnWidths).toEqual({start:178});
+      app.unmount();
+      open('sessions');
+      table = await runSavedQuery();
+      expect(table.querySelector('col')).toHaveStyle({width:'178px'});
+      expect(within(table).getByRole('columnheader', {name:'Abonné'})).toHaveStyle({left:'178px'});
+    });
+  });
   it('2.9.6 offers the main column list in query mode, served columns active and the others greyed', async()=>{
     open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     await screen.findAllByText('ue-test');
