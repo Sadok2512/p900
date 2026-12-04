@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { procedureDisplayName } from './analysis';
 import { useSubscriberJourney, useSubscriberTmsi, useSessionIdentities, useIdentityLookup, apiPath, observedIdentity, identityProofs } from '@/lib/polaris-api';
 import { toJourney, toTmsiList, shortPseudo, refLabel } from './subscriber';
 
@@ -64,7 +65,7 @@ export default function SubscriberJourney({s, onOpen}) {
               {i>0 && <div className="h-5 ml-5 border-l-2" title={l?`${l.status}${l.rule?` · ${l.rule}`:''}${l.proof?` · ${l.proof}`:''}${l.reason?` · ${l.reason}`:''}`:undefined} style={{borderColor:l?.status==='EXACT'?'#16A34A':l?'#D97706':'#E2E8F0',borderStyle:l&&l.status!=='EXACT'?'dashed':'solid'}}/>}
               <button type="button" onClick={()=>onOpen?.(x.session_id)} className={`text-left rounded-lg border px-3 py-2 transition ${cur?'border-[var(--app-accent)] bg-brand-soft':'border-border bg-card hover:bg-surface-2'}`}>
                 <div className="flex items-baseline justify-between gap-2"><span className="font-mono text-[12px] text-foreground">{shortPseudo(x.session_id)}</span><span className="font-mono text-[11px] text-muted-foreground">({shortPseudo(x.capture_id)}, {x.seq ?? '—'})</span></div>
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">{x.procedures.map((p,k)=><span key={k} className="inline-flex items-center gap-1 text-[11.5px] text-ink-2"><span className="w-2 h-2 rounded-sm" style={{background:KIND[p.kind][0]}}/>{p.name}</span>)}</div>
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">{x.procedures.map((p,k)=><span key={k} className="inline-flex items-center gap-1 text-[11.5px] text-ink-2"><span className="w-2 h-2 rounded-sm" style={{background:KIND[p.kind][0]}}/>{procedureDisplayName(p.name)}</span>)}</div>
               </button></li>; })}
         </ol>)}
       </section>

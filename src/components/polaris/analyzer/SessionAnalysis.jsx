@@ -50,13 +50,13 @@ export default function SessionAnalysis({s,width,onPick,onHide,loading,onOpenSes
         <section><H>Chronologie</H>
           {st.length===0 ? <div className="text-muted-foreground">Aucune étape observée.</div> : <ol className="space-y-1">{st.map((x,i)=>(
             <li key={i}><button disabled={x.start<0} onClick={()=>onPick(x.failIndex ?? x.start)} className="w-full text-left rounded-md border border-border px-2 py-1.5 hover:bg-surface-2">
-              <div className="flex items-center gap-2"><span className="w-1.5 h-1.5 rounded-full shrink-0" style={{background:VERDICT_STYLE[x.result][0]}}/><span className="font-medium text-foreground truncate">{x.name}</span><span className="ml-auto"><VerdictBadge v={x.result}/></span></div>
+              <div className="flex items-center gap-2"><span className="w-1.5 h-1.5 rounded-full shrink-0" style={{background:VERDICT_STYLE[x.result][0]}}/><span className="font-medium text-foreground truncate">{procedureDisplayName(x.name)}</span><span className="ml-auto"><VerdictBadge v={x.result}/></span></div>
               <div className="pl-3.5 mt-0.5 font-mono text-[11px] text-muted-foreground">{fmtUtc(x.t0)} · {fmtSpan(x.durationMs,x.multiCapture)}{x.cause?<span className="text-danger"> · {x.cause}</span>:null}</div>
             </button></li>))}</ol>}
         </section>
         {bg.length>0 && <section><H>Arrière-plan</H>
           <div className="text-[11px] text-muted-foreground mb-1">Événements hors session, exclus du Début/Fin et de la durée.</div>
-          <ol className="space-y-1">{bg.map((x,i)=><li key={i}><button disabled={x.start<0} onClick={()=>onPick(x.start)} className="w-full text-left rounded-md border border-dashed border-border px-2 py-1 hover:bg-surface-2 text-muted-foreground"><span className="font-medium">{x.name}</span><span className="ml-2 font-mono text-[11px]">{fmtUtc(x.t0)} · {x.end-x.start+1} msg</span></button></li>)}</ol>
+          <ol className="space-y-1">{bg.map((x,i)=><li key={i}><button disabled={x.start<0} onClick={()=>onPick(x.start)} className="w-full text-left rounded-md border border-dashed border-border px-2 py-1 hover:bg-surface-2 text-muted-foreground"><span className="font-medium">{procedureDisplayName(x.name)}</span><span className="ml-2 font-mono text-[11px]">{fmtUtc(x.t0)} · {x.end-x.start+1} msg</span></button></li>)}</ol>
         </section>}
         <section><H>Analyse des échecs</H>
           {fails.length===0 ? <div className="text-muted-foreground">Aucun échec prouvé par les messages.</div> : fails.map(f=>(
