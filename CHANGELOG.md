@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.10 — 2026-12-04
+
+- Live Trace : barre compacte et filtres interface/protocole, Début UTC figé, détail redimensionnable avec l’arbre décodé du flux et reprise à la position consultée.
+
 ## 2.10.8 — 2026-12-04
 
 - KPI : six métriques Analyzer réellement servies dans un catalogue à panneaux réglables, états de données distincts, santé des sondes réservée au rôle vérifié et bibliothèque Dashboards accessible avec état d’indisponibilité explicite en l’absence d’API.

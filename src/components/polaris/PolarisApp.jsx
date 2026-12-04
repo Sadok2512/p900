@@ -8,7 +8,8 @@ import { conditionTone } from '@/lib/polaris-ui/conditionTone';
 import LiveModule from './live/LiveModule';
 import { useHealth, useAuthMe, useVersion, useMetrics, useLiveMetrics, useInterfaceRuntime, useStorageSafety, useSessions, useSessionBundle, useLiveTraceCallflow, useProbes, useProbeResources, useDatasets, useAvailableCauses, useTrafficDemo, useKpiCatalogue, useDemoLibrary, usePolarisMode, useSessionFilter, useSessionIdentities, useEvent, useProvenance, usePackets, usePacketDecoded, useCorrelationRules, useQueryCatalog, useQueryCatalogSearch, useSessionColumns, supportsQueryApi, apiPath, records, useCaptureAction, TRAFFIC_ENABLED, UI_VERSION, toLegacySession, toLegacyCallflow, callflowExportPath, toLegacyProbe, available, querySupport, filterSessionRows, versionComponents, decoderVersions, topBarLiveIndicator, identityValue, identityProofs, observedIdentity } from '@/lib/polaris-api';
 import { decodedViewState } from '@/lib/polaris-ui/decoded';
-import { cellFromTree, isDisplayLeaf, normalizeIeTree } from '@/lib/polaris-ui/ie-tree';
+import { cellFromTree } from '@/lib/polaris-ui/ie-tree';
+import DecodeTree from './ui/DecodeTree';
 import { ladderLabel, ladderLabelSpace } from '@/lib/polaris-ui/ladder-label';
 import { LAYOUT_DEFAULTS, LAYOUT_KEY, loadLayout } from '@/lib/polaris-ui/layout';
 import { loadSavedQueries, saveSavedQueries, saveSavedMeta, savedListWithMeta, SAVED_META_KEY } from '@/lib/saved-queries';
@@ -867,48 +868,6 @@ function LiveTraceCallflow({traceId,onClose}) {
     {query.isError && <div role="alert" className="polaris-card p-6 text-danger">Call flow indisponible · {query.error?.message ?? 'cause inconnue'}</div>}
     {session && <div className="flex-1 min-h-0 flex"><Detail s={session} sel={selectedMessage} setSel={setSelectedMessage} lens={lens} ui={{full,setFull,gridHidden,setGridHidden}} onOpenSession={()=>{}}/></div>}
   </main>;
-}
-
-function DecodeNode({k,v,path,open,toggle,q,selected,onSelect}) {
-  // 2.9.0 (W1) — une feuille étiquetée (Analyzer 2.29.0) montre son étiquette, la brute en info-bulle.
-  const labelled = isDisplayLeaf(v);
-  const leaf = labelled || v==null || typeof v!=='object';
-  const isOpen = open[path] ?? false;
-  const text = labelled ? v.__display : leaf ? v==null?'—':String(v) : '';
-  const raw = labelled ? v.__raw ?? '—' : text;
-  const hit = q && (String(k).toLowerCase().includes(q) || text.toLowerCase().includes(q));
-  const copy = e => { e.stopPropagation(); try { navigator.clipboard?.writeText(leaf?`${k}: ${raw}${labelled?` (${text})`:''}`:`${k}: ${JSON.stringify(v)}`); } catch(err) {} };
-  const hex = leaf && typeof v==='number' ? ` (0x${v.toString(16)})` : '';
-  // La valeur se replie dans sa colonne, indépendamment du nom du champ.
-  return <div>
-    <div onClick={()=>{onSelect(path);if(!leaf)toggle(path);}} aria-current={selected===path} className={`polaris-decode-row group grid grid-cols-[12px_minmax(0,42%)_minmax(0,1fr)_auto] items-start gap-x-1 rounded px-1 hover:bg-muted ${leaf?'':'cursor-pointer'} ${hit?'bg-brand-soft':''}`}>
-      <button type="button" aria-label={leaf?`Sélectionner ${k}`:`${isOpen?'Replier':'Déplier'} ${k}`} aria-expanded={leaf?undefined:isOpen} className="text-subtle focus-visible:text-brand">{leaf?'·':isOpen?'▾':'▸'}</button>
-      <span className="text-ink-2 truncate" title={String(k)}>{k}</span>
-      {leaf ? <PayloadValue value={text} className="min-w-0" title={labelled?`brut : ${raw}`:v==null?'—':undefined}>{text}{hex}</PayloadValue> : <span className="text-subtle">{Array.isArray(v)?`[${v.length}]`:`{${Object.keys(v).length}}`}</span>}
-      <button onClick={copy} title="Copier nom et valeur" className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-[11px] text-muted-foreground hover:text-foreground">copier</button>
-    </div>
-    {!leaf && isOpen && <div className="polaris-decode-branch">{Object.entries(v).map(([ck,cv])=><DecodeNode key={ck} k={ck} v={cv} path={`${path}.${ck}`} open={open} toggle={toggle} q={q} selected={selected} onSelect={onSelect}/>)}</div>}
-  </div>;
-}
-function DecodeTree({tree}) {
-  const normalized = useMemo(()=>{
-    const v = normalizeIeTree(tree);
-    return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
-  },[tree]);
-  const [open,setOpen] = useState({}); const [q,setQ] = useState('');
-  const [selected,setSelected] = useState(null);
-  const all = {}; const walk=(v,p)=>{ if(v&&typeof v==='object'){ all[p]=true; Object.entries(v).forEach(([k,c])=>walk(c,`${p}.${k}`)); } };
-  Object.entries(normalized).forEach(([k,v])=>walk(v,k));
-  const qq = q.trim().toLowerCase();
-  const view = qq ? all : open;
-  return <div className="rounded-md border border-border">
-    <div className="flex items-center gap-1 p-1.5 border-b border-border">
-      <input aria-label="Rechercher un champ" value={q} onChange={e=>setQ(e.target.value)} placeholder="Rechercher un champ…" className="flex-1 min-w-0 h-6 px-1.5 rounded border border-border text-[11.5px] outline-none focus:border-[var(--app-accent)]"/>
-      <button onClick={()=>setOpen(all)} className="h-6 px-1.5 rounded border border-border text-[11px] text-ink-2">Tout déplier</button>
-      <button onClick={()=>setOpen({})} className="h-6 px-1.5 rounded border border-border text-[11px] text-ink-2">Tout replier</button>
-    </div>
-    <div className="p-1.5 font-mono text-[11.5px] leading-[1.7]">{Object.keys(normalized).length ? Object.entries(normalized).map(([k,v])=><DecodeNode key={k} k={k} v={v} path={k} open={view} toggle={p=>setOpen(o=>({...o,[p]:!o[p]}))} q={qq} selected={selected} onSelect={setSelected}/>) : <div className="text-muted-foreground px-1">Arbre de décodage vide.</div>}</div>
-  </div>;
 }
 
 // 2.9.1 (W5) — TMSI / GUTI n'est attribué que dans un Registration Accept
