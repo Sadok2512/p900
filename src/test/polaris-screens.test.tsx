@@ -142,7 +142,7 @@ describe('main screens with simulated REST responses',()=>{
   it('Analyzer executes filter, displays session and reads callflow and provenance', async()=>{
     open('sessions'); fireEvent.click(newQueryButton());
     fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
-    await screen.findAllByText('ue-test');
+    await screen.findAllByText('Registration Accept');
     await waitFor(()=>expect(fetcher.mock.calls.some(([url])=>String(url).includes('/sessions/s1/callflow?'))).toBe(true));
     await screen.findAllByText('Registration Accept');
     await waitFor(()=>expect(fetcher.mock.calls.some(([url])=>String(url).endsWith('/events/e1/provenance'))).toBe(true));
@@ -399,7 +399,7 @@ describe('main screens with simulated REST responses',()=>{
   });
   it('2.9.6 offers the main column list in query mode, served columns active and the others greyed', async()=>{
     open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
-    await screen.findAllByText('ue-test');
+    await screen.findAllByText('Registration Accept');
     // 2.9.6 (cœur #13 7405300148) — la vue xDR par défaut, dans l'ordre ; les colonnes non servies sont visibles, « à venir ».
     const headers=screen.getAllByRole('columnheader').map(header=>header.textContent||'');
     const at=(text: string)=>headers.findIndex(header=>header.startsWith(text));
@@ -456,7 +456,7 @@ describe('main screens with simulated REST responses',()=>{
     ]}];
     try {
       open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
-      await screen.findAllByText('ue-test');
+      await screen.findAllByText('Registration Accept');
       fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Gérer les colonnes'}));
       const section=screen.getByRole('region',{name:'Colonnes de protocole'});
       fireEvent.click(within(section).getByRole('button',{name:'+ Ajouter'}));
@@ -502,7 +502,7 @@ describe('main screens with simulated REST responses',()=>{
     try {
       payloads['/version']={...payloads['/version'],backend_api:'2.19.1'};
       open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
-      await screen.findAllByText('ue-test');
+      await screen.findAllByText('Registration Accept');
       fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
       const explorer=within(screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'})).getByRole('group',{name:'Interface → Protocole → Message → Champ'});
       expect(await within(explorer).findByRole('alert')).toHaveTextContent('Publication en cours : nouvel essai dans 60 s.');
@@ -520,7 +520,7 @@ describe('main screens with simulated REST responses',()=>{
     try {
       payloads['/version']={...payloads['/version'],backend_api:'2.19.1'};
       open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
-      await screen.findAllByText('ue-test');
+      await screen.findAllByText('Registration Accept');
       fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
       const dialog=screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'});
       await waitFor(()=>expect(dialog).toHaveTextContent('Tapez un nom de paramètre'));
@@ -531,7 +531,7 @@ describe('main screens with simulated REST responses',()=>{
   },15000);
   it('2.7.0 opens protocol-column management after results without rerunning the filter', async()=>{
     open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
-    await screen.findAllByText('ue-test');
+    await screen.findAllByText('Registration Accept');
     const before=fetcher.mock.calls.filter(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options.method==='POST').length;
     fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
     expect(screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'})).toHaveTextContent('disponibles avec oiran-api 2.19.0');
@@ -579,7 +579,9 @@ describe('main screens with simulated REST responses',()=>{
     expect((await screen.findAllByText(clearSubscriber)).length).toBeGreaterThan(0);
     const calls=fetcher.mock.calls.filter(([url])=>String(url).endsWith('/sessions/s1/identities'));
     expect(calls).toHaveLength(1);
-    expect(screen.getAllByText(clearTemporary).length).toBeGreaterThan(0);
+    const panel=screen.getByRole('complementary',{name:'Décodage'});
+    fireEvent.click(within(panel).getByRole('button',{name:'UE Info',exact:true}));
+    expect(await within(panel).findByText(clearTemporary)).toBeInTheDocument();
   });
   it('loads callflow and identities lazily for only the opened session', async()=>{
     const previousSessions=payloads['/sessions']; const previousFilter=payloads['/sessions/filter'];
