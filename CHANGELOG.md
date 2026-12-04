@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.18 — 2026-12-04
+
+- Mode Démo retiré de l'application (`9d51194`) : plus d'interrupteur « Démo » sur l'accueil, dans Analyzer, Live et KPI. Les données viennent toujours du serveur du lab.
+- Dashboards : nouvelle fenêtre « Nouveau dashboard » (`dd2c0ff`), compacte avec bouton de fermeture, nom obligatoire, description facultative, visibilité Privé/Partagé en cartes et bouton « Créer le dashboard ». Suppression du texte « Visibilité gérée par rôle Analyzer ».
+
 ## 2.10.17 — 2026-12-04
 
 - Santé de connexion : la bannière interrogeait systématiquement `/polaris-api/v1/health`. Le proxy du lab dessert ce chemin et répond 200 ; dans l'aperçu, seul `/api/v1` est relayé et TanStack traite l'autre chemin comme une page, d'où le 406 renvoyé à la requête JSON. Le client reconnaît ce 406 précis et bascule la santé vers le relais API configuré ; après le 200, la bannière affiche « POLARIS connecté » et les actualisations utilisent le relais. Les en-têtes JSON, l'authentification et les rôles serveur sont préservés.
