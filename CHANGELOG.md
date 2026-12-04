@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.9.7 — 2026-12-04 — Version propre de la vue xDR, et libellés Volume / Débit
+
+Relecture de CLAUDE1 en OIRAN-POLARIS #13 7405437380. Empilé sur 2.9.6 `ba74360`.
+
+- **Une version par commit de code** : la 2.9.6 a porté deux commits de code, `800689f` (catalogue) puis `ba74360` (vue xDR). Elle n'est pas posée, et c'est **2.9.7 qu'il faut poser**. Elle contient les deux, plus ce correctif.
+- **Volume DL/UL** et **Débit DL/UL** passent de « non capturé » à **« à venir »** dans le catalogue, comme dans la vue xDR. Leur source est dérivable dans l'Analyzer (`original_length` GTP-U, sous condition à prouver, sources CLAUDE1 7405354254 n° 17 et 18). Le débit n'est jamais calculé dans le navigateur.
+- **À noter (comportement voulu, CLAUDE1)** : une requête **déjà enregistrée** garde ses colonnes d'avant et s'ouvre sans la vue xDR. « Tout afficher » ou la réinitialisation la remet. Seuls les nouveaux brouillons partent sur les 20 colonnes.
+- **Contrat avec l'Analyzer 2.38.0** : le web lit `result` (`"FAILURE"`) et `failure_causes` (tableau de `{domain, value}`). La garde de 2.38.0 fige cette même forme.
+- **Garde** : `requetes-2.9.6.test.ts`, qui attend « à venir » pour Volume et Débit, est rouge à la preuve `proof 2.9.7`.
+
 ## 2.9.6 — 2026-12-04 — Sessions : liste principale des colonnes, Résultat et Cause, recherche de paramètres explicite
 
 Ordre cœur OIRAN-POLARIS #13 7405107263 et 7405167580, sur un retour de Sadok (« pourquoi il n'y a pas beaucoup de colonnes ? », « Ajouter une colonne de protocole ne marche pas »). Audit de CLAUDE1 en 7405150351, 7405228341 et 7405254930. Empilé sur 2.9.5 `e5c0efc`.

@@ -18,7 +18,7 @@ export const COLUMN_CATALOG: CatalogGroup[] = [
   { group: 'Cœur', columns: [served('AMF / MME', 'core'), pending('SMF'), pending('UPF'), pending('AMF-UE-NGAP-ID'), pending('RAN-UE-NGAP-ID')] },
   { group: 'Session', columns: [pending('Procédure principale'), served('PDU Session ID', 'pdu'), served('Jeu de données', 'dataset'), pending('DNN / APN'), pending('S-NSSAI'), pending('5QI / QCI'), pending('Type PDU'), pending('UE-AMBR DL/UL'), pending('Session-AMBR DL/UL')] },
   { group: 'Signalisation', columns: [served('Nb de messages', 'msgs'), served('Interfaces vues', 'ifc'), pending('Premier message'), pending('Dernier message'), pending('Cause 5GMM / 5GSM'), pending('Cause NGAP'), pending('Statut HTTP SBI')] },
-  { group: 'Performance', columns: [pending("Durée d'enregistrement"), pending("Durée d'établissement PDU"), notCaptured('Volume DL/UL'), notCaptured('Débit DL/UL')] },
+  { group: 'Performance', columns: [pending("Durée d'enregistrement"), pending("Durée d'établissement PDU"), pending('Volume DL/UL'), pending('Débit DL/UL')] },
   { group: 'Voix', columns: [pending('Appel IMS'), pending('Code SIP final')] },
 ];
 /** 2.9.6 (cœur #13 7405300148 ; sources CLAUDE1 7405354254) — la vue xDR de
