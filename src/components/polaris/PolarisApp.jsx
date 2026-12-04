@@ -59,7 +59,7 @@ EN["Afficher toutes les sessions"] = "Display all sessions";
 Object.assign(EN,{"Contrôle de santé indisponible":"Health check unavailable","erreur réseau":"network error","la plateforme répond, les métriques sont à jour.":"the platform responds, metrics are up to date.","Indicateurs de la plateforme":"Platform indicators","À examiner : segments non importés.":"To review: segments not imported.","Détail":"Detail"});
 Object.assign(EN,{
   'Début UTC':'Start UTC', 'Type d’identifiant':'Identity type', 'État du flux':'Stream status',
-  'En pause':'Paused', 'En direct':'Live', 'Toutes interfaces':'All interfaces', 'Tous protocoles':'All protocols',
+  'En pause':'Paused', 'En direct':'Live', 'EN DIRECT':'LIVE', 'BLOQUÉ':'BLOCKED', 'RETARD':'DELAYED', 'HORS LIGNE':'OFFLINE', 'Sondes':'Probes', 'Retard d’import':'Import delay', 'Segments en attente d’import':'Segments awaiting import', 'Bibliothèque':'Library', 'Toutes interfaces':'All interfaces', 'Tous protocoles':'All protocols',
   'Protocole':'Protocol', 'Détail du message':'Message detail', 'Fermer le détail':'Close message detail',
   'Largeur du détail':'Detail width', 'Arbre de décodage indisponible':'Decoded tree unavailable',
 });
@@ -113,7 +113,19 @@ function TopBarLive({metrics,demo,onOpen}) {
   const indicator=topBarLiveIndicator({demo,apiReachable:!(metrics.isError||metrics.isRefetchError)&&!!data,captureState:data?.capture_state,pendingHistory});
   const sampledAt=metrics.dataUpdatedAt ? new Date(metrics.dataUpdatedAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}) : '—';
   const title=`capture_state: ${available(data?.capture_state)}\nsegments ingérés: ${available(data?.segments_ingested)}\npending: ${available(data?.pending_segments)}\ndernier relevé: ${sampledAt}`;
-  return <button type="button" onClick={onOpen} title={title} aria-label={`État capture : ${indicator.label}`} className="h-9 px-2.5 flex items-center gap-2 rounded-md hover:bg-muted font-semibold text-[12.5px] tracking-wide" style={{color:indicator.color}}><span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${indicator.pulse?'polaris-live-pulse':''}`} style={{backgroundColor:indicator.color}}/><span>{indicator.label}</span></button>;
+  // No aggregate probe count is served to every role (/probes is admin-only infrastructure): read it from /metrics when present, otherwise « — ».
+  const probeTotal=typeof data?.probes_total==='number'?data.probes_total:null;
+  const up=typeof data?.probes_online==='number'?data.probes_online:null;
+  const probeList=probeTotal!==null&&up!==null?{length:probeTotal}:null;
+  const probeTone=!probeList||!probeTotal?'muted':up===probeTotal?'success':'warning';
+  const pending=typeof data?.pending_segments==='number'?data.pending_segments:null;
+  const delayTone=indicator.state==='delayed'?'warning':'muted';
+  const fmtN=n=>new Intl.NumberFormat('fr-FR').format(n);
+  return <div role="group" aria-label={t('État de la plateforme')} className="topbar-status">
+    <button type="button" onClick={onOpen} title={title} aria-label={`${t('Capture')} : ${t(indicator.label)}`} className="topbar-status-item" data-tone={indicator.tone}><span aria-hidden="true" className={`topbar-status-dot ${indicator.pulse?'polaris-live-pulse':''}`}/><span className="topbar-status-key">{t('Capture')}</span><span className="topbar-status-value">{t(indicator.label)}</span></button>
+    <span className="topbar-status-item" data-tone={probeTone} title={probeList?`${up} / ${probeList.length}`:t('Comptage agrégé indisponible')}><span aria-hidden="true" className="topbar-status-dot"/><span className="topbar-status-key">{t('Sondes')}</span><span className="topbar-status-value tabular-nums">{probeList?`${up}/${probeList.length}`:'—'}</span></span>
+    <span className="topbar-status-item" data-tone={delayTone} title={t('Segments en attente d’import')}><span aria-hidden="true" className="topbar-status-dot"/><span className="topbar-status-key">{t('Retard d’import')}</span><span className="topbar-status-value tabular-nums">{pending===null?'—':fmtN(pending)}</span></span>
+  </div>;
 }
 
 function TopBarVersion({version}) {
@@ -161,7 +173,7 @@ function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,version,demo,
   return (
     <header className="h-14 shrink-0 bg-card border-b border-border flex items-center px-4 lg:px-5 gap-4 lg:gap-8 min-w-0">
       <div className="flex items-center gap-2.5 shrink-0">
-        <div style={{background:POLARIS_TEAL}} className="w-8 h-8 rounded-[7px] grid place-items-center"><svg viewBox="0 0 24 24" className="w-[18px] h-[18px]"><path d="M12 2 13.6 10.4 22 12 13.6 13.6 12 22 10.4 13.6 2 12 10.4 10.4Z" fill="#fff"/></svg></div>
+        <div style={{background:POLARIS_TEAL}} className="w-8 h-8 rounded-[7px] grid place-items-center"><svg viewBox="0 0 24 24" className="w-[18px] h-[18px]"><title>POLARIS</title><path d="M12.00 2.00 L12.88 9.88 L16.67 7.33 L14.12 11.12 L22.00 12.00 L14.12 12.88 L16.67 16.67 L12.88 14.12 L12.00 22.00 L11.12 14.12 L7.33 16.67 L9.88 12.88 L2.00 12.00 L9.88 11.12 L7.33 7.33 L11.12 9.88Z" fill="#fff"/></svg></div>
         <TopBarVersion version={version}/>
       </div>
       <nav aria-label="Navigation principale" className="flex h-full min-w-0 overflow-x-auto scroll-thin gap-1 lg:gap-2">
@@ -1162,7 +1174,7 @@ const savedConditionSummary = condition => {
 
 const QUERY_SIDEBAR_WIDTH = 260;
 const QUERY_FILTERS = [
-  ['all','Toutes les requêtes','All queries',Layers],
+  ['all','Bibliothèque','Library',Layers],
   ['fav','Favoris','Favorites',Star],
   ['system','Requêtes système','System queries',Server],
   ['my','Mes requêtes','My queries',UserRound],
@@ -1175,8 +1187,10 @@ const QUERY_COLUMNS = [
   {key:'t',fr:'Technologie',en:'Technology',width:104,min:88,sort:true},
   {key:'period',fr:'Période',en:'Period',width:140,min:105},
   {key:'conditions',fr:'Conditions',en:'Conditions'},
-  {key:'last',fr:'Dernière exécution',en:'Last execution',width:166,min:125},
-  {key:'r',fr:'Résultats',en:'Results',width:94,min:78,sort:true},
+  {key:'last',fr:'Dernier lancement',en:'Last run',width:150,min:120},
+  {key:'r',fr:'Sessions trouvées',en:'Sessions found',width:120,min:90,sort:true},
+  {key:'fail',fr:'Échecs',en:'Failures',width:84,min:70},
+  {key:'mod',fr:'Modifiée le',en:'Modified',width:140,min:110},
   {key:'actions',fr:'Actions',en:'Actions',width:150},
 ];
 const dateOfExecution = value => {
@@ -1222,7 +1236,8 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
   const [storedSideWidth,setSideW] = useLibStore('polaris-query-sidew',QUERY_SIDEBAR_WIDTH);
   const sideW = Number.isFinite(storedSideWidth) ? Math.min(420,Math.max(200,storedSideWidth)) : QUERY_SIDEBAR_WIDTH;
   const [widths,setWidths] = useLibStore('polaris-query-column-widths', {});
-  const [open,setOpen] = useState({system:true,my:true,shared:true});
+  const [density,setDensity] = useLibStore('polaris-query-density','compact');
+  const compact = density!=='comfortable';
   const [sel,setSel] = useState(null);
   const [menu,setMenu] = useState(null);
   const [modal,setModal] = useState(null);
@@ -1269,8 +1284,10 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
     shared:L('Aucune requête partagée avec vous.','No queries shared with you.'),
     fav:L('Aucune requête favorite.','No favorite queries.'),
   }[cat] ?? L('Aucune requête.','No queries.'));
+  const hasPeriod = list.some(x=>!!savedScope(x,lang)[1]);
+  const columns = QUERY_COLUMNS.filter(column=>column.key!=='period'||hasPeriod);
   const widthOf = column => column.min&&Number.isFinite(widths?.[column.key]) ? Math.min(640,Math.max(column.min,widths[column.key])) : column.width;
-  const tableMinWidth = QUERY_COLUMNS.reduce((sum,column)=>sum+(widthOf(column)??200),0);
+  const tableMinWidth = columns.reduce((sum,column)=>sum+(widthOf(column)??200),0);
   const recordFormat = new Intl.DateTimeFormat(lang==='en'?'en-GB':'fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'UTC'});
   const numberFormat = new Intl.NumberFormat(lang==='en'?'en-GB':'fr-FR');
   const loadingAll = executing==='all';
@@ -1285,22 +1302,14 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
         <nav aria-label={L('Catégories de requêtes','Query categories')} className="min-h-0 flex-1 overflow-auto scroll-thin px-2 pb-3">
           {QUERY_FILTERS.map(([key,fr,en,Icon])=>{
             const label=L(fr,en);
-            const expandable=key!=='all'&&key!=='fav';
-            const items=expandable?cats[key].filter(match):cats[key];
+            const items=cats[key].filter(match);
             return <div key={key} className={key==='system'?'mt-2 border-t border-border pt-2':undefined}>
               <div className={sideRow(cat===key)}>
-                {expandable?<button type="button" aria-expanded={open[key]} aria-label={open[key]?L(`Replier ${label}`,`Collapse ${label}`):L(`Déplier ${label}`,`Expand ${label}`)}
-                  onClick={()=>setOpen(current=>({...current,[key]:!current[key]}))} className="query-sidebar-chevron">{open[key]?<ChevronDown className="size-3.5"/>:<ChevronRight className="size-3.5"/>}</button>:<span className="w-5 shrink-0"/>}
                 <button type="button" aria-current={cat===key?'true':undefined} onClick={()=>setCat(key)} className="query-category-button">
                   <Icon className="size-3.5 shrink-0 opacity-80" aria-hidden="true"/><span className="truncate">{label}</span>
                   <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">{items.length}</span>
                 </button>
               </div>
-              {expandable&&open[key]&&items.map(x=><button type="button" key={queryKey(x)} onClick={()=>{setCat(key);setSel(queryKey(x));}} onDoubleClick={()=>run(x)} title={x.n}
-                className={`${sideRow(cat===key&&sel===queryKey(x))} query-sidebar-item`}>
-                <span className="min-w-0 flex-1 truncate">{x.n}</span>{x.fav&&<Star className="size-3 shrink-0 fill-current text-brand" aria-hidden="true"/>}
-              </button>)}
-              {expandable&&open[key]&&!items.length&&<p className="query-sidebar-item my-0 py-1 text-[11.5px] text-muted-foreground">{L('Aucune requête','No queries')}</p>}
             </div>;
           })}
         </nav>
@@ -1315,18 +1324,21 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
         <span className="text-[12px] text-muted-foreground tabular-nums whitespace-nowrap">{list.length}{needle?` / ${base.length}`:''} {L(list.length===1?'requête':'requêtes',list.length===1?'query':'queries')}</span>
         {!side&&<div className="min-w-[155px] w-[235px]">{search}</div>}
         <div className="ml-auto flex items-center gap-2">
+          <div role="group" aria-label={L('Densité','Density')} className="query-density">
+            {[['comfortable',L('Confortable','Comfortable')],['compact',L('Compact','Compact')]].map(([value,label])=><button key={value} type="button" aria-pressed={(value==='compact')===compact} onClick={()=>setDensity(value)}>{label}</button>)}
+          </div>
           {onDisplayAll&&<button type="button" onClick={onDisplayAll} disabled={executing!==null} className={libBtn}>{loadingAll?L('Chargement…','Loading…'):L('Afficher toutes les sessions','Show all sessions')}</button>}
           <button type="button" onClick={()=>onNew()} className={`${libBtnP} query-primary`}><Plus className="size-3.5" aria-hidden="true"/>{L('Nouvelle requête','New query')}</button>
         </div>
       </div>
       <div className="query-table-scroll scroll-thin">
-        <table className="query-table" style={{minWidth:tableMinWidth}}>
-          <colgroup>{QUERY_COLUMNS.map(column=><col key={column.key} style={{width:widthOf(column)}}/>)}</colgroup>
-          <thead><tr>{QUERY_COLUMNS.map(column=>{
+        <table className={`query-table ${compact?'query-compact':''}`} style={{minWidth:tableMinWidth}}>
+          <colgroup>{columns.map(column=><col key={column.key} style={{width:widthOf(column)}}/>)}</colgroup>
+          <thead><tr>{columns.map(column=>{
             const label=L(column.fr,column.en);
             const sorted=sort[0]===column.key;
             return <th scope="col" key={column.key} aria-sort={column.sort?(sorted?(sort[1]>0?'ascending':'descending'):'none'):undefined}
-              className={column.key==='r'?'text-right':column.key==='fav'?'text-center':''}>
+              className={column.key==='r'||column.key==='fail'?'text-right':column.key==='fav'?'text-center':''}>
               {column.key==='fav'?<><Star className="mx-auto size-3.5 text-muted-foreground" aria-hidden="true"/><span className="sr-only">{label}</span></>:
                 column.sort?<button type="button" className="query-header-button" onClick={()=>setSort(current=>[column.key,current[0]===column.key?-current[1]:1])}>{label}{sorted&&(sort[1]>0?' ↑':' ↓')}</button>:label}
               {column.min&&<QueryResizeHandle label={L(`Largeur de la colonne ${label}`,`${label} column width`)} value={widthOf(column)} min={column.min} max={640}
@@ -1343,6 +1355,9 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
               const recorded = dateOfExecution(x.last);
               const legacyTime = typeof x.last==='string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x.last);
               const count = queryResultCount(x.r);
+              // Only values the store/API actually serves; otherwise « — ».
+              const failures = queryResultCount(x.failures);
+              const modified = dateOfExecution(x.updated_at ?? x.modified);
               const owner = x.sys?L('Système','System'):mine(x)?L('Vous','You'):userName(x.owner);
               const visibility = x.pub?L('Partagée','Shared'):L('Privée','Private');
               return <tr key={key} aria-selected={sel===key} aria-busy={running||undefined} onClick={()=>setSel(key)} onDoubleClick={()=>run(x)}>
@@ -1355,11 +1370,13 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
                 <td><span className="query-owner" title={owner}><OwnerIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true"/><span className="truncate">{owner}</span></span>
                   {!x.sys&&<span className="query-visibility">{visibility}</span>}</td>
                 <td>{rat?<span className="polaris-cond query-technology" data-cond={conditionTone('RAT',rat)}>{rat}</span>:<span className="text-muted-foreground">{L('Toutes','All')}</span>}</td>
-                <td className="query-secondary"><span className="block truncate" title={period||undefined}>{period||'—'}</span></td>
+                {hasPeriod&&<td className="query-secondary"><span className="block truncate" title={period||undefined}>{period||'—'}</span></td>}
                 <td>{conditions.length?<span className="query-conditions">{conditions.slice(0,7).map(savedCondBadge)}{conditions.length>7&&<span className="query-condition-overflow"
                   title={conditions.map(savedConditionSummary).join('\n')} aria-label={conditions.map(savedConditionSummary).join(', ')}>+{conditions.length-7}</span>}</span>:<span className="query-secondary">{L('Toutes les sessions','All sessions')}</span>}</td>
                 <td className="query-secondary whitespace-nowrap tabular-nums">{recorded?<time dateTime={recorded.toISOString()} title={recorded.toISOString()}>{recordFormat.format(recorded)} UTC</time>:legacyTime?x.last:'—'}</td>
                 <td className={`text-right tabular-nums font-medium ${!count?'text-muted-foreground':''}`}>{count===null?'—':numberFormat.format(count)}</td>
+                <td className={`text-right tabular-nums ${failures?'text-danger font-medium':'text-muted-foreground'}`}>{failures===null?'—':numberFormat.format(failures)}</td>
+                <td className="query-secondary whitespace-nowrap tabular-nums">{modified?<time dateTime={modified.toISOString()} title={modified.toISOString()}>{recordFormat.format(modified)} UTC</time>:'—'}</td>
                 <td onClick={event=>event.stopPropagation()} onDoubleClick={event=>event.stopPropagation()}>
                   <div className="flex items-center justify-end gap-1 relative whitespace-nowrap">
                     <button type="button" onClick={()=>run(x)} disabled={executing!==null} className="query-run query-primary" aria-busy={running||undefined} title={L('Exécuter et ouvrir dans un onglet','Run and open in a tab')}>
@@ -1373,7 +1390,7 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
                 </td>
               </tr>;
             })}
-            {!list.length&&<tr><td colSpan={QUERY_COLUMNS.length} className="query-empty">{empty}</td></tr>}
+            {!list.length&&<tr><td colSpan={columns.length} className="query-empty">{empty}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -1854,9 +1871,9 @@ function App() {
           {[['Geolocating',geoHidden,v=>{setGeoHidden(v); if(v) setGeoMax(false);},'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5'],['Parcours abonné',jouHidden,setJouHidden,'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-3.3 3.6-6 8-6s8 2.7 8 6'],['Décodage',insHidden,setInsHidden,'M8 6l-6 6 6 6M16 6l6 6-6 6'],['Analyse sessions',anaHidden,setAnaHidden,'M4 20V10M10 20V4M16 20v-7M22 20H2']].map(([l,h,set,d])=><button key={l} type="button" onClick={()=>set(!h)} aria-pressed={!h} title={`${h?'Afficher':'Masquer'} ${l}`} className={`w-8 rounded-lg flex flex-col items-center gap-2 py-2.5 transition ${!h?'bg-brand-soft text-brand':'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><I d={d} c="w-4 h-4"/><span className="[writing-mode:vertical-rl] text-[11.5px] font-medium">{l}</span></button>)}
         </nav>}
       </div>}</>}
-      <footer className="h-7 shrink-0 bg-card border-t border-border flex items-center gap-5 px-4 text-[11.5px] text-muted-foreground">
-        <span>Capture : {available(metrics.data?.data?.capture_state)}</span><span>Segments ingérés : {available(metrics.data?.data?.segments_ingested)}</span>
-        <span className="ml-auto font-mono">POLARIS {UI_VERSION}{demo ? ' · Données de démo' : ''}</span>
+      <footer className="min-h-7 py-1 shrink-0 bg-card border-t border-border flex flex-wrap items-center gap-x-5 gap-y-0.5 px-4 text-[11.5px] leading-[18px] text-muted-foreground tabular-nums">
+        <span className="whitespace-nowrap">Capture : {available(metrics.data?.data?.capture_state)}</span><span className="whitespace-nowrap">Segments ingérés : {available(metrics.data?.data?.segments_ingested)}</span>
+        <span className="ml-auto font-mono whitespace-nowrap">POLARIS {UI_VERSION}{demo ? ' · Données de démo' : ''}</span>
       </footer>
     </div>
   );

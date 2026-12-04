@@ -1057,18 +1057,20 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.click(await screen.findByRole('button',{name:/^Compte : /}));
     expect(screen.queryByText('Changer de compte (démo)')).not.toBeInTheDocument();
     expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument();
-    expect(await screen.findAllByText('Rôle : operator')).not.toHaveLength(0);
+    expect(await screen.findAllByText('Rôle : opérateur')).not.toHaveLength(0);
     expect(screen.queryByText('Analyste démo')).not.toBeInTheDocument();
   });
   // 2.9.3 (cœur #13 7394347496 §3) — le contrôle Démo, désormais dans la navigation
   // principale, ne bascule jamais en silence : en Démo, « Données de démo » est affiché.
   // 2.9.3 (cœur #13 7395522501 §2) — connecté, l'état se voit d'un coup d'œil : une
   // pastille verte, sans texte, nommée « POLARIS connecté ».
-  it('shows a green connection dot named « POLARIS connecté » when connected', async()=>{
+  it('2.10.19 shows one labelled status block and no unlabelled connection dot', async()=>{
     open('home');
-    const dot=await screen.findByRole('img',{name:'POLARIS connecté'});
-    expect(dot.getAttribute('title')).toBe('POLARIS connecté');
-    expect(dot.className).toContain('bg-success');
+    const block=await screen.findByRole('group',{name:'État de la plateforme'});
+    expect(within(block).getByText('Capture')).toBeInTheDocument();
+    expect(within(block).getByText('Sondes')).toBeInTheDocument();
+    expect(within(block).getByText('Retard d’import')).toBeInTheDocument();
+    expect(screen.queryByRole('img',{name:'POLARIS connecté'})).not.toBeInTheDocument();
   });
   it('legacy #templates opens KPI with access to the permanent dashboard library', async()=>{
     open('templates');

@@ -7,7 +7,7 @@ import { realLibraryUser } from './library-user';
 
 describe('2.9.3 — utilisateur réel de la bibliothèque', () => {
   it('takes the role from /auth/me, read-only, with no demo account and no invented identity', () => {
-    expect(realLibraryUser({ role: 'operator' })).toEqual({ id: 'me', name: 'Utilisateur connecté', role: 'Rôle : operator', initials: 'OP' });
+    expect(realLibraryUser({ role: 'operator' })).toEqual({ id: 'me', name: 'Utilisateur connecté', role: 'Rôle : opérateur', initials: 'OP' });
     expect(realLibraryUser(undefined)).toMatchObject({ id: 'me', role: 'Rôle : inconnu' });
     expect(['u1', 'u2', 'u3']).not.toContain(realLibraryUser({ role: 'viewer' }).id);
   });

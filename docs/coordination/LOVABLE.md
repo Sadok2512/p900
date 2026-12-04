@@ -60,3 +60,12 @@ _(Lovable écrit ici, avec la date et le hash concerné.)_
 
 **Livraison :** la 2.10.18 (version et CHANGELOG uniquement) suit dans le commit suivant.
 
+
+### R2 — lot « Requêtes pro » — 2.10.19 — 2026-12-04
+
+Livré en une seule version (2.10.19). 396 tests passent, build OK, vérifié dans Chromium à 1280 px.
+
+Données manquantes, à fournir par le serveur (rien n'est simulé) :
+- **Sondes** dans le bloc d'état : `/probes` est réservé aux administrateurs. Le bloc lit `probes_online` et `probes_total` dans `/metrics` s'ils sont servis, sinon il affiche « — ».
+- **Échecs** et **Modifiée le** (Requêtes) : les requêtes enregistrées sont stockées dans le navigateur, sans ces champs. Les colonnes lisent `failures` et `updated_at` s'ils existent, sinon elles affichent « — ».
+- Les pastilles N4/S11 restent de la famille ambre des jetons d'interface du Ladder ; l'orange d'alerte n'est plus utilisé pour les conditions Interface.

@@ -4,10 +4,10 @@ import { topBarLiveIndicator } from "./live-status";
 describe("top bar live indicator", () => {
   it.each([
     [
-      "CAPTURING devient LIVE",
+      "CAPTURING devient EN DIRECT",
       { demo: false, apiReachable: true, captureState: "CAPTURING", pendingHistory: [4, 4, 3, 3] },
       "live",
-      "LIVE",
+      "EN DIRECT",
       true,
     ],
     [
@@ -32,7 +32,7 @@ describe("top bar live indicator", () => {
       false,
     ],
     [
-      "Démo reste grise et ne devient jamais LIVE",
+      "Démo reste grise et ne devient jamais EN DIRECT",
       { demo: true, apiReachable: true, captureState: "CAPTURING", pendingHistory: [4, 4, 4, 4] },
       "demo",
       "DÉMO",
@@ -43,14 +43,7 @@ describe("top bar live indicator", () => {
       state,
       label,
       pulse,
-      color:
-        state === "live"
-          ? "#15803D"
-          : state === "blocked"
-            ? "#B42318"
-            : state === "delayed"
-              ? "#A15C07"
-              : "#8F8F8F",
+      tone: state === "live" ? "success" : state === "blocked" ? "danger" : state === "delayed" ? "warning" : "muted",
     });
   });
 });

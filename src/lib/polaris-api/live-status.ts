@@ -2,8 +2,9 @@ export type TopBarLiveState = "live" | "blocked" | "delayed" | "offline" | "demo
 
 export type TopBarLiveIndicator = {
   state: TopBarLiveState;
-  label: "LIVE" | "BLOQUÉ" | "RETARD" | "HORS LIGNE" | "DÉMO";
-  color: "#15803D" | "#B42318" | "#A15C07" | "#8F8F8F";
+  label: "EN DIRECT" | "BLOQUÉ" | "RETARD" | "HORS LIGNE" | "DÉMO";
+  /** Semantic POLARIS token (success/danger/warning/muted-foreground), never a raw colour. */
+  tone: "success" | "danger" | "warning" | "muted";
   pulse: boolean;
 };
 
@@ -17,7 +18,7 @@ type LiveIndicatorInput = {
 const OFFLINE: TopBarLiveIndicator = {
   state: "offline",
   label: "HORS LIGNE",
-  color: "#8F8F8F",
+  tone: "muted",
   pulse: false,
 };
 
@@ -33,13 +34,13 @@ export function topBarLiveIndicator({
   captureState,
   pendingHistory = [],
 }: LiveIndicatorInput): TopBarLiveIndicator {
-  if (demo) return { state: "demo", label: "DÉMO", color: "#8F8F8F", pulse: false };
+  if (demo) return { state: "demo", label: "DÉMO", tone: "muted", pulse: false };
   if (!apiReachable) return OFFLINE;
   if (captureState === "BLOCKED")
-    return { state: "blocked", label: "BLOQUÉ", color: "#B42318", pulse: false };
+    return { state: "blocked", label: "BLOQUÉ", tone: "danger", pulse: false };
   if (pendingGrewForThreePolls(pendingHistory))
-    return { state: "delayed", label: "RETARD", color: "#A15C07", pulse: false };
+    return { state: "delayed", label: "RETARD", tone: "warning", pulse: false };
   if (captureState === "CAPTURING")
-    return { state: "live", label: "LIVE", color: "#15803D", pulse: true };
+    return { state: "live", label: "EN DIRECT", tone: "success", pulse: true };
   return OFFLINE;
 }

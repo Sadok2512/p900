@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.19 — 2026-12-04
+
+- Requêtes « pro » : mode Compact par défaut (lignes de 30 px) avec sélecteur Confortable / Compact mémorisé. La colonne « Période » est masquée quand elle est vide. Nouvelles colonnes « Dernier lancement », « Sessions trouvées », « Échecs » et « Modifiée le », remplies seulement par les valeurs servies, sinon « — ». La barre de gauche ne liste plus que les catégories et leurs compteurs, et « Toutes les requêtes » devient « Bibliothèque ».
+- En-tête : un seul bloc d'état libellé (Capture, Sondes, Retard d'import) en jetons de couleur ; le point vert sans libellé est supprimé. « LIVE » devient « EN DIRECT ». Logo : étoile POLARIS à 8 branches.
+- Pastilles d'interface des requêtes : jetons d'interface du Ladder et de Live Trace (l'orange reste réservé aux alertes). Rôle affiché en français (« Rôle : opérateur »), pied de page qui ne se coupe plus, chiffres en tabular-nums.
+
 ## 2.10.18 — 2026-12-04
 
 - Mode Démo retiré de l'application (`9d51194`) : plus d'interrupteur « Démo » sur l'accueil, dans Analyzer, Live et KPI. Les données viennent toujours du serveur du lab.

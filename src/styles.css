@@ -855,3 +855,28 @@
   .home-module, .home-action { transition: none; }
   .home-module:hover:enabled { transform: none; }
 }
+
+/* Top bar — single labelled status block (Capture · Sondes · Retard d'import) */
+.topbar-status { display: flex; align-items: center; height: 2.25rem; border: 1px solid var(--border); border-radius: 8px; background: var(--card); overflow: hidden; }
+.topbar-status-item { --tone: var(--muted-foreground); display: flex; align-items: center; gap: .375rem; height: 100%; padding: 0 .625rem; font-size: 12px; white-space: nowrap; }
+.topbar-status-item + .topbar-status-item { border-left: 1px solid var(--border-subtle); }
+.topbar-status-item[data-tone="success"] { --tone: var(--success); }
+.topbar-status-item[data-tone="warning"] { --tone: var(--warning); }
+.topbar-status-item[data-tone="danger"] { --tone: var(--danger); }
+button.topbar-status-item:hover { background: var(--surface-2); }
+.topbar-status-dot { width: .5rem; height: .5rem; border-radius: 999px; background: var(--tone); flex-shrink: 0; }
+.topbar-status-key { color: var(--muted-foreground); }
+.topbar-status-value { font-weight: 600; color: var(--tone); font-variant-numeric: tabular-nums; }
+.topbar-status-item[data-tone="muted"] .topbar-status-value { color: var(--foreground); }
+@media (max-width: 1100px) { .topbar-status-key { display: none; } }
+
+/* Query library — density (compact default: 30 px rows) */
+.query-density { display: inline-flex; height: 30px; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface-2); }
+.query-density button { padding: 0 .625rem; border-radius: 5px; font-size: 12px; color: var(--muted-foreground); }
+.query-density button[aria-pressed="true"] { background: var(--card); color: var(--foreground); font-weight: 600; box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 12%, transparent); }
+.query-table.query-compact td { height: 30px; padding-block: 1px; }
+.query-table.query-compact th { height: 30px; }
+.query-table.query-compact .query-description, .query-table.query-compact .query-visibility { display: none; }
+.query-table.query-compact .polaris-cond { height: 20px; font-size: 11px; }
+.query-table.query-compact .query-run { height: 24px; }
+.query-table td, .query-table th { font-variant-numeric: tabular-nums; }
