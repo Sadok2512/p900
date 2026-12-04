@@ -359,7 +359,7 @@ describe('main screens with simulated REST responses',()=>{
       fireEvent.click(await within(explorer).findByRole('button',{name:'Interface S1-MME: S1AP'}));
       fireEvent.click(within(explorer).getByRole('button',{name:'Protocole S1-MME: S1AP'}));
       fireEvent.click(within(explorer).getByRole('button',{name:'Message InitialUEMessage'}));
-      fireEvent.click(within(explorer).getByRole('button',{name:'Ajouter S1-MME: S1-MME: S1AP · InitialUEMessage · RRC Establishment Cause'}));
+      fireEvent.click(within(explorer).getByRole('button',{name:'Ajouter S1-MME: S1AP · InitialUEMessage · RRC Establishment Cause'}));
       fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
       const again=within(screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'})).getByRole('group',{name:'Interface → Protocole → Message → Champ'});
       fireEvent.click(await within(again).findByRole('button',{name:'Interface N2: NGAP'}));
