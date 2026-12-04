@@ -121,6 +121,7 @@
 }
 
 :root {
+  --polaris-teal: #0F5B56;
   --radius: 0.625rem;
   --background: oklch(0.985 0 0);
   --foreground: oklch(0.235 0.035 264);

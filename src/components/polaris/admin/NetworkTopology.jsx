@@ -1,7 +1,7 @@
 import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useInterfaces, useInterfaceRuntime, useLiveMetrics, usePolarisLab, usePolarisNodes, usePolarisUes, useProbes, records, available } from '@/lib/polaris-api';
-import { INTERFACE_FAMILY_HEX, interfaceFamilyOf, AVAILABILITY_LABEL, CAPTURE_LABEL } from '@/lib/polaris-ui/interfaceColors';
+import { interfaceInk, AVAILABILITY_LABEL, CAPTURE_LABEL } from '@/lib/polaris-ui/interfaceColors';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
 import { SLOTS, slotById, buildLinks, nodeStateOf, route, SBI_Y, CORE_5G, CORE_LTE } from './topologyModel';
 
@@ -90,7 +90,7 @@ export default function NetworkTopology({ onOpenProbe }) {
   const nfState = id => { const r = nfByName[norm(id)]; return r ? nodeStateOf(r.process_state ?? r.health ?? r.state ?? r.status) : 'unknown'; };
   const ranState = n => n ? nodeStateOf(n.process_state ?? n.state ?? n.status) : 'unknown';
 
-  const ink = name => { const hex = INTERFACE_FAMILY_HEX[interfaceFamilyOf(name)].fg; return dark ? `color-mix(in oklab, ${hex} 62%, white)` : hex; };
+  const ink = interfaceInk;
   const geom = l => {
     if (l.name==='SBI') return { d:`M400,${SBI_Y} H1080`, lx:1090, ly:SBI_Y };
     if (l.name==='N1') { const a=slotById.gNB, b=slotById.AMF; return { d:`M${a.x+20},${a.y+a.h+60} C ${a.x+20},${a.y-40} ${b.x-60},${b.y-40} ${b.x},${b.y+10}`, lx:300, ly:150 }; }

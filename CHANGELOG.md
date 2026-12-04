@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.3 — 2026-12-04
+
+- Relecture Analyzer — expose le jeton teal dès le chargement, affiche les champs nuls avec un tiret et utilise les jetons d’interface dans la topologie et le Live démo.
+
 ## 2.10.2 — 2026-12-04
 
 - Espace Analyzer — enrichit la sélection, la copie et la densité du tableau et donne 55–60 % de la hauteur au Ladder avec espacement adapté aux participants.

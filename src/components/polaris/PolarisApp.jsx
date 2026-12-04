@@ -863,7 +863,7 @@ function DecodeNode({k,v,path,open,toggle,q,selected,onSelect}) {
   const leaf = labelled || v==null || typeof v!=='object';
   const isOpen = open[path] ?? false;
   const text = labelled ? v.__display : leaf ? v==null?'—':String(v) : '';
-  const raw = labelled ? v.__raw : String(v);
+  const raw = labelled ? v.__raw ?? '—' : text;
   const hit = q && (String(k).toLowerCase().includes(q) || text.toLowerCase().includes(q));
   const copy = e => { e.stopPropagation(); try { navigator.clipboard?.writeText(leaf?`${k}: ${raw}${labelled?` (${text})`:''}`:`${k}: ${JSON.stringify(v)}`); } catch(err) {} };
   const hex = leaf && typeof v==='number' ? ` (0x${v.toString(16)})` : '';
@@ -872,7 +872,7 @@ function DecodeNode({k,v,path,open,toggle,q,selected,onSelect}) {
     <div onClick={()=>{onSelect(path);if(!leaf)toggle(path);}} aria-current={selected===path} className={`polaris-decode-row group grid grid-cols-[12px_minmax(0,42%)_minmax(0,1fr)_auto] items-start gap-x-1 rounded px-1 hover:bg-muted ${leaf?'':'cursor-pointer'} ${hit?'bg-brand-soft':''}`}>
       <button type="button" aria-label={leaf?`Sélectionner ${k}`:`${isOpen?'Replier':'Déplier'} ${k}`} aria-expanded={leaf?undefined:isOpen} className="text-subtle focus-visible:text-brand">{leaf?'·':isOpen?'▾':'▸'}</button>
       <span className="text-ink-2 truncate" title={String(k)}>{k}</span>
-      {leaf ? <PayloadValue value={text} className="min-w-0" title={labelled?`brut : ${raw}`:undefined}>{text}{hex}</PayloadValue> : <span className="text-subtle">{Array.isArray(v)?`[${v.length}]`:`{${Object.keys(v).length}}`}</span>}
+      {leaf ? <PayloadValue value={text} className="min-w-0" title={labelled?`brut : ${raw}`:v==null?'—':undefined}>{text}{hex}</PayloadValue> : <span className="text-subtle">{Array.isArray(v)?`[${v.length}]`:`{${Object.keys(v).length}}`}</span>}
       <button onClick={copy} title="Copier nom et valeur" className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-[11px] text-muted-foreground hover:text-foreground">copier</button>
     </div>
     {!leaf && isOpen && <div className="polaris-decode-branch">{Object.entries(v).map(([ck,cv])=><DecodeNode key={ck} k={ck} v={cv} path={`${path}.${ck}`} open={open} toggle={toggle} q={q} selected={selected} onSelect={onSelect}/>)}</div>}

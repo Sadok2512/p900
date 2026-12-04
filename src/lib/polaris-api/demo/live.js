@@ -1,8 +1,8 @@
-import { INTERFACE_FAMILY_HEX, interfaceFamilyOf } from '../../polaris-ui/interfaceColors';
+import { interfaceInk } from '../../polaris-ui/interfaceColors';
 
 /* Interface colours come from the shared family map, so a ladder line, a chip
  * and a badge never disagree about what N2 or SBI looks like. */
-const ifcColor = name => INTERFACE_FAMILY_HEX[interfaceFamilyOf(name)].fg;
+const ifcColor = interfaceInk;
 
 const S5G = [
   ['N2','NGAP/NAS-5GMM','UE','AMF','Registration Request','Registration','—','', 'start'],
