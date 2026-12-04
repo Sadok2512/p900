@@ -613,8 +613,16 @@ describe('main screens with simulated REST responses',()=>{
       expect(consoleError.mock.calls.flat().join(' ')).not.toContain('same key');
     } finally { payloads['/sessions/s1/callflow']=previous; consoleError.mockRestore(); }
   });
+  function openNodesAsAdministrator() {
+    const handler = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation(async (url:string,options?:RequestInit)=>{
+      if(url==='/api/v1/auth/me') return new Response(JSON.stringify({data:{role:'administrator',authenticated:true}}),{headers:{'Content-Type':'application/json'}});
+      return handler(url,options);
+    });
+    return open('nodes');
+  }
   it('Nodes uses probes and server version; capture actions remain directly available', async()=>{
-    open('nodes'); await screen.findByText('lab-probe'); expect(screen.getByText('probe-test')).toBeInTheDocument();
+    openNodesAsAdministrator(); await screen.findByText('lab-probe'); expect(screen.getByText('probe-test')).toBeInTheDocument();
     // 2.9.3 (ANR2 OIRAN-POLARIS #13 7395428146) — second commit de Sadok : le statut est
     // dans la navigation et n'affiche son libellé que s'il porte une information
     // (connexion en cours ou en erreur) ; connecté, l'état se lit dans l'info-bulle du contrôle.
@@ -635,14 +643,14 @@ describe('main screens with simulated REST responses',()=>{
       return new Response(JSON.stringify({data:payloads[path] ?? [],meta:{total:1}}),{headers:{'Content-Type':'application/json'}});
     });
     const browserAlert=vi.spyOn(window,'alert').mockImplementation(()=>{});
-    open('nodes'); fireEvent.click(await screen.findByText('lab-probe')); fireEvent.click(await screen.findByRole('tab',{name:'Actions'}));
+    openNodesAsAdministrator(); fireEvent.click(await screen.findByText('lab-probe')); fireEvent.click(await screen.findByRole('tab',{name:'Actions'}));
     fireEvent.click(await screen.findByRole('button',{name:'Valider la capture'}));
     expect(await screen.findByRole('alert')).toHaveTextContent('Action refusée par le serveur (HTTP 403)');
     expect(browserAlert).not.toHaveBeenCalled();
     browserAlert.mockRestore();
   });
   it('registers a probe with the published OIRAN payload', async()=>{
-    open('nodes');
+    openNodesAsAdministrator();
     fireEvent.click(await screen.findByRole('button',{name:'Ajouter une sonde'}));
     fireEvent.change(screen.getByLabelText('Nom de la sonde'),{target:{value:'Lab vProbe Site A'}});
     fireEvent.change(screen.getByLabelText('Serveur ou namespace'),{target:{value:'namespace.container.local'}});
@@ -654,12 +662,12 @@ describe('main screens with simulated REST responses',()=>{
     expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({probe_id:'vprobe-lab-vprobe-site-a',probe_type:'virtual',host:'namespace.container.local',mgmt_ip:'10.77.0.1',site:'Lab A'});
   });
   it('hides unsupported probe mutation controls in real mode', async()=>{
-    open('nodes'); await screen.findByText('lab-probe');
+    openNodesAsAdministrator(); await screen.findByText('lab-probe');
     expect(screen.queryByRole('button',{name:'Actions lab-probe'})).not.toBeInTheDocument();
     expect(fetcher.mock.calls.some(([url,options])=>String(url).includes('/probes/p1')&&['PUT','DELETE'].includes(String(options?.method)))).toBe(false);
   });
   it('does not expose user or role management screens', async()=>{
-    open('nodes');
+    openNodesAsAdministrator();
     await screen.findByRole('tab',{name:'Node Manager'});
     expect(screen.queryByRole('tab',{name:'Users & Roles'})).not.toBeInTheDocument();
     expect(fetcher.mock.calls.some(([url])=>/\/api\/v1\/(users|roles)(?:\?|$)/.test(String(url)))).toBe(false);
@@ -670,7 +678,7 @@ describe('main screens with simulated REST responses',()=>{
       if(path==='/probes') return new Response(JSON.stringify({error:{code:'UPSTREAM'}}),{status:502,headers:{'Content-Type':'application/json'}});
       return new Response(JSON.stringify({data:payloads[path] ?? [],meta:{total:1}}),{headers:{'Content-Type':'application/json'}});
     });
-    open('nodes');
+    openNodesAsAdministrator();
     // 2.9.3 (ANR2 OIRAN-POLARIS #13 7395428146) — second commit de Sadok : le statut est
     // dans la navigation et n'affiche son libellé que s'il porte une information
     // (connexion en cours ou en erreur) ; connecté, l'état se lit dans l'info-bulle du contrôle.
@@ -692,7 +700,7 @@ describe('main screens with simulated REST responses',()=>{
       const data=path==='/interfaces'?interfaces:payloads[path] ?? [];
       return new Response(JSON.stringify({data,meta:{total:Array.isArray(data)?data.length:1}}),{headers:{'Content-Type':'application/json'}});
     });
-    open('nodes');
+    openNodesAsAdministrator();
     fireEvent.click(await screen.findByText('lab-probe'));
     fireEvent.click(await screen.findByRole('tab',{name:'Live Capture'}));
     fireEvent.click(await screen.findByRole('button',{name:'Ajouter une interface'}));
@@ -856,7 +864,7 @@ describe('main screens with simulated REST responses',()=>{
     expect(tab.getAttribute('title')).toBe('Non disponible : l’Analyzer n’a pas encore d’API de tableaux de bord');
   });
   it('offline remains empty, no automatic demo fallback', async()=>{
-    fetcher.mockRejectedValue(new TypeError('offline')); open('home'); await screen.findAllByText(/Erreur réseau pour GET \/health/);
+    fetcher.mockRejectedValue(new TypeError('offline')); open('home'); await screen.findByText('Contrôle de santé indisponible');
     expect(screen.queryByText('18')).not.toBeInTheDocument(); expect(screen.queryByText('Données de démo')).not.toBeInTheDocument();
   });
   it('Demo switch shows isolated data and does not grant a role', async()=>{

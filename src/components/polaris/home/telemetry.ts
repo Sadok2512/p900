@@ -1,0 +1,75 @@
+type Telemetry = Record<string, unknown> | null | undefined;
+export type CaptureSample = { time: number; bps: number | null };
+export type AlertSeverity = 'critical' | 'warning' | 'information';
+export type HomeAlert = { id: string; severity: AlertSeverity; count?: number; time?: number };
+
+export const CAPTURE_WINDOW = 60 * 60 * 1000;
+const MAX_CAPTURE_GAP = 20_000;
+
+export function nonNegative(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function record(value: unknown): Telemetry {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+
+export function visibleHomeAlerts(metrics: Telemetry, health: Telemetry, safety: Telemetry, healthError = false): HomeAlert[] {
+  const alerts: HomeAlert[] = [];
+  if(healthError) alerts.push({id:'health-unavailable',severity:'warning'});
+  const capture = String(metrics?.['capture_state'] ?? '').toUpperCase();
+  const continuous = record(health?.['continuous_import']);
+  const importBlocked = continuous?.['blocked'] === true || continuous?.['state'] === 'BLOCKED';
+  const decision = record(safety?.['decision']);
+  const usage = nonNegative(record(safety?.['filesystem'])?.['usage_percent']);
+  const policy = record(safety?.['policy']);
+  const hard = nonNegative(policy?.['hard_limit_percent']);
+  const warning = nonNegative(policy?.['warning_percent']);
+  const information = nonNegative(policy?.['information_percent']);
+  const diskCritical = decision?.['active_capture_must_finalize'] === true || (usage !== null && hard !== null && usage >= hard);
+  const diskImportStop = importBlocked && [continuous?.['stop_reason'],continuous?.['error']].includes('CONTINUOUS_IMPORT_DISK_POLICY_STOP');
+  if (importBlocked || capture === 'BLOCKED' || capture === 'FAILED') {
+    alerts.push({ id: importBlocked ? 'import-blocked' : 'capture-stopped', severity: 'critical' });
+  }
+  if (diskCritical && !diskImportStop) {
+    alerts.push({ id: 'disk', severity: 'critical' });
+  } else if (!diskImportStop && usage !== null && warning !== null && usage >= warning) {
+    alerts.push({ id: 'disk', severity: 'warning' });
+  } else if (!diskImportStop && usage !== null && information !== null && usage >= information) {
+    alerts.push({ id: 'disk', severity: 'information' });
+  }
+  const stock = nonNegative(metrics?.['capture_owned_bytes_percent']);
+  if (stock !== null && stock > 100) alerts.push({ id: 'capture-quota', severity: 'warning' });
+  const quarantine = nonNegative(record(health?.['quarantined_segments'])?.['count']);
+  if (quarantine !== null && quarantine > 0) alerts.push({ id: 'quarantine', severity: 'warning', count: quarantine });
+
+  const priority = { critical: 0, warning: 1, information: 2 };
+  return alerts.sort((a,b)=>priority[a.severity]-priority[b.severity] || (b.time??0)-(a.time??0));
+}
+
+export function addCaptureSample(samples: CaptureSample[], metrics: Telemetry): CaptureSample[] {
+  const epochSeconds = nonNegative(metrics?.['observed_at_epoch_s']);
+  if (epochSeconds === null) return samples;
+  const time = epochSeconds * 1000;
+  if (samples.length && samples[samples.length - 1]!.time >= time) return samples;
+  // /metrics reports a single selected job. It is the whole active scope only with one job.
+  const bps = metrics?.['mode'] === 'LIVE_CAPTURE' && metrics?.['active_captures'] === 1
+    ? nonNegative(metrics?.['bitrate_bps'])
+    : null;
+  return [...samples.filter(sample=>sample.time >= time-CAPTURE_WINDOW),{time,bps}];
+}
+
+export function captureRuns(samples: CaptureSample[]): { time: number; bps: number }[][] {
+  const runs: { time: number; bps: number }[][] = [];
+  let previous: number | null = null;
+  for (const sample of samples) {
+    if (sample.bps === null) {
+      previous = null;
+      continue;
+    }
+    if (previous === null || sample.time-previous > MAX_CAPTURE_GAP) runs.push([]);
+    runs.at(-1)!.push({ time: sample.time, bps: sample.bps });
+    previous = sample.time;
+  }
+  return runs;
+}

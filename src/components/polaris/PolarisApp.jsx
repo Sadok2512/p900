@@ -1,3 +1,5 @@
+import Home from './home/Home';
+import { visibleHomeAlerts } from './home/telemetry';
 import { ChevronDown, ChevronRight, EllipsisVertical, Layers, LoaderCircle, PanelLeftClose, PanelLeftOpen, Play, Plus, Search, Server, Star, UserRound, UsersRound, X } from 'lucide-react';
 import KpiModule from './kpi/KpiModule';
 import { Modal as LibModal, Menu as LibMenu, btn as libBtn, btnP as libBtnP, inp as libInp, useStore as useLibStore } from './kpi/Dashboards';
@@ -144,7 +146,7 @@ function AccountMenu({user,onSwitch,onMine,onSettings,accent}) {
   );
 }
 
-function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,version,demo,hidden=[],user,onSwitchUser,onMine}) {
+function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,version,demo,hidden=[],user,onSwitchUser,onMine,alertCount,onOpenAlerts}) {
   return (
     <header className="h-14 shrink-0 bg-card border-b border-border flex items-center px-4 lg:px-5 gap-4 lg:gap-8 min-w-0">
       <div className="flex items-center gap-2.5 shrink-0">
@@ -160,7 +162,10 @@ function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,version,demo,
       <div className="ml-auto shrink-0 flex items-center gap-2 lg:gap-4 text-[13px]">
         <DataStatus t={t} inline/>
         <TopBarLive metrics={metrics} demo={demo} onOpen={()=>setPage('live')}/>
-        <button type="button" title={t("Notifications")} className="w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground"><I d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" c="w-[18px] h-[18px]"/></button>
+        <button type="button" onClick={onOpenAlerts} title={t("Notifications")} aria-label={alertCount?(LANG==='en'?`${alertCount} active alert${alertCount===1?'':'s'}`:`${alertCount} alerte${alertCount===1?'':'s'} active${alertCount===1?'':'s'}`):t("Notifications")} className="relative w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground">
+          <I d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" c="w-[18px] h-[18px]"/>
+          {alertCount>0&&<span className="home-bell-count" aria-hidden="true">{alertCount}</span>}
+        </button>
         <button type="button" onClick={onSettings} title={t("Paramètres")} className="w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground"><I d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v4h-.1a1.7 1.7 0 0 0-1.5 1Z" c="w-[18px] h-[18px]"/></button>
         {user && <><span className="w-px h-6 bg-border"/><AccountMenu user={user} onSwitch={onSwitchUser} onMine={onMine} onSettings={onSettings} accent={accent}/></>}
       </div>
@@ -985,150 +990,6 @@ const Card = ({title,action,children,className=''}) => (
   </section>
 );
 
-const HOME_ACTIONS = [
-  ['tpl','Ouvrir un template','M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z','templates'],
-  ['run','Explorer un run','M4 6h16M4 12h16M4 18h10','sessions'],
-  ['live','Trace live','M3 12h4l3-8 4 16 3-8h4','live'],
-];
-const MODULES = [
-  ['POLARIS Analyzer','Requêtes, ladder et corrélation des sessions 4G/5G.','M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm10 2-4.35-4.35','sessions'],
-  ['POLARIS Monitor','Indicateurs par procédure et détection d\'écarts.','M4 20V10M10 20V4M16 20v-7M22 20H2','kpi'],
-  ['POLARIS Live','Suivi en temps réel des sessions capturées.','M3 12h4l3-8 4 16 3-8h4','live'],
-  ['Traffic','Débit, santé TCP, applications, congestion','M4 7h16M4 12h16M4 17h16','trafic'],
-  ['POLARIS Nodes','Topologie et état des nœuds du réseau.','M12 5v4M5 19l4-5M19 19l-4-5M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM12 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4ZM4 18a2 2 0 1 1 0 4 2 2 0 0 1 0-4ZM20 18a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z','nodes',true],
-];
-const Soon = () => <span className="text-[11px] font-medium text-subtle border border-border rounded px-1.5 py-[1px]">{t("Bientôt")}</span>;
-
-// Status tone from real values only: unavailable → gray, never green by default.
-function homeTone(key, v) {
-  if (v === undefined || v === null || v === '') return 'unknown';
-  const n = Number(v);
-  if (key === 'capture') { const x = String(v).toLowerCase(); return ['capturing','running','active'].includes(x) ? 'ok' : ['degraded','warning','partial','starting','stopping'].includes(x) ? 'warn' : ['failed','error','stopped'].includes(x) ? 'fail' : 'unknown'; }
-  if (!Number.isFinite(n)) return 'unknown';
-  if (key === 'failures') return n > 0 ? 'fail' : 'ok';
-  if (key === 'pending' || key === 'zero') return n > 0 ? 'warn' : 'ok';
-  if (key === 'disk') return n < 10 ? 'fail' : n < 20 ? 'warn' : 'ok';
-  return 'neutral';
-}
-const HOME_TONE = { ok: 'var(--success)', warn: 'var(--warning)', fail: 'var(--danger)', unknown: 'var(--subtle)', neutral: 'var(--muted-foreground)' };
-const HOME_TONE_LABEL = { ok: 'Opérationnel', warn: 'Vigilance', fail: 'Échec', unknown: 'Inconnu', neutral: 'Information' };
-const captureStockPercent = value => typeof value==='number' && Number.isFinite(value) ? `${value.toLocaleString(LANG==='en'?'en-US':'fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1})} %` : '—';
-const quarantineCount = value => typeof value==='number' && Number.isFinite(value) ? value.toLocaleString(LANG==='en'?'en-US':'fr-FR') : '—';
-const segmentName = value => { const parts=String(value??'').split('/').filter(Boolean); return parts.at(-1) || '—'; };
-
-function Home({setPage,onNew,hidden=[]}) {
-  const { demo } = usePolarisMode();
-  const health = useHealth(), metrics = useMetrics(), safety = useStorageSafety();
-  const m = metrics.data?.data, h = health.data?.data;
-  const quarantine = h?.quarantined_segments;
-  const quarantineItems = Array.isArray(quarantine?.items) ? quarantine.items : [];
-  const go = tg => tg && setPage(tg);
-  const mods = MODULES.filter(x=>(x[3]!=='trafic'||TRAFFIC_ENABLED) && isVisible(hidden,x[3]));
-  const cols = mods.length <= 2 ? 'lg:grid-cols-2' : mods.length === 4 ? 'lg:grid-cols-4' : mods.length % 3 === 0 || mods.length === 5 ? 'lg:grid-cols-3' : 'lg:grid-cols-4';
-  const activity = demo ? [['Analyse','Run 5G #482 · Registration','il y a 3 min','sessions'],['KPI','Succès PDU Session · 15 min','il y a 12 min','kpi'],['Template','Échecs Attach par cellule','il y a 40 min','templates'],['Analyse','Run 4G #219 · E-RAB Setup','il y a 2 h','sessions']] : [];
-  const status = [['capture','Capture','État de capture',m?.capture_state ?? h?.capture_state],['pending','Segments en attente','À importer',m?.pending_segments],['failures','Échecs ingestion','Import',m?.ingestion_failures],['ingested','Segments ingérés','Importés',m?.segments_ingested],['open','Segments ouverts','Capture en cours',m?.open_segments],['zero','Segments sans événement','Décodage',m?.zero_event_segments],['disk','Disque disponible','Stockage',safety.data?.data?.free_percent]];
-  const healthOnly = !demo && health.isError && metrics.isSuccess;
-  const conn = demo ? ['warn','Données de démo'] : healthOnly ? ['warn',`${t("Contrôle de santé indisponible")} (${health.error?.status ? 'HTTP '+health.error.status : t('erreur réseau')}) — ${t("la plateforme répond, les métriques sont à jour.")}`] : health.isError ? ['fail',health.error.message] : health.isPending ? ['unknown','Connexion POLARIS…'] : ['ok','POLARIS connecté'];
-  const capRaw = m?.capture_state ?? h?.capture_state;
-  const capturing = typeof capRaw==='string' && /captur|running|active/i.test(capRaw);
-  const fails = m?.ingestion_failures;
-  const keyTiles = [['capture','Capture','État de capture',capRaw],['ingested','Segments ingérés','Importés',m?.segments_ingested],['failures','Échecs ingestion','Import',fails],['disk','Disque disponible','Stockage',safety.data?.data?.free_percent]];
-  const detail = status.filter(([k])=>!keyTiles.some(x=>x[0]===k));
-  const card = "polaris-card";
-  const sectionHead = (title, action) => <div className="h-12 px-5 flex items-center border-b border-border-subtle"><h2 className="text-[15px] font-semibold text-foreground">{t(title)}</h2><div className="ml-auto">{action}</div></div>;
-  const fmtTile = (k,raw) => raw==null ? '—' : k==='disk' && typeof raw==='number' ? `${raw.toFixed(1)} %` : typeof raw==='number' ? raw.toLocaleString(LANG==='en'?'en-US':'fr-FR') : String(raw);
-  return (
-    <div className="flex-1 overflow-auto scroll-thin bg-surface-2">
-      <div className="polaris-content-shell min-h-full px-8 pt-6 pb-8 flex flex-col gap-6">
-        <header className={`${card} px-6 py-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-4`}>
-          <div className="min-w-0">
-            <h1 className="text-[28px] leading-[1.15] font-semibold tracking-[-0.02em] text-foreground">{t("Bienvenue sur POLARIS")}</h1>
-            <p className="mt-1.5 text-[14.5px] text-muted-foreground">{t("Analyse, diagnostic et supervision des sessions et du trafic réseau.")}</p>
-            <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-2 px-3 py-1 text-[12.5px]">
-              <span className="relative flex w-2 h-2">{conn[0]==='ok' && <span className="absolute inset-0 rounded-full animate-ping opacity-60" style={{background:HOME_TONE.ok}}/>}<span className="relative w-2 h-2 rounded-full" style={{background:HOME_TONE[conn[0]]}}/></span>
-              <span className="text-muted-foreground">{t(conn[1])}</span>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {HOME_ACTIONS.map(([k,n,d,tg])=>(
-              <button key={k} disabled={!tg} onClick={()=>go(tg)} className="h-10 px-4 rounded-lg border border-border bg-card text-[13.5px] text-foreground flex items-center gap-2 hover:border-border-strong hover:bg-surface-2 transition disabled:text-subtle disabled:hover:bg-card disabled:cursor-not-allowed">
-                <I d={d} c="w-4 h-4 text-muted-foreground"/>{t(n)}{!tg && <Soon/>}</button>))}
-            <button onClick={()=>onNew?onNew():setPage('sessions')} className="h-10 px-4 rounded-lg bg-[var(--app-accent)] text-white text-[13.5px] font-medium flex items-center gap-2 shadow-[0_1px_2px_rgba(0,0,0,0.12)] hover:opacity-90 transition"><I d={ic.plus} c="w-4 h-4"/>{t("Nouvelle analyse")}</button>
-          </div>
-        </header>
-
-        <section aria-label={t("Modules")}>
-          <h2 className="text-[15px] font-semibold text-foreground mb-3">{t("Modules")}</h2>
-          <div className={`grid grid-cols-1 sm:grid-cols-2 ${cols} gap-4`}>
-            {mods.map(([n,desc,d,tg,adm])=>(
-              <button key={n} disabled={!tg} onClick={()=>go(tg)} className={`group relative overflow-hidden text-left ${card} p-5 min-h-[150px] flex flex-col gap-3 transition duration-200 hover:-translate-y-0.5 hover:border-[var(--app-accent)] hover:shadow-[0_10px_28px_-12px_rgba(15,23,42,0.25)] focus-visible:outline-2 focus-visible:outline-[var(--app-accent)] disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none disabled:hover:border-border`}>
-                <span className="absolute inset-x-0 top-0 h-1 bg-[var(--app-accent)] opacity-0 group-hover:opacity-100 transition"/>
-                <span className="flex items-center gap-3">
-                  <span className={`w-11 h-11 shrink-0 rounded-xl grid place-items-center ${tg?'bg-[var(--app-accent)] text-white shadow-[0_4px_10px_-4px_var(--app-accent)]':'bg-muted text-subtle'}`}><I d={d} c="w-5 h-5"/></span>
-                  <span className={`text-[16px] font-semibold flex items-center gap-1.5 flex-wrap ${tg?'text-foreground':'text-muted-foreground'}`}>{t(n)}{adm && <span className="text-[10.5px] font-semibold uppercase tracking-wide rounded px-1.5 py-[1px] border border-border text-muted-foreground">{t("Administrateur")}</span>}</span>
-                </span>
-                <span className="text-[13.5px] leading-[1.5] text-muted-foreground flex-1">{t(desc)}</span>
-                <span className="text-[13.5px] font-medium">{tg ? <span className="text-brand inline-flex items-center gap-1 group-hover:gap-2 transition-all">{t("Ouvrir →")}</span> : <Soon/>}</span>
-              </button>))}
-          </div>
-        </section>
-
-        <section aria-label={t("Indicateurs de la plateforme")}>
-          <div className="flex items-center mb-3"><h2 className="text-[15px] font-semibold text-foreground">{t("Indicateurs de la plateforme")}</h2><button onClick={()=>setPage('nodes')} className="ml-auto text-[13px] font-medium text-foreground hover:underline">{t("Voir la supervision")}</button></div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {keyTiles.map(([k,n,d,raw])=>{ const tone = homeTone(k,raw); const alert = k==='failures' && typeof raw==='number' && raw>0; return (
-              <div key={k} className={`${card} p-5 flex flex-col gap-2 ${alert?'border-warning-line bg-warning-soft':''}`}>
-                <div className="flex items-center gap-2">
-                  <span className="relative flex w-2.5 h-2.5">{k==='capture' && capturing && <span className="absolute inset-0 rounded-full animate-ping opacity-70" style={{background:HOME_TONE[tone]}}/>}<span title={t(HOME_TONE_LABEL[tone])} aria-label={t(HOME_TONE_LABEL[tone])} className="relative w-2.5 h-2.5 rounded-full" style={{background:HOME_TONE[tone]}}/></span>
-                  <span className="text-[13.5px] font-medium text-foreground">{t(n)}</span>
-                  <span className="ml-auto text-[12px] text-subtle">{t(d)}</span>
-                </div>
-                <div title={`event_id=${available(m?.event_id)} · seq=${available(m?.seq)}`} className={`text-[30px] leading-none font-semibold tabular-nums tracking-[-0.02em] ${alert?'text-warning':'text-foreground'}`}>{fmtTile(k,raw)}</div>
-                <div className="text-[12.5px] text-muted-foreground">{alert ? t("À examiner : segments non importés.") : t(HOME_TONE_LABEL[tone])}</div>
-              </div>); })}
-          </div>
-          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4" aria-label="Moniteurs de capture">
-            <div className={`${card} p-5 flex flex-col gap-2`}>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-muted-foreground"/><span className="text-[13.5px] font-medium text-foreground">{t("Stock capture")}</span><span className="ml-auto text-[12px] text-subtle">{t("Octets possédés")}</span></div>
-              <div className="text-[30px] leading-none font-semibold tabular-nums tracking-[-0.02em] text-foreground" data-testid="capture-stock-percent">{captureStockPercent(m?.capture_owned_bytes_percent)}</div>
-              <div className="text-[12.5px] text-muted-foreground">{t("Valeur réelle non plafonnée")}</div>
-            </div>
-            <div className={`${card} p-5 flex flex-col gap-2`}>
-              <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-muted-foreground"/><span className="text-[13.5px] font-medium text-foreground">{t("Segments quarantinés")}</span><span className="ml-auto text-[12px] text-subtle">{t("Exclus de l'ingestion")}</span></div>
-              <div className="text-[30px] leading-none font-semibold tabular-nums tracking-[-0.02em] text-foreground" data-testid="quarantine-count">{quarantineCount(quarantine?.count)}</div>
-              {quarantineItems.length>0 ? <details className="text-[12.5px] text-muted-foreground"><summary className="cursor-pointer font-medium text-foreground">{t("Voir la liste")}</summary><ul className="mt-2 space-y-1" aria-label="Segments en quarantaine">{quarantineItems.map((item,index)=><li key={`${item.source_sha256??'segment'}-${index}`} className="font-mono truncate">{segmentName(item.source_path)}</li>)}</ul></details> : <div className="text-[12.5px] text-muted-foreground">{quarantine?.count==null ? t("Donnée indisponible") : t("Aucun segment exclu")}</div>}
-            </div>
-          </div>
-        </section>
-
-        <div className="flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-5 items-stretch">
-          <section className={`${card} overflow-hidden flex flex-col`}>
-            {sectionHead("Activité récente", <button disabled className="text-[13px] text-subtle cursor-not-allowed">{t("Voir tout")}</button>)}
-            {activity.length ? <div className="divide-y divide-border-subtle">{activity.map(([ty,n,w,tg])=>(
-              <button key={n} onClick={()=>setPage(tg)} className="w-full text-left px-5 h-12 flex items-center gap-3 hover:bg-surface-2"><span className="text-[12px] font-medium text-muted-foreground bg-muted rounded px-1.5 py-[1px] w-[76px] text-center">{t(ty)}</span><span className="text-[14px] text-foreground truncate">{n}</span><span className="ml-auto text-[12.5px] text-subtle shrink-0">{t(w)}</span></button>))}</div>
-            : <div className="flex-1 px-5 py-8 flex flex-col items-center justify-center text-center gap-2">
-                <span className="w-11 h-11 rounded-full bg-muted grid place-items-center text-subtle"><I d="M12 7v5l3 2M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18Z" c="w-5 h-5"/></span>
-                <div className="text-[14px] font-medium text-foreground">{t("Aucune activité pour l'instant")}</div><div className="text-[13px] text-muted-foreground max-w-sm">{t("Vos analyses, requêtes KPI, templates et runs consultés apparaîtront ici.")}</div>
-                <button onClick={()=>onNew?onNew():setPage('sessions')} className="mt-1 text-[13.5px] font-medium text-brand hover:underline">{t("Lancer une analyse →")}</button>
-              </div>}
-          </section>
-          <section className={`${card} overflow-hidden`}>
-            {sectionHead("État de la plateforme", <span className="text-[12.5px] text-subtle">{t("Détail")}</span>)}
-            <div className="grid grid-cols-1 sm:grid-cols-2">
-              {detail.map(([k,n,d,raw])=>{ const tone = homeTone(k,raw); return (
-                <div key={k} className="px-5 h-14 flex items-center gap-2.5 border-b border-border-subtle sm:odd:border-r">
-                  <span title={t(HOME_TONE_LABEL[tone])} aria-label={t(HOME_TONE_LABEL[tone])} className="w-2.5 h-2.5 rounded-full shrink-0" style={{background:HOME_TONE[tone]}}/>
-                  <div className="min-w-0"><div className="text-[14px] text-foreground truncate">{t(n)}</div><div className="text-[12.5px] text-subtle truncate">{t(d)}</div></div>
-                  <span title={`event_id=${available(m?.event_id)} · seq=${available(m?.seq)}`} className="ml-auto text-[15px] font-semibold tabular-nums text-foreground">{available(raw)}</span>
-                </div>); })}
-            </div>
-          </section>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /* ---------------- PROBE MANAGER : liste des sondes, puis fiche détaillée ---------------- */
 const PROBE_TABS = ['Général','Live Capture','Stockage et ingestion','Actions'];
 
@@ -1784,6 +1645,11 @@ function App() {
   const version = useVersion(), metrics = useLiveMetrics();
   const kpis = useKpiCatalogue(); const demoLibrary = useDemoLibrary(); const sessionFilter = useSessionFilter();
   const authMe = useAuthMe(!demo);
+  const admin = !demo && !authMe.isError && authMe.data?.data?.authenticated===true && authMe.data.data.role==='administrator';
+  const health = useHealth();
+  const storageSafety = useStorageSafety();
+  const homeAlerts = demo ? [] : visibleHomeAlerts(metrics.data?.data,health.data?.data,storageSafety.data?.data,health.isError);
+  const [alertFocus,setAlertFocus] = useState(0);
   const [requestError,setRequestError] = useState('');
 
   const [lang,setLangS] = useState(()=>{ try { return localStorage.getItem('polaris-lang')||'fr'; } catch(e) { return 'fr'; } });
@@ -1825,7 +1691,8 @@ function App() {
   },[accent]);
 
     const readP = () => { const h=(location.hash||'').replace('#',''); if(h==='templates'){ try { localStorage.setItem('polaris-kpi-tab', JSON.stringify('dash')); location.hash = 'kpi'; } catch(e) {} return 'kpi'; } return (h!=='trafic'||TRAFFIC_ENABLED) && ['sessions','nodes','settings','kpi','live','trafic'].includes(h) ? h : 'home'; };
-  const [page,setPageS] = useState(readP);
+  const [requestedPage,setPageS] = useState(readP);
+  const page = requestedPage==='nodes'&&!admin?'home':requestedPage;
   const [liveCallflowTraceId,setLiveCallflowTraceId] = useState(null);
   const setPage = p => { if(p==='trafic'&&!TRAFFIC_ENABLED) p='home'; if(p==='templates'){ try { localStorage.setItem('polaris-kpi-tab', JSON.stringify('dash')); } catch(e) {} p='kpi'; } try { location.hash = p; } catch(e) {} setPageS(p); };
   useEffect(()=>{ const f=()=>setPageS(readP()); window.addEventListener('hashchange',f); return ()=>window.removeEventListener('hashchange',f); },[]);
@@ -1994,9 +1861,9 @@ function App() {
   useEffect(()=>{ setMsg(0); setLens(null); },[s?.id]);
   return (
     <div style={{"--app-accent":accent}} className="h-screen flex flex-col bg-surface-2 text-foreground text-base">
-      <TopBar page={page} setPage={setPage} onAnalyzer={()=>setAview('queries')} accent={accent} onSettings={()=>setPage('settings')} metrics={metrics} version={version} demo={demo} hidden={navHidden} user={user} onSwitchUser={setUser} onMine={()=>{ setPage('sessions'); setAview('queries'); setLibFilter('my'); }}/>
+      <TopBar page={page} setPage={setPage} onAnalyzer={()=>setAview('queries')} accent={accent} onSettings={()=>setPage('settings')} metrics={metrics} version={version} demo={demo} hidden={navHidden} user={user} onSwitchUser={setUser} alertCount={homeAlerts.length} onOpenAlerts={()=>{setPage('home');setAlertFocus(value=>value+1);}} onMine={()=>{ setPage('sessions'); setAview('queries'); setLibFilter('my'); }}/>
       {sessionFilter.publicationRetrySeconds != null ? <div role="status" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div> : requestError && <div role="alert" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">{requestError}</div>}
-      {page==='settings' ? <Settings theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
+      {page==='settings' ? <Settings theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} admin={admin} showTraffic={TRAFFIC_ENABLED&&demo} demo={demo} metrics={metrics} health={health} safety={storageSafety} alerts={homeAlerts} lang={lang} alertFocus={alertFocus} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
       {!full && <Tabs tabs={tabs} active={view==='library'?null:tabId} home={view==='library'} onPick={pickTab} onClose={closeTab} onHome={()=>setAview('queries')} onNew={()=>newTab()}/>}
       {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="flex-1 flex min-h-0 p-2 bg-surface-2">
         <main ref={mainRef} className={`flex-1 min-w-0 flex-col ${geoMax && selected && !geoHidden && !full ? 'hidden' : 'flex'}`}>
