@@ -1,10 +1,18 @@
+import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import React, { useMemo } from 'react';
 import { OtherSessions } from './SubscriberJourney';
 import { useSessionIdentities, observedIdentity } from '@/lib/polaris-api';
 import { toMs, steps, backgroundSteps, fmtSpan, overall, failures, sessionKpis, fmtDuration, fmtBytes, fmtRate, fmtUtc, timeOf } from './analysis';
 
-export const VERDICT_STYLE = { SUCCESS:['#16A34A','#ECFDF3'], FAILED:['#DC2626','#FEF2F2'], PARTIAL:['#D97706','#FFFBEB'], UNKNOWN:['#64748B','#F1F5F9'] };
-export const VerdictBadge = ({v}) => { const [c,b]=VERDICT_STYLE[v]||VERDICT_STYLE.UNKNOWN; return <span className="inline-flex items-center gap-1 h-5 px-1.5 rounded text-[11px] font-semibold tracking-[0.03em]" style={{color:c,background:b}}><span className="w-1.5 h-1.5 rounded-full" style={{background:c}}/>{v}</span>; };
+const VERDICT_STYLE = {
+  SUCCESS: 'text-success bg-success-soft',
+  FAILED: 'text-danger bg-danger-soft',
+  PARTIAL: 'text-warning bg-warning-soft',
+  UNKNOWN: 'text-muted-foreground bg-muted',
+};
+export const VerdictBadge = ({v}) => <span className={`inline-flex items-center gap-1 h-5 px-1.5 rounded text-[11px] font-semibold tracking-[0.03em] ${VERDICT_STYLE[v]||VERDICT_STYLE.UNKNOWN}`}>
+  <span className="w-1.5 h-1.5 rounded-full bg-current"/>{v}
+</span>;
 const H = ({children}) => <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-1.5">{children}</div>;
 const Row = ({k,v}) => <><dt className="text-muted-foreground">{k}</dt><dd className="text-foreground break-all" title={String(v)}>{v}</dd></>;
 
@@ -54,7 +62,7 @@ export default function SessionAnalysis({s,width,onPick,onHide,loading,onOpenSes
           {fails.length===0 ? <div className="text-muted-foreground">Aucun échec prouvé par les messages.</div> : fails.map(f=>(
             <button key={f.index} onClick={()=>onPick(f.index)} className="w-full text-left rounded-md border border-danger-line bg-danger-soft/60 p-2 mb-1.5 hover:bg-danger-soft">
               <div className="font-medium text-danger">{f.procedure} · {f.message}</div>
-              <dl className="mt-1 grid grid-cols-[82px_1fr] gap-x-2 text-[11px]"><Row k="Cause" v={f.cause}/><Row k="Cause brute" v={f.raw}/><Row k="Interface" v={f.interface}/><Row k="Entité" v={f.entity}/><Row k="Horodatage" v={fmtUtc(f.time)}/><Row k="Message" v={`#${f.index+1}`}/></dl>
+              <dl className="mt-1 grid grid-cols-[82px_1fr] gap-x-2 text-[11px]"><Row k="Cause" v={f.cause}/><Row k="Cause brute" v={f.raw}/><Row k="Interface" v={interfaceProtocolLabel(f.interface,flow.evidence?.[f.index]?.protocol)||'—'}/><Row k="Entité" v={f.entity}/><Row k="Horodatage" v={fmtUtc(f.time)}/><Row k="Message" v={`#${f.index+1}`}/></dl>
             </button>))}
         </section>
         <section><H>KPI de session</H>

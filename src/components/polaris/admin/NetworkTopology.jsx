@@ -1,3 +1,4 @@
+import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useInterfaces, useInterfaceRuntime, useLiveMetrics, usePolarisLab, usePolarisNodes, usePolarisUes, useProbes, records, available } from '@/lib/polaris-api';
 import { INTERFACE_FAMILY_HEX, interfaceFamilyOf, AVAILABILITY_LABEL, CAPTURE_LABEL } from '@/lib/polaris-ui/interfaceColors';
@@ -114,17 +115,17 @@ export default function NetworkTopology({ onOpenProbe }) {
   const labDown = lab.isError || nodesQ.isError;
   const observedNfs = [...CORE_5G,...CORE_LTE].filter(id=>nfByName[norm(id)]).length;
 
-  const drawLink = (l, ghost=false) => { const g=geom(l); const c=ghost?'var(--topo-muted)':ink(l.name); const [stc]=STATE[AVAIL_TO_STATE[l.network]]; const on=!ghost&&!!focus&&linkRelevant(l); const fade=!ghost&&!!focus&&!on;
+  const drawLink = (l, ghost=false) => { const label=interfaceProtocolLabel(l.name,l.protocol); const g=geom(l); const c=ghost?'var(--topo-muted)':ink(l.name); const [stc]=STATE[AVAIL_TO_STATE[l.network]]; const on=!ghost&&!!focus&&linkRelevant(l); const fade=!ghost&&!!focus&&!on;
     return <g key={(ghost?'ref-':'')+l.name} role="button" aria-label={`Interface ${l.name}`} className="cursor-pointer" style={{opacity:fade?0.25:1,transition:'opacity .2s'}} onMouseEnter={()=>!ghost&&setHover({kind:'link',id:l.name})} onMouseLeave={()=>setHover(null)} onClick={e=>{e.stopPropagation(); if(!ghost) setSelected({kind:'link',id:l.name});}}>
-      <title>{ghost?`${l.name} · référence 3GPP, non configurée dans le lab`:`${l.name} · ${l.from} ↔ ${l.to} · ${l.protocol} · réseau ${AVAILABILITY_LABEL[l.network].toLowerCase()} · capture ${CAPTURE_LABEL[l.capture]}`}</title>
+      <title>{ghost?`${label} · référence 3GPP, non configurée dans le lab`:`${label} · ${l.from} ↔ ${l.to} · réseau ${AVAILABILITY_LABEL[l.network].toLowerCase()} · capture ${CAPTURE_LABEL[l.capture]}`}</title>
       <path d={g.d} fill="none" stroke="transparent" strokeWidth="12"/>
       <path d={g.d} fill="none" stroke={c} strokeWidth={on?2.8:2} strokeDasharray={ghost?'2 4':l.plane==='logical'?'6 4':undefined} opacity={ghost?0.5:1} strokeLinecap="round"/>
       {l.plane==='sbi' && !ghost && ['NRF','AUSF','UDM','UDR','PCF','NSSF','BSF'].map(id=>{const s=slotById[id]; return <line key={id} x1={s.x+s.w/2} y1={s.y+s.h} x2={s.x+s.w/2} y2={SBI_Y} stroke={c} strokeWidth="1.2"/>;})}
       {l.plane==='sbi' && !ghost && ['AMF','SMF'].map(id=>{const s=slotById[id]; return <line key={id} x1={s.x+s.w/2} y1={SBI_Y} x2={s.x+s.w/2} y2={s.y} stroke={c} strokeWidth="1.2"/>;})}
       <g transform={`translate(${g.lx},${g.ly})`}>
-        <rect x={-l.name.length*3.6-13} y="-10" width={l.name.length*7.2+(ghost?14:26)} height="20" rx="10" fill="var(--topo-node)" stroke={c} strokeWidth={on?1.6:1} opacity={ghost?0.7:1}/>
-        <text x={ghost?-l.name.length*3.6-6:-l.name.length*3.6-6} y="4" fontSize="11.5" fontWeight="600" fontFamily="var(--font-mono, ui-monospace)" fill={c}>{l.name}</text>
-        {!ghost && <circle cx={l.name.length*3.6+5} cy="0" r="3.5" fill={stc}><title>{`réseau : ${AVAILABILITY_LABEL[l.network]}`}</title></circle>}
+        <rect x={-label.length*3.2-13} y="-10" width={label.length*6.4+(ghost?14:26)} height="20" rx="10" fill="var(--topo-node)" stroke={c} strokeWidth={on?1.6:1} opacity={ghost?0.7:1}/>
+        <text x={ghost?-label.length*3.2-6:-label.length*3.2-6} y="4" fontSize="10.5" fontWeight="600" fontFamily="var(--font-mono, ui-monospace)" fill={c}>{label}</text>
+        {!ghost && <circle cx={label.length*3.2+5} cy="0" r="3.5" fill={stc}><title>{`réseau : ${AVAILABILITY_LABEL[l.network]}`}</title></circle>}
       </g>
     </g>; };
 
@@ -135,11 +136,11 @@ export default function NetworkTopology({ onOpenProbe }) {
   const detail = (() => {
     if (!sel) return null;
     if (sel.kind==='link') { const l=links.find(x=>x.name===sel.id); if(!l) return null; return <div className="space-y-2">
-      <InterfaceBadge name={l.name}/>
+      <InterfaceBadge name={l.name} protocol={l.protocol}/>
       {[['Source',l.from==='UE5G'?'UE':l.from==='SBI'?'NF 5GC':l.from],['Destination',l.to==='SBI'?'NF 5GC (bus SBI)':l.to],['Protocole',l.protocol],['État réseau',AVAILABILITY_LABEL[l.network]+(l.evidence.observed?'':' (aucune topologie observée)')],['Point de capture',AVAILABILITY_LABEL[l.capturePoint]],['Capture dumpcap',CAPTURE_LABEL[l.capture]],['Sondes associées',l.evidence.probes.join(', ')||'—'],['Source de la donnée',[l.evidence.configured&&'configuration',l.evidence.runtime&&'runtime',l.evidence.observed&&'topologie lab',l.evidence.probes.length&&'sonde'].filter(Boolean).join(' · ')]].map(([k,v])=><Row key={k} k={k} v={v}/>)}
     </div>; }
     if (sel.kind==='probe') { const p=probes.find(x=>x.id===sel.id); if(!p) return null; return <div className="space-y-2">
-      {[['Nom',p.name],['ID',p.id],['Type',available(p.type)],['Rôle',available(p.role)],['Statut',STATE[p.online][1]],['Interfaces de capture',p.interfaces.join(', ')||'—']].map(([k,v])=><Row key={k} k={k} v={v}/>)}
+      {[['Nom',p.name],['ID',p.id],['Type',available(p.type)],['Rôle',available(p.role)],['Statut',STATE[p.online][1]],['Interfaces de capture',p.interfaces.map(name=>interfaceProtocolLabel(name)).join(', ')||'—']].map(([k,v])=><Row key={k} k={k} v={v}/>)}
       <div className="flex flex-wrap gap-1">{p.interfaces.map(n=><InterfaceBadge key={n} name={n}/>)}</div>
       {onOpenProbe && <button type="button" onClick={()=>onOpenProbe(p.name)} className="mt-2 h-8 w-full rounded-md bg-[var(--app-accent)] text-[12px] font-medium text-white">Ouvrir la fiche sonde →</button>}
     </div>; }
@@ -194,7 +195,8 @@ export default function NetworkTopology({ onOpenProbe }) {
               <circle cx={s.x+13} cy={s.y+16} r="4.5" fill={c}/>
               <text x={s.x+22} y={s.y+20} fontSize="12" fontWeight="600" fontFamily="var(--font-mono, ui-monospace)" fill="var(--topo-text)">{p.name.slice(0,24)}</text>
               <text x={s.x+12} y={s.y+36} fontSize="11" fill="var(--topo-muted)">{`${available(p.type)} · sonde ${STATE[p.online][1].split(' ')[0]} · capture ${probeCapture(p)}`.slice(0,40)}</text>
-              {p.interfaces.slice(0,5).map((n,j)=><g key={n} transform={`translate(${s.x+12+j*40},${s.y+48})`}><rect width="36" height="16" rx="4" fill="none" stroke={ink(n)}/><text x="18" y="12" textAnchor="middle" fontSize="11" fontWeight="600" fontFamily="var(--font-mono, ui-monospace)" fill={ink(n)}>{n.slice(0,6)}</text></g>)}
+              {p.interfaces.slice(0,2).map((name,index)=><text key={name} x={s.x+12} y={s.y+52+index*12} fontSize="10" fontFamily="var(--font-mono)" fill={ink(name)}>{interfaceProtocolLabel(name)}</text>)}
+              <title>{p.interfaces.map(name=>interfaceProtocolLabel(name)).join(', ')}</title>
               {!p.interfaces.length && <text x={s.x+12} y={s.y+60} fontSize="10" fill="var(--topo-muted)">aucun point de capture</text>}
             </g>; })}
             {allProbes.length>probes.length && <text x={1320} y={700} textAnchor="end" fontSize="10" fill="var(--topo-muted)">{allProbes.length-probes.length} sonde(s) sans point de capture · voir Node Manager</text>}
@@ -205,7 +207,7 @@ export default function NetworkTopology({ onOpenProbe }) {
           {Object.entries(STATE).map(([k,[c,l]])=><span key={k} className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{background:c}}/>{l}</span>)}
           <span className="inline-flex items-center gap-1.5"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="currentColor" strokeWidth="2"/></svg>interface configurée / observée</span>
           <span className="inline-flex items-center gap-1.5"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2 4" opacity="0.6"/></svg>référence 3GPP</span>
-          <span className="inline-flex items-center gap-1.5">{['N2','N3','N4','SBI','S1-MME'].map(n=><span key={n} className="font-mono font-semibold" style={{color:ink(n)}}>{n==='S1-MME'?'S1':n}</span>)}<span>· autres</span></span>
+          <span className="inline-flex items-center gap-1.5">{['N2','N3','N4','SBI','S1-MME'].map(n=><span key={n} className="font-mono font-semibold" style={{color:ink(n)}}>{interfaceProtocolLabel(n)}</span>)}<span>· autres</span></span>
           <span className="inline-flex items-center gap-1.5"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="var(--topo-probe)" strokeWidth="1.4" strokeDasharray="1.5 4" strokeLinecap="round"/></svg>surveillance sonde</span>
           <span className="inline-flex items-center gap-1.5"><svg width="22" height="10"><rect x="1" y="1" width="20" height="8" rx="2" fill="none" stroke="currentColor" strokeDasharray="3 2"/></svg>non observé</span>
           <span className="ml-auto">Glisser pour déplacer · molette pour zoomer</span>
@@ -222,7 +224,7 @@ export default function NetworkTopology({ onOpenProbe }) {
         <Stat k="Interfaces tracées" v={links.length}/>
         <Stat k="Captures actives" v={runtimeQ.isError?'—':links.filter(l=>l.capture==='active').length}/>
       </dl>
-      {links.length>0 && <div className="px-4 py-3 border-b border-border-subtle flex flex-wrap gap-1">{links.map(l=><button key={l.name} type="button" onClick={()=>setSelected({kind:'link',id:l.name})} className="rounded focus:outline-none"><InterfaceBadge name={l.name}/></button>)}</div>}
+      {links.length>0 && <div className="px-4 py-3 border-b border-border-subtle flex flex-wrap gap-1">{links.map(l=><button key={l.name} type="button" onClick={()=>setSelected({kind:'link',id:l.name})} className="rounded focus:outline-none"><InterfaceBadge name={l.name} protocol={l.protocol}/></button>)}</div>}
       <div className="px-4 py-3"><div className="text-[11px] uppercase tracking-wider text-subtle mb-2">Sélection</div>{detail ?? <p className="text-subtle">Sélectionnez une fonction réseau, une interface, un UE ou une sonde.</p>}</div>
     </aside>}
   </div>;

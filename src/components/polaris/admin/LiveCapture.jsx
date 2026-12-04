@@ -336,8 +336,7 @@ export default function LiveCapture({ probe }) {
               return (
                 <tr key={row.name} className="hover:bg-surface-2">
                   <td className="px-3 py-3 border-b align-top">
-                    <InterfaceBadge name={row.name} />
-                    <div className="mt-1 text-[11px] text-subtle">{available(row.protocol)}</div>
+                    <InterfaceBadge name={row.name} protocol={row.protocol} />
                   </td>
                   <td className="px-3 border-b align-top">
                     <CaptureStatus row={row} />

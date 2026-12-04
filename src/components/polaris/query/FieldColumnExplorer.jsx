@@ -1,3 +1,4 @@
+import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import React, { useMemo, useState } from 'react';
 import { catalogErrorText, catalogFields, fieldLabel, protocolColumnHeader } from '@/lib/polaris-ui/protocol-columns';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
@@ -16,7 +17,8 @@ export default function FieldColumnExplorer({catalog,loading=false,error=null,on
   const [message,setMessage] = useState(null);
   const interfaces = unique(fields.map(field=>field.interface)).sort();
   const currentIface = interfaces.includes(iface) ? iface : interfaces[0] ?? null;
-  const protocols = unique(fields.filter(field=>field.interface===currentIface).map(field=>field.protocol)).sort();
+  const protocolsFor = name => unique(fields.filter(field=>field.interface===name).map(field=>field.protocol));
+  const protocols = protocolsFor(currentIface).sort();
   const currentProto = protocols.includes(proto) ? proto : protocols[0] ?? null;
   const messages = unique(fields.filter(field=>field.interface===currentIface&&field.protocol===currentProto).map(field=>field.message)).sort();
   const currentMessage = messages.includes(message) ? message : messages[0] ?? null;
@@ -28,8 +30,8 @@ export default function FieldColumnExplorer({catalog,loading=false,error=null,on
     {error ? <div role="alert" className="p-2 text-[12px] text-warning">{catalogErrorText(error)} {onRetry&&<button type="button" onClick={onRetry} className="underline">Réessayer</button>}</div>
     : !fields.length ? <div className="p-2 text-[12px] text-muted-foreground">{loading?'Chargement des champs observés…':'Aucun champ observé dans le catalogue.'}</div>
     : <div className="grid h-56" style={{gridTemplateColumns:'0.8fr 0.8fr 1.2fr 1.6fr'}}>
-      <Level title="Interface">{interfaces.map(name=><Choice key={name} aria-label={`Interface ${name}`} active={name===currentIface} onClick={()=>{setIface(name);setProto(null);setMessage(null);}}><InterfaceBadge name={name}/></Choice>)}</Level>
-      <Level title="Protocole">{protocols.map(name=><Choice key={name} aria-label={`Protocole ${name}`} active={name===currentProto} onClick={()=>{setProto(name);setMessage(null);}}>{name}</Choice>)}</Level>
+      <Level title="Interface">{interfaces.map(name=>{const observed=protocolsFor(name);const protocol=observed.length===1?observed[0]:undefined;return <Choice key={name} aria-label={`Interface ${interfaceProtocolLabel(name,protocol)}`} active={name===currentIface} onClick={()=>{setIface(name);setProto(null);setMessage(null);}}><InterfaceBadge name={name} protocol={protocol}/></Choice>;})}</Level>
+      <Level title="Protocole">{protocols.map(name=><Choice key={name} aria-label={`Protocole ${interfaceProtocolLabel(currentIface,name)}`} active={name===currentProto} onClick={()=>{setProto(name);setMessage(null);}}><InterfaceBadge name={currentIface} protocol={name}/></Choice>)}</Level>
       <Level title="Message">{messages.map(name=><Choice key={name} aria-label={`Message ${name}`} active={name===currentMessage} onClick={()=>setMessage(name)}><span className="truncate">{name}</span></Choice>)}</Level>
       <Level title="Champ">{leaves.map(field=>{ const header=protocolColumnHeader(field); return <Choice key={field.param_path} aria-label={`Ajouter ${header}`} title={field.param_path} onClick={()=>onPick(field)}><span className="min-w-0 flex-1 truncate">{fieldLabel(field.param_path)}</span>{field.occurrences!=null&&<span className="font-mono text-[10.5px] text-muted-foreground tabular-nums">{field.occurrences}</span>}<span className="text-brand">+</span></Choice>; })}</Level>
     </div>}

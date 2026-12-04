@@ -204,7 +204,7 @@ export function visibleMessages(flow: Flow, hiddenIfc: string[], f: MsgFilter): 
     const m = flow.msgs[k]!, e = flow.evidence?.[k];
     if (hiddenIfc.includes(m[0])) return false;
     if (f.procs.includes(procOf(flow, k))) return false;
-    if (q && !`${interfaceSearchText(m[0])} ${m[1]} ${m[3] ?? ''}`.toLowerCase().includes(q)) return false;
+    if (q && !`${interfaceSearchText(m[0], e?.['protocol'])} ${m[1]} ${m[3] ?? ''}`.toLowerCase().includes(q)) return false;
     if (f.type && String(e?.['protocol'] ?? '') !== f.type) return false;
     if (f.dir && dirOf(e) !== f.dir) return false;
     if (f.results.includes(msgResult(flow, k))) return false;

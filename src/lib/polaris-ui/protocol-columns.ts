@@ -1,3 +1,4 @@
+import { interfaceProtocolLabel } from './interfaceProtocol';
 // 2.9.10 (cœur OIRAN-POLARIS #13 7406299982, 7406553575 ; Analyzer 2.38.2) —
 // colonnes de protocole : n'importe quel champ de n'importe quel message.
 
@@ -68,8 +69,8 @@ export function catalogErrorText(error: unknown): string {
 }
 
 /** L'en-tête : `S1AP · InitialUEMessage · RRC Establishment Cause`. */
-export function protocolColumnHeader(column: { protocol?: string; message?: string | null; param_path: string }): string {
-  return [column.protocol, column.message, fieldLabel(column.param_path)].filter(Boolean).join(' · ');
+export function protocolColumnHeader(column: { interface?: string; protocol?: string; message?: string | null; param_path: string }): string {
+  return [interfaceProtocolLabel(column.interface, column.protocol), column.message, fieldLabel(column.param_path)].filter(Boolean).join(' · ');
 }
 
 /** Le texte d'une cellule : le libellé servi par l'Analyzer s'il existe

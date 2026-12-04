@@ -7,17 +7,18 @@
 // placeholder discret sans erreur.
 
 import React from 'react';
+import { InterfaceBadge } from '../ui/InterfaceBadge';
 import { buildE2EChain, isProvenStatus } from '@/lib/polaris-api/e2e-chain';
 
 const STAT_COLOR = {
-  EXACT: '#15803D',
-  STRONG: '#15803D',
-  OUVERT: '#A15C07',
-  OPEN: '#A15C07',
-  POSSIBLE: '#A15C07',
-  UNKNOWN: '#8F8F8F',
-  WEAK: '#B42318',
-  MISSING: '#B42318',
+  EXACT: 'var(--success)',
+  STRONG: 'var(--success)',
+  OUVERT: 'var(--warning)',
+  OPEN: 'var(--warning)',
+  POSSIBLE: 'var(--warning)',
+  UNKNOWN: 'var(--subtle)',
+  WEAK: 'var(--danger)',
+  MISSING: 'var(--danger)',
 };
 
 function Arrow({ status }) {
@@ -38,14 +39,6 @@ function Arrow({ status }) {
         <span className="h-[2px] w-full min-w-[40px]" style={{ background: color, opacity: proven ? 1 : 0.5 }} />
         <span className="ml-[-1px]" style={{ borderTop: '4px solid transparent', borderBottom: '4px solid transparent', borderLeft: `7px solid ${color}`, opacity: proven ? 1 : 0.5 }} />
       </span>
-    </span>
-  );
-}
-
-function Node({ label }) {
-  return (
-    <span className="inline-flex items-center justify-center min-w-[40px] h-6 px-2 rounded border border-border bg-surface-2 text-[11.5px] font-semibold text-foreground">
-      {label}
     </span>
   );
 }
@@ -92,7 +85,7 @@ export default function E2EChainBadge({ correlationStatus, title }) {
           const hop = chain.hops[index];
           return (
             <React.Fragment key={`${node}-${index}`}>
-              <Node label={node} />
+              <InterfaceBadge name={node}/>
               {hop && <Arrow status={hop.status} />}
             </React.Fragment>
           );
@@ -100,7 +93,7 @@ export default function E2EChainBadge({ correlationStatus, title }) {
       </div>
       {!chain.imsObserved && (
         <div className="text-[11px] text-subtle">
-          IMS non observé (ajout 2.17.0 — N4↔IMS/IMS↔RTP en attente de captures).
+          IMS: SIP non observé. Liens vers N4: PFCP et RTP en attente de captures.
         </div>
       )}
     </div>

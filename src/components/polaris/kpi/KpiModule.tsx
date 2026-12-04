@@ -1,3 +1,4 @@
+import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 // @ts-nocheck
 import { usePolarisMode, useMetrics, useStorageSafety, healthKpi, useKpiCatalogue, useKpiDemo } from '@/lib/polaris-api';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -14,11 +15,21 @@ const useStore = (key, init) => {
 
 /* ===== SYSTEM tree (maps existing catalogue ids) ===== */
 const SYS_TREE = [
-  ['5G SA', [['Accessibility', ['kpi.5g.registration','kpi.5g.pdu','kpi.5g.servicereq']], ['Session Management', ['kpi.lat.proc']], ['SBI', ['kpi.err.sbi']], ['N4 / PFCP', ['kpi.n4.session']]]],
-  ['LTE', [['Attach', ['kpi.4g.attach']], ['E-RAB', ['kpi.4g.erab']], ['Diameter', ['kpi.err.s6a']]]],
+  ['5G SA', [['Accessibility', ['kpi.5g.registration','kpi.5g.pdu','kpi.5g.servicereq']], ['Session Management', ['kpi.lat.proc']], [interfaceProtocolLabel('SBI'), ['kpi.err.sbi']], [interfaceProtocolLabel('N4'), ['kpi.n4.session']]]],
+  ['LTE', [['Attach', ['kpi.4g.attach']], ['E-RAB', ['kpi.4g.erab']], [interfaceProtocolLabel('S6a'), ['kpi.err.s6a']]]],
   ['User Plane', [['TCP', ['kpi.tcp.setup','kpi.tcp.rtt','kpi.tcp.retrans','kpi.tcp.congested']]]],
   ['Probe Health', [['Sonde', ['kpi.probe.dumpcap','kpi.probe.lag','kpi.probe.segments','kpi.probe.disk','kpi.corr.exact']]]],
 ];
+const KPI_INTERFACES = {
+  'kpi.err.sbi': 'SBI',
+  'kpi.n4.session': 'N4',
+  'kpi.err.s6a': 'S6a',
+};
+const kpiInterfaceLabel = (kpi, text) => {
+  const name = KPI_INTERFACES[kpi.id];
+  if (!name || typeof text!=='string') return text;
+  return text.replace(new RegExp(`\\b${name}\\b(?: \\([^)]*\\))?`,'g'),interfaceProtocolLabel(name));
+};
 const TECH = (id) => id.includes('.5g.') || id.includes('.n4.') || id.includes('sbi') ? '5G' : id.includes('.4g.') || id.includes('s6a') ? '4G' : 'Both';
 const DIMS = ['RAT','Site','gNB / eNB','Cellule','TAC','AMF / MME','SMF / UPF','DNN / APN','S-NSSAI','Scénario','Run','Interface'];
 const AGGS = ['COUNT','SUM','AVG','MIN','MAX','p50','p95','p99'];
@@ -91,7 +102,7 @@ function Tree({ t, all, favs, sel, setSel, q, tech, owner }) {
     ['PRIVATE', [['My KPI', [['Publiés', priv.filter(k => k.status !== 'draft').filter(ok)]]], ['Drafts', [['Brouillons', all.filter(k => k.status === 'draft').filter(ok)]]], ['Favorites', [['★', all.filter(k => favs.includes(k.id)).filter(ok)]]]]],
   ];
   const cnt = (subs) => subs.reduce((a, [, ks]) => a + ks.length, 0);
-  const Row = ({ k, depth }) => <button onClick={() => setSel(k.id)} style={{ paddingLeft: 12 + depth * 14 }} className={`w-full text-left pr-3 py-1.5 flex items-center gap-2 text-[12.5px] ${sel === k.id ? 'bg-muted font-semibold text-foreground shadow-[inset_2px_0_0_var(--app-accent)]' : 'text-ink-2 hover:bg-surface-2'}`}><span className="truncate">{t(k.name)}</span>{favs.includes(k.id) && <span className="text-warning">★</span>}<span className="ml-auto font-mono text-[11px] text-subtle">v{k.ver}</span></button>;
+  const Row = ({ k, depth }) => <button onClick={() => setSel(k.id)} style={{ paddingLeft: 12 + depth * 14 }} className={`w-full text-left pr-3 py-1.5 flex items-center gap-2 text-[12.5px] ${sel === k.id ? 'bg-muted font-semibold text-foreground shadow-[inset_2px_0_0_var(--app-accent)]' : 'text-ink-2 hover:bg-surface-2'}`}><span className="truncate">{kpiInterfaceLabel(k,t(k.name))}</span>{favs.includes(k.id) && <span className="text-warning">★</span>}<span className="ml-auto font-mono text-[11px] text-subtle">v{k.ver}</span></button>;
   const Fold = ({ id, label, n, depth, children, c }) => <div><button onClick={() => setOpen(o => ({ ...o, [id]: !o[id] }))} style={{ paddingLeft: 8 + depth * 14 }} className="w-full text-left pr-3 py-1.5 flex items-center gap-1.5 text-[12.5px] hover:bg-surface-2"><span className={`text-[11px] text-subtle transition ${open[id] ? 'rotate-90' : ''}`}>▶</span><span className={depth === 0 ? 'text-[11px] font-bold tracking-[0.06em]' : 'font-medium text-foreground'} style={c ? { color: c } : {}}>{label}</span><span className="ml-auto text-[11px] tabular-nums text-subtle">{n}</span></button>{open[id] && children}</div>;
   return <div className="py-1">{lib.map(([L, folders]) => <Fold key={L} id={L} label={L} c={LIBC[L]} depth={0} n={folders.reduce((a, [, s]) => a + cnt(s), 0)}>
     {folders.map(([f, subs]) => <Fold key={f} id={L + f} label={f} depth={1} n={cnt(subs)}>
@@ -136,7 +147,7 @@ function Catalog(p) {
       <div className="flex-1 min-w-0 overflow-auto scroll-thin max-h-[calc(100vh-150px)]">
         {k && <div className={card}>
           <div className="px-5 pt-4 pb-3 border-b border-border-subtle flex flex-wrap items-center gap-3">
-            <div className="min-w-0"><div className="flex items-center gap-2"><h2 className="text-[16px] font-semibold text-foreground truncate">{t(k.name)}</h2><Tag c={LIBC[k.lib]}>{k.lib}</Tag>{k.status === 'draft' && <Tag c="#A15C07">{t('Brouillon')}</Tag>}</div><div className="font-mono text-[11px] text-subtle mt-0.5">{k.id} · v{k.ver} · {k.tech} · {k.unit}</div></div>
+            <div className="min-w-0"><div className="flex items-center gap-2"><h2 className="text-[16px] font-semibold text-foreground truncate">{kpiInterfaceLabel(k,t(k.name))}</h2><Tag c={LIBC[k.lib]}>{k.lib}</Tag>{k.status === 'draft' && <Tag c="#A15C07">{t('Brouillon')}</Tag>}</div><div className="font-mono text-[11px] text-subtle mt-0.5">{k.id} · v{k.ver} · {k.tech} · {k.unit}</div></div>
             <div className="ml-auto flex flex-wrap gap-1.5">
               <Btn onClick={() => setFavs(f => f.includes(k.id) ? f.filter(x => x !== k.id) : [...f, k.id])}>{favs.includes(k.id) ? '★' : '☆'} {t('Favori')}</Btn>
               <Btn disabled={!demo} onClick={dup}>{t('Dupliquer')}</Btn>
@@ -157,7 +168,7 @@ function Catalog(p) {
       <div onPointerDown={dragR} onDoubleClick={() => setSheetW(320)} className="w-3 self-stretch cursor-col-resize grid place-items-center group"><span className="w-1 h-10 rounded-full bg-track group-hover:bg-[var(--app-accent)]" /></div>
       <div className={card + ' shrink-0 overflow-hidden flex flex-col'} style={{ width: `min(${sheetW}px, 28vw)`, minWidth: 220 }}>
         <div className="h-11 px-4 flex items-center border-b border-border-subtle"><h3 className="text-[13px] font-semibold">{t('Fiche KPI')}</h3><span className="ml-auto font-mono text-[11px] text-subtle">v{k.ver}</span><button onClick={() => setSheet(false)} title={t('Masquer la fiche')} className="ml-2 w-6 h-6 grid place-items-center rounded text-subtle hover:bg-surface-2 hover:text-foreground text-[12px]">✕</button></div>
-        <div className="p-4 space-y-3.5 text-[12.5px] overflow-auto scroll-thin max-h-[calc(100vh-300px)]">{[['Formule', `${k.num} / ${k.den}`], ['Événements sources', k.src], ['Dimensions', k.dims], ['Unité', k.unit], ['Règle de dédup', k.dedup], ['Invariant', k.inv], ['Propriétaire', k.owner], ['Bibliothèque', k.lib]].map(([n, v]) => <div key={n}><div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle mb-0.5">{t(n)}</div><div className="text-ink-2 leading-snug">{v}</div></div>)}
+        <div className="p-4 space-y-3.5 text-[12.5px] overflow-auto scroll-thin max-h-[calc(100vh-300px)]">{[['Formule', `${k.num} / ${k.den}`], ['Événements sources', kpiInterfaceLabel(k,k.src)], ['Dimensions', k.dims], ['Unité', k.unit], ['Règle de dédup', k.dedup], ['Invariant', k.inv], ['Propriétaire', k.owner], ['Bibliothèque', k.lib]].map(([n, v]) => <div key={n}><div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle mb-0.5">{t(n)}</div><div className="text-ink-2 leading-snug">{v}</div></div>)}
           {k.changelog && <div><div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle mb-0.5">CHANGELOG</div>{k.changelog.map((c, i) => <div key={i} className="text-[11.5px] text-ink-2"><span className="font-mono">v{c.v}</span> · {c.by} · {c.date} — {c.msg}</div>)}</div>}
           {k.lib === 'SYSTEM' && <div className="text-[11.5px] text-subtle">{t('KPI SYSTEM non modifiable — dupliquez-le en PRIVATE.')}</div>}
         </div></div></>}

@@ -1,3 +1,4 @@
+import { interfaceInk } from '@/lib/polaris-ui/interfaceColors';
 import { PayloadValue } from '../ui/PayloadValue';
 // @ts-nocheck
 import { useLiveDemo, usePolarisMode, observedIdentity } from '@/lib/polaris-api';
@@ -41,7 +42,7 @@ const messageRowKey = (m) => m.renderKey||m.liveKey||m.eventId||`${m.cap}-${m.se
 
 export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
   const { demo, setDemo } = usePolarisMode();
-  const liveData = useLiveDemo(); const DIR = liveData.directory; const NODES = liveData.nodes; const IFC_C = liveData.colors;
+  const liveData = useLiveDemo(); const DIR = liveData.directory; const NODES = liveData.nodes;
   const [ttype, setTtype] = useState('pseudonym');
   const [q, setQ] = useState('');
   const [res, setRes] = useState(null); // {st, ue, err}
@@ -216,8 +217,8 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
     setRes(r); };
   const addMarker=async()=>{if(!traceId)return;await request(`/live/traces/${encodeURIComponent(traceId)}/markers`,{method:'POST',body:{label:`Marqueur ${marks.length+1}`}});const key=msgs.at(-1)&&messageRowKey(msgs.at(-1));if(key!=null)setMarks(m=>[...m,key]);};
 
-  const shown = useMemo(() => msgs.filter(m => !hide.includes(m.ifc) && (!fq || (interfaceSearchText(m.ifc)+' '+m.name+' '+m.proc+' '+m.cause+' '+m.proto).toLowerCase().includes(fq.toLowerCase()))), [msgs, hide, fq]);
-  const ifcs = tech==='LTE' ? ['S1-MME','S6a','S11','S5'] : ['N2','SBI','N4'];
+  const shown = useMemo(() => msgs.filter(m => !hide.includes(m.ifc) && (!fq || (interfaceSearchText(m.ifc,m.proto)+' '+m.name+' '+m.proc+' '+m.cause+' '+m.proto).toLowerCase().includes(fq.toLowerCase()))), [msgs, hide, fq]);
+  const ifcs = [...new Set([...(tech==='LTE'?['S1-MME','S6a','S11','S5']:['N2','SBI','N4']),...msgs.map(m=>m.ifc).filter(Boolean)])];
   useEffect(() => { const b = sigBox.current; if (b && mode === 'table' && atEnd.current) b.scrollTop = b.scrollHeight; }, [shown.length, mode]);
   const selM = msgs.find(m => messageRowKey(m) === sel);
   const drag = (e, kind) => { e.preventDefault(); const x0=e.clientX, y0=e.clientY, w0=rightW, h0=ladH; const mv=(ev)=>{ if(kind==='w') setRightW(Math.max(280, Math.min(560, w0 - (ev.clientX-x0)))); else setLadH(Math.max(200, Math.min(800, h0 + ev.clientY-y0))); }; const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);}; addEventListener('pointermove',mv); addEventListener('pointerup',up); };
@@ -227,7 +228,6 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
   const sig = <div className={card+' overflow-hidden flex flex-col'} style={full==='sig'?{height:'calc(100vh - 220px)'}:{}}>
     <div className="h-11 px-3 flex items-center gap-2 border-b border-border-subtle">
       <div className="flex rounded-md border border-border p-0.5 bg-surface-2">{[['ladder','Flèches'],['table','Lignes']].map(([k,n])=><button key={k} onClick={()=>setMode(k)} className={`h-7 px-3 rounded text-[12px] ${mode===k?'bg-card shadow-sm font-semibold text-foreground':'text-muted-foreground'}`}>{t(n)}</button>)}</div>
-      <div className="flex gap-1 ml-1">{ifcs.map(i=>{const off=hide.includes(i);return <button key={i} onClick={()=>setHide(h=>off?h.filter(x=>x!==i):[...h,i])} className={`h-6 px-2 rounded-full text-[11px] font-medium border ${off?'border-border text-subtle line-through':'border-transparent text-white'}`} style={off?{}:{background:IFC_C[i]}}>{interfaceProtocolLabel(i)}</button>;})}</div>
       <input value={fq} onChange={e=>setFq(e.target.value)} placeholder={t('Filtrer messages…')} className="h-7 w-44 px-2.5 rounded-md border border-border text-[12px] outline-none focus:border-[var(--app-accent)]"/>
       <span className="ml-auto text-[11px] text-subtle tabular-nums">{shown.length}/{msgs.length}</span>
       {mode==='table' && <Btn disabled={!shown.length} onClick={exportCsv}>CSV</Btn>}
@@ -235,14 +235,14 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
     </div>
     {tracking && seedBanner && <div data-testid="live-seed-banner" className="px-3 py-2 text-[12px] text-warning bg-warning-soft border-b border-warning-line">{t(seedBanner)}</div>}
     <div ref={sigBox} onScroll={onSigScroll} className="overflow-auto scroll-thin flex-1" style={full==='sig'?{}:{height:ladH}}>
-      {!tracking ? <Empty t={t} demo={demo} res={res}/> : mode==='ladder' ? <Ladder t={t} msgs={shown} nodes={ladderNodes(NODES[tech], shown)} colors={IFC_C} sel={sel} setSel={setSel} marks={marks} atEnd={atEnd}/> :
-        <table className="w-full text-[12px]"><thead className="sticky top-0 bg-card"><tr className="text-left text-[11px] text-subtle">{['Capture','Seq','t (s)','Interface','Protocole','Message','Source','Destination','Procédure','Résultat','Cause',''].map(h=><th key={h} className="px-2.5 py-2 font-medium border-b border-border-subtle whitespace-nowrap">{t(h)}</th>)}</tr></thead>
+      {!tracking ? <Empty t={t} demo={demo} res={res}/> : mode==='ladder' ? <Ladder t={t} msgs={shown} nodes={ladderNodes(NODES[tech], shown)} sel={sel} setSel={setSel} marks={marks} atEnd={atEnd}/> :
+        <table className="w-full text-[12px]"><thead className="sticky top-0 bg-card"><tr className="text-left text-[11px] text-subtle">{['Capture','Seq','t (s)','Interface : protocole','Message','Source','Destination','Procédure','Résultat','Cause',''].map(h=><th key={h} className="px-2.5 py-2 font-medium border-b border-border-subtle whitespace-nowrap">{t(h)}</th>)}</tr></thead>
           <tbody>{shown.map(m=><tr key={messageRowKey(m)} onClick={()=>setSel(messageRowKey(m))} className={`cursor-pointer whitespace-nowrap ${sel===messageRowKey(m)?'bg-surface-2 shadow-[inset_2px_0_0_var(--app-accent)]':'hover:bg-surface-2'} ${marks.includes(messageRowKey(m))?'bg-warning-soft':''}`}>
-            <td className="px-2.5 py-1.5 font-mono text-subtle">{m.cap}</td><td className="px-2.5 font-mono">{m.seq}</td><td className="px-2.5 font-mono text-subtle">{m.rel}</td><td className="px-2.5"><span className="font-medium" style={{color:IFC_C[m.ifc]}}>{interfaceProtocolLabel(m.ifc)}</span></td><td className="px-2.5 text-muted-foreground">{m.proto}</td><td className="px-2.5 text-foreground">{m.name}</td><td className="px-2.5">{m.from}</td><td className="px-2.5">{m.to}</td><td className="px-2.5 text-muted-foreground">{m.proc}</td><td className="px-2.5" style={{color:RES_C(m.res)}}>{m.res}</td><td className="px-2.5 text-danger">{m.cause}</td>
+            <td className="px-2.5 py-1.5 font-mono text-subtle">{m.cap}</td><td className="px-2.5 font-mono">{m.seq}</td><td className="px-2.5 font-mono text-subtle">{m.rel}</td><td className="px-2.5"><InterfaceBadge name={m.ifc} protocol={m.proto}/></td><td className="px-2.5 text-foreground">{m.name}</td><td className="px-2.5">{m.from}</td><td className="px-2.5">{m.to}</td><td className="px-2.5 text-muted-foreground">{m.proc}</td><td className="px-2.5" style={{color:RES_C(m.res)}}>{m.res}</td><td className="px-2.5 text-danger">{m.cause}</td>
             <td className="px-2.5"><button onClick={e=>{e.stopPropagation();setSel(messageRowKey(m));setMode('ladder');}} className="text-[11px] text-brand">{t('→ ladder')}</button></td></tr>)}</tbody></table>}
     </div>
     {selM && <div className="border-t border-border-subtle px-4 py-3 grid grid-cols-[1fr_auto] gap-3 text-[12px] bg-surface-2">
-      <div className="min-w-0"><div className="flex items-center gap-2"><b className="text-[13px]">{selM.name}</b><InterfaceBadge name={selM.ifc}/><Tag c={selM.corr==='EXACT'?'#15803D':'#A15C07'}>{selM.corr}</Tag>{selM.cause&&<Tag c="#B42318">{selM.cause}</Tag>}</div>
+      <div className="min-w-0"><div className="flex items-center gap-2"><b className="text-[13px]">{selM.name}</b><InterfaceBadge name={selM.ifc} protocol={selM.proto}/><Tag c={selM.corr==='EXACT'?'#15803D':'#A15C07'}>{selM.corr}</Tag>{selM.cause&&<Tag c="#B42318">{selM.cause}</Tag>}</div>
         <div className="mt-2 flex flex-wrap gap-x-3 font-mono text-[11px] text-ink-2">
           <span>capture_id <PayloadValue value={selM.cap}/></span><span>seq <PayloadValue value={selM.seq}/></span><span>t_rel <PayloadValue value={selM.rel}/></span>
           <span><PayloadValue value={`${selM.from} → ${selM.to}`}/></span>
@@ -250,6 +250,13 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
         {!demo&&<pre className="mt-2 max-h-56 overflow-auto font-mono text-[11px] whitespace-pre-wrap">{t(DISSECTION_DISABLED)}</pre>}</div>
       <div className="flex flex-col gap-1.5"><Btn onClick={()=>{persistOpenSessionContext(buildOpenSessionContext(selM, correlatedSessions));setPage('sessions');}}>{t('Décodage complet')} →</Btn><Btn onClick={()=>{persistOpenSessionContext(buildOpenSessionContext(selM, correlatedSessions));setPage('sessions');}}>{t('Preuves')} →</Btn><Btn onClick={()=>setSel(null)}>✕</Btn></div>
     </div>}
+    <div aria-label="Légende des interfaces" className="flex shrink-0 gap-1 overflow-x-auto scroll-thin border-t border-border px-3 py-1">
+      {ifcs.map(name=>{
+        const hidden = hide.includes(name);
+        return <button key={name} type="button" aria-pressed={!hidden} onClick={()=>setHide(list=>hidden?list.filter(item=>item!==name):[...list,name])}
+          className={hidden?'opacity-45 line-through':'hover:opacity-70'}><InterfaceBadge name={name}/></button>;
+      })}
+    </div>
   </div>;
 
   return (
@@ -314,25 +321,22 @@ function Empty({ t, demo, res }) {
     <div className="mt-1 text-[12.5px] text-muted-foreground">{!demo?t('Aucune donnée simulée n’est affichée. Activez « Démo » pour un aperçu.'):t('Exemples : ue-7f3a (5G, EXACT) · ue-21c0 (LTE, OUVERT) · cellule 0A1F · run 482')}</div></div></div>;
 }
 
-// 2.7.2 (ANR2 #10, recette UE-201) — IFC_C n'était défini que dans le
-// composant parent : au premier message réel, `IFC_C is not defined` faisait
-// tomber toute la page Live. Les couleurs sont passées en prop.
-function Ladder({ t, msgs, nodes, colors = {}, sel, setSel, marks, atEnd }) {
+function Ladder({ t, msgs, nodes, sel, setSel, marks, atEnd }) {
   const W = 900, col = W / nodes.length, cx = (n) => col * nodes.indexOf(n) + col / 2, RH = 34;
   const box = useRef(null);
   useEffect(() => { const b = box.current?.parentElement; if (b && atEnd.current) b.scrollTop = b.scrollHeight; }, [msgs.length]);
   return <div ref={box}>
     <div className="sticky top-0 z-10 bg-card grid border-b border-border-subtle" style={{ gridTemplateColumns: `repeat(${nodes.length},1fr)` }}>{nodes.map(n => <div key={n} className="text-center text-[11.5px] font-semibold text-ink-2 py-2">{n}</div>)}</div>
     <svg viewBox={`0 0 ${W} ${msgs.length * RH + 12}`} className="w-full block" style={{ height: msgs.length * RH + 12 }} preserveAspectRatio="none">
-      {nodes.map(n => <line key={n} x1={cx(n)} x2={cx(n)} y1={0} y2={msgs.length * RH + 12} stroke="#EFEFEF" />)}
-      {msgs.map((m, i) => { const y = i * RH + 22, a = cx(m.from), b = cx(m.to), c = colors[m.ifc] || '#666', on = sel === messageRowKey(m), fail = m.res === 'Échec';
+      {nodes.map(n => <line key={n} x1={cx(n)} x2={cx(n)} y1={0} y2={msgs.length * RH + 12} stroke="var(--border)" />)}
+      {msgs.map((m, i) => { const y = i * RH + 22, a = cx(m.from), b = cx(m.to), c = interfaceInk(m.ifc), on = sel === messageRowKey(m), fail = m.res === 'Échec';
         return <g key={messageRowKey(m)} onClick={() => setSel(messageRowKey(m))} className="cursor-pointer">
-          <rect x={0} y={y - 20} width={W} height={RH} fill={on ? '#F5F5F5' : marks.includes(messageRowKey(m)) ? '#FFFBEB' : 'transparent'} />
-          <line x1={a} x2={b} y1={y} y2={y} stroke={c} strokeWidth={on ? 2.4 : 1.5} strokeDasharray={m.proto.includes('NAS') && !m.proto.startsWith('NAS') ? '' : ''} />
+          <rect x={0} y={y - 20} width={W} height={RH} fill={on ? 'var(--brand-soft)' : marks.includes(messageRowKey(m)) ? 'var(--warning-soft)' : 'transparent'} />
+          <line x1={a} x2={b} y1={y} y2={y} stroke={c} strokeWidth={on ? 2.4 : 1.5}  />
           <path d={b > a ? `M${b},${y} l-7,-3.5 v7z` : `M${b},${y} l7,-3.5 v7z`} fill={c} />
-          <text x={(a + b) / 2} y={y - 6} fontSize="11" textAnchor="middle" fill={fail ? '#B42318' : '#171717'} fontWeight={on ? 600 : 400}>{m.name}{m.cause ? ' · ' + m.cause.split(' ').slice(0, 2).join(' ') : ''}</text>
-          <text x={6} y={y + 4} fontSize="9.5" fill="#A3A3A3" fontFamily="monospace">{m.seq}</text>
-          <text x={W - 6} y={y + 4} fontSize="9.5" textAnchor="end" fill={c}>{interfaceProtocolLabel(m.ifc)}{historicalMarker(m.corr)}{showsUncertainLink(m.corr) ? ' ·?' : ''}</text>
+          <text x={(a + b) / 2} y={y - 6} fontSize="11" textAnchor="middle" fill={fail ? 'var(--danger)' : 'var(--foreground)'} fontWeight={on ? 600 : 400}>{m.name}{m.cause ? ' · ' + m.cause.split(' ').slice(0, 2).join(' ') : ''}</text>
+          <text x={6} y={y + 4} fontSize="9.5" fill="var(--subtle)" fontFamily="monospace">{m.seq}</text>
+          <text x={W - 6} y={y + 4} fontSize="9.5" textAnchor="end" fill={c}>{interfaceProtocolLabel(m.ifc,m.proto)}{historicalMarker(m.corr)}{showsUncertainLink(m.corr) ? ' ·?' : ''}</text>
         </g>; })}
     </svg></div>;
 }

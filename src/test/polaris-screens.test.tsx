@@ -210,7 +210,7 @@ describe('main screens with simulated REST responses',()=>{
       const before=fetcher.mock.calls.filter(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options.method==='POST').length;
       fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
       fireEvent.change(screen.getByRole('textbox',{name:'Rechercher un paramètre après affichage'}),{target:{value:'cause'}});
-      fireEvent.click(await screen.findByRole('button',{name:/N2 NGAP · TEST\.Message · test\/cause \+/}));
+      fireEvent.click(await screen.findByRole('button',{name:/N2: NGAP\s+TEST\.Message · test\/cause \+/}));
       await waitFor(()=>expect(fetcher.mock.calls.some(([url,options])=>String(url)==='/api/v1/sessions/columns'&&options.method==='POST')).toBe(true));
       const after=fetcher.mock.calls.filter(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options.method==='POST').length;
       expect(after).toBe(before);
@@ -322,18 +322,18 @@ describe('main screens with simulated REST responses',()=>{
     ];
     try {
       open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
-      expect(await screen.findByTitle('N2 : 3 events')).toBeInTheDocument();
+      expect(await screen.findByTitle('N2: NGAP · 3 events')).toBeInTheDocument();
       const headers=screen.getAllByRole('columnheader').map(header=>header.textContent||'');
       const at=(text: string)=>headers.findIndex(header=>header.startsWith(text));
       expect(at('Interfaces impliquées')).toBe(at('RAT')+1);
-      expect(screen.getByTitle('N4 : 1 events')).toBeInTheDocument();
+      expect(screen.getByTitle('N4: PFCP · 1 events')).toBeInTheDocument();
       fireEvent.change(screen.getByRole('combobox',{name:'Filtrer par interface'}),{target:{value:'N3'}});
       fireEvent.change(screen.getByRole('combobox',{name:"Mode du filtre d'interface"}),{target:{value:'without'}});
-      await waitFor(()=>expect(screen.queryByTitle('N2 : 3 events')).not.toBeInTheDocument());
-      expect(screen.getByTitle('N4 : 1 events')).toBeInTheDocument();
+      await waitFor(()=>expect(screen.queryByTitle('N2: NGAP · 3 events')).not.toBeInTheDocument());
+      expect(screen.getByTitle('N4: PFCP · 1 events')).toBeInTheDocument();
       fireEvent.change(screen.getByRole('combobox',{name:"Mode du filtre d'interface"}),{target:{value:'via'}});
-      await waitFor(()=>expect(screen.queryByTitle('N4 : 1 events')).not.toBeInTheDocument());
-      expect(screen.getByTitle('N2 : 3 events')).toBeInTheDocument();
+      await waitFor(()=>expect(screen.queryByTitle('N4: PFCP · 1 events')).not.toBeInTheDocument());
+      expect(screen.getByTitle('N2: NGAP · 3 events')).toBeInTheDocument();
     } finally { payloads['/sessions/filter']=previousFilter; }
   },15000);
   it('2.9.10 adds a protocol column from the four-level explorer, with a readable header, labelled values, the raw value in the tooltip, sorting and saving', async()=>{
@@ -356,19 +356,19 @@ describe('main screens with simulated REST responses',()=>{
       const dialog=screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'});
       expect(within(dialog).getByRole('combobox',{name:'Agrégation après affichage'})).toHaveValue('last');
       const explorer=within(dialog).getByRole('group',{name:'Interface → Protocole → Message → Champ'});
-      fireEvent.click(await within(explorer).findByRole('button',{name:'Interface S1-MME'}));
-      fireEvent.click(within(explorer).getByRole('button',{name:'Protocole S1AP'}));
+      fireEvent.click(await within(explorer).findByRole('button',{name:'Interface S1-MME: S1AP'}));
+      fireEvent.click(within(explorer).getByRole('button',{name:'Protocole S1-MME: S1AP'}));
       fireEvent.click(within(explorer).getByRole('button',{name:'Message InitialUEMessage'}));
-      fireEvent.click(within(explorer).getByRole('button',{name:'Ajouter S1AP · InitialUEMessage · RRC Establishment Cause'}));
+      fireEvent.click(within(explorer).getByRole('button',{name:'Ajouter S1-MME: S1-MME: S1AP · InitialUEMessage · RRC Establishment Cause'}));
       fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
       const again=within(screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'})).getByRole('group',{name:'Interface → Protocole → Message → Champ'});
-      fireEvent.click(await within(again).findByRole('button',{name:'Interface N2'}));
-      fireEvent.click(within(again).getByRole('button',{name:'Protocole NGAP'}));
+      fireEvent.click(await within(again).findByRole('button',{name:'Interface N2: NGAP'}));
+      fireEvent.click(within(again).getByRole('button',{name:'Protocole N2: NGAP'}));
       fireEvent.click(within(again).getByRole('button',{name:'Message InitialUEMessage'}));
-      fireEvent.click(within(again).getByRole('button',{name:'Ajouter NGAP · InitialUEMessage · RRC Establishment Cause'}));
+      fireEvent.click(within(again).getByRole('button',{name:'Ajouter N2: NGAP · InitialUEMessage · RRC Establishment Cause'}));
       const headers=()=>screen.getAllByRole('columnheader').map(header=>header.textContent||'');
-      await waitFor(()=>expect(headers().some(text=>text.startsWith('S1AP · InitialUEMessage · RRC Establishment Cause'))).toBe(true));
-      expect(headers().some(text=>text.startsWith('NGAP · InitialUEMessage · RRC Establishment Cause'))).toBe(true);
+      await waitFor(()=>expect(headers().some(text=>text.startsWith('S1-MME: S1AP · InitialUEMessage · RRC Establishment Cause'))).toBe(true));
+      expect(headers().some(text=>text.startsWith('N2: NGAP · InitialUEMessage · RRC Establishment Cause'))).toBe(true);
       const labelled=await screen.findByRole('button',{name:'3 (mo-Signalling)'});
       expect(labelled.getAttribute('title')).toContain('valeur brute : 3');
       expect(screen.getAllByRole('button',{name:'6'}).some(button=>(button.getAttribute('title')||'').includes('valeur brute : 6'))).toBe(true);
@@ -377,13 +377,13 @@ describe('main screens with simulated REST responses',()=>{
         {interface:'S1-MME',protocol:'S1AP',message:'InitialUEMessage',param_path:'RRC-Establishment-Cause/rrc_establishment_cause',mode:'last'},
         {interface:'N2',protocol:'NGAP',message:'InitialUEMessage',param_path:'RRCEstablishmentCause/rrc_establishment_cause',mode:'last'},
       ]);
-      fireEvent.click(screen.getAllByRole('columnheader').find(header=>(header.textContent||'').startsWith('NGAP · InitialUEMessage'))!);
+      fireEvent.click(screen.getAllByRole('columnheader').find(header=>(header.textContent||'').startsWith('N2: NGAP · InitialUEMessage'))!);
       expect(screen.getByRole('button',{name:'3 (mo-Signalling)'})).toBeInTheDocument();
       fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Gérer les colonnes'}));
       const listed=screen.getByRole('region',{name:'Colonnes de protocole'});
-      expect(within(listed).getByText('S1AP · InitialUEMessage · RRC Establishment Cause')).toBeInTheDocument();
-      fireEvent.click(within(listed).getByRole('button',{name:'Retirer S1AP · InitialUEMessage · RRC Establishment Cause'}));
-      await waitFor(()=>expect(headers().some(text=>text.startsWith('S1AP · InitialUEMessage'))).toBe(false));
+      expect(within(listed).getByText('S1-MME: S1AP · InitialUEMessage · RRC Establishment Cause')).toBeInTheDocument();
+      fireEvent.click(within(listed).getByRole('button',{name:'Retirer S1-MME: S1AP · InitialUEMessage · RRC Establishment Cause'}));
+      await waitFor(()=>expect(headers().some(text=>text.startsWith('S1-MME: S1AP · InitialUEMessage'))).toBe(false));
     } finally { payloads['/version']=previous.version; payloads['/sessions/catalog']=previous.catalog; payloads['/sessions/columns']=previous.columns; }
   },20000);
   it('2.9.11 the field explorer reports a catalog failure instead of an empty catalog, and retries', async()=>{
@@ -402,7 +402,7 @@ describe('main screens with simulated REST responses',()=>{
       expect(explorer).not.toHaveTextContent('Aucun champ observé');
       failing=false;
       fireEvent.click(within(explorer).getByRole('button',{name:'Réessayer'}));
-      expect(await within(explorer).findByRole('button',{name:'Interface N2'})).toBeInTheDocument();
+      expect(await within(explorer).findByRole('button',{name:'Interface N2: NGAP'})).toBeInTheDocument();
     } finally { fetcher.mockImplementation(base!); payloads['/version']={...payloads['/version'],backend_api:'2.11.6'}; }
   },15000);
   it('2.9.6 protocol search explains an empty field and a publication in progress', async()=>{
@@ -655,12 +655,12 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.change(screen.getByLabelText('Filtre BPF'),{target:{value:'udp port 9'}});
     fireEvent.change(screen.getByLabelText('Protocole attendu'),{target:{value:'TEST'}});
     fireEvent.click(screen.getByRole('button',{name:'Confirmer'}));
-    const fictive=await screen.findByText('TEST-FICTIVE');
+    const fictive=await screen.findByText('TEST-FICTIVE: TEST');
     fireEvent.click(within(fictive.closest('tr')!).getByRole('button',{name:'Supprimer'}));
     const removalDialog=screen.getByRole('dialog');
     fireEvent.change(within(removalDialog).getByLabelText('Tapez TEST-FICTIVE'),{target:{value:'TEST-FICTIVE'}});
     fireEvent.click(within(removalDialog).getByRole('button',{name:'Supprimer'}));
-    await waitFor(()=>expect(screen.queryByText('TEST-FICTIVE')).not.toBeInTheDocument());
+    await waitFor(()=>expect(screen.queryByText('TEST-FICTIVE: TEST')).not.toBeInTheDocument());
     const post=fetcher.mock.calls.find(([url,options])=>String(url)==='/api/v1/interfaces' && options?.method==='POST');
     const remove=fetcher.mock.calls.find(([url,options])=>String(url)==='/api/v1/interfaces/TEST-FICTIVE' && options?.method==='DELETE');
     expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({name:'TEST-FICTIVE',device:'br-fictive',bpf_filter:'udp port 9',protocol:'TEST'});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.1 — 2026-12-04
+
+- Nommage — centralise les libellés « Interface: Protocol » dans les vues Analyzer, Live, KPI et les filtres à partir des interfaces connues et des protocoles observés.
+
 ## 2.10.0 — 2026-12-04
 
 - Identité POLARIS — teal issu du jeton existant, thèmes clair et sombre, valeurs techniques en monospace et sélection dans l’arbre de décodage.

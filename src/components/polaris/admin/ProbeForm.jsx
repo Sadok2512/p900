@@ -1,3 +1,4 @@
+import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import React, { useMemo, useState } from 'react';
 import { available } from '@/lib/polaris-api';
 import { PROBE_ROLES, isProbeRole, probeDraftErrors, probeFieldErrors, probeInterfaceErrors } from './probeRegistration';
@@ -92,8 +93,8 @@ export function InterfaceTable({ interfaces, onPatch, onRemove, protocols = {}, 
         </td>
         <td className={td}>
           <select aria-label={`Rôle ${index + 1}`} value={item.role} onChange={event => onPatch(index, { role: event.target.value })} onBlur={() => show(`i${index}-role`, true)} className={cls(show(`i${index}-role`, error.role), 'h-9')}>
-            {!isProbeRole(item.role) && <option value={item.role}>{item.role || '— choisir —'}</option>}
-            {PROBE_ROLES.map(role => <option key={role} value={role}>{role}</option>)}
+            {!isProbeRole(item.role) && <option value={item.role}>{interfaceProtocolLabel(item.role) || '— choisir —'}</option>}
+            {PROBE_ROLES.map(role => <option key={role} value={role}>{interfaceProtocolLabel(role)}</option>)}
           </select>
           {item.role && <div className="mt-1.5"><InterfaceBadge name={item.role}/></div>}
           {show(`i${index}-role`, error.role) && <span className="mt-1 block text-[12px] text-danger">{error.role}</span>}
