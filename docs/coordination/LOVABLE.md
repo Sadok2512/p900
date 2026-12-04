@@ -106,3 +106,10 @@ Données manquantes, à fournir par le serveur (rien n'est simulé) :
 
 - « Modifier » ajouté au menu des requêtes système et partagées. Pour un modèle système, une copie est ouverte dans l’éditeur : le modèle d’origine n’est pas modifié. Aucun changement de permissions serveur ni d’API. Boutons de ligne « Exécuter » discrets, sans fond plein, icône et libellé conservés.
 - Chromium à 1188 × 724, rôle réel Opérateur : menu Modifier visible, copie ouverte, nom et période changés, résumé actualisé, puis exécution vers les résultats du lab. Compilation automatique OK ; tests des écrans et régression de copie système vérifiés. Version, changelog et verrou npm alignés.
+
+### R7 — identité KPI et Dashboards — 2.10.25 — 2026-12-04
+
+- Capture de référence reçue : identité Inter/turquoise limitée au module KPI, onglets partagés dans les panneaux, arborescences communes avec dossiers fins et guides, recherche et filtre compacts, unités alignées, lignes de 36 px. Catégories KPI sans définition réelle masquées. Aucun changement serveur, de permissions, de données ou d’appels réseau.
+- Contrat actuel conservé : un seul KPI par widget ; configuration existante conservée. Ajout immédiat d’un graphe vide, multi-KPI et réglages Axes/Temps/Style avancés restent en attente d’un contrat serveur compatible, sans simulation ni nouvelle API.
+- 77 tests passent, compilation automatique OK. Chromium avec le rôle réel Opérateur : sélection d’un KPI après recherche, largeur au clavier, panneaux repliables, navigation et ouverture d’un dashboard enregistré. Captures avant/après à 1920 × 1080 ; contrôle complémentaire à 1188 × 724 et 390 × 844, aucune erreur d’exécution.
+- Numéro 2.10.24 réservé à D2, nouvellement reçu dans ce fichier pendant l’harmonisation ; correctif Accueil non inclus dans ce lot visuel KPI.

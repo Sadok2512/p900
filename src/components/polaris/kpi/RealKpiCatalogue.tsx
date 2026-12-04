@@ -1,11 +1,14 @@
-import React, { useState, type PointerEvent } from 'react';
+import React, { useEffect, useState, type PointerEvent, type ReactNode } from 'react';
+import { ChartNoAxesCombined, Filter, GripVertical, Layers, PanelLeftClose, PanelLeftOpen, Search, Star } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { TreeBranch } from './WorkspaceTree';
 import { healthKpi, useResource } from '@/lib/polaris-api';
 import type { Metrics, Safety } from '@/lib/polaris-api/types';
 import NetworkKpiView from './NetworkKpiView';
 import { NETWORK_KPIS } from './network-kpis';
 
 type Definition = { id: string; name: string; group: string; unit: string; definition?: string; definitionEn?: string; en?: string; num?: string; den?: string; dedup?: string; inv?: string; ver?: string; src?: string; dims?: string };
-type Props = { t: (text:string) => string; english: boolean; admin: boolean; definitions: Definition[] };
+type Props = { t: (text:string) => string; english: boolean; admin: boolean; definitions: Definition[]; sidebarTabs: ReactNode };
 const systemGroups = ['Réseau', 'LTE', '5G NSA', '5G SA', 'User Plane'];
 const favoriteKey = 'polaris-kpi-real-favorites';
 
@@ -19,7 +22,7 @@ function resize(event: PointerEvent<HTMLDivElement>, width: number, direction: n
   handle.addEventListener('lostpointercapture', () => handle.removeEventListener('pointermove', move), { once: true });
 }
 
-export default function RealKpiCatalogue({ t, english, admin, definitions }: Props) {
+export default function RealKpiCatalogue({ t, english, admin, definitions, sidebarTabs }: Props) {
   const [search, setSearch] = useState('');
   const [technology, setTechnology] = useState('');
   const [owner, setOwner] = useState('');
@@ -27,14 +30,16 @@ export default function RealKpiCatalogue({ t, english, admin, definitions }: Pro
   const [selected, setSelected] = useState(NETWORK_KPIS[0].id as string);
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
-  const [leftWidth, setLeftWidth] = useState(280);
+  const [leftWidth, setLeftWidth] = useState(320);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [rightWidth, setRightWidth] = useState(300);
-  const [favorites, setFavorites] = useState<string[]>(() => {
+  const [favorites, setFavorites] = useState<string[]>([]);
+  useEffect(() => {
     try {
       const value: unknown = JSON.parse(localStorage.getItem(favoriteKey) ?? '[]');
-      return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
-    } catch { return []; }
-  });
+      setFavorites(Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []);
+    } catch { setFavorites([]); }
+  }, []);
   const groups = admin ? [...systemGroups, 'Probe Health'] : systemGroups;
   const health = admin ? definitions.filter(item => item.id.startsWith('kpi.probe.')).map(item => ({ ...item, group: 'Probe Health' })) : [];
   const all: readonly Definition[] = [...NETWORK_KPIS, ...health];
@@ -48,10 +53,12 @@ export default function RealKpiCatalogue({ t, english, admin, definitions }: Pro
   const favorite = favorites.includes(kpi.id);
   const filtered = all.filter(item => name(item).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
     && (!technology || item.group === technology) && (!owner || owner === 'system') && (!category || item.group === category));
-  const rows = (items: readonly Definition[]) => items.map(item => <button type="button" className="kpi-row" key={item.id}
+  const rows = (items: readonly Definition[]) => items.map(item => <Button variant="ghost" type="button" className="kpi-row kpi-leaf" key={item.id}
     aria-current={item.id === kpi.id ? 'true' : undefined} title={name(item)} onClick={() => setSelected(item.id)}>
-    <span>{name(item)}</span>{favorites.includes(item.id) && <span className="kpi-technical" aria-hidden="true">★</span>}
-  </button>);
+    <GripVertical className="kpi-grip" aria-hidden="true"/><ChartNoAxesCombined className="kpi-tree-icon" strokeWidth={1.6} aria-hidden="true"/>
+    <span className="kpi-tree-name">{name(item)}</span><span className="kpi-unit">{item.unit}</span>
+    {favorites.includes(item.id) && <Star className="kpi-tree-icon" aria-hidden="true"/>}
+  </Button>);
   const toggleFavorite = () => {
     const next = favorite ? favorites.filter(id => id !== kpi.id) : [...favorites, kpi.id];
     setFavorites(next);
@@ -65,34 +72,36 @@ export default function RealKpiCatalogue({ t, english, admin, definitions }: Pro
   ];
   return <section className="kpi-workspace">
     {leftOpen ? <aside className="kpi-panel kpi-side" style={{ width: leftWidth }} aria-label={t('Catalogue KPI')}>
-      <div className="kpi-filter-grid">
-        <input aria-label={t('Rechercher un KPI')} placeholder={t('Rechercher un KPI…')} value={search} onChange={event => setSearch(event.target.value)} />
-        <button type="button" className="kpi-control" aria-label={t('Masquer le catalogue')} onClick={() => setLeftOpen(false)}>‹</button>
-        <select aria-label={t('Technologie')} value={technology} onChange={event => setTechnology(event.target.value)}>
-          <option value="">{t('Toutes technologies')}</option>{['LTE', '5G NSA', '5G SA'].map(group => <option key={group}>{group}</option>)}
-        </select>
-        <select aria-label={t('Propriétaire')} value={owner} onChange={event => setOwner(event.target.value)}>
+      {sidebarTabs}
+      <header className="kpi-sidebar-heading"><h2>{t('Catalogue KPI')}</h2><Button variant="ghost" size="icon" title={t('Masquer le catalogue')} aria-label={t('Masquer le catalogue')} onClick={() => setLeftOpen(false)}><PanelLeftClose/></Button></header>
+      <div className="kpi-sidebar-filters">
+        <label className="kpi-search"><Search size={16} aria-hidden="true"/><input aria-label={t('Rechercher un KPI')} placeholder={t('Rechercher un KPI…')} value={search} onChange={event => setSearch(event.target.value)} /></label>
+        <div className="kpi-filter-line"><select aria-label={t('Technologie')} value={technology} onChange={event => setTechnology(event.target.value)}>
+          <option value="">{t('Toutes technologies')}</option>{groups.filter(group=>['LTE','5G NSA','5G SA'].includes(group)).map(group => <option key={group}>{group}</option>)}
+        </select><Button variant="ghost" size="icon" title={t('Filtres')} aria-label={t('Filtres')} aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(!filtersOpen)}><Filter/></Button></div>
+        {filtersOpen&&<div className="kpi-extra-filters"><select aria-label={t('Propriétaire')} value={owner} onChange={event => setOwner(event.target.value)}>
           <option value="">{t('Tous propriétaires')}</option><option value="system">{t('Système')}</option><option value="mine">{t('Personnel')}</option><option value="shared">{t('Partagé')}</option>
-        </select>
-        <select aria-label={t('Catégorie')} value={category} onChange={event => setCategory(event.target.value)}>
-          <option value="">{t('Toutes catégories')}</option>{groups.map(group => <option value={group} key={group}>{t(group)}</option>)}
-        </select>
+        </select><select aria-label={t('Catégorie')} value={category} onChange={event => setCategory(event.target.value)}>
+          <option value="">{t('Toutes catégories')}</option>{groups.filter(group=>all.some(item=>item.group===group)).map(group => <option value={group} key={group}>{t(group)}</option>)}
+        </select></div>}
       </div>
-      <details open><summary>{t('KPI système')} <span>{filtered.length}</span></summary>
-        {groups.map(group => {
-          const items = filtered.filter(item => item.group === group);
-          return <details key={group} open={group === 'Réseau' || group === '5G SA'}><summary>{t(group)} <span>{items.length}</span></summary>{rows(items)}</details>;
-        })}
-      </details>
-      <details><summary>{t('Mes KPI')} <span>0</span></summary><details><summary>{t('KPI personnels')} <span>0</span></summary></details><details><summary>{t('Brouillons')} <span>0</span></summary></details></details>
-      <details><summary>{t('KPI partagés')} <span>0</span></summary><details><summary>{t('KPI en partage')} <span>0</span></summary></details><details><summary>{t('KPI d’équipe')} <span>0</span></summary></details></details>
-      <details><summary>{t('Favoris')} <span>{filtered.filter(item => favorites.includes(item.id)).length}</span></summary>{rows(filtered.filter(item => favorites.includes(item.id)))}</details>
-    </aside> : <button type="button" className="kpi-control" aria-label={t('Afficher le catalogue')} onClick={() => setLeftOpen(true)}>›</button>}
-    {leftOpen && <div className="kpi-resize" onPointerDown={event => resize(event, leftWidth, 1, setLeftWidth)} />}
+      <div className="kpi-tree-scroll">
+        <TreeBranch label={t('KPI système')} count={filtered.length} initialOpen forceOpen={!!search} icon={Layers}>
+          {groups.filter(group=>all.some(item=>item.group===group)).map(group => {
+            const items = filtered.filter(item => item.group === group);
+            if(!items.length&&(search||technology||category||owner)) return null;
+            return <TreeBranch key={group} label={t(group)} count={items.length} initialOpen={group==='Réseau'||group==='5G SA'} forceOpen={!!search}>{rows(items)}</TreeBranch>;
+          })}
+        </TreeBranch>
+        <TreeBranch label={t('Favoris')} icon={Star} count={filtered.filter(item => favorites.includes(item.id)).length} forceOpen={!!search}>{rows(filtered.filter(item => favorites.includes(item.id)))}</TreeBranch>
+        {!filtered.length&&<p className="kpi-empty">{t('Aucun résultat')}</p>}
+      </div>
+    </aside> : <aside className="kpi-rail">{sidebarTabs}<Button variant="ghost" size="icon" title={t('Afficher le catalogue')} aria-label={t('Afficher le catalogue')} onClick={() => setLeftOpen(true)}><PanelLeftOpen/></Button></aside>}
+    {leftOpen && <div className="kpi-resize" role="separator" aria-label={t('Largeur du catalogue')} aria-orientation="vertical" aria-valuenow={leftWidth} aria-valuemin={220} aria-valuemax={460} tabIndex={0} onKeyDown={event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();setLeftWidth(Math.min(460,Math.max(220,leftWidth+(event.key==='ArrowLeft'?-16:16))));}}} onPointerDown={event => resize(event, leftWidth, 1, setLeftWidth)} />}
     <div className="kpi-panel kpi-content">
       <header className="kpi-heading"><h2>{name(kpi)}</h2><span className="text-xs text-muted-foreground">{t('Système')}</span>
-        <button type="button" className="kpi-control ml-auto" aria-pressed={favorite} onClick={toggleFavorite}>{favorite ? '★' : '☆'} {t('Favori')}</button>
-        <button type="button" className="kpi-control" aria-expanded={rightOpen} onClick={() => setRightOpen(!rightOpen)}>{t('Fiche KPI')}</button>
+        <Button variant="ghost" type="button" className="kpi-control ml-auto" aria-pressed={favorite} onClick={toggleFavorite}><Star fill={favorite?'currentColor':'none'}/> {t('Favori')}</Button>
+        <Button variant="ghost" type="button" className="kpi-control" aria-expanded={rightOpen} onClick={() => setRightOpen(!rightOpen)}>{t('Fiche KPI')}</Button>
       </header>
       {probe ? <div className="px-4 py-3" role="status">{value != null
         ? <p className="kpi-technical text-2xl font-semibold tabular-nums">{Number(value).toFixed(kpi.unit === '%' ? 1 : 0)} {kpi.unit === 'count' ? '' : kpi.unit}</p>

@@ -29,7 +29,7 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 - KPI module UI lives in src/components/polaris/kpi/KpiModule.tsx and receives catalogue/helpers via props from PolarisApp.jsx — avoids circular imports with the monolithic mockup file.
-- KPI catalogue and dashboards share WorkspaceTabs and module-scoped theme tokens; keeps sidebar typography and colours consistent without restyling other modules.
+- KPI catalogue and dashboards share WorkspaceTabs, WorkspaceTree branches and module-scoped theme tokens; keeps sidebar typography and colours consistent without restyling other modules.
 
 - Read lab data through src/lib/polaris-api resource hooks and adapters, never from UI fixtures; keeps the existing views independent of backend schemas.
 - External lab authentication stays with the same-origin reverse proxy; the browser reads its role and never creates a local authority or backend.

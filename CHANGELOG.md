@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.25 — 2026-12-04
+
+- KPI et Dashboards : identité Inter et turquoise, onglets partagés dans la barre latérale, recherche et filtres compacts, arborescences avec dossiers ouverts, guides et unités alignées. Panneaux redimensionnables et repliables, défilement indépendant. Les catégories sans définition réelle ne sont plus proposées ; données, accès et contrats serveur inchangés. Version 2.10.24 réservée au correctif Accueil D2 demandé par le cœur.
+
 ## 2.10.23 — 2026-12-04
 
 - Bibliothèque de requêtes : action « Modifier » ajoutée aux requêtes système et partagées. Pour un modèle système, elle ouvre une copie modifiable sans toucher au modèle. Les boutons « Exécuter » deviennent discrets, sans fond plein, avec icône et libellé conservés.

@@ -21,7 +21,7 @@
 - [x] Ajouter Modifier aux modèles et alléger le bouton Exécuter.
 - [x] Vérifier modification et exécution dans la bibliothèque (copie système, résumé mis à jour, résultats du lab).
 # Identité KPI et Dashboards
-- [ ] Harmoniser typographie, turquoise, arborescences et panneaux sans modifier les contrats serveur.
-- [ ] Vérifier les parcours réels et livrer captures avant/après 1920 × 1080.
-- [ ] Comparaison avec la référence : en attente de la capture mentionnée dans le document.
+- [x] Harmoniser typographie, turquoise, arborescences et panneaux sans modifier les contrats serveur.
+- [x] Vérifier les parcours réels et livrer captures avant/après 1920 × 1080 (77 tests ; recherche, sélection, repli, redimensionnement et ouverture d’un dashboard du lab).
+- [x] Comparer avec la capture fournie : dossiers fins, guides, lignes de 36 px, sélection turquoise, unités alignées ; seules les définitions disponibles sont affichées.
 - [ ] Multi-KPI, axes et styles avancés : en attente de l’extension serveur précédemment demandée.

@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { RefreshCw, Table2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { useQuery } from '@tanstack/react-query';
 import { PolarisApiError, request } from '@/lib/polaris-api/client';
 import { KPI_RANGES, NETWORK_KPIS, kpiWindow, type NetworkSeries } from './network-kpis';
@@ -49,8 +51,8 @@ export default function NetworkKpiView({id,t,english,widget}:Props) {
       <select aria-label={t('Période')} value={range} onChange={event=>{setRange(Number(event.target.value));setClock(Date.now());}} className="h-8 rounded-md border border-border bg-card px-2 text-[12px]">
         {KPI_RANGES.map((choice,index)=><option key={choice.minutes} value={index}>{english && choice.minutes === 10080 ? '7 d' : choice.label}</option>)}
       </select>
-      <button type="button" className="h-8 rounded-md border border-border px-2 text-[12px]" onClick={()=>{const now = Date.now(); if (kpiWindow(interval.minutes, interval.step, now).to === params.to) void query.refetch(); else setClock(now);}}>{t('Actualiser')}</button></>}
-      {points.length>0&&<button type="button" aria-pressed={table} className="h-8 rounded-md border border-border px-2 text-[12px]" onClick={()=>setTable(value=>!value)}>{t('Tableau')}</button>}
+      <Button variant="ghost" type="button" className="kpi-control" onClick={()=>{const now = Date.now(); if (kpiWindow(interval.minutes, interval.step, now).to === params.to) void query.refetch(); else setClock(now);}}><RefreshCw/>{t('Actualiser')}</Button></>}
+      {points.length>0&&<Button variant="ghost" type="button" aria-pressed={table} className="kpi-control" onClick={()=>setTable(value=>!value)}><Table2/>{t('Tableau')}</Button>}
       <span className="text-[11.5px] text-muted-foreground">{t('Historique')} · UTC</span>
     </div>
     {query.isPending?<p role="status" className="text-sm text-muted-foreground">{t('Chargement du KPI…')}</p>
