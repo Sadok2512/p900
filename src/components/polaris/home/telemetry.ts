@@ -38,6 +38,26 @@ export function captureActivity(samples: CaptureSample[], currentBps: number | n
   return { bps: currentBps, inactiveSinceOpen: currentBps === 0 && !observedTraffic, observedTraffic };
 }
 
+/** Seven UTC calendar days; only explicit daily totals, never cumulative counters or live rates. */
+export function dailyCaptureActivity(metrics: Telemetry, now = Date.now()) {
+  const today = new Date(now);
+  const end = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  const served = metrics?.['capture_activity_daily'];
+  const totals = new Map<string, number | null>();
+  if (Array.isArray(served)) for (const raw of served) {
+    const item = record(raw);
+    const day = item?.['date'];
+    if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+    // Duplicate days have ambiguous totals: do not sum or select one silently.
+    totals.set(day, totals.has(day) ? null : nonNegative(item?.['ue_events']));
+  }
+  return Array.from({length:7}, (_, index) => {
+    const time = end - (6-index)*86_400_000;
+    const date = new Date(time).toISOString().slice(0,10);
+    return {date, time, value:totals.get(date) ?? null};
+  });
+}
+
 export function visibleHomeAlerts(metrics: Telemetry, health: Telemetry, safety: Telemetry, healthError = false): HomeAlert[] {
   const alerts: HomeAlert[] = [];
   if(healthError) alerts.push({id:'health-unavailable',severity:'warning'});

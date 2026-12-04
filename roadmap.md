@@ -13,3 +13,7 @@
 # Résumé des requêtes — 2.10.21
 - [x] Afficher le périmètre, la période et les conditions avant exécution sans modifier la requête.
 - [x] Vérifier les tests et le parcours réel à l’écran (78 tests ; 1188 × 724 et 390 × 844 ; le lab retourne actuellement une liste vide).
+# Activité quotidienne — 2.10.22
+- [x] Présenter les événements UE (choix confirmé) sur sept jours en barres, avec valeurs manquantes distinctes de zéro.
+- [x] Tester les règles et vérifier l’Accueil sur ordinateur et téléphone (83 tests ; 1188 × 724 et 390 × 844).
+- [ ] Totaux journaliers réels : en attente du serveur, aucun historique quotidien servi par /metrics ou /health.

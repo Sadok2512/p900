@@ -1,10 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AlertTriangle, ArrowRight, BarChart3, CircleAlert, HardDrive, Info, Layers, LayoutGrid, Network, Plus, Radar, Search } from 'lucide-react';
 import { useMetrics } from '@/lib/polaris-api';
 import { accentOf } from '@/lib/polaris-ui/appThemes';
 import WatermarkedWorkspace from '../ui/WatermarkedWorkspace';
 import { isVisible } from '../admin/modules';
-import { addCaptureSample, CAPTURE_WINDOW, captureRuns, nonNegative, captureStock, captureTraffic, captureActivity } from './telemetry';
+import { nonNegative, captureStock, captureTraffic, dailyCaptureActivity } from './telemetry';
 
 const MODULES = [
   ['sessions','POLARIS Analyzer',Search,'Sessions 4G/5G, signalisation et Call Flow, décodage protocolaire et corrélation des événements.','4G/5G sessions, signaling and Call Flow, protocol decoding and event correlation.'],
@@ -42,47 +42,28 @@ const CAPTURE_STATE = {
 };
 const formatTime = (time,lang) => new Intl.DateTimeFormat(lang==='en'?'en-GB':'fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'UTC'}).format(time);
 
-function CaptureActivityChart({samples,lang,L,number,bps,earlierTraffic}) {
-  const activity = captureActivity(samples,bps,earlierTraffic);
-  if (!activity.observedTraffic) return <p className="home-capture-summary tabular-nums">
-    {bps===null?'—':`${number.format(bps)} bit/s`} · {activity.inactiveSinceOpen
-      ? L('aucune activité depuis l’ouverture de la page','no activity since opening the page')
-      : L('historique serveur indisponible','server history unavailable')}
-  </p>;
-  const runs = captureRuns(samples);
-  const known = runs.flat();
-  if (!known.length) return <p className="home-unavailable">{L('Historique de débit indisponible.','Throughput history is unavailable.')}</p>;
-  const end = samples.at(-1).time;
-  const peak = Math.max(...known.map(sample=>sample.bps));
-  const unit = peak>=1e9 ? [1e9,'Gbit/s'] : peak>=1e6 ? [1e6,'Mbit/s'] : peak>=1e3 ? [1e3,'kbit/s'] : [1,'bit/s'];
-  const latest = samples.at(-1).bps;
-  const max = peak ? Math.ceil(peak/unit[0]*2)/2*unit[0] : 1;
-  const width = 560;
-  const left = 53;
-  const right = 548;
-  const top = 14;
-  const bottom = 111;
-  const x = time => right-(end-time)/CAPTURE_WINDOW*(right-left);
-  const y = bps => bottom-bps/max*(bottom-top);
-  return <div className="home-chart">
-    <svg viewBox={`0 0 ${width} 141`} role="img" aria-label={L('Débit de capture observé sur les 60 dernières minutes','Observed capture throughput over the last 60 minutes')}>
-      {[0,0.5,1].map(fraction=><g key={fraction}>
-        <line x1={left} x2={right} y1={y(max*fraction)} y2={y(max*fraction)} stroke="var(--border)"/>
-        <text x={left-6} y={y(max*fraction)+4} textAnchor="end">{number.format(max*fraction/unit[0])}</text>
-      </g>)}
-      {[0,30,60].map(minutes=><text key={minutes} x={x(end-minutes*60_000)} y="130" textAnchor={minutes===0?'end':minutes===60?'start':'middle'}>{formatTime(end-minutes*60_000,lang)}</text>)}
-      {runs.map(run=>{
-        const positions = run.map(sample=>`${x(sample.time)},${y(sample.bps)}`).join(' ');
-        const first = run[0], last = run.at(-1);
-        return <g key={first.time}>
-          {run.length>1 ? <>
-            <polygon points={`${x(first.time)},${bottom} ${positions} ${x(last.time)},${bottom}`} fill="var(--polaris-teal)" fillOpacity=".08"/>
-            <polyline points={positions} fill="none" stroke="var(--polaris-teal)" strokeWidth="1.7" vectorEffect="non-scaling-stroke" strokeLinejoin="round"/>
-          </> : <circle cx={x(first.time)} cy={y(first.bps)} r="2" fill="var(--polaris-teal)"/>}
+function CaptureActivityChart({metrics,lang,L,number}) {
+  const days = dailyCaptureActivity(metrics);
+  const known = days.filter(day=>day.value!==null);
+  const max = Math.max(1,...known.map(day=>day.value));
+  const dateFormat = new Intl.DateTimeFormat(lang==='en'?'en-GB':'fr-FR',{day:'2-digit',month:'2-digit',timeZone:'UTC'});
+  const fullDate = new Intl.DateTimeFormat(lang==='en'?'en-GB':'fr-FR',{dateStyle:'full',timeZone:'UTC'});
+  return <div className="px-3 pb-3 pt-2">
+    <p className="mb-2 text-[11px] text-muted-foreground">{L('Événements UE par jour','UE events per day')} · UTC</p>
+    <svg viewBox="0 0 560 160" className="block w-full text-muted-foreground tabular-nums" role="img" aria-label={L('Événements UE quotidiens sur sept jours','Daily UE events over seven days')}>
+      {[30,70,110].map(y=><line key={y} x1="12" x2="548" y1={y} y2={y} stroke="var(--border-subtle)" strokeDasharray="3 4"/>)}
+      <line x1="12" x2="548" y1="126" y2="126" stroke="var(--border)"/>
+      {days.map((day,index)=>{
+        const x=50+index*76;
+        const height=day.value===null?0:day.value/max*92;
+        return <g key={day.date}>
+          <title>{fullDate.format(day.time)} : {day.value===null?L('donnée indisponible','data unavailable'):`${number.format(day.value)} ${L('événements UE','UE events')}`}</title>
+          {day.value===null ? <><rect x={x-18} y="32" width="36" height="94" rx="3" fill="none" stroke="var(--border)" strokeDasharray="3 4"/><text x={x} y="82" textAnchor="middle" fill="currentColor" fontSize="14">—</text></> : <><rect x={x-18} y={126-height} width="36" height={height} rx="3" fill="var(--polaris-teal)"/><text x={x} y={118-height} textAnchor="middle" fill="currentColor" fontSize="11">{number.format(day.value)}</text></>}
+          <text x={x} y="148" textAnchor="middle" fill="currentColor" fontSize="11">{dateFormat.format(day.time)}</text>
         </g>;
       })}
     </svg>
-    <p>{latest!==null&&<strong data-tone="normal">{number.format(latest/unit[0])} {unit[1]} · </strong>}{L('UTC · données relevées pendant cette visite','UTC · samples collected during this visit')}</p>
+    <p className="mt-1 text-[11px] text-muted-foreground">{known.length===0?L('Historique quotidien des événements UE indisponible','Daily UE event history unavailable'):L('— : donnée non servie · journée en cours incluse','—: data not provided · includes current day')}</p>
   </div>;
 }
 
@@ -96,13 +77,7 @@ export default function Home({setPage,onNew,hidden,admin,demo,metrics,health,saf
   const m = (demo ? demoMetrics : metrics).data?.data;
   const h = health.data?.data;
   const storage = safety.data?.data;
-  const [samples,setSamples] = useState([]);
-  const seenTraffic = useRef(false);
-  if (captureTraffic(m,h).bps>0) seenTraffic.current=true;
   const alertPanel = useRef(null);
-  useEffect(()=>{
-    if(!demo&&metrics.isSuccess&&!metrics.isRefetchError) setSamples(previous=>addCaptureSample(previous,m));
-  },[m,demo,metrics.isSuccess,metrics.isRefetchError]);
   useEffect(()=>{
     if (!alertFocus) return;
     alertPanel.current?.focus({preventScroll:true});
@@ -178,8 +153,8 @@ export default function Home({setPage,onNew,hidden,admin,demo,metrics,health,saf
 
       <div className="home-secondary">
         <section className="home-panel" aria-labelledby="home-capture">
-          <div className="home-panel-heading"><h2 id="home-capture">{L('Activité de capture','Capture activity')}</h2><span>{L('Depuis l’ouverture','Since opening')}</span></div>
-          <CaptureActivityChart samples={demo?[]:samples} lang={lang} L={L} number={number} bps={traffic.bps} earlierTraffic={seenTraffic.current}/>
+          <div className="home-panel-heading"><h2 id="home-capture">{L('Activité de capture','Capture activity')}</h2><span>{L('7 derniers jours','Last 7 days')}</span></div>
+          <CaptureActivityChart metrics={m} lang={lang} L={L} number={number}/>
         </section>
 
         <section className="home-panel" aria-labelledby="home-platform">

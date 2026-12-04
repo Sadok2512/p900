@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.22 — 2026-12-04
+
+- Accueil : activité de capture en barres quotidiennes d’événements UE sur les sept derniers jours UTC, journée en cours incluse. Les jours non servis affichent « — » et un contour pointillé, jamais un faux zéro ; historique quotidien absent signalé explicitement. Aucun total déduit du débit instantané ni des compteurs cumulés.
+
 ## 2.10.21 — 2026-12-04
 
 - Analyzer : résumé de la requête toujours visible avant exécution, avec nom, périmètre réseau, période ou run sélectionné et conditions reliées par ET / OU. Les paramètres et valeurs choisis sont affichés avec leurs pastilles d’interface ; les identités restent masquées. Le résumé suit les modifications sans nouvel appel réseau et sans changer les critères envoyés au serveur. Pied d’action adaptable aux petits écrans.

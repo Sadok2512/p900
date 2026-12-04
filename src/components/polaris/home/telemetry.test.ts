@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { addCaptureSample, captureRuns, visibleHomeAlerts, captureStock, captureTraffic, captureActivity } from './telemetry';
+import { addCaptureSample, captureRuns, visibleHomeAlerts, captureStock, captureTraffic, captureActivity, dailyCaptureActivity } from './telemetry';
 
 describe('Home telemetry presentation', () => {
+  it('shows seven consecutive UTC calendar days ending today', () => {
+    expect(dailyCaptureActivity(null,Date.parse('2026-12-04T23:12:00Z')).map(day=>day.date))
+      .toEqual(['2026-11-28','2026-11-29','2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04']);
+  });
+  it('uses only served daily totals and distinguishes missing days from measured zero', () => {
+    const days = dailyCaptureActivity({ue_events:8960,bitrate_bps:10,capture_activity_daily:[
+      {date:'2026-12-01',ue_events:0},{date:'2026-12-03',ue_events:42},
+      {date:'2026-12-04',ue_events:-1},{date:'2026-11-27',ue_events:999},
+    ]},Date.parse('2026-12-04T23:12:00Z'));
+    expect(days.map(day=>day.value)).toEqual([null,null,null,0,null,42,null]);
+    expect(dailyCaptureActivity({ue_events:8960},Date.parse('2026-12-04T23:12:00Z')).every(day=>day.value===null)).toBe(true);
+  });
+  it('does not invent an aggregate for duplicate daily totals', () => {
+    expect(dailyCaptureActivity({capture_activity_daily:[{date:'2026-12-04',ue_events:8},{date:'2026-12-04',ue_events:9}]},Date.parse('2026-12-04T23:12:00Z')).at(-1)?.value).toBeNull();
+  });
   it('above 100 percent shows only the real bytes and ceiling, never an excessive percentage', () => {
     expect(captureStock({capture_owned_bytes_percent:120,capture_owned_bytes:74.4*1024**3,capture_owned_bytes_limit:62*1024**3},null))
       .toEqual({percent:null,usedBytes:74.4*1024**3,limitBytes:62*1024**3,exceeded:true});
