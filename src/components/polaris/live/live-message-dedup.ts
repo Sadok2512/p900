@@ -13,10 +13,10 @@ const nonEmptyString = (value: unknown): string | null => {
 };
 
 export const liveMessageKey = (message: Record<string, unknown>): string | null =>
-  nonEmptyString(message.stable_event_key) ?? nonEmptyString(message.event_id);
+  nonEmptyString(message['stable_event_key']) ?? nonEmptyString(message['event_id']);
 
 export const liveMessageRevision = (message: Record<string, unknown>): number => {
-  const revision = Number(message.revision ?? 0);
+  const revision = Number(message['revision'] ?? 0);
   return Number.isFinite(revision) ? revision : 0;
 };
 

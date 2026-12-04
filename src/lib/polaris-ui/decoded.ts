@@ -42,11 +42,11 @@ export function decodedViewState(
     return { kind: 'unavailable', message: `Décodage indisponible · ${status}` };
   }
   const body = data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
-  const protocols = Array.isArray(body.protocols) ? body.protocols.map(String) : [];
-  const fields = Array.isArray(body.fields)
-    ? body.fields
+  const protocols = Array.isArray(body['protocols']) ? body['protocols'].map(String) : [];
+  const fields = Array.isArray(body['fields'])
+    ? body['fields']
         .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
-        .map((item) => ({ protocol: String(item.protocol ?? ''), field: String(item.field ?? ''), value: String(item.value ?? '') }))
+        .map((item) => ({ protocol: String(item['protocol'] ?? ''), field: String(item['field'] ?? ''), value: String(item['value'] ?? '') }))
     : [];
   return { kind: 'fields', protocols, fields };
 }

@@ -133,8 +133,8 @@ describe('POLARIS data rules', () => {
         nodes,
       }, {}, {});
       expect(everyParticipantHasAColumn(d)).toBe(true);
-      expect(d.msgs[0][2]).toBe('Inconnu → AMF');
-      expect(d.msgs[1][2]).toBe('Inconnu → Inconnu');
+      expect(d.msgs[0]?.[2]).toBe('Inconnu → AMF');
+      expect(d.msgs[1]?.[2]).toBe('Inconnu → Inconnu');
       expect(d.nodes[d.nodes.length - 1]).toBe('Inconnu');
       expect(d.nodes.filter(n => n === '—')).toEqual([]);
     }
@@ -159,7 +159,7 @@ describe('POLARIS data rules', () => {
   // résultat de procédure : la ligne affiche « — ».
   it('never derives the session result from the lifecycle state (lot 28)', () => {
     for (const state of ['HISTORICAL_CONTEXT', 'RELEASED', 'UNKNOWN', 'FAILED', 'SUCCESS', undefined]) {
-      expect(toLegacySession({ session_id: 's-1', state }).res).toBe('—');
+      expect(toLegacySession({ session_id: 's-1', ...(state === undefined ? {} : { state }) }).res).toBe('—');
     }
   });
   // 2.8.15 (lot 28, défaut 2, arbitrage cœur #10 7263693618 §2) — ordre

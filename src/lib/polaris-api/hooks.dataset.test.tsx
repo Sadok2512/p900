@@ -19,7 +19,7 @@ describe("dataset-scoped session detail", () => {
   };
   const stubFetch = () => {
     const fetcher = vi.fn(
-      async () =>
+      async (_url: string, _options?: RequestInit) =>
         new Response(JSON.stringify({ data: {}, meta: {} }), {
           headers: { "Content-Type": "application/json" },
         }),
@@ -49,7 +49,7 @@ describe("dataset-scoped session detail", () => {
     const fetcher = stubFetch();
     renderHook(() => (useSessionIdentities as (id: string, enabled: boolean, dataset?: string) => unknown)("s-shared", true, "dataset-b"), { wrapper: wrapper() });
     await waitFor(() => expect(fetcher).toHaveBeenCalled());
-    const parsed = new URL(String(fetcher.mock.calls[0]![0]), "http://x");
+    const parsed = new URL(String(fetcher.mock.calls[0]?.[0]), "http://x");
     expect(parsed.pathname).toBe("/api/v1/sessions/s-shared/identities");
     expect(parsed.searchParams.get("dataset_id")).toBe("dataset-b");
   });

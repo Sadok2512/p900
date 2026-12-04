@@ -23,19 +23,19 @@ const tree = [
 describe('2.9.0 — arbre de décodage lisible', () => {
   it('W1 — an IE with fields becomes an expandable node; a labelled field shows its label with the raw value kept', () => {
     const out = normalizeIeTree(tree) as Record<string, any>;
-    expect(out.UserLocationInformation).toEqual({
+    expect(out['UserLocationInformation']).toEqual({
       plmn: '00101',
       nr_cell_id: '0x000000010',
       location_timestamp: { __display: '2026-12-03T13:08:41Z', __raw: '4005292121' },
     });
-    expect(out.RRCEstablishmentCause).toEqual({
+    expect(out['RRCEstablishmentCause']).toEqual({
       rrc_establishment_cause: { __display: '3 (mo-Signalling)', __raw: '3' },
     });
     // Sans `fields` : la valeur reste une feuille.
     expect(out['NAS-PDU']).toBe('nas_protected=false');
     // Les identifiants de session : un seul nœud, jamais à plat.
-    expect(out.session_identifiers).toEqual({ ran_ue_ngap_id: '1', plmn: '00101' });
-    expect(out.ran_ue_ngap_id).toBeUndefined();
+    expect(out['session_identifiers']).toEqual({ ran_ue_ngap_id: '1', plmn: '00101' });
+    expect(out['ran_ue_ngap_id']).toBeUndefined();
   });
 
   it('W2 — semantic_status is no longer offered as a key lens on every message', () => {

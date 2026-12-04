@@ -68,5 +68,5 @@ export function observedSubscriberPseudonym(
   const seen = known.find((value) => (keys ?? []).includes(value));
   if (seen) return seen;
   const learned = Number(stats?.seed?.events_learned ?? 0);
-  return learned > 0 && known.length > 0 ? known[0] : null;
+  return learned > 0 && known.length > 0 ? (known[0] ?? null) : null;
 }
