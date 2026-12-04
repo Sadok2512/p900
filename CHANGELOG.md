@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.4 — 2026-12-04
+
+- Requêtes — bibliothèque compacte et localisée, colonnes ajustables, résultats et horodatages d’exécution réels, et protection contre les déclenchements en double.
+
 ## 2.10.3 — 2026-12-04
 
 - Relecture Analyzer — expose le jeton teal dès le chargement, affiche les champs nuls avec un tiret et utilise les jetons d’interface dans la topologie et le Live démo.

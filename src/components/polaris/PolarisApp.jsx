@@ -1,5 +1,6 @@
+import { ChevronDown, ChevronRight, EllipsisVertical, Layers, LoaderCircle, PanelLeftClose, PanelLeftOpen, Play, Plus, Search, Server, Star, UserRound, UsersRound, X } from 'lucide-react';
 import KpiModule from './kpi/KpiModule';
-import { Modal as LibModal, Menu as LibMenu, Ic as LibIc, IC as LIBIC, btn as libBtn, btnP as libBtnP, ibtn as libIbtn, inp as libInp, useStore as useLibStore } from './kpi/Dashboards';
+import { Modal as LibModal, Menu as LibMenu, btn as libBtn, btnP as libBtnP, inp as libInp, useStore as useLibStore } from './kpi/Dashboards';
 import { ConditionBadge } from './ui/ConditionBadge';
 import { conditionTone } from '@/lib/polaris-ui/conditionTone';
 import LiveModule from './live/LiveModule';
@@ -1298,94 +1299,257 @@ const mkDraft = (o={}) => ({tpl:'Parcourir',scope:'',conds:[],join:'ET',group:'A
 
 // Page « Requêtes » v2 (simulation) : les actions d'abord, la recherche dans la liste qu'elle filtre,
 // et une ligne enregistrée peut être lancée, modifiée, mise en favori ou supprimée.
-const savedScope = x => { const d=x.draft; const rat=d?.rat ?? x.c.find(c=>c[0]==='RAT')?.[1] ?? null; const period=d ? (d.periodMode==='run' ? (d.scope||'run non choisi') : d.period==='personnalisée' ? 'période personnalisée' : d.period==='24 h' ? '24 dernières heures' : d.period==='15 min' ? '15 dernières minutes' : 'dernière heure') : (x.p||null); return [rat,period]; };
-const savedCondBadge = (y,k) => { const identity=['IMSI','TMSI','S-TMSI','M-TMSI','IMEI','MSISDN'].includes(y[0]); const param=y[0]==='Paramètre'&&y[5]; return <ConditionBadge key={k} field={param?y[5]:y[0]} value={identity?(y[1]==='masqué'?'masqué':String(y[1]).length>4?'••••'+String(y[1]).slice(-4):y[1]):param?String(y[7]).split(' | ').join(' ou '):y[1]} op={y[2]==='dans'?'∈':(y[2]||'=')}/>; };
-// Page « Requêtes » v3 (simulation) : même bibliothèque que KPI et Dashboards — System / My / Shared / Favorites à gauche,
-// tableau compact pleine largeur à droite, actions dans un menu à trois points. Plus de bandeau ni de cartes de modèles.
-function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onDelete,onTogglePub,onDuplicate,onRename,user,flt:fltProp,setFlt:setFltProp,onDisplayAll,displayingAll=false}) {
-  const [q,setQ] = useState(''); const [catLocal,setCatLocal] = useState('all'); const LEGACY={Toutes:'all','Mes requêtes':'my',Publiques:'shared',Favoris:'fav'};
-  const cat = LEGACY[fltProp] ?? fltProp ?? catLocal; const setCat = setFltProp ?? setCatLocal;
-  const [side,setSide] = useLibStore('polaris-query-side',true); const [sideW,setSideW] = useLibStore('polaris-query-sidew',260);
-  const [open,setOpen] = useState({system:true,my:true,shared:true}); const [sel,setSel] = useState(null); const [menu,setMenu] = useState(null); const [modal,setModal] = useState(null); const [sort,setSort] = useState(['',1]);
+function savedScope(query,lang='fr') {
+  const draft = query.draft;
+  const rat = draft?.rat ?? query.c.find(condition=>condition[0]==='RAT')?.[1] ?? null;
+  if(!draft) return [rat,query.p||null];
+  const L = (fr,en) => lang==='en'?en:fr;
+  const periods = {
+    'personnalisée':L('période personnalisée','custom period'),
+    '24 h':L('24 dernières heures','last 24 hours'),
+    '15 min':L('15 dernières minutes','last 15 minutes'),
+  };
+  return [rat,draft.periodMode==='run' ? draft.scope||L('run non choisi','no run selected')
+    : periods[draft.period] ?? L('dernière heure','last hour')];
+}
+function savedConditionPresentation(condition) {
+  const [type,rawValue,operator,iface,,path,protocol,values] = condition;
+  const identity = ['IMSI','TMSI','S-TMSI','M-TMSI','IMEI','MSISDN'].includes(type);
+  const parameter = type==='Paramètre'&&path;
+  const context = (parameter||type==='Message')&&iface ? interfaceProtocolLabel(iface,protocol) : '';
+  const value = identity&&rawValue!=='masqué'&&String(rawValue).length>4 ? '••••'+String(rawValue).slice(-4)
+    : parameter ? String(values).split(' | ').join(' ou ')
+    : rawValue;
+  return {field:context?`${context} · ${parameter?path:type}`:parameter?path:type,value,op:operator==='dans'?'∈':operator||'='};
+}
+const savedCondBadge = (condition,key) => <ConditionBadge key={key} {...savedConditionPresentation(condition)}/>;
+const savedConditionSummary = condition => {
+  const {field,op,value} = savedConditionPresentation(condition);
+  return `${field} ${op} ${field==='Interface'?interfaceProtocolLabel(value):value}`;
+};
+
+const QUERY_SIDEBAR_WIDTH = 260;
+const QUERY_FILTERS = [
+  ['all','Toutes les requêtes','All queries',Layers],
+  ['fav','Favoris','Favorites',Star],
+  ['system','Requêtes système','System queries',Server],
+  ['my','Mes requêtes','My queries',UserRound],
+  ['shared','Requêtes partagées','Shared queries',UsersRound],
+];
+const QUERY_COLUMNS = [
+  {key:'fav',fr:'Favori',en:'Favorite',width:44},
+  {key:'n',fr:'Nom',en:'Name',width:290,min:170,sort:true},
+  {key:'o',fr:'Propriétaire',en:'Owner',width:146,min:115,sort:true},
+  {key:'t',fr:'Technologie',en:'Technology',width:104,min:88,sort:true},
+  {key:'period',fr:'Période',en:'Period',width:140,min:105},
+  {key:'conditions',fr:'Conditions',en:'Conditions'},
+  {key:'last',fr:'Dernière exécution',en:'Last execution',width:166,min:125},
+  {key:'r',fr:'Résultats',en:'Results',width:94,min:78,sort:true},
+  {key:'actions',fr:'Actions',en:'Actions',width:150},
+];
+const dateOfExecution = value => {
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T/.test(value)) return null;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+};
+function queryResultCount(value) {
+  const count = typeof value==='string'&&/^\d+$/.test(value) ? Number(value) : value;
+  return Number.isSafeInteger(count)&&count>=0 ? count : null;
+}
+const queryKey = query => `${query.sys?'system':'saved'}:${query.n}`;
+
+function QueryResizeHandle({label,value,min,max,onChange,onReset,className=''}) {
+  const pointer = useRef(null);
+  const resize = next => onChange(Math.min(max,Math.max(min,next)));
+  return <div role="separator" aria-orientation="vertical" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={min} aria-valuemax={max}
+    tabIndex={0} className={`query-resize-handle ${className}`}
+    onPointerDown={event=>{
+      if(event.button!==0) return;
+      event.preventDefault();
+      pointer.current = {x:event.clientX,width:value};
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }}
+    onPointerMove={event=>{if(pointer.current) resize(pointer.current.width+event.clientX-pointer.current.x);}}
+    onLostPointerCapture={()=>{pointer.current=null;}}
+    onDoubleClick={onReset}
+    onKeyDown={event=>{
+      if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight') return;
+      event.preventDefault();
+      resize(value+(event.key==='ArrowRight'?12:-12));
+    }}/>
+}
+
+function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onDelete,onTogglePub,onDuplicate,onRename,user,flt:fltProp,setFlt:setFltProp,onDisplayAll,executing=null,lang}) {
+  const L = (fr,en) => lang==='en'?en:fr;
+  const [q,setQ] = useState('');
+  const [catLocal,setCatLocal] = useState('all');
+  const legacy = {Toutes:'all','Mes requêtes':'my',Publiques:'shared',Favoris:'fav'};
+  const cat = legacy[fltProp] ?? fltProp ?? catLocal;
+  const setCat = setFltProp ?? setCatLocal;
+  const [side,setSide] = useLibStore('polaris-query-side',true);
+  const [storedSideWidth,setSideW] = useLibStore('polaris-query-sidew',QUERY_SIDEBAR_WIDTH);
+  const sideW = Number.isFinite(storedSideWidth) ? Math.min(420,Math.max(200,storedSideWidth)) : QUERY_SIDEBAR_WIDTH;
+  const [widths,setWidths] = useLibStore('polaris-query-column-widths', {});
+  const [open,setOpen] = useState({system:true,my:true,shared:true});
+  const [sel,setSel] = useState(null);
+  const [menu,setMenu] = useState(null);
+  const [modal,setModal] = useState(null);
+  const [sort,setSort] = useState(['',1]);
   const mine = x => !x.sys && (!user || x.owner===user.id);
-  const cats = { system, my:saved.filter(mine), shared:saved.filter(x=>!mine(x)) }; const everything=[...system,...saved];
-  const needle = q.trim().toLowerCase(); const match = x => !needle || `${x.n} ${x.sys?'système':userName(x.owner)} ${x.c.map(c=>c.join(' ')).join(' ')} ${savedScope(x).join(' ')}`.toLowerCase().includes(needle);
-  const base = cat==='all'?everything:cat==='fav'?everything.filter(x=>x.fav):cats[cat]||[];
-  const val = (x,k) => k==='n'?x.n.toLowerCase():k==='o'?(x.sys?'0':mine(x)?'1':userName(x.owner)):k==='t'?(savedScope(x)[0]||''):k==='r'?(typeof x.r==='number'?x.r:-1):'';
+  const everything = [...system,...saved];
+  const cats = {all:everything,fav:everything.filter(x=>x.fav),system,my:saved.filter(mine),shared:saved.filter(x=>!mine(x))};
+  const needle = q.trim().toLowerCase();
+  const match = x => !needle || [x.n,x.desc,x.sys?L('Système','System'):mine(x)?L('Vous','You'):userName(x.owner),...x.c.map(c=>[c.join(' '),c[0]==='Interface'?interfaceProtocolLabel(c[1]):interfaceProtocolLabel(c[3],c[6])].join(' ')),...savedScope(x,lang)].join(' ').toLowerCase().includes(needle);
+  const val = (x,k) => k==='n'?x.n.toLowerCase():k==='o'?(x.sys?'0':mine(x)?'1':userName(x.owner)):k==='t'?(savedScope(x)[0]||''):k==='r'?(queryResultCount(x.r)??-1):'';
+  const base = cats[cat] ?? everything;
   const list = base.filter(match).sort((a,b)=>sort[0]?(val(a,sort[0])>val(b,sort[0])?1:val(a,sort[0])<val(b,sort[0])?-1:0)*sort[1]:0);
-  const CATS=[['system','SYSTEM QUERIES'],['my','MY QUERIES'],['shared','SHARED QUERIES']]; const title = cat==='all'?'Toutes les requêtes':cat==='fav'?'Favorites':CATS.find(c=>c[0]===cat)?.[1];
-  const run = x => x.all ? onDisplayAll?.() : (onRun||onOpen)(x); const edit = x => (onEdit||onOpen)(x);
-  const dup = x => x.sys ? onNew(mkDraft({tpl:'Parcourir',conds:x.c.map(y=>[y[0],y[1],'=']),name:x.n+' (copie)'}),x.n+' (copie)') : (onDuplicate||edit)(x);
-  const why = x => x.sys ? 'Requête système protégée : dupliquez-la pour la modifier' : 'Réservé au propriétaire';
-  const actions = x => { const own=mine(x); return [
-    ['Exécuter',()=>run(x)], ['Modifier',own?()=>edit(x):null,false,why(x)], ['Renommer',own&&onRename?()=>setModal({k:'rename',x,name:x.n}):null,false,why(x)], ['Dupliquer',()=>dup(x)],
-    [x.pub&&own?'Rendre privée':'Partager (rendre publique)',own&&onTogglePub?()=>onTogglePub(x):null,false,why(x)], [x.fav?'Retirer des favoris':'Ajouter aux favoris',onToggleFav?()=>onToggleFav(x):null],
-    ['Exporter (JSON)',()=>setModal({k:'export',x})], ['Supprimer',own&&onDelete?()=>setModal({k:'delete',x}):null,true,why(x)]]; };
-  const drag = e => { const x0=e.clientX,w0=sideW; const mv=ev=>setSideW(Math.max(200,Math.min(420,w0+ev.clientX-x0))); const up=()=>{ removeEventListener('pointermove',mv); removeEventListener('pointerup',up); }; addEventListener('pointermove',mv); addEventListener('pointerup',up); };
-  const vis = x => x.sys ? <span className="text-[10.5px] font-semibold tracking-wide text-ink-2 border border-border rounded px-1 h-[18px] inline-flex items-center">SYSTÈME</span> : mine(x)&&onTogglePub ? <button type="button" onClick={e=>{e.stopPropagation(); onTogglePub(x);}} aria-pressed={!!x.pub} title={x.pub?'Publique : les autres utilisateurs peuvent la lancer et la dupliquer. Cliquer pour la rendre privée.':'Privée : visible par vous seul. Cliquer pour la rendre publique.'} className={`text-[10.5px] font-semibold tracking-wide rounded px-1 h-[18px] inline-flex items-center border ${x.pub?'border-success/40 bg-success/10 text-success':'border-border text-muted-foreground hover:border-[var(--app-accent)]'}`}>{x.pub?'PUBLIQUE':'PRIVÉE'}</button> : <span className="text-[10.5px] font-semibold tracking-wide rounded px-1 h-[18px] inline-flex items-center border border-success/40 bg-success/10 text-success">PUBLIQUE</span>;
-  const sideRow = on => `w-full h-7 pr-2.5 flex items-center gap-1.5 text-left text-[12.5px] ${on?'bg-surface-2 font-semibold text-foreground shadow-[inset_2px_0_0_var(--app-accent)]':'text-ink-2 hover:bg-surface-2'}`;
-  const COLS=[['','w-8'],['Nom','','n'],['Propriétaire','','o'],['Technologie','','t'],['Période',''],['Conditions',''],['Dernière exécution','hidden xl:table-cell text-left'],['Résultats','text-right','r'],['','w-[124px]']];
-  return (
-    <div className="flex-1 min-h-0 flex bg-surface-2">
-      {side && <>
-        <aside style={{width:sideW}} className="shrink-0 flex flex-col min-h-0 bg-card border-r border-border">
-          <div className="h-9 shrink-0 px-2 flex items-center gap-1.5 border-b border-border">
-            <div className="flex-1 min-w-0 h-[26px] flex items-center gap-1.5 px-1.5 rounded-[5px] border border-border focus-within:border-[var(--app-accent)]"><LibIc d={LIBIC.search} c="w-3.5 h-3.5 text-muted-foreground shrink-0"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Rechercher…" aria-label="Rechercher une requête" className="flex-1 min-w-0 text-[12.5px] outline-none bg-transparent"/>{q&&<button type="button" onClick={()=>setQ('')} aria-label="Effacer la recherche" className="text-muted-foreground hover:text-foreground"><LibIc d={LIBIC.x} c="w-3 h-3"/></button>}</div>
-            <button onClick={()=>onNew()} title="Nouvelle requête" aria-label="Nouvelle requête (panneau)" className="w-[26px] h-[26px] grid place-items-center rounded-[5px] bg-[var(--app-accent)] text-white hover:opacity-90"><LibIc d={LIBIC.plus}/></button>
-            <button onClick={()=>setSide(false)} title="Masquer la bibliothèque" aria-label="Masquer la bibliothèque" className="w-[26px] h-[26px] grid place-items-center rounded-[5px] text-muted-foreground hover:bg-surface-2"><LibIc d={LIBIC.side}/></button>
-          </div>
-          <div className="flex-1 min-h-0 overflow-auto scroll-thin py-1">
-            {[['all','Toutes les requêtes',everything.length],['fav','Favorites',everything.filter(x=>x.fav).length]].map(([k,n,c])=><button key={k} onClick={()=>setCat(k)} className={sideRow(cat===k)+' pl-3'}>{n}<span className="ml-auto text-[11px] tabular-nums text-muted-foreground">{c}</span></button>)}
-            {CATS.map(([k,label])=>{ const items=cats[k].filter(match); return <div key={k} className="mt-1">
-              <div className={`h-7 pl-1.5 pr-2.5 flex items-center gap-1 ${cat===k?'bg-surface-2 shadow-[inset_2px_0_0_var(--app-accent)]':'hover:bg-surface-2'}`}>
-                <button onClick={()=>setOpen(o=>({...o,[k]:!o[k]}))} aria-label={open[k]?'Replier':'Déplier'} className="w-5 h-5 grid place-items-center text-muted-foreground"><LibIc d={LIBIC.chev} c={`w-3 h-3 transition-transform ${open[k]?'rotate-90':''}`}/></button>
-                <button onClick={()=>setCat(k)} className="flex-1 text-left text-[10.5px] font-bold tracking-[0.07em] text-ink-2">{label}</button><span className="text-[11px] tabular-nums text-muted-foreground">{items.length}</span></div>
-              {open[k] && items.map(x=><button key={k+x.n} onClick={()=>{ setCat(k); setSel(x.n); }} onDoubleClick={()=>run(x)} title={`${x.n} — clic : sélectionner · bouton Exécuter pour l'ouvrir dans un onglet`} className={sideRow(sel===x.n)+' pl-8'}><span className="truncate">{x.n}</span>{x.fav&&<span className="text-warning text-[11px]">★</span>}</button>)}
-              {open[k] && !items.length && <div className="pl-8 h-7 flex items-center text-[11.5px] text-muted-foreground">{needle?'Aucun résultat':k==='my'?'Aucune requête enregistrée':k==='shared'?'Aucune requête partagée':'Vide'}</div>}
-            </div>; })}
-          </div>
-        </aside>
-        <div onPointerDown={drag} onDoubleClick={()=>setSideW(260)} title="Glisser pour redimensionner" className="w-1 shrink-0 cursor-col-resize hover:bg-[var(--app-accent)]"/>
-      </>}
-      <div className="flex-1 min-w-0 flex flex-col min-h-0">
-        <div className="h-9 shrink-0 px-2 flex items-center gap-2 border-b border-border bg-card">
-          {!side && <button onClick={()=>setSide(true)} title="Afficher la bibliothèque" aria-label="Afficher la bibliothèque" className={libIbtn}><LibIc d={LIBIC.side}/></button>}
-          <span className="text-[13px] font-semibold">{title}</span><span className="text-[12px] text-muted-foreground tabular-nums">{list.length}</span>
-          {!side && <div className="h-[28px] w-[240px] flex items-center gap-1.5 px-2 rounded-[5px] border border-border focus-within:border-[var(--app-accent)]"><LibIc d={LIBIC.search} c="w-3.5 h-3.5 text-muted-foreground shrink-0"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Rechercher…" aria-label="Rechercher une requête" className="flex-1 min-w-0 text-[12.5px] outline-none bg-transparent"/></div>}
-          <span className="ml-auto"/>
-          {onDisplayAll && <button onClick={onDisplayAll} disabled={displayingAll} className={libBtn}>{displayingAll?'Chargement…':t("Afficher toutes les sessions")}</button>}
-          <button onClick={()=>onNew()} className={libBtnP}><LibIc d={LIBIC.plus}/>Nouvelle requête</button>
+  const [,frTitle,enTitle] = QUERY_FILTERS.find(([key])=>key===cat) ?? QUERY_FILTERS[0];
+  const title = L(frTitle,enTitle);
+  const run = x => {
+    if(executing!==null) return;
+    if(x.all) onDisplayAll?.();
+    else (onRun||onOpen)(x);
+  };
+  const edit = x => (onEdit||onOpen)(x);
+  const dup = x => x.sys
+    ? onNew(mkDraft({tpl:'Parcourir',conds:x.c.map(y=>[y[0],y[1],'=']),name:x.n+L(' (copie)',' (copy)')}),x.n+L(' (copie)',' (copy)'))
+    : (onDuplicate||edit)(x);
+  const actions = x => {
+    const own = mine(x);
+    return [
+      own&&(onEdit||onOpen)&&[L('Modifier','Edit'),()=>edit(x)],
+      own&&onRename&&[L('Renommer','Rename'),()=>setModal({k:'rename',x,name:x.n})],
+      [L('Dupliquer','Duplicate'),()=>dup(x)],
+      own&&onTogglePub&&[x.pub?L('Rendre privée','Make private'):L('Partager (rendre publique)','Share publicly'),()=>onTogglePub(x)],
+      [L('Exporter (JSON)','Export (JSON)'),()=>setModal({k:'export',x})],
+      own&&onDelete&&[L('Supprimer','Delete'),()=>setModal({k:'delete',x}),true],
+    ];
+  };
+  const sideRow = active => `query-nav-row ${active?'query-nav-active':''}`;
+  const search = <div className="query-library-search">
+    <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true"/>
+    <input value={q} onChange={event=>setQ(event.target.value)} placeholder={L('Rechercher…','Search…')}
+      aria-label={L('Rechercher une requête','Search queries')} className="w-full min-w-0 bg-transparent outline-none"/>
+    {q&&<button type="button" onClick={()=>setQ('')} aria-label={L('Effacer la recherche','Clear search')} className="query-icon-button"><X className="size-3.5"/></button>}
+  </div>;
+  const empty = needle ? L(`Aucune requête ne correspond à « ${q.trim()} ».`,`No queries match “${q.trim()}”.`) : ({
+    my:L('Aucune requête personnelle.','No personal queries.'),
+    shared:L('Aucune requête partagée avec vous.','No queries shared with you.'),
+    fav:L('Aucune requête favorite.','No favorite queries.'),
+  }[cat] ?? L('Aucune requête.','No queries.'));
+  const widthOf = column => column.min&&Number.isFinite(widths?.[column.key]) ? Math.min(640,Math.max(column.min,widths[column.key])) : column.width;
+  const tableMinWidth = QUERY_COLUMNS.reduce((sum,column)=>sum+(widthOf(column)??200),0);
+  const recordFormat = new Intl.DateTimeFormat(lang==='en'?'en-GB':'fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'UTC'});
+  const numberFormat = new Intl.NumberFormat(lang==='en'?'en-GB':'fr-FR');
+  const loadingAll = executing==='all';
+
+  return <div className="query-library flex flex-1 min-h-0 min-w-0">
+    {side&&<>
+      <aside aria-label={L('Bibliothèque de requêtes','Query library')} style={{width:sideW}} className="query-sidebar">
+        <div className="flex items-center gap-1.5 px-2.5 py-2.5">
+          {search}
+          <button type="button" onClick={()=>setSide(false)} title={L('Masquer la bibliothèque','Hide query library')} aria-label={L('Masquer la bibliothèque','Hide query library')} className="query-icon-button"><PanelLeftClose className="size-4"/></button>
         </div>
-        <div className="flex-1 min-h-0 overflow-auto scroll-thin bg-card">
-          <table className="w-full text-[12.5px]">
-            <thead className="sticky top-0 z-10 bg-surface-2"><tr>{COLS.map(([h,cl,k],i)=><th key={i} onClick={k?()=>setSort(s=>s[0]===k?[k,-s[1]]:[k,1]):undefined} aria-sort={sort[0]===k?(sort[1]>0?'ascending':'descending'):undefined} title={k?'Cliquer pour trier':h==='Résultats'?'Sessions à la dernière exécution':undefined} className={`h-7 px-2.5 text-[11px] font-semibold text-muted-foreground border-b border-border whitespace-nowrap ${k?'cursor-pointer select-none hover:text-foreground':''} ${cl||'text-left'}`}>{h}{sort[0]===k&&k?(sort[1]>0?' ↑':' ↓'):''}</th>)}</tr></thead>
-            <tbody>
-              {list.map(x=>{ const [rat,period]=savedScope(x); const conds=x.c.filter(y=>y[0]!=='RAT'); return (
-                <tr key={(x.sys?'s:':'u:')+x.n} onClick={()=>setSel(x.n)} onDoubleClick={()=>run(x)} className={`h-8 cursor-pointer border-b border-border-subtle group ${sel===x.n?'bg-surface-2 shadow-[inset_2px_0_0_var(--app-accent)]':'hover:bg-surface-2'}`}>
-                  <td className="pl-2.5"><button type="button" disabled={!onToggleFav} onClick={e=>{e.stopPropagation(); onToggleFav?.(x);}} aria-pressed={!!x.fav} aria-label={x.fav?`Retirer « ${x.n} » des favoris`:`Ajouter « ${x.n} » aux favoris`} title={x.fav?'Retirer des favoris':'Ajouter aux favoris'} className={`w-6 h-6 grid place-items-center rounded hover:bg-muted ${x.fav?'text-warning':'text-faint'}`}>{x.fav?'★':'☆'}</button></td>
-                  <td className="px-2.5 max-w-[360px]"><span className="flex items-baseline gap-2 min-w-0"><span className="shrink-0 max-w-full truncate font-semibold text-foreground" title={x.n}>{x.n}</span>{x.desc&&<span className="truncate text-muted-foreground hidden 2xl:inline" title={x.desc}>{x.desc}</span>}</span></td>
-                  <td className="px-2.5 whitespace-nowrap"><span className="inline-flex items-center gap-1.5"><span className="text-ink-2">{x.sys?'Système':mine(x)?'Vous':userName(x.owner)}</span>{!x.sys&&vis(x)}</span></td>
-                  <td className="px-2.5 whitespace-nowrap">{rat?<span className="font-medium">{rat}</span>:<span className="text-muted-foreground">toutes</span>}</td>
-                  <td className="px-2.5 whitespace-nowrap text-muted-foreground">{period||'—'}</td>
-                  <td className="px-2.5 py-0.5">{conds.length?<span className="flex flex-wrap gap-1">{conds.map(savedCondBadge)}</span>:<span className="text-muted-foreground">toutes les sessions</span>}</td>
-                  <td className="hidden xl:table-cell px-2.5 text-ink-2 whitespace-nowrap">{x.last||<span className="text-muted-foreground">—</span>}</td>
-                  <td className="px-2.5 text-right tabular-nums font-medium">{x.r==null||x.r===''||x.r==='—'?<span className="text-muted-foreground" title="Pas encore exécutée">—</span>:x.r}</td>
-                  <td className="px-1.5 whitespace-nowrap text-right" onClick={e=>e.stopPropagation()}><span className="inline-flex items-center gap-1 relative">
-                    <button type="button" onClick={()=>run(x)} title="Exécuter et ouvrir dans un onglet" className="h-6 px-2 rounded-[5px] bg-[var(--app-accent)] text-white text-[11.5px] font-semibold inline-flex items-center gap-1 hover:opacity-90"><I d={ic.play} c="w-2.5 h-2.5"/>Exécuter</button>
-                    <button type="button" onClick={()=>setMenu(menu===x.n?null:x.n)} aria-label={`Actions pour ${x.n}`} title="Actions" className="w-6 h-6 grid place-items-center rounded text-muted-foreground hover:bg-muted"><LibIc d={LIBIC.dots} c="w-4 h-4"/></button>
-                    {menu===x.n && <LibMenu items={actions(x)} onClose={()=>setMenu(null)}/>}</span></td>
-                </tr>); })}
-              {!list.length && <tr><td colSpan={9} className="h-20 text-center text-muted-foreground">{needle?`Aucune requête ne correspond à « ${q.trim()} ».`:cat==='my'?'Aucune requête personnelle : créez-en une ou dupliquez une requête système.':cat==='shared'?'Aucune requête partagée avec vous.':cat==='fav'?'Aucun favori : cliquez l’étoile d’une requête.':'Aucune requête.'}</td></tr>}
-            </tbody>
-          </table>
+        <nav aria-label={L('Catégories de requêtes','Query categories')} className="min-h-0 flex-1 overflow-auto scroll-thin px-2 pb-3">
+          {QUERY_FILTERS.map(([key,fr,en,Icon])=>{
+            const label=L(fr,en);
+            const expandable=key!=='all'&&key!=='fav';
+            const items=expandable?cats[key].filter(match):cats[key];
+            return <div key={key} className={key==='system'?'mt-2 border-t border-border pt-2':undefined}>
+              <div className={sideRow(cat===key)}>
+                {expandable?<button type="button" aria-expanded={open[key]} aria-label={open[key]?L(`Replier ${label}`,`Collapse ${label}`):L(`Déplier ${label}`,`Expand ${label}`)}
+                  onClick={()=>setOpen(current=>({...current,[key]:!current[key]}))} className="query-sidebar-chevron">{open[key]?<ChevronDown className="size-3.5"/>:<ChevronRight className="size-3.5"/>}</button>:<span className="w-5 shrink-0"/>}
+                <button type="button" aria-current={cat===key?'true':undefined} onClick={()=>setCat(key)} className="query-category-button">
+                  <Icon className="size-3.5 shrink-0 opacity-80" aria-hidden="true"/><span className="truncate">{label}</span>
+                  <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">{items.length}</span>
+                </button>
+              </div>
+              {expandable&&open[key]&&items.map(x=><button type="button" key={queryKey(x)} onClick={()=>{setCat(key);setSel(queryKey(x));}} onDoubleClick={()=>run(x)} title={x.n}
+                className={`${sideRow(cat===key&&sel===queryKey(x))} query-sidebar-item`}>
+                <span className="min-w-0 flex-1 truncate">{x.n}</span>{x.fav&&<Star className="size-3 shrink-0 fill-current text-brand" aria-hidden="true"/>}
+              </button>)}
+              {expandable&&open[key]&&!items.length&&<p className="query-sidebar-item my-0 py-1 text-[11.5px] text-muted-foreground">{L('Aucune requête','No queries')}</p>}
+            </div>;
+          })}
+        </nav>
+      </aside>
+      <QueryResizeHandle label={L('Largeur de la bibliothèque','Query library width')} value={sideW} min={200} max={420}
+        onChange={setSideW} onReset={()=>setSideW(QUERY_SIDEBAR_WIDTH)} className="query-sidebar-resize"/>
+    </>}
+    <section aria-label={title} className="query-workspace">
+      <div className="query-toolbar">
+        {!side&&<button type="button" onClick={()=>setSide(true)} title={L('Afficher la bibliothèque','Show query library')} aria-label={L('Afficher la bibliothèque','Show query library')} className="query-icon-button"><PanelLeftOpen className="size-4"/></button>}
+        <h2 className="text-[14px] font-semibold whitespace-nowrap">{title}</h2>
+        <span className="text-[12px] text-muted-foreground tabular-nums whitespace-nowrap">{list.length}{needle?` / ${base.length}`:''} {L(list.length===1?'requête':'requêtes',list.length===1?'query':'queries')}</span>
+        {!side&&<div className="min-w-[155px] w-[235px]">{search}</div>}
+        <div className="ml-auto flex items-center gap-2">
+          {onDisplayAll&&<button type="button" onClick={onDisplayAll} disabled={executing!==null} className={libBtn}>{loadingAll?L('Chargement…','Loading…'):L('Afficher toutes les sessions','Show all sessions')}</button>}
+          <button type="button" onClick={()=>onNew()} className={`${libBtnP} query-primary`}><Plus className="size-3.5" aria-hidden="true"/>{L('Nouvelle requête','New query')}</button>
         </div>
-        <div className="h-6 shrink-0 px-2.5 flex items-center gap-2 border-t border-border bg-card text-[11px] text-muted-foreground"><span className="tabular-nums">{list.length} requête{list.length>1?'s':''}{list.length!==everything.length?` sur ${everything.length}`:''}</span><span>·</span><span>double-clic ou « Exécuter » : ouverture dans un onglet</span></div>
       </div>
-      {modal?.k==='rename' && <LibModal title="Renommer la requête" onClose={()=>setModal(null)} footer={<><button className={libBtn} onClick={()=>setModal(null)}>Annuler</button><button className={libBtnP} disabled={!modal.name.trim()||everything.some(y=>y.n===modal.name.trim()&&y!==modal.x)} onClick={()=>{ onRename(modal.x,modal.name.trim()); setModal(null); }}>Renommer</button></>}><input autoFocus value={modal.name} onChange={e=>setModal({...modal,name:e.target.value})} className={libInp}/>{everything.some(y=>y.n===modal.name.trim()&&y!==modal.x)&&<div className="text-[11.5px] text-warning">Ce nom est déjà utilisé.</div>}</LibModal>}
-      {modal?.k==='export' && <LibModal w={560} title={`Exporter « ${modal.x.n} » (JSON)`} onClose={()=>setModal(null)} footer={<button className={libBtnP} onClick={()=>setModal(null)}>Fermer</button>}><textarea readOnly onFocus={e=>e.target.select()} value={JSON.stringify({name:modal.x.n,join:modal.x.draft?.join||'ET',rat:savedScope(modal.x)[0],period:savedScope(modal.x)[1],conditions:modal.x.c.map(y=>['IMSI','TMSI','S-TMSI','M-TMSI','IMEI','MSISDN'].includes(y[0])?[y[0],'(identité non exportée)']:y)},null,1)} className="w-full h-[240px] rounded-[5px] border border-border p-2 font-mono text-[11.5px] outline-none"/></LibModal>}
-      {modal?.k==='delete' && <LibModal title="Supprimer la requête" onClose={()=>setModal(null)} footer={<><button className={libBtn} onClick={()=>setModal(null)}>Annuler</button><button className="h-[30px] px-3 rounded-[5px] bg-danger text-white text-[12.5px] font-semibold" onClick={()=>{ onDelete(modal.x); setModal(null); }}>Supprimer</button></>}><div className="text-[13px]">« {modal.x.n} » sera supprimée. Cette action ne peut pas être annulée.</div></LibModal>}
-    </div>
-  );
+      <div className="query-table-scroll scroll-thin">
+        <table className="query-table" style={{minWidth:tableMinWidth}}>
+          <colgroup>{QUERY_COLUMNS.map(column=><col key={column.key} style={{width:widthOf(column)}}/>)}</colgroup>
+          <thead><tr>{QUERY_COLUMNS.map(column=>{
+            const label=L(column.fr,column.en);
+            const sorted=sort[0]===column.key;
+            return <th scope="col" key={column.key} aria-sort={column.sort?(sorted?(sort[1]>0?'ascending':'descending'):'none'):undefined}
+              className={column.key==='r'?'text-right':column.key==='fav'?'text-center':''}>
+              {column.key==='fav'?<><Star className="mx-auto size-3.5 text-muted-foreground" aria-hidden="true"/><span className="sr-only">{label}</span></>:
+                column.sort?<button type="button" className="query-header-button" onClick={()=>setSort(current=>[column.key,current[0]===column.key?-current[1]:1])}>{label}{sorted&&(sort[1]>0?' ↑':' ↓')}</button>:label}
+              {column.min&&<QueryResizeHandle label={L(`Largeur de la colonne ${label}`,`${label} column width`)} value={widthOf(column)} min={column.min} max={640}
+                onChange={value=>setWidths(current=>({...current,[column.key]:value}))} onReset={()=>setWidths(current=>({...current,[column.key]:column.width}))} className="query-column-resize"/>}
+            </th>;
+          })}</tr></thead>
+          <tbody>
+            {list.map(x=>{
+              const [rat,period] = savedScope(x,lang);
+              const conditions = x.c.filter(y=>y[0]!=='RAT');
+              const key = queryKey(x);
+              const running = executing===(x.all?'all':key);
+              const OwnerIcon = x.sys?Server:mine(x)?UserRound:UsersRound;
+              const recorded = dateOfExecution(x.last);
+              const legacyTime = typeof x.last==='string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x.last);
+              const count = queryResultCount(x.r);
+              const owner = x.sys?L('Système','System'):mine(x)?L('Vous','You'):userName(x.owner);
+              const visibility = x.pub?L('Partagée','Shared'):L('Privée','Private');
+              return <tr key={key} aria-selected={sel===key} aria-busy={running||undefined} onClick={()=>setSel(key)} onDoubleClick={()=>run(x)}>
+                <td><button type="button" disabled={!onToggleFav} onClick={event=>{event.stopPropagation();onToggleFav?.(x);}} aria-pressed={!!x.fav}
+                  aria-label={x.fav?L(`Retirer « ${x.n} » des favoris`,`Remove “${x.n}” from favorites`):L(`Ajouter « ${x.n} » aux favoris`,`Add “${x.n}” to favorites`)}
+                  title={x.fav?L('Retirer des favoris','Remove from favorites'):L('Ajouter aux favoris','Add to favorites')} className={`query-icon-button mx-auto ${x.fav?'text-brand':'text-muted-foreground'}`}>
+                  <Star className={`size-4 ${x.fav?'fill-current':''}`} aria-hidden="true"/>
+                </button></td>
+                <td><span className="query-name" title={x.n}>{x.n}</span>{x.desc&&<span className="query-description" title={x.desc}>{x.desc}</span>}</td>
+                <td><span className="query-owner" title={owner}><OwnerIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true"/><span className="truncate">{owner}</span></span>
+                  {!x.sys&&<span className="query-visibility">{visibility}</span>}</td>
+                <td>{rat?<span className="polaris-cond query-technology" data-cond={conditionTone('RAT',rat)}>{rat}</span>:<span className="text-muted-foreground">{L('Toutes','All')}</span>}</td>
+                <td className="query-secondary"><span className="block truncate" title={period||undefined}>{period||'—'}</span></td>
+                <td>{conditions.length?<span className="query-conditions">{conditions.slice(0,7).map(savedCondBadge)}{conditions.length>7&&<span className="query-condition-overflow"
+                  title={conditions.map(savedConditionSummary).join('\n')} aria-label={conditions.map(savedConditionSummary).join(', ')}>+{conditions.length-7}</span>}</span>:<span className="query-secondary">{L('Toutes les sessions','All sessions')}</span>}</td>
+                <td className="query-secondary whitespace-nowrap tabular-nums">{recorded?<time dateTime={recorded.toISOString()} title={recorded.toISOString()}>{recordFormat.format(recorded)} UTC</time>:legacyTime?x.last:'—'}</td>
+                <td className={`text-right tabular-nums font-medium ${!count?'text-muted-foreground':''}`}>{count===null?'—':numberFormat.format(count)}</td>
+                <td onClick={event=>event.stopPropagation()} onDoubleClick={event=>event.stopPropagation()}>
+                  <div className="flex items-center justify-end gap-1 relative whitespace-nowrap">
+                    <button type="button" onClick={()=>run(x)} disabled={executing!==null} className="query-run query-primary" aria-busy={running||undefined} title={L('Exécuter et ouvrir dans un onglet','Run and open in a tab')}>
+                      {running?<LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden="true"/>:<Play className="size-3.5" aria-hidden="true"/>}
+                      {running?L('En cours…','Running…'):L('Exécuter','Run')}
+                    </button>
+                    <button type="button" onClick={()=>setMenu(menu===key?null:key)} aria-expanded={menu===key} aria-haspopup="menu" aria-label={L(`Actions pour ${x.n}`,`Actions for ${x.n}`)}
+                      title={L('Actions','Actions')} className="query-icon-button"><EllipsisVertical className="size-4" aria-hidden="true"/></button>
+                    {menu===key&&<LibMenu items={actions(x)} onClose={()=>setMenu(null)}/>}
+                  </div>
+                </td>
+              </tr>;
+            })}
+            {!list.length&&<tr><td colSpan={QUERY_COLUMNS.length} className="query-empty">{empty}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </section>
+      {modal?.k==='rename' && <LibModal title={L('Renommer la requête','Rename query')} onClose={()=>setModal(null)} footer={<><button className={libBtn} onClick={()=>setModal(null)}>{L('Annuler','Cancel')}</button><button className={libBtnP} disabled={!modal.name.trim()||everything.some(y=>y.n===modal.name.trim()&&y!==modal.x)} onClick={()=>{ onRename(modal.x,modal.name.trim()); setModal(null); }}>{L('Renommer','Rename')}</button></>}><input autoFocus value={modal.name} onChange={e=>setModal({...modal,name:e.target.value})} className={libInp}/>{everything.some(y=>y.n===modal.name.trim()&&y!==modal.x)&&<div className="text-[11.5px] text-warning">{L('Ce nom est déjà utilisé.','That name is already in use.')}</div>}</LibModal>}
+      {modal?.k==='export' && <LibModal w={560} title={L(`Exporter « ${modal.x.n} » (JSON)`,`Export “${modal.x.n}” (JSON)`)} onClose={()=>setModal(null)} footer={<button className={libBtnP} onClick={()=>setModal(null)}>{L('Fermer','Close')}</button>}><textarea readOnly onFocus={e=>e.target.select()} value={JSON.stringify({name:modal.x.n,join:modal.x.draft?.join||'ET',rat:savedScope(modal.x)[0],period:savedScope(modal.x)[1],conditions:modal.x.c.map(y=>['IMSI','TMSI','S-TMSI','M-TMSI','IMEI','MSISDN'].includes(y[0])?[y[0],'(identité non exportée)']:y)},null,1)} className="w-full h-[240px] rounded-[5px] border border-border p-2 font-mono text-[11.5px] outline-none"/></LibModal>}
+      {modal?.k==='delete' && <LibModal title={L('Supprimer la requête','Delete query')} onClose={()=>setModal(null)} footer={<><button className={libBtn} onClick={()=>setModal(null)}>{L('Annuler','Cancel')}</button><button className="h-[30px] px-3 rounded-[5px] bg-danger text-white text-[12.5px] font-semibold" onClick={()=>{ onDelete(modal.x); setModal(null); }}>{L('Supprimer','Delete')}</button></>}><div className="text-[13px]">{L(`« ${modal.x.n} » sera supprimée. Cette action ne peut pas être annulée.`,`“${modal.x.n}” will be deleted permanently.`)}</div></LibModal>}
+  </div>;
 }
 
 function QSec({n,title,sub,children}) {
@@ -1690,7 +1854,25 @@ function App() {
   const setUser = demo ? setDemoUser : undefined;
   // 2.9.3 (d) — « Résultats » et « Dernière exécution » viennent de la dernière exécution réelle.
   const savedList = savedListWithMeta([...saved,...demoLibrary.saved.filter(x=>!saved.some(y=>y.n===x.n))],savedMeta).map(x=>{ const owner=demo?(x.owner||DEMO_OWNERS[x.n]||'u1'):user.id; return {...x,owner,pub:savedMeta[x.n]?.pub ?? !!x.shared,fav:savedMeta[user.id+'|'+x.n]?.fav ?? (demo?(owner===user.id&&user.id==='u1'?!!x.fav:false):!!x.fav)}; }).filter(x=>x.owner===user.id||x.pub);
-  const recordRun = (name,response) => { if (demo || !name) return; const total=Number(response?.meta?.total); const r=Number.isFinite(total)?total:records(response?.data,'sessions').length; const last=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',hour12:false}); setSavedMeta(m=>({...m,[name]:{...m[name],r,last}})); };
+  const recordRun = (name,response) => {
+    if(demo||!name) return;
+    const total = response?.meta?.total;
+    const r = total!=null&&total!==''&&Number.isFinite(Number(total)) ? Number(total) : records(response?.data,'sessions').length;
+    const last = new Date().toISOString();
+    setSavedMeta(meta=>({...meta,[name]:{...meta[name],r,last}}));
+  };
+  const libraryExecution = useRef(null);
+  const [executing,setExecuting] = useState(null);
+  const beginLibraryExecution = key => {
+    if(libraryExecution.current!==null) return false;
+    libraryExecution.current = key;
+    setExecuting(key);
+    return true;
+  };
+  const endLibraryExecution = () => {
+    libraryExecution.current = null;
+    setExecuting(null);
+  };
   const toggleFav = q => setSavedMeta(m=>({...m,[user.id+'|'+q.n]:{fav:!q.fav}}));
   const togglePub = q => setSavedMeta(m=>({...m,[q.n]:{...m[q.n],pub:!q.pub}}));
   const deleteSaved = q => { setSaved(sv=>sv.filter(x=>x.n!==q.n)); setSavedMeta(m=>({...m,[q.n]:{...m[q.n],deleted:true}})); };
@@ -1726,29 +1908,35 @@ function App() {
   const openSaved = q => { const id='q'+Date.now(); const c=q.c.map(y=>[y[0],y[1],y[2]||'=']); const draft=q.draft?mkDraft({...q.draft,conds:c,name:q.n}):mkDraft({tpl:q.g,scope:q.p,conds:c,name:q.n}); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:c,join:draft.join||'ET',mode:demo?'results':'edit',draft,demoOnly:demo}]); setTabId(id); setAview('tab'); };
   const savedDraft = q => { const c=q.c.map(y=>[y[0],y[1],y[2]||'=',...y.slice(3)]); return q.draft?mkDraft({...q.draft,conds:c,name:q.n}):mkDraft({tpl:'Parcourir',scope:'',conds:c,name:q.n,rat:c.find(y=>y[0]==='RAT')?.[1]||'5G SA'}); };
   const editSaved = q => { const id='q'+Date.now(); const draft=savedDraft(q); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'edit',draft,demoOnly:demo}]); setTabId(id); setAview('tab'); };
-  const runSaved = q => { const id='q'+Date.now(); const draft=savedDraft(q); setRequestError('');
+  const runSaved = q => {
+    if(libraryExecution.current!==null||sessionFilter.isPending) return;
+    const id='q'+Date.now(); const draft=savedDraft(q); setRequestError('');
     // 2.9.3 (b) — ce que l'Analyzer ne sait pas faire, ou un IMSI masqué à ressaisir : l'éditeur s'ouvre avec la raison.
     const unsupported = querySupport(draft,demo); if (unsupported) { editSaved(q); setRequestError(unsupported); return; }
-    sessionFilter.mutate(draft,{onSuccess:response=>{ recordRun(q.n,response); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'results',ran:true,draft,dirty:false,demoOnly:demo,apiRows:demo?undefined:records(response.data,'sessions')}]); setTabId(id); setAview('tab'); },onError:e=>setRequestError(e.message)}); };
-  const systemQueries = [{n:'Toutes les sessions',desc:'Sans critère : toutes les sessions du périmètre et de la période',c:[],all:true},...STARTERS.map(([n,desc,c])=>({n,desc,c}))].map(x=>({...x,sys:true,owner:'system',pub:true,fav:!!savedMeta[user.id+'|'+x.n]?.fav}));
-  const renameSaved = (q,n) => { setSaved(sv=>[{n,g:q.g,p:q.p,c:q.c,draft:q.draft?{...q.draft,name:n}:undefined,owner:q.owner,last:q.last,r:q.r,shared:q.pub},...sv.filter(x=>x.n!==q.n&&x.n!==n)]); setSavedMeta(m=>({...m,[q.n]:{...m[q.n],deleted:true},[n]:{...m[n],deleted:false,pub:q.pub},[user.id+'|'+n]:{fav:q.fav}})); };
+    if(!beginLibraryExecution(queryKey(q))) return;
+    sessionFilter.mutate(draft,{onSuccess:response=>{ recordRun(q.n,response); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'results',ran:true,draft,dirty:false,demoOnly:demo,apiRows:demo?undefined:records(response.data,'sessions')}]); setTabId(id); setAview('tab'); },onError:e=>setRequestError(e.message),onSettled:endLibraryExecution}); };
+  const systemQueries = [{n:'Toutes les sessions',desc:'Sans critère : toutes les sessions du périmètre et de la période',c:[],all:true},...STARTERS.map(([n,desc,c])=>({n,desc,c}))].map(x=>({...x,sys:true,owner:'system',pub:true,last:savedMeta[x.n]?.last,r:savedMeta[x.n]?.r,fav:!!savedMeta[user.id+'|'+x.n]?.fav}));
+  const renameSaved = (q,n) => { setSaved(sv=>[{n,desc:q.desc,g:q.g,p:q.p,c:q.c,draft:q.draft?{...q.draft,name:n}:undefined,owner:q.owner,last:q.last,r:q.r,shared:q.pub},...sv.filter(x=>x.n!==q.n&&x.n!==n)]); setSavedMeta(m=>({...m,[q.n]:{...m[q.n],deleted:true},[n]:{...m[n],deleted:false,pub:q.pub},[user.id+'|'+n]:{fav:q.fav}})); };
   const duplicateSaved = q => editSaved({...q,n:q.n+' (copie)'});
   const editActive = () => { if (!active) return; patch(active.id,{mode:'edit',draft:active.draft||mkDraft({conds:active.conds,name:active.n,join:active.join||'ET'})}); };
   const setDraft = d => patch(active.id,{draft:d,dirty:true,n:d.name||'Nouvelle requête'});
   const runQuery = () => { const d=active.draft; const id=active.id;
+    if(libraryExecution.current!==null) return;
     setRequestError('');
     sessionFilter.mutate(d,{onSuccess:response=>{ if (saved.some(x=>x.n===d.name)) recordRun(d.name,response); patch(id,{conds:d.conds,join:d.join,n:d.name||[d.rat,d.periodMode==='run'?d.scope:d.period].filter(Boolean).join(' · ')||nameOf(d.conds),mode:'results',ran:true,apiRows:demo?undefined:records(response.data,'sessions')}); },onError:e=>setRequestError(e.message)});
   };
   const displayAllSessions = () => {
     const id='q'+Date.now(); const draft=mkDraft({name:'Toutes les sessions',legacyColumns:true});
+    if(sessionFilter.isPending||!beginLibraryExecution('all')) return;
     setRequestError('');
     sessionFilter.mutate(draft,{onSuccess:response=>{
+      recordRun(draft.name,response);
       setTabs(ts=>[...ts,{id,k:'Requête',n:'Toutes les sessions',conds:[],join:'ET',mode:'results',ran:true,draft,dirty:false,demoOnly:demo,apiRows:demo?undefined:records(response.data,'sessions')}]);
       setTabId(id); setAview('tab');
-    },onError:e=>setRequestError(e.message)});
+    },onError:e=>setRequestError(e.message),onSettled:endLibraryExecution});
   };
   const saveQuery = () => { const d=active.draft; const n=d.name||nameOf(d.conds);
-    setSaved(sv=>[{n,g:d.tpl,p:d.scope,c:d.conds,draft:d,owner:user.id,last:"à l'instant",r:demo ? sourceRows.filter(x=>matchQ(x,d.conds,d.join)).length : '—',fav:false},...sv.filter(x=>x.n!==n)]);
+    setSaved(sv=>[{...sv.find(query=>query.n===n),n,g:d.tpl,p:d.scope,c:d.conds,draft:d,owner:user.id},...sv.filter(x=>x.n!==n)]);
     setSavedMeta(m=>({...m,[n]:{...m[n],deleted:false}}));
     patch(active.id,{dirty:false,n,draft:{...d,name:n}}); };
   const cancelEdit = () => {
@@ -1810,7 +1998,7 @@ function App() {
       {sessionFilter.publicationRetrySeconds != null ? <div role="status" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div> : requestError && <div role="alert" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">{requestError}</div>}
       {page==='settings' ? <Settings theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
       {!full && <Tabs tabs={tabs} active={view==='library'?null:tabId} home={view==='library'} onPick={pickTab} onClose={closeTab} onHome={()=>setAview('queries')} onNew={()=>newTab()}/>}
-      {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} displayingAll={sessionFilter.isPending}/> : view==='edit' ? <SessionQueryEditor key={active.id} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="flex-1 flex min-h-0 p-2 bg-surface-2">
+      {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="flex-1 flex min-h-0 p-2 bg-surface-2">
         <main ref={mainRef} className={`flex-1 min-w-0 flex-col ${geoMax && selected && !geoHidden && !full ? 'hidden' : 'flex'}`}>
           {!full && !gridHidden && <>
             <Grid key={active?.id} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})}/>

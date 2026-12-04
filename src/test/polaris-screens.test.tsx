@@ -29,11 +29,8 @@ beforeEach(()=>{
   vi.stubGlobal('fetch',fetcher);
 });
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
-// 2.9.3 (ANR2 OIRAN-POLARIS #13 7395128017) — la bibliothèque v3 (7295331) a deux
-// boutons « Nouvelle requête » : l'icône du panneau et le bouton de la barre. Les deux
-// ouvrent le même éditeur (onNew) ; on prend le premier.
 function newQueryButton() {
-  return screen.getAllByRole('button',{name:'Nouvelle requête'})[0]!;
+  return screen.getByRole('button',{name:'Nouvelle requête'});
 }
 function open(hash: string) {
   window.history.replaceState({},'', '/#'+hash);
@@ -60,8 +57,8 @@ describe('main screens with simulated REST responses',()=>{
     });
     try {
       open('sessions');
-      expect(screen.getByRole('button',{name:/Requêtes système/})).toBeInTheDocument();
-      expect(screen.getByRole('button',{name:/Requêtes partagées/})).toBeInTheDocument();
+      expect(screen.getByRole('button',{name:/^Requêtes système/})).toBeInTheDocument();
+      expect(screen.getByRole('button',{name:/^Requêtes partagées/})).toBeInTheDocument();
       const row = (await screen.findByText('Contrôle PFCP',{selector:'td span'})).closest('tr')!;
       expect(within(row).getByText('Examiner la signalisation de la session.')).toBeInTheDocument();
       fireEvent.click(within(row).getByRole('button',{name:'Exécuter'}));
