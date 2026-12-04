@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.9.12 — 2026-12-04
+
+- Sessions (ordre 7409632093) — défilement horizontal, en-tête et colonnes Début UTC et Abonné figés, largeurs ajustables et enregistrées avec la requête, textes tronqués avec info-bulles et identités du tableau masquées hors IMSI/SUPI.
+
 ## 2.9.11 — 2026-12-04 — Explorateur de champs : erreur du catalogue et chargement à l'ouverture
 
 Relecture CLAUDE1 OIRAN-POLARIS #13 7406772778. Empilé sur 2.9.10 `3803b49`, qu'elle remplace comme pose web unique si le cœur la retient.

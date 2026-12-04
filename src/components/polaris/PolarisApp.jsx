@@ -242,24 +242,30 @@ const firstObserved = (row,keys) => { for (const key of keys) { const value=row[
 const joinedObserved = (row,left,right,unit='') => { const a=firstObserved(row,left), b=firstObserved(row,right); return a==='—'&&b==='—'?'—':`${a==='—'?'—':a}${unit} / ${b==='—'?'—':b}${unit}`; };
 /** 2.9.6 (audit CLAUDE1 7405228341) — une recherche de paramètres refusée n'est jamais une liste vide muette. */
 const protocolSearchErrorText = error => error?.code==='HEAVY_WORK_IN_PROGRESS' ? `Publication en cours : nouvel essai dans ${error?.retryAfterSeconds??60} s.` : `Recherche impossible : ${error?.code||'erreur'}.`;
+const PINNED_SESSION_COLUMNS = ['start','sub'];
+const maskedGridIdentity = (identities, kind) => identityValue(identities,kind) ? 'masqué' : 'non observé';
+const sessionColumnWidth = (column, width) => Number.isFinite(width)
+  ? Math.max(48,Math.min(PINNED_SESSION_COLUMNS.includes(column.k)?280:800,Math.round(width)))
+  : column.w;
+
 const GRID_COLS = [
   // 2.9.1 (W4) — Numéro et Session ID fusionnés : une seule colonne d'identifiant,
   // l'identifiant complet en info-bulle.
   {k:'num',l:'Session',g:'session',w:132,v:r=>sessionNumberLabel(r),t:r=>r.session_id??sessionNumberLabel(r),mono:true,required:true},
-  {k:'start',l:'Début UTC',g:'session',w:118,v:r=>fmtUtc(toMs(r.start_timestamp)),mono:true},
+  {k:'start',l:'Début UTC',g:'session',w:118,required:true,v:r=>fmtUtc(toMs(r.start_timestamp)),mono:true},
   // 2.8.13 (lot 28, défaut 5) — « — » quand aucun résultat de procédure n'est connu ; jamais `state`.
   {k:'res',l:'Résultat',g:'session',w:96,v:r=>r.res==='—'?'—':verdict(r.res)},
   {k:'dur',l:'Durée',g:'session',w:112,v:r=>{if(r.multiCapture) return 'multi-sonde'; const d=durOf(r);return d==null?(r.dur??'—'):fmtDuration(d);},sort:r=>durOf(r)??-1},
   {k:'ue',l:'UE',g:'session',w:96,v:r=>r.ue,mono:true},
-  {k:'sub',l:'Abonné',g:'session',w:140,v:r=>r.subscriber_imsi ?? shortPseudo(r.subscriber_pseudonym),mono:true},
+  {k:'sub',l:'Abonné',g:'session',w:140,required:true,v:r=>identityValue(r.identities,'subscriber') ?? r.subscriber_imsi ?? (r.subscriber_pseudonym?shortPseudo(r.subscriber_pseudonym):'—'),mono:true},
   {k:'rat',l:'RAT',g:'session',w:64,v:r=>r.rat},
   {k:'proc',l:'Procédure',g:'session',w:130,v:r=>r.proc},
   {k:'imsi',l:'IMSI / SUPI',g:'nas',w:164,v:r=>observedIdentity(r.identities,'subscriber'),identity:true,kind:'subscriber',mono:true},
-  {k:'tmsi',l:'TMSI / GUTI',g:'nas',w:164,v:r=>observedIdentity(r.identities,'temporary'),identity:true,kind:'temporary',mono:true},
-  {k:'s_tmsi',l:'S-TMSI',g:'nas',w:156,v:r=>observedIdentity(r.identities,'s_tmsi'),identity:true,kind:'s_tmsi',mono:true},
-  {k:'m_tmsi',l:'M-TMSI',g:'nas',w:148,v:r=>observedIdentity(r.identities,'m_tmsi'),identity:true,kind:'m_tmsi',mono:true},
-  {k:'imei',l:'IMEI(SV) / PEI',g:'nas',w:164,v:r=>observedIdentity(r.identities,'equipment'),identity:true,kind:'equipment',mono:true},
-  {k:'msisdn',l:'MSISDN / GPSI',g:'nas',w:164,v:r=>observedIdentity(r.identities,'directory'),identity:true,kind:'directory',mono:true},
+  {k:'tmsi',l:'TMSI / GUTI',g:'nas',w:164,v:r=>maskedGridIdentity(r.identities,'temporary'),identity:true,kind:'temporary',mono:true},
+  {k:'s_tmsi',l:'S-TMSI',g:'nas',w:156,v:r=>maskedGridIdentity(r.identities,'s_tmsi'),identity:true,kind:'s_tmsi',mono:true},
+  {k:'m_tmsi',l:'M-TMSI',g:'nas',w:148,v:r=>maskedGridIdentity(r.identities,'m_tmsi'),identity:true,kind:'m_tmsi',mono:true},
+  {k:'imei',l:'IMEI(SV) / PEI',g:'nas',w:164,v:r=>maskedGridIdentity(r.identities,'equipment'),identity:true,kind:'equipment',mono:true},
+  {k:'msisdn',l:'MSISDN / GPSI',g:'nas',w:164,v:r=>maskedGridIdentity(r.identities,'directory'),identity:true,kind:'directory',mono:true},
   {k:'cause',l:'Cause',g:'nas',w:120,v:r=>r.cause||'—'},
   {k:'pdu',l:'PDU Session',g:'nas',w:88,v:r=>r.pdu_session_id??'—',mono:true},
   {k:'cell',l:'Cellule',g:'ran',w:84,v:r=>r.cell??'—'},
@@ -295,9 +301,9 @@ const GRID_COLS = [
   {k:'n4lat',l:'Latence',g:'correlation',w:96,queryOnly:true,v:r=>firstObserved(r,['pfcp_latency_ms','n4_latency_ms'])},
   {k:'sbiservices',l:'Services',g:'correlation',w:150,queryOnly:true,v:r=>firstObserved(r,['sbi_services','services'])},
   {k:'sbihttp',l:'Statut HTTP',g:'correlation',w:104,queryOnly:true,v:r=>firstObserved(r,['http_status','sbi_http_status'])},
-  {k:'sbiidentities',l:'MSISDN / IMEI',g:'nas',w:174,queryOnly:true,v:r=>r.identities?`${observedIdentity(r.identities,'directory')} / ${observedIdentity(r.identities,'equipment')}`:'—',mono:true},
+  {k:'sbiidentities',l:'MSISDN / IMEI',g:'nas',w:174,queryOnly:true,v:r=>r.identities?`${maskedGridIdentity(r.identities,'directory')} / ${maskedGridIdentity(r.identities,'equipment')}`:'—',mono:true},
   {k:'s1cause',l:'Cause S1AP',g:'ran',w:112,queryOnly:true,v:r=>firstObserved(r,['s1ap_cause','cause_s1ap'])},
-  {k:'mtmsi',l:'M-TMSI',g:'nas',w:148,queryOnly:true,v:r=>observedIdentity(r.identities,'m_tmsi'),identity:true,kind:'m_tmsi',mono:true},
+  {k:'mtmsi',l:'M-TMSI',g:'nas',w:148,queryOnly:true,v:r=>maskedGridIdentity(r.identities,'m_tmsi'),identity:true,kind:'m_tmsi',mono:true},
   {k:'s11apn',l:'APN',g:'correlation',w:116,queryOnly:true,v:r=>firstObserved(r,['apn'])},
   {k:'s11qci',l:'QCI',g:'correlation',w:72,queryOnly:true,v:r=>firstObserved(r,['qci'])},
   {k:'s11cause',l:'Cause S11',g:'correlation',w:104,queryOnly:true,v:r=>firstObserved(r,['s11_cause','gtpv2_cause'])},
@@ -323,9 +329,12 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   const [manageCols,setManageCols] = useState(false);
   const [txt,setTxt] = useState('');
   const [sort,setSort] = useState(null);
-  const [widths,setWidths] = useState(()=>{ try { return JSON.parse(localStorage.getItem('polaris-grid-cols'))||{}; } catch(e) { return {}; } });
+  const tableRef = useRef(null);
+  const stopResize = useRef(null);
+  const [dragWidth,setDragWidth] = useState(null);
+  useEffect(()=>()=>stopResize.current?.(),[]);
+  const widths = queryDraft?.columnWidths ?? {};
   const [hiddenCols,setHiddenCols] = useState(()=>{ try { const value=JSON.parse(localStorage.getItem('polaris-grid-hidden-cols'))||[]; return Array.isArray(value)?value.filter(k=>GRID_COLS.some(c=>c.k===k&&!c.required)):[]; } catch(e) { return []; } });
-  useEffect(()=>{ try { localStorage.setItem('polaris-grid-cols',JSON.stringify(widths)); } catch(e) {} },[widths]);
   useEffect(()=>{ try { localStorage.setItem('polaris-grid-hidden-cols',JSON.stringify(hiddenCols)); } catch(e) {} },[hiddenCols]);
   const queryMode=!!queryDraft&&!queryDraft.legacyColumns;
   const customColumns=useMemo(()=>queryMode&&Array.isArray(queryDraft.customColumns)?queryDraft.customColumns:[],[queryMode,queryDraft]);
@@ -346,15 +355,75 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   const customGridCols=useMemo(()=>customColumns.map(column=>({k:`protocol:${column.id}`,l:column.label||protocolColumnHeader(column),g:'protocol',w:200,protocolColumn:column,v:r=>{const field=protocolValues[String(r.session_id??r.id)]?.[fieldKey(column)];if(!field)return protocolColumns.isPending?'calcul…':'—';return protocolFieldDisplay(field).text;}})),[customKey,protocolValues,protocolColumns.isPending]);
   const addCustomColumn = item => { const id=`${item.interface}|${item.protocol}|${item.message}|${item.param_path}|${protocolMode}`; const next={id,label:protocolColumnHeader(item),interface:item.interface,protocol:item.protocol,message:item.message,param_path:item.param_path,mode:protocolMode}; onDraftChange?.({...queryDraft,customColumns:[...(queryDraft.customColumns||[]).filter(column=>column.id!==id),next]}); closeMore(); };
   const removeCustomColumn = id => onDraftChange?.({...queryDraft,customColumns:(queryDraft.customColumns||[]).filter(column=>column.id!==id)});
-  const visibleCols = useMemo(()=>queryMode?[...queryColumnKeys.map(key=>GRID_COLS.find(c=>c.k===key)).filter(Boolean),...customGridCols]:GRID_COLS.filter(c=>!c.queryOnly&&!hiddenCols.includes(c.k)),[hiddenCols,queryMode,queryColumnKeys,customGridCols]);
-  const W = c => widths[c.k] ?? c.w;
+  const visibleCols = useMemo(()=>{
+    const columns = queryMode
+      ? [...queryColumnKeys.map(key=>GRID_COLS.find(c=>c.k===key)).filter(Boolean),...customGridCols]
+      : GRID_COLS.filter(c=>!c.queryOnly&&!hiddenCols.includes(c.k));
+    return [
+      ...PINNED_SESSION_COLUMNS.map(key=>GRID_COLS.find(c=>c.k===key)),
+      ...columns.filter(c=>!PINNED_SESSION_COLUMNS.includes(c.k)),
+    ];
+  },[hiddenCols,queryMode,queryColumnKeys,customGridCols]);
+  const W = c => sessionColumnWidth(c,dragWidth?.key===c.k?dragWidth.width:widths[c.k]);
+  const pinnedLeft = c => c.k==='start'?0:W(visibleCols[0]);
+  const saveWidths = columnWidths => onDraftChange?.({...queryDraft,columnWidths});
   const closeMore = () => { setMore(false); setManageCols(false); setAddProtocolColumn(false); };
-  const resetCols = () => { setWidths({}); if(queryMode)onColumnsChange?.(defaultQueryColumns(queryDraft.interfaces||[]));else setHiddenCols([]); setSort(null); closeMore(); };
+  const resetCols = () => {
+    onDraftChange?.({...queryDraft,columnWidths:{},...(queryMode?{variableColumns:defaultQueryColumns(queryDraft.interfaces||[])}:{})});
+    if(!queryMode) setHiddenCols([]);
+    setSort(null);
+    closeMore();
+  };
   const toggleCol = c => { if((queryMode&&SESSION_QUERY_BASE_COLUMN_KEYS.includes(c.k))||c.required) return; if(queryMode){const current=queryDraft.variableColumns||defaultQueryColumns(queryDraft.interfaces||[]);onColumnsChange?.(current.includes(c.k)?current.filter(key=>key!==c.k):[...current,c.k]);}else setHiddenCols(value=>value.includes(c.k)?value.filter(k=>k!==c.k):[...value,c.k]); if(sort?.[0]===c.k) setSort(null); };
-  const resize = (e,c) => { e.preventDefault(); e.stopPropagation(); const x0=e.clientX, w0=W(c);
-    const mv = ev => setWidths(w=>({...w,[c.k]:Math.max(48,w0+ev.clientX-x0)}));
-    const up = () => { window.removeEventListener('mousemove',mv); window.removeEventListener('mouseup',up); document.body.style.cursor=''; };
-    document.body.style.cursor='col-resize'; window.addEventListener('mousemove',mv); window.addEventListener('mouseup',up); };
+  const resize = (event,c) => {
+    event.preventDefault();
+    event.stopPropagation();
+    stopResize.current?.();
+    const startX = event.clientX;
+    const startWidth = W(c);
+    const cursor = document.body.style.cursor;
+    const widthAt = x => sessionColumnWidth(c,startWidth+x-startX);
+    const move = e => setDragWidth({key:c.k,width:widthAt(e.clientX)});
+    const stop = () => {
+      window.removeEventListener('mousemove',move);
+      window.removeEventListener('mouseup',finish);
+      window.removeEventListener('blur',cancel);
+      document.body.style.cursor = cursor;
+      stopResize.current = null;
+    };
+    const cancel = () => { stop(); setDragWidth(null); };
+    const finish = e => {
+      cancel();
+      const width = widthAt(e.clientX);
+      if(width!==startWidth) saveWidths({...widths,[c.k]:width});
+    };
+    stopResize.current = stop;
+    document.body.style.cursor = 'col-resize';
+    window.addEventListener('mousemove',move);
+    window.addEventListener('mouseup',finish);
+    window.addEventListener('blur',cancel);
+  };
+  const fitColumns = () => {
+    const fitted = {...widths};
+    const measured = visibleCols.map(()=>0);
+    for(const row of tableRef.current.rows) {
+      if(row.cells.length!==visibleCols.length) continue;
+      for(const [index,cell] of Array.from(row.cells).entries()) {
+        const content = cell.firstElementChild;
+        if(!content) continue;
+        const probe = content.cloneNode(true);
+        Object.assign(probe.style,{position:'absolute',visibility:'hidden',width:'max-content',maxWidth:'none'});
+        cell.appendChild(probe);
+        measured[index] = Math.max(measured[index],probe.getBoundingClientRect().width);
+        probe.remove();
+      }
+    }
+    visibleCols.forEach((column,index)=>{
+      fitted[column.k] = measured[index] ? sessionColumnWidth(column,Math.ceil(measured[index])+24) : column.w;
+    });
+    saveWidths(fitted);
+    closeMore();
+  };
   const q = txt.trim().toLowerCase();
   // 2.9.8 (cœur #13 7406138035) — filtre par interface sur la liste chargée : « passe par » ou « sans ».
   const [ifaceFilter,setIfaceFilter] = useState({name:'',mode:'via'});
@@ -387,11 +456,14 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   const cell = (c,r) => {
     const v = c.v(r);
     if (c.protocolColumn) { const field=protocolValues[String(r.session_id??r.id)]?.[fieldKey(c.protocolColumn)]; const proof=records(field?.proof); const raw=protocolFieldDisplay(field).raw; return <button type="button" disabled={!proof.length} onClick={event=>{event.stopPropagation();setSel(r.key ?? r.id);}} title={[raw!=null?`valeur brute : ${raw}`:null,...proof.map(item=>`${item.capture_id}·${item.seq} · ${item.event_id}`)].filter(Boolean).join('\n')||undefined} className="block w-full truncate text-left disabled:cursor-default">{String(v)}</button>; }
-    if (c.k==='start' && Array.isArray(r.matched_criteria) && r.matched_criteria.length) return <span className="flex items-center gap-1"><span>{String(v)}</span>{r.matched_criteria.map((hit,index)=><button type="button" key={`${hit.criterion_index}-${hit.event_id}-${index}`} onClick={event=>{event.stopPropagation();setSel(r.key ?? r.id);}} title={`${hit.capture_id}·${hit.seq} · ${hit.event_id}`} className="rounded bg-success-soft px-1 text-[10px] font-semibold text-success">✓ C{Number(hit.criterion_index)+1}</button>)}</span>;
+    if (c.k==='start' && Array.isArray(r.matched_criteria) && r.matched_criteria.length) return <span>{String(v)}{r.matched_criteria.map((hit,index)=><button type="button" key={`${hit.criterion_index}-${hit.event_id}-${index}`} onClick={event=>{event.stopPropagation();setSel(r.key ?? r.id);}} title={`${hit.capture_id}·${hit.seq} · ${hit.event_id}`} className="ml-1 rounded bg-success-soft px-1 text-[10px] font-semibold text-success">✓ C{Number(hit.criterion_index)+1}</button>)}</span>;
     if (c.k==='res') return v==='—' ? <span className="text-subtle" title="Aucun résultat de procédure fourni pour cette session">—</span> : <VerdictBadge v={v}/>;
-    if (c.k==='sub') { const fallbackSubscriber=r.subscriber_imsi ?? (r.subscriber_pseudonym?shortPseudo(r.subscriber_pseudonym):null); const subscriber=r.identities?observedIdentity(r.identities,'subscriber'):(fallbackSubscriber??'—'); if (!r.identities && !fallbackSubscriber) return <span className="text-subtle" title="Identité chargée à l’ouverture de la session">—</span>; return subscriber==='—' ? <span className="text-subtle">non observé</span> : <span className="inline-flex items-center gap-1" title={r.subscriber_pseudonym||undefined}>{subscriber}{r.subscriber_session_count!=null && <span className="rounded bg-brand-soft text-brand px-1 text-[11px] font-sans font-semibold">{r.subscriber_session_count} sessions</span>}</span>; }
+    if (c.k==='sub') {
+      if(v==='—') return <span className="text-subtle" title="Identité chargée à l’ouverture de la session">—</span>;
+      return <>{v}{r.subscriber_session_count!=null && <span className="ml-1 rounded bg-brand-soft text-brand px-1 text-[11px] font-sans font-semibold">{r.subscriber_session_count} sessions</span>}</>;
+    }
     if (c.k==='ifc') return <span className="flex gap-1">{[...new Set(r.interfaces ?? [])].map(i=><Tag key={i} i={i}/>)}</span>;
-    if (c.k==='ifaces') { const list=interfaceEventsOf(r); return list.length?<span className="flex flex-wrap gap-1">{list.map(item=><span key={item.name} title={item.events==null?`${item.name} : nombre non servi`:`${item.name} : ${item.events} events`}><Tag i={item.name}/></span>)}</span>:<span className="text-subtle">—</span>; }
+    if (c.k==='ifaces') { const list=interfaceEventsOf(r); return list.length?<span className="whitespace-nowrap">{list.map(item=><span className="mr-1" key={item.name} title={item.events==null?`${item.name} : nombre non servi`:`${item.name} : ${item.events} events`}><Tag i={item.name}/></span>)}</span>:<span className="text-subtle">—</span>; }
     if (c.identity) {
       // 2.4.0 (ANR1 #10) — distinction stricte :
       //   undefined => pas encore chargé pour cette session
@@ -401,19 +473,26 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
       //   object     => shape complète ou compacte 2.15.0, on
       //                extrait valeur + preuves.
       if (r.identities === undefined) return <span className="text-subtle font-sans" title="Identité chargée à l’ouverture de la session">—</span>;
-      const values = r.identities ? identityProofs(r.identities, c.kind) : [];
+      const values = c.kind==='subscriber' ? identityProofs(r.identities,c.kind) : [];
       const extra = Math.max(0, values.length - 1);
       const title = values.map(x=>`${x.value} — ${x.role} — ${x.capture_id}·${x.packet_number}`).join('\n');
-      return <span className="font-mono whitespace-normal break-all" title={title||undefined}>{v==='—'?'non observé':v}{extra>0&&<span className="ml-1 rounded bg-brand-soft text-brand px-1 font-sans text-[10px]">+{extra}</span>}</span>;
+      return <span className="font-mono" title={title||undefined}>{v==='—'?'non observé':v}{extra>0&&<span className="ml-1 rounded bg-brand-soft text-brand px-1 font-sans text-[10px]">+{extra}</span>}</span>;
     }
     if (c.k==='cause') return <span className={verdict(r.res)==='FAILED'?'text-danger':'text-muted-foreground'}>{v}</span>;
     return v;
   };
-  const queryHeaderGroups=queryMode?[
-    {label:'VUE xDR',count:visibleCols.filter(c=>XDR_COLUMNS.some(column=>column.key===c.k)).length},
-    ...(queryDraft.interfaces||[]).map(name=>({label:name,count:visibleCols.filter(c=>!XDR_COLUMNS.some(column=>column.key===c.k)&&((SESSION_QUERY_INTERFACE_COLUMNS[name]||[]).some(([key])=>key===c.k)||c.protocolColumn?.interface===name)).length})),
-    {label:'PROTOCOLE',count:visibleCols.filter(c=>c.protocolColumn&&!queryDraft.interfaces?.includes(c.protocolColumn.interface)).length},
-  ].filter(group=>group.count):[];
+  const queryHeaderGroups = [];
+  if(queryMode) {
+    for(const column of visibleCols.slice(PINNED_SESSION_COLUMNS.length)) {
+      const label = XDR_COLUMNS.some(item=>item.key===column.k) ? 'VUE xDR'
+        : column.protocolColumn?.interface
+          ?? (queryDraft.interfaces||[]).find(name=>(SESSION_QUERY_INTERFACE_COLUMNS[name]||[]).some(([key])=>key===column.k))
+          ?? '';
+      const previous = queryHeaderGroups.at(-1);
+      if(previous?.label===label) previous.count++;
+      else queryHeaderGroups.push({key:column.k,label,count:1});
+    }
+  }
   return (
     <section className="flex flex-col min-h-0 bg-white shrink-0 rounded-xl border border-border overflow-hidden" style={{height}}>
       <div className="h-10 shrink-0 flex items-center gap-3 px-3 border-b border-border">
@@ -445,20 +524,23 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
             <button onClick={()=>setManageCols(true)} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>Gérer les colonnes</button>
             {queryMode&&<button onClick={()=>setAddProtocolColumn(true)} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.plus} c="w-3.5 h-3.5 text-muted-foreground"/>Ajouter une colonne de protocole</button>}
             <button onClick={()=>{setGrouped(g=>!g);closeMore();}} aria-pressed={grouped} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>{grouped?'Ne plus grouper':'Grouper par abonné'}</button>
+            <button onClick={fitColumns} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>Ajuster les colonnes</button>
             <button onClick={resetCols} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>Réinitialiser les colonnes</button>
             <button onClick={closeMore} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.dl} c="w-3.5 h-3.5 text-muted-foreground"/>Exporter</button>
           </div>}</>}
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto overflow-x-hidden scroll-thin">
-        {/* 2.9.1 (W4) — aucun défilement horizontal : la table prend la largeur du panneau, les largeurs de colonnes deviennent des proportions, et toute valeur coupée a son info-bulle. */}
-        <table className="text-[12px] whitespace-nowrap border-separate border-spacing-0 table-fixed" style={{width:'100%'}}>
+      <div className="flex-1 min-w-0 overflow-y-auto overflow-x-auto scroll-thin">
+        <table ref={tableRef} className="text-[12px] whitespace-nowrap border-separate border-spacing-0 table-fixed" style={{width:visibleCols.reduce((total,c)=>total+W(c),0)}}>
           <colgroup>{visibleCols.map(c=><col key={c.k} style={{width:W(c)}}/>)}</colgroup>
           <thead className="sticky top-0 z-20">
-            {queryMode&&<tr>{queryHeaderGroups.map(group=><th key={group.label} colSpan={group.count} className="h-6 border-b border-r border-border bg-white px-2 text-left text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{group.label}</th>)}</tr>}
-            <tr>{visibleCols.map((c,k) => <th key={c.k} aria-sort={sort?.[0]===c.k?(sort[1]>0?'ascending':'descending'):'none'} onClick={()=>setSort(s=>s?.[0]===c.k?(s[1]>0?[c.k,-1]:null):[c.k,1])} className={`relative h-7 px-2 text-left font-medium text-muted-foreground bg-surface-2 border-b border-border cursor-pointer select-none hover:text-foreground ${k===0?'sticky left-0 z-30 border-r':''}`}>
-              <span className="inline-flex items-center gap-1 truncate max-w-full">{c.lock && <I d={ic.lock} c="w-3 h-3"/>}{c.l}{c.pending&&<span className="ml-1 text-[10px] font-normal text-subtle" title="Donnée pas encore servie par l’Analyzer">à venir</span>}{sort?.[0]===c.k && <span className="text-foreground">{sort[1]>0?'↑':'↓'}</span>}</span>
-              <span onMouseDown={e=>resize(e,c)} onClick={e=>e.stopPropagation()} onDoubleClick={e=>{e.stopPropagation();setWidths(w=>{const n={...w};delete n[c.k];return n;});}} title="Redimensionner" className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-[var(--app-accent)]/40"/></th>)}</tr>
+            {queryMode&&<tr>
+              <td colSpan={PINNED_SESSION_COLUMNS.length} className="sticky left-0 z-10 h-6 border-b border-r border-border bg-white"/>
+              {queryHeaderGroups.map(group=><th key={group.key} colSpan={group.count} className="h-6 overflow-hidden border-b border-r border-border bg-white px-2 text-left text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{group.label}</th>)}
+            </tr>}
+            <tr>{visibleCols.map((c,k) => <th key={c.k} scope="col" title={c.l} aria-sort={sort?.[0]===c.k?(sort[1]>0?'ascending':'descending'):'none'} onClick={()=>setSort(s=>s?.[0]===c.k?(s[1]>0?[c.k,-1]:null):[c.k,1])} style={k<PINNED_SESSION_COLUMNS.length?{left:pinnedLeft(c)}:undefined} className={`h-7 px-2 text-left font-medium text-muted-foreground bg-surface-2 border-b border-border cursor-pointer select-none hover:text-foreground ${k<PINNED_SESSION_COLUMNS.length?'sticky z-10 border-r':'relative'}`}>
+              <span className="block truncate">{c.lock && <I d={ic.lock} c="inline w-3 h-3 mr-1"/>}{c.l}{c.pending&&<span className="ml-1 text-[10px] font-normal text-subtle" title="Donnée pas encore servie par l’Analyzer">à venir</span>}{sort?.[0]===c.k && <span className="ml-1 text-foreground">{sort[1]>0?'↑':'↓'}</span>}</span>
+              <span onMouseDown={e=>resize(e,c)} onClick={e=>e.stopPropagation()} onDoubleClick={e=>{e.stopPropagation();const next={...widths};delete next[c.k];saveWidths(next);}} title="Redimensionner" className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-[var(--app-accent)]/40"/></th>)}</tr>
           </thead>
           <tbody>
             {(grouped ? groupBySubscriber(pageRows).flatMap(g=>{ const open=g.key==null||openGroups.includes(g.key); return [g.key==null?null:{__group:g.key,n:g.rows.length,open}, ...(open?g.rows:[])].filter(Boolean); }) : pageRows).map((r,rowIndex) => {
@@ -467,7 +549,11 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
               const clickable = r.id != null;
               return (
                 <tr key={r.key ?? r.id ?? `missing-session-${rowIndex}`} onClick={()=>{if(clickable)setSel(r.key ?? r.id);}} aria-selected={on} aria-disabled={!clickable} className={`group ${clickable?'cursor-pointer':'cursor-default opacity-70'}`}>
-                  {visibleCols.map((c,k)=>{ const v=c.v(r); const content=cell(c,r); return <td key={c.k} title={String(c.t?c.t(r):v)} className={`${c.identity?'min-h-7 py-1 overflow-hidden':'h-7 overflow-hidden'} px-2 border-b border-border-subtle ${c.mono?'font-mono text-[11.5px]':''} ${k===0?'sticky left-0 z-10 border-r border-r-[#E2E8F0] text-muted-foreground':'text-foreground'} ${on?'bg-[color-mix(in_oklab,var(--app-accent)_8%,white)]':'bg-white group-hover:bg-surface-2'} ${on&&k===0?'shadow-[inset_3px_0_0_var(--app-accent)]':''}`}>{c.identity?content:<span className="block truncate w-full">{content}</span>}</td>; })}
+                  {visibleCols.map((c,k)=>{
+                    const pinned = k<PINNED_SESSION_COLUMNS.length;
+                    const value = c.t?c.t(r):c.v(r);
+                    return <td key={c.k} title={c.pending?'Donnée pas encore servie par l’Analyzer':String(value??'')} style={pinned?{left:pinnedLeft(c)}:undefined} className={`h-7 overflow-hidden px-2 border-b border-border-subtle ${c.mono?'font-mono text-[11.5px]':''} ${pinned?'sticky z-10 border-r border-r-border text-muted-foreground':'text-foreground'} ${c.pending?'text-subtle':''} ${on?'bg-[color-mix(in_oklab,var(--app-accent)_8%,white)]':'bg-white group-hover:bg-surface-2'} ${on&&k===0?'shadow-[inset_3px_0_0_var(--app-accent)]':''}`}><span className="block truncate w-full">{cell(c,r)}</span></td>;
+                  })}
                 </tr>
               );
             })}
@@ -1533,7 +1619,7 @@ function App() {
     const data = demo ? sourceRows : (active.apiRows ? active.apiRows.map(adaptSession) : sourceRows);
     const draftRat = active.ran && active.draft && !active.draft.legacyColumns ? active.draft.rat : null;
     return demo ? data.filter(s=>(!ue || (Array.isArray(ue)?ue.includes(s.ue):s.ue===ue)) && (!draftRat || s.rat===draftRat) && matchQ(s,active.conds,active.join)) : data;
-  },[active,demo,sessionsQuery.data]);
+  },[active?.apiRows,active?.ue,active?.ran,active?.draft?.legacyColumns,active?.draft?.rat,active?.conds,active?.join,demo,sessionsQuery.data]);
   const [sel,setSel] = useState(3);
   const s = rows.find(r=>(r.key ?? r.id)===sel) || rows.find(r=>r.id!=null);
   const selectedIdentities = useSessionIdentities(page==='sessions' && view==='results' && !demo ? s?.session_id : null, true, s?.dataset_id);
@@ -1637,7 +1723,7 @@ function App() {
       {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} displayingAll={sessionFilter.isPending}/> : view==='edit' ? <SessionQueryEditor key={active.id} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="flex-1 flex min-h-0 p-2 bg-surface-2">
         <main ref={mainRef} className={`flex-1 min-w-0 flex-col ${geoMax && selected && !geoHidden && !full ? 'hidden' : 'flex'}`}>
           {!full && !gridHidden && <>
-            <Grid rows={rows} sel={s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})}/>
+            <Grid key={active?.id} rows={rows} sel={s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})}/>
             <div onMouseDown={e=>drag(e,'h')} onDoubleClick={resetLayout} title="Glisser pour redimensionner · double-clic pour restaurer" className="group h-2 shrink-0 cursor-row-resize relative"><div className="absolute left-1/2 -translate-x-1/2 top-[3px] h-[2px] w-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:w-full transition-all"/></div>
           </>}
           <div ref={lowRef} className="flex-1 min-h-0 flex">
