@@ -340,7 +340,7 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
     <div className="live-trace flex-1 overflow-auto scroll-thin bg-surface-2" style={{'--live-trace-teal':accentOf('cyan')}}>
       <div className="polaris-content-shell min-h-full px-3 pt-2 pb-4 flex flex-col gap-2">
       {/* Top zone */}
-      <div className="polaris-card">
+      <div className="polaris-card sticky top-0 z-30">
         <div className="w-full px-3 py-2 flex flex-wrap items-center gap-2">
           <h1 className="text-[15px] font-semibold text-foreground">Live Trace</h1>
           <form onSubmit={find} className="flex items-center h-9 rounded-lg border border-border bg-card focus-within:border-[var(--app-accent)] overflow-hidden">
@@ -350,13 +350,13 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
             <input value={q} onChange={e=>{const v=e.target.value; setQ(v); if(ttype==='pseudonym' && /^(imsi-)?\d{14,15}$/i.test(v.trim())) setTtype('imsi');}} type="text" autoComplete="off" placeholder={ttype==='pseudonym'?'UE-…':'identité en clair'} className="w-48 px-3 text-[13px] font-mono outline-none"/>
             <button className="h-full px-3 bg-[var(--app-accent)] text-white text-[12.5px] font-medium hover:opacity-90">{t('Rechercher')}</button>
           </form>
-          {res && <span className="flex items-center gap-1.5 text-[12px]"><Tag tone={statusTone(traceId?liveState:res.st)}>{t(traceId?liveState:res.st)}</Tag>{res.ue && <span className="font-mono text-foreground">{res.ue}</span>}{(streamError||res.err) && <span className="text-danger">{streamError||res.err}</span>}</span>}
+          {res && <span className="flex items-center gap-1.5 text-[12px]">{!traceId && <Tag tone={statusTone(res.st)}>{t(res.st)}</Tag>}{res.ue && <span className="font-mono text-foreground">{res.ue}</span>}{(streamError||res.err) && <span className="text-danger">{streamError||res.err}</span>}</span>}
           <div className="ml-auto flex items-center gap-2">
             <span role="status" aria-label={t('État du flux')} className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
               <span className={`w-[7px] h-[7px] rounded-full ${tracking&&!running?'bg-warning':liveState==='ACTIVE'||(tracking&&demo)?'bg-success':'bg-track'}`}/>
               {tracking&&!running?t('En pause'):liveState==='ACTIVE'||(tracking&&demo)?t('En direct'):t(traceId?liveState:'ARRÊTÉE')}
             </span>
-            {tracking && <span className="text-[12px] text-warning bg-warning-soft border border-warning-line rounded px-1.5 h-6 grid place-items-center">{t('Retard import')} {delay} s</span>}
+            {tracking && demo && <span className="text-[12px] text-warning bg-warning-soft border border-warning-line rounded px-1.5 h-6 grid place-items-center">{t('Retard import')} {delay} s</span>}
             <Btn disabled={!tracking} onClick={()=>running?pause():resume()}>{running?'❚❚ '+t('Pause'):'▶ '+t('Reprendre')+(buf.length?` (+${buf.length})`:'')}</Btn>
             <Btn disabled={!tracking||(!msgs.length&&!traceId)} onClick={demo?()=>{const key=messageRowKey(msgs[msgs.length-1]);setMarks(m=>[...m,key]);}:addMarker}>⚑ {t('Marqueur')}</Btn>
             {!demo && traceId && <Btn onClick={()=>onOpenTraceCallflow?.(traceId)}>Call flow de la trace →</Btn>}
@@ -372,12 +372,12 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
       </div>
 
       <div className="w-full">
-        {full==='sig' ? <>{sig}{detail}</> : full==='thr' ? <Throughput t={t} data={thr} running={running} delay={delay} tracking={tracking} full onFull={()=>setFull(null)} ue={ue} tech={tech}/> :
+        {full==='sig' ? <>{sig}{detail}</> : full==='thr' ? <Throughput t={t} data={thr} running={running} delay={demo?delay:null} tracking={tracking} full onFull={()=>setFull(null)} ue={ue} tech={tech}/> :
         <div ref={split} className="live-trace-split">
           <div className="flex-1 min-w-0 space-y-0">
             {sig}
             <div onPointerDown={e=>drag(e,'h')} onDoubleClick={()=>setLadH(380)} className="h-3 cursor-row-resize grid place-items-center group"><span className="h-1 w-10 rounded-full bg-track group-hover:bg-[var(--app-accent)]"/></div>
-            <Throughput t={t} data={thr} running={running} delay={delay} tracking={tracking} onFull={()=>setFull('thr')} ue={ue} tech={tech}/>
+            <Throughput t={t} data={thr} running={running} delay={demo?delay:null} tracking={tracking} onFull={()=>setFull('thr')} ue={ue} tech={tech}/>
           </div>
           {rightOpen || selM ? <>
             <div role="separator" aria-label={t('Largeur du détail')} aria-orientation="vertical" aria-valuenow={rightOpen || selM ? rightW : undefined} aria-valuemin={34} aria-valuemax={72} tabIndex={0}
@@ -452,7 +452,7 @@ function Throughput({ t, data, running, delay, tracking, onFull, full, ue, tech 
       </div>
     </div>
     <div className="px-4 pt-3 flex gap-8 text-[12px]">{['dl', 'ul'].map(k => { const s = stats(k); return <div key={k} className="flex items-baseline gap-3"><span className="font-semibold" style={{ color: S[k][1] }}>{S[k][0]}</span><span className="text-[20px] font-semibold tabular-nums whitespace-nowrap text-foreground">{s ? fmtRate(s.cur) : '—'}</span>{s && <span className="text-subtle tabular-nums whitespace-nowrap text-[11.5px]">min {fmtRate(s.min)} · max {fmtRate(s.max)} · moy {fmtRate(s.avg)}</span>}</div>; })}
-      <span className="ml-auto text-[11.5px] text-subtle">{!running && tracking ? t('Affichage en pause — acquisition continue') : tracking ? `${t('Retard import')} ${delay} s` : ''}</span></div>
+      <span className="ml-auto text-[11.5px] text-subtle">{!running && tracking ? t('Affichage en pause — acquisition continue') : tracking && delay != null ? `${t('Retard import')} ${delay} s` : ''}</span></div>
     <div className="p-2 relative">
       {!tracking || pts.length < 2 ? <div className="grid place-items-center text-[12.5px] text-subtle" style={{ height: H }}>{tracking ? t('En attente de mesures GTP-U…') : t('Aucune mesure — aucun UE suivi.')}</div> :
         <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="w-full select-none" style={{ height: H }} preserveAspectRatio="none"

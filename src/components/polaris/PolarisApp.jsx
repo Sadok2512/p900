@@ -56,6 +56,12 @@ const EN = {"Débit, santé TCP, applications, congestion": "Throughput, TCP hea
 let LANG = 'fr';
 EN["Afficher toutes les sessions"] = "Display all sessions";
 Object.assign(EN,{"Contrôle de santé indisponible":"Health check unavailable","erreur réseau":"network error","la plateforme répond, les métriques sont à jour.":"the platform responds, metrics are up to date.","Indicateurs de la plateforme":"Platform indicators","À examiner : segments non importés.":"To review: segments not imported.","Détail":"Detail"});
+Object.assign(EN,{
+  'Début UTC':'Start UTC', 'Type d’identifiant':'Identity type', 'État du flux':'Stream status',
+  'En pause':'Paused', 'En direct':'Live', 'Toutes interfaces':'All interfaces', 'Tous protocoles':'All protocols',
+  'Protocole':'Protocol', 'Détail du message':'Message detail', 'Fermer le détail':'Close message detail',
+  'Largeur du détail':'Detail width', 'Arbre de décodage indisponible':'Decoded tree unavailable',
+});
 const t = s => LANG==='en' ? (EN[s] ?? s) : s;
 const I = ({d,c='w-4 h-4'}) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={c}><path d={d}/></svg>;
 const ic = {
