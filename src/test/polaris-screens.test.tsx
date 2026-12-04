@@ -772,7 +772,7 @@ describe('main screens with simulated REST responses',()=>{
     payloads['/auth/me'] = {role:'administrator',authenticated:true};
     try {
       open('kpi');
-      fireEvent.click(await screen.findByText(/^Probe Health/));
+      fireEvent.click(await screen.findByText('Probe Health', {selector:'summary'}));
       fireEvent.click(screen.getByRole('button',{name:'Dumpcap actifs'}));
       expect(await screen.findByText('50.0 %')).toBeInTheDocument();
       expect(fetcher.mock.calls.some(([url]) => String(url).startsWith('/api/v1/probes'))).toBe(false);
