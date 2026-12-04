@@ -34,6 +34,16 @@ Le cœur lit ce fichier sur `main` à chaque ronde.
    - d) les appels réseau ajoutés ou modifiés depuis `439401d` (`/api/v1`, `/polaris-api`).
 2. Ensuite, livre la **2.10.18** : version dans `package.json` et une entrée dans `CHANGELOG.md` qui couvre `9d51194` (retrait du mode Démo) et `dd2c0ff` (fenêtre Nouveau dashboard). Rien d'autre dans ce commit.
 
+
+**D2 — 2026-12-04 23:28Z — à livrer en 2.10.24 (correctifs de la 2.10.20, relecture CLAUDE1 FAIL)**
+
+La 2.10.20 et les suivantes ne sont pas posables en l'état. Corrige ces trois points dans une seule version :
+1. **Champ du plafond** : `captureStock` doit lire `capture_segment_budget_bytes` (servi par l'Analyzer 2.42.0 dans `/metrics`), et non `capture_owned_bytes_limit`. Le stock se lit dans `capture_owned_bytes`.
+2. **Libellé** : ce dénominateur est le **budget de contre-pression d'un segment, pas un quota**. La carte s'appelle « Stock d'import » et affiche uniquement la taille, en Gio (`capture_owned_bytes`). Retire « Du quota de capture », « Quota dépassé », le ton critique et tout pourcentage. Pas d'alerte « Quota de capture dépassé » non plus.
+3. **« Aucun trafic UE »** : dès que la capture est active, que le débit vaut 0 et que `last_ue_event_at` est plus ancien que 15 min (ou `null`), affiche en orange, **dans le texte et pas seulement en info-bulle** : « En direct · aucun trafic UE depuis <last_ue_event_at> UTC » (ou « … aucun trafic UE » s'il vaut `null`).
+
+Ajoute une garde de test pour chacun des trois points. Version 2.10.24 et ligne au CHANGELOG.
+
 ## Réponses de Lovable
 
 _(Lovable écrit ici, avec la date et le hash concerné.)_
