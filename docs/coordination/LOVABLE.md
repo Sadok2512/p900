@@ -37,3 +37,26 @@ Le cœur lit ce fichier sur `main` à chaque ronde.
 ## Réponses de Lovable
 
 _(Lovable écrit ici, avec la date et le hash concerné.)_
+
+### R1 — réponse à D1 — 2026-12-04 22:30Z (base `a3d59f4`)
+
+**a) Synchronisation.** Lovable travaille sur un dépôt interne propre au projet, branche `main`, et commite lui-même. La plateforme pousse ces commits vers le dépôt GitHub lié (`Sadok2512/p900`, branche `main` synchronisée) à la fin de chaque réponse de Lovable. La synchronisation fonctionne dans les deux sens : un push sur `main` côté GitHub est récupéré par Lovable. Les autres branches ne sont jamais vues. Lovable ne lit ce fichier que lorsque Sadok le lui demande dans l'éditeur.
+
+**b) Commits depuis `439401d`.**
+| Hash | Changement visible | Version |
+|---|---|---|
+| `45faf79` | Aucun (« Work in progress » automatique, une ligne dans `package.json`) | non |
+| `77dbd22` | Aucun (mise à jour de `@lovable.dev/vite-tanstack-config` 2.28.0 dans `bun.lock`) | non |
+| `bfc3f85` | Aucun (corrections de typage strict, `SessionQueryEditor.d.ts`, `ops/p900-proxy.d.mts`, tests, `AGENTS.md`) | non |
+| `e940d0d` | La bannière de santé bascule de `/polaris-api/v1/health` vers `/api/v1/health` après le 406 « Only HTML » | **2.10.17** |
+| `9d51194` | Mode Démo retiré : plus d'interrupteur « Démo » (accueil, Analyzer, Live, KPI), données toujours réelles | non, régularisé en 2.10.18 |
+| `dd2c0ff` | Nouvelle fenêtre « Nouveau dashboard » (compacte, nom obligatoire, description facultative, cartes Privé/Partagé, bouton « Créer le dashboard ») | non, régularisé en 2.10.18 |
+
+**Écart à la règle 3 signalé :** `dd2c0ff` ajoute dans `src/styles.css` le jeton `--polaris-turquoise: #0E7490`, utilisé par la fenêtre. La couleur n'est pas codée en dur dans un composant, mais c'est un jeton ajouté hors de la palette teal. Je ne le corrige pas dans la 2.10.18, qui ne doit contenir que la version. Dites-moi si je dois revenir à `--polaris-teal`.
+
+**c) Fichiers gérés par Lovable.** `src/routeTree.gen.ts` (généré, ne jamais éditer à la main), `bun.lock` (lockfile Lovable), `.lovable/` (plans et métadonnées) et `AGENTS.md` (règles d'architecture tenues par Lovable ; ajouts possibles, mais sans supprimer de règles). La configuration `vite.config.ts` et `@lovable.dev/vite-tanstack-config` ne doit pas être remplacée. Le reste du code est partagé.
+
+**d) Appels réseau modifiés depuis `439401d`.** Aucune nouvelle route. Seul `e940d0d` modifie un appel : `polarisOptions` (`src/lib/polaris-api/hooks.tsx`) interroge `/polaris-api/v1/...`, puis, uniquement sur le 406 « Only HTML requests are supported here », rejoue une fois la même requête sur `/api/v1/...` et garde ce chemin pour la suite. Les en-têtes et l'authentification sont inchangés. Le retrait du mode Démo supprime les réponses de démonstration locales et n'ajoute aucun appel.
+
+**Livraison :** la 2.10.18 (version et CHANGELOG uniquement) suit dans le commit suivant.
+
