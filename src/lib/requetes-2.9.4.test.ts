@@ -3,7 +3,7 @@
 // TMSI / GUTI réactivées : l'identité part dans `identity: {kind, value}`
 // sous une forme normalisée, et n'est jamais enregistrée en clair.
 import { describe, expect, it } from 'vitest';
-import { filterBody, identityKindSupport, identityValue, querySupport } from './polaris-api/adapters';
+import { filterBody, identityKindSupport, identitySearchValue, querySupport } from './polaris-api/adapters';
 import { saveSavedQueries, saveSavedMeta, SAVED_META_KEY, SAVED_QUERIES_KEY } from './saved-queries';
 
 const imei = ['4901542', '03237518'].join('');
@@ -17,13 +17,13 @@ describe('2.9.4 — identités IMEI, MSISDN, TMSI', () => {
     expect(identityKindSupport('M-TMSI')).toBe('Non disponible : l’Analyzer ne sait pas encore chercher par M-TMSI');
   });
   it('normalizes the value as the Analyzer reads it', () => {
-    expect(identityValue('IMEI', `imei-${imei}`)).toBe(imei);
-    expect(identityValue('IMEI', imei.slice(0, 14))).toBe(imei.slice(0, 14));
-    expect(identityValue('IMEI', '123')).toBeNull();
-    expect(identityValue('MSISDN', `tel:+${msisdn.slice(0, 2)} ${msisdn.slice(2)}`)).toBe(msisdn);
-    expect(identityValue('MSISDN', '12ab')).toBeNull();
-    expect(identityValue('TMSI', `0x${tmsi.toUpperCase()}`)).toBe(tmsi);
-    expect(identityValue('TMSI', 'c0ffee')).toBeNull();
+    expect(identitySearchValue('IMEI', `imei-${imei}`)).toBe(imei);
+    expect(identitySearchValue('IMEI', imei.slice(0, 14))).toBe(imei.slice(0, 14));
+    expect(identitySearchValue('IMEI', '123')).toBeNull();
+    expect(identitySearchValue('MSISDN', `tel:+${msisdn.slice(0, 2)} ${msisdn.slice(2)}`)).toBe(msisdn);
+    expect(identitySearchValue('MSISDN', '12ab')).toBeNull();
+    expect(identitySearchValue('TMSI', `0x${tmsi.toUpperCase()}`)).toBe(tmsi);
+    expect(identitySearchValue('TMSI', 'c0ffee')).toBeNull();
   });
   it('sends identity {kind, value}, never in search, and only one identity besides IMSI', () => {
     expect(filterBody({ conds: [['IMEI', imei, '=']] })).toMatchObject({ identity: { kind: 'imei_or_pei', value: imei } });

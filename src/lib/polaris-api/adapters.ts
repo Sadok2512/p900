@@ -177,7 +177,7 @@ export function identityKindSupport(kind: string): string | null {
 }
 /** 2.9.4 — la valeur d'une identité IMEI, MSISDN ou TMSI sous la forme que
  * lit l'Analyzer 2.32.0 ; `null` si elle n'en a pas la forme. */
-export function identityValue(kind: string, raw: string): string | null {
+export function identitySearchValue(kind: string, raw: string): string | null {
   let text = raw.trim().toLowerCase();
   if (kind === 'IMEI') {
     for (const prefix of ['imeisv-', 'imei-', 'pei-']) if (text.startsWith(prefix)) { text = text.slice(prefix.length); break; }
@@ -209,7 +209,7 @@ export function querySupport(d: Draft, demo: boolean): string | null {
   for (const c of apiIdentities) {
     const label = IDENTITY_KIND_LABELS[c[0] ?? ''] ?? c[0];
     if (/masqué|•/.test(c[1] ?? '')) return `Identité masquée : saisissez de nouveau l’${label}, elle n’est jamais enregistrée en clair`;
-    if (identityValue(c[0] ?? '', c[1] ?? '') === null) return `Forme invalide : ${label} ${IDENTITY_FORM_HINTS[c[0] ?? '']}`;
+    if (identitySearchValue(c[0] ?? '', c[1] ?? '') === null) return `Forme invalide : ${label} ${IDENTITY_FORM_HINTS[c[0] ?? '']}`;
   }
   // Une requête enregistrée garde l'IMSI masqué : il se saisit de nouveau, jamais stocké en clair.
   if (d.conds.some(c => c[0] === 'IMSI' && c[1] && !/^\d{14,16}$/.test(c[1]))) return 'Identité masquée : saisissez de nouveau l’IMSI, il n’est jamais enregistré en clair';
@@ -241,7 +241,7 @@ export function filterBody(d: Draft) {
   if (identity) body['search'] = identity[1];
   // 2.9.4 (Analyzer 2.32.0) — IMEI, MSISDN, TMSI : `identity`, jamais `search`.
   const apiIdentity = d.conds.find(c => IDENTITY_API_KINDS[c[0] ?? ''] && c[1]);
-  const apiValue = apiIdentity ? identityValue(apiIdentity[0] ?? '', apiIdentity[1] ?? '') : null;
+  const apiValue = apiIdentity ? identitySearchValue(apiIdentity[0] ?? '', apiIdentity[1] ?? '') : null;
   if (apiIdentity && apiValue) body['identity'] = { kind: IDENTITY_API_KINDS[apiIdentity[0] ?? ''], value: apiValue };
   else if (d.search?.trim()) body['search'] = d.search.trim();
   if (!d.legacyColumns && d.rat) body['technologies'] = [d.rat];
