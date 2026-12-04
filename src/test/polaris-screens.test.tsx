@@ -761,10 +761,11 @@ describe('main screens with simulated REST responses',()=>{
     expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({name:'TEST-FICTIVE',device:'br-fictive',bpf_filter:'udp port 9',protocol:'TEST'});
     expect(JSON.parse(String(remove?.[1]?.body))).toEqual({confirmation:'TEST-FICTIVE',preserve_segments:true});
   });
-  it('KPI displays health ratio from metrics, not a generated series', async()=>{
-    open('kpi'); await screen.findByText('50.0 %');
-    expect(screen.queryByRole('button',{name:'KPI Builder'})).not.toBeInTheDocument();
-    expect(screen.queryByText('Succès Registration')).not.toBeInTheDocument();
+  it('keeps Probe Health out of the standard user KPI catalogue', async()=>{
+    open('kpi');
+    expect(await screen.findByRole('heading',{name:'Sessions observées'})).toBeInTheDocument();
+    expect(screen.queryByText('Probe Health')).not.toBeInTheDocument();
+    expect(screen.queryByText('50.0 %')).not.toBeInTheDocument();
   });
   it('Live exposes the real trace search without enabling Demo', async()=>{
     open('live'); expect(screen.getByRole('button',{name:'Rechercher'})).toBeEnabled();
@@ -865,7 +866,10 @@ describe('main screens with simulated REST responses',()=>{
     open('kpi');
     const nav = screen.getByRole('navigation', { name: 'Navigation principale' });
     expect(within(nav).queryByRole('button', { name: /^Dashboards?$/ })).not.toBeInTheDocument();
-    expect(within(screen.getByRole('navigation',{name:'Navigation KPI'})).getByRole('button',{name:'Dashboards'})).toBeDisabled();
+    expect(within(screen.getByRole('navigation',{name:'Navigation KPI'})).getByRole('button',{name:'Dashboards'})).toBeEnabled();
+    fireEvent.click(screen.getByRole('button',{name:'Dashboards'}));
+    expect(screen.getByRole('navigation',{name:'Bibliothèque de dashboards'})).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('API de tableaux de bord');
     expect(screen.queryByRole('button',{name:/Nouveau tableau de bord|Créer/})).not.toBeInTheDocument();
   });
   // 2.9.3 (cœur #13 7394347496 §3) — point de sécurité : en mode réel, aucun compte
@@ -894,15 +898,10 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.click(screen.getByRole('checkbox',{name:'Démo'}));
     expect(await screen.findAllByText('Données de démo')).not.toHaveLength(0);
   });
-  // 2.9.3 (cœur #13 7394347496 §4) — second commit de Sadok : la page KPI a une
-  // navigation compacte et les tableaux de bord (Dashboards.jsx) n'ont pas d'API
-  // réelle. En mode réel, l'ancien #templates mène à KPI, onglet Dashboards désactivé.
-  it('legacy #templates opens KPI, where the dashboards are disabled in real mode', async()=>{
+  it('legacy #templates opens KPI with access to the permanent dashboard library', async()=>{
     open('templates');
     await waitFor(()=>expect(window.location.hash).toBe('#kpi'));
-    const tab=await screen.findByRole('button',{name:'Dashboards'});
-    expect(tab).toBeDisabled();
-    expect(tab.getAttribute('title')).toBe('Non disponible : l’Analyzer n’a pas encore d’API de tableaux de bord');
+    expect(await screen.findByRole('button',{name:'Dashboards'})).toBeEnabled();
   });
   it('offline remains empty, no automatic demo fallback', async()=>{
     fetcher.mockRejectedValue(new TypeError('offline')); open('home'); await screen.findByText('Contrôle de santé indisponible');
