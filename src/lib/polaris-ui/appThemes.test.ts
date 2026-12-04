@@ -27,8 +27,8 @@ describe('app accent choices', () => {
   it('falls back to the default accent for an unknown or missing choice', () => {
     expect(normalizeTheme('nope')).toBe(DEFAULT_THEME);
     expect(normalizeTheme(null)).toBe(DEFAULT_THEME);
-    expect(accentOf('nope')).toBe('#0062A1');
-    expect(accentOf(undefined)).toBe('#0062A1');
+    expect(accentOf('nope')).toBe('#0F5B56');
+    expect(accentOf(undefined)).toBe('#0F5B56');
   });
 
   it('gives each accent its own colour', () => {
