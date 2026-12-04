@@ -1,5 +1,5 @@
-import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 // @ts-nocheck
+import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import { usePolarisMode, useKpiDemo } from '@/lib/polaris-api';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Dashboards from './Dashboards';
