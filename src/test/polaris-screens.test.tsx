@@ -991,15 +991,38 @@ describe('main screens with simulated REST responses',()=>{
   it('Settings reads every lab component and UI package version', async()=>{
     open('settings'); fireEvent.click(screen.getByRole('button',{name:/À propos/})); await screen.findAllByText('2.11.6'); expect(screen.getAllByText(UI_VERSION).length).toBeGreaterThan(0); expect(screen.getByText('0.6.6')).toBeInTheDocument(); expect(screen.getByText('ngap')).toBeInTheDocument(); expect(screen.getByText(`POLARIS ${UI_VERSION}`)).toBeInTheDocument(); expect(screen.queryByRole('button',{name:/Sécurité/})).not.toBeInTheDocument();
   });
-  it('Dashboards sit under KPI, are gone from the top menu, and show no simulated data in real mode', async()=>{
+  it('Dashboards distinguish an empty API library from an unavailable service', async()=>{
     open('kpi');
-    const nav = screen.getByRole('navigation', { name: 'Navigation principale' });
-    expect(within(nav).queryByRole('button', { name: /^Dashboards?$/ })).not.toBeInTheDocument();
-    expect(within(screen.getByRole('navigation',{name:'Navigation KPI'})).getByRole('button',{name:'Dashboards'})).toBeEnabled();
+    expect(within(screen.getByRole('navigation',{name:'Navigation principale'})).queryByRole('button',{name:'Dashboards'})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'Dashboards'}));
     expect(screen.getByRole('navigation',{name:'Bibliothèque de dashboards'})).toBeInTheDocument();
-    expect(within(screen.getByRole('table',{name:'Tous les tableaux de bord'})).getByRole('status')).toHaveTextContent('API de tableaux de bord');
-    expect(screen.queryByRole('button',{name:/Nouveau tableau de bord|Créer/})).not.toBeInTheDocument();
+    expect(await screen.findByText('Aucun tableau de bord')).toBeInTheDocument();
+    expect(screen.queryByText('Service de tableaux de bord indisponible')).not.toBeInTheDocument();
+  });
+  it('Dashboard creation writes to Analyzer and starts the editor', async()=>{
+    const fallback=fetcher.getMockImplementation() as (url:string,options?:RequestInit)=>Promise<Response>;
+    const respond=(data:unknown)=>new Response(JSON.stringify({data}),{status:200,headers:{'Content-Type':'application/json'}});
+    const saved={id:'dashboard-test',name:'Dashboard proof',description:'',visibility:'private',widgets:[],owner_role:'operator',revision:1,archived:false,updated_at_ns:'1796400000000000000',widget_count:0};
+    let created=false;
+    fetcher.mockImplementation((url:string,options?:RequestInit)=>{
+      if(url==='/api/v1/auth/me')return Promise.resolve(respond({authenticated:true,role:'operator'}));
+      if(url==='/api/v1/dashboards'&&options?.method==='POST'){
+        expect(JSON.parse(String(options.body))).toEqual({name:'Dashboard proof',description:'',visibility:'private',widgets:[]});
+        created=true; return Promise.resolve(respond(saved));
+      }
+      if(url==='/api/v1/dashboards')return Promise.resolve(respond(created?[saved]:[]));
+      if(url==='/api/v1/dashboards/dashboard-test')return Promise.resolve(respond(saved));
+      return fallback(url,options);
+    });
+    open('kpi');fireEvent.click(screen.getByRole('button',{name:'Dashboards'}));
+    const create=await screen.findByRole('button',{name:/^\+ Nouveau tableau de bord$/});
+    await waitFor(()=>expect(create).toBeEnabled());
+    fireEvent.click(create);
+    const dialog=screen.getByRole('dialog',{name:'Nouveau tableau de bord'});
+    fireEvent.change(within(dialog).getByLabelText('Nom'),{target:{value:'Dashboard proof'}});
+    fireEvent.click(within(dialog).getByRole('button',{name:'Créer'}));
+    expect(await screen.findByRole('button',{name:'Ajouter un widget'})).toBeEnabled();
+    expect(within(screen.getByRole('navigation',{name:'Bibliothèque de dashboards'})).getByText('Dashboard proof')).toBeInTheDocument();
   });
   // 2.9.3 (cœur #13 7394347496 §3) — point de sécurité : en mode réel, aucun compte
   // fictif ni changement de compte ; le rôle affiché vient de l'API (/auth/me).
