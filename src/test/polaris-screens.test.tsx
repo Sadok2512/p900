@@ -174,12 +174,22 @@ describe('main screens with simulated REST responses',()=>{
       expect(await within(panel).findByText('payload evidence')).toBeInTheDocument();
     } finally { payloads['/events/e1']=original; }
   });
-  it('2.8.21 — the « Hex » tab reads /decoded and never calls /dissect (cœur #13 7381796968)', async()=>{
+  it('2.10.16 — Décodé restores the label and tooltip for a saved Hex selection', async()=>{
+    localStorage.setItem('polaris-insp-tab','Hex');
+    open('sessions'); fireEvent.click(newQueryButton());
+    fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
+    const panel=await screen.findByRole('complementary',{name:'Décodage'});
+    const tab=within(panel).getByRole('button',{name:'Décodé',exact:true});
+    expect(tab).toHaveAttribute('title','Champs décodés autorisés du paquet');
+    expect(tab).toHaveAttribute('aria-pressed','true');
+    expect(within(panel).queryByRole('button',{name:'Hex',exact:true})).not.toBeInTheDocument();
+  });
+  it('2.8.21 — the « Décodé » tab reads /decoded and never calls /dissect (cœur #13 7381796968)', async()=>{
     payloads['/packets/c1/45/decoded']={protocols:['ngap'],fields:[{protocol:'ngap',field:'ngap.procedureCode',value:'15'}]};
     open('sessions'); fireEvent.click(newQueryButton());
     fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     await screen.findAllByText('Registration Accept');
-    fireEvent.click(screen.getByRole('button',{name:'Hex'}));
+    fireEvent.click(screen.getByRole('button',{name:'Décodé'}));
     expect(await screen.findByText('ngap.procedureCode')).toBeInTheDocument();
     expect(fetcher.mock.calls.some(([url])=>String(url).endsWith('/packets/c1/45/decoded'))).toBe(true);
     expect(fetcher.mock.calls.filter(([url])=>String(url).includes('/dissect'))).toEqual([]);
@@ -193,7 +203,7 @@ describe('main screens with simulated REST responses',()=>{
     open('sessions'); fireEvent.click(newQueryButton());
     fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     await screen.findAllByText('Registration Accept');
-    fireEvent.click(screen.getByRole('button',{name:'Hex'}));
+    fireEvent.click(screen.getByRole('button',{name:'Décodé'}));
     expect(await screen.findByText("Payload masqué : vecteur d'authentification")).toBeInTheDocument();
     expect(screen.queryByRole('alert',{name:/decoded/i})).toBeNull();
   });
