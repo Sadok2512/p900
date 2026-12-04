@@ -622,7 +622,7 @@ describe('main screens with simulated REST responses',()=>{
     expect(request).toBeDefined();
     expect(JSON.parse(String(request?.[1]?.body))).toEqual({ limit: 100 }); // 2.5.1 — pagination, aucun filtre
     expect(screen.getAllByText('Toutes les sessions').length).toBeGreaterThan(0);
-    expect(screen.getByRole('checkbox',{name:'Démo'})).not.toBeChecked();
+    expect(screen.queryByRole('checkbox',{name:'Démo'})).not.toBeInTheDocument(); // demo removed
   });
   it('manages session columns from the actions menu and restores defaults', async()=>{
     open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Afficher toutes les sessions'}));
@@ -955,14 +955,6 @@ describe('main screens with simulated REST responses',()=>{
     expect(screen.queryByText(clearTemporary,{exact:true})).not.toBeInTheDocument();
     expect(screen.queryByText('raw-device-identifier',{exact:true})).not.toBeInTheDocument();
   });
-  it('Live keeps the throughput interface free of preset bearer and QoS claims', async()=>{
-    open('live');
-    fireEvent.click(screen.getByRole('checkbox',{name:'Démo'}));
-    fireEvent.change(screen.getByPlaceholderText('UE-…'),{target:{value:'482'}});
-    fireEvent.click(screen.getByRole('button',{name:'Rechercher'}));
-    expect(await screen.findByText(/N3: GTP-U/)).toBeInTheDocument();
-    expect(screen.queryByText(/Bearer 5|QCI 9|5QI 9|QFI 1|DNN internet|APN internet/)).not.toBeInTheDocument();
-  });
   it('Live pause retains selected message and delivers buffered events on resume', async()=>{
     const send = await openLiveDesignTrace();
     send({interface:'N2',protocol:'NGAP',message_name:'Selected before pause'});
@@ -1078,12 +1070,6 @@ describe('main screens with simulated REST responses',()=>{
     expect(dot.getAttribute('title')).toBe('POLARIS connecté');
     expect(dot.className).toContain('bg-success');
   });
-  it('the Demo control always says when fictitious data is shown', async()=>{
-    open('home');
-    expect(screen.queryByText('Données de démo')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('checkbox',{name:'Démo'}));
-    expect(await screen.findAllByText('Données de démo')).not.toHaveLength(0);
-  });
   it('legacy #templates opens KPI with access to the permanent dashboard library', async()=>{
     open('templates');
     await waitFor(()=>expect(window.location.hash).toBe('#kpi'));
@@ -1092,14 +1078,5 @@ describe('main screens with simulated REST responses',()=>{
   it('offline remains empty, no automatic demo fallback', async()=>{
     fetcher.mockRejectedValue(new TypeError('offline')); open('home'); await screen.findByText('Contrôle de santé indisponible');
     expect(screen.queryByText('18')).not.toBeInTheDocument(); expect(screen.queryByText('Données de démo')).not.toBeInTheDocument();
-  });
-  it('Demo switch shows isolated data and does not grant a role', async()=>{
-    fetcher.mockRejectedValue(new TypeError('offline')); open('home'); fireEvent.click(screen.getByRole('checkbox',{name:'Démo'}));
-    await screen.findByText('436'); expect(screen.queryByRole('button',{name:'operator'})).not.toBeInTheDocument();
-  });
-  it('removes every demo tab when Demo is turned off', async()=>{
-    open('sessions'); const toggle=screen.getByRole('checkbox',{name:'Démo'}); fireEvent.click(toggle);
-    expect(await screen.findAllByText('Échecs · run 482')).not.toHaveLength(0);
-    fireEvent.click(toggle); await waitFor(()=>expect(screen.queryAllByText('Échecs · run 482')).toHaveLength(0));
   });
 });

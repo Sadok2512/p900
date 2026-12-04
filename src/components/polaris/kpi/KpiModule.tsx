@@ -147,7 +147,7 @@ const Empty = ({ title, sub }) => <div className="h-full min-h-[220px] grid plac
 /* ===== Main ===== */
 export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmtV, DashboardView, user, userName, admin, lang }) {
   const [tab, setTab] = useStore('polaris-kpi-tab', 'catalog');
-  const { demo, setDemo } = usePolarisMode();
+  const { demo } = usePolarisMode();
   const [custom, setCustom] = useStore('polaris-kpi-custom', []);
   const [favs, setFavs] = useStore('polaris-kpi-favs', []);
   const [dashes, setDashes] = useStore('polaris-dashboards', []);

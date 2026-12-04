@@ -11,7 +11,9 @@ import type { Health, Version, Metrics, Safety, Session, Event, Probe, RecordDat
 import { fetchCatalogParam, fetchQueryCatalog, fetchSessionColumns, identityShaped, searchQueryCatalog, type SessionColumnsRequest } from './query-contract';
 import { decodedPath } from '@/lib/polaris-ui/decoded';
 const Mode = createContext({ demo: false, setDemo: (_value: boolean) => {} });
-export function PolarisDataProvider({ children }: { children: ReactNode }) { const [demo, setDemo] = useState(false); return <Mode.Provider value={{ demo, setDemo }}>{children}</Mode.Provider>; }
+// Demo mode is removed from the app: data always comes from the lab server.
+const REAL_ONLY = { demo: false, setDemo: (_value: boolean) => {} };
+export function PolarisDataProvider({ children }: { children: ReactNode }) { return <Mode.Provider value={REAL_ONLY}>{children}</Mode.Provider>; }
 export const usePolarisMode = () => useContext(Mode);
 export const resourceOptions = <T,>(path: string, params: QueryParams = {}, demo = false, requestOptions: RequestOptions = {}) => queryOptions({ queryKey: ['polaris', demo ? 'demo' : 'api', path, params], queryFn: ({ signal }) => { const fixture = demo ? demoResponse<T>(path, params) : undefined; return fixture ? Promise.resolve(fixture) : request<T>(path, { ...requestOptions, params, signal }); }, staleTime: path === '/auth/me' ? 30_000 : 15_000, retry: false, refetchOnWindowFocus: false });
 export function useResource<T>(path: string, params: QueryParams = {}, enabled = true, allowDemo = true, requestOptions: RequestOptions = {}) {
