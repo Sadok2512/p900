@@ -884,12 +884,12 @@ const cellInMessage = cell => cell ? `${cell} (vu dans ce message)` : undefined;
 const temporaryInMessage = value => /^non observé$/i.test(String(value ?? '')) ? 'non observé dans ce message' : value;
 function Inspector({s,sel,lens,setLens,width,onHide}) {
   // Les anciennes préférences renvoient à leur panneau équivalent.
-  const [tab,setTab] = useState(()=>{ try { const saved=localStorage.getItem('polaris-insp-tab')||'Décodage'; return saved==='Décodé'?'Hex':saved==='Identité'?'UE Info':saved; } catch(e) { return 'Décodage'; } });
+  const [tab,setTab] = useState(()=>{ try { const saved=localStorage.getItem('polaris-insp-tab')||'Décodage'; return saved==='Hex'?'Décodé':saved==='Identité'?'UE Info':saved; } catch(e) { return 'Décodage'; } });
   useEffect(()=>{ try { localStorage.setItem('polaris-insp-tab',tab); } catch(e) {} },[tab]);
   const d = s.d, m = d.msgs[Math.min(sel,d.msgs.length-1)];
   const evidence = d.evidence?.[Math.min(sel,d.msgs.length-1)];
   const identities=useSessionIdentities(s.session_id,true,s.dataset_id);
-  const eventQuery = useEvent(evidence?.event_id ?? evidence?.id,true,s.dataset_id); const provenance = useProvenance(evidence?.event_id ?? evidence?.id,s.dataset_id); const packetRef=provenance.data?.data?.packet_references?.[0]??evidence?.packet_references?.[0]??{}; const packetCapture=provenance.data?.data?.capture_id??evidence?.capture_id; const packetNumber=packetRef.packet_number??evidence?.seq; const packets = usePackets({capture_id:packetCapture,packet_number:packetNumber}, packetCapture!=null && packetNumber!=null); const decoded = usePacketDecoded(packetCapture, packetNumber, tab==='Hex'); const rules = useCorrelationRules(); const versions = useVersion();
+  const eventQuery = useEvent(evidence?.event_id ?? evidence?.id,true,s.dataset_id); const provenance = useProvenance(evidence?.event_id ?? evidence?.id,s.dataset_id); const packetRef=provenance.data?.data?.packet_references?.[0]??evidence?.packet_references?.[0]??{}; const packetCapture=provenance.data?.data?.capture_id??evidence?.capture_id; const packetNumber=packetRef.packet_number??evidence?.seq; const packets = usePackets({capture_id:packetCapture,packet_number:packetNumber}, packetCapture!=null && packetNumber!=null); const decoded = usePacketDecoded(packetCapture, packetNumber, tab==='Décodé'); const rules = useCorrelationRules(); const versions = useVersion();
   const proof = provenance.data?.data ?? evidence ?? {};
   const probeType = eventQuery.data?.data?.probe_type ?? evidence?.probe_type ?? proof?.probe_type;
   const ids=identities.data?.data??{};
@@ -898,7 +898,7 @@ function Inspector({s,sel,lens,setLens,width,onHide}) {
   return (
     <aside style={{width}} aria-label="Décodage" className="shrink-0 bg-card flex flex-col min-w-0 rounded-xl border border-border overflow-hidden">
       <div className="h-10 shrink-0 flex items-end gap-3 px-3 border-b border-border overflow-x-auto scroll-thin">
-        {['Décodage','Preuves','Hex','UE Info'].map(t => <button key={t} onClick={()=>setTab(t)} aria-pressed={tab===t} title={t==='Hex'?'Champs décodés autorisés du paquet':undefined} className={`h-9 shrink-0 whitespace-nowrap text-[12.5px] border-b-2 ${tab===t?'border-[var(--app-accent)] text-foreground font-medium':'border-transparent text-muted-foreground hover:text-foreground'}`}>{t}</button>)}
+        {['Décodage','Preuves','Décodé','UE Info'].map(t => <button key={t} onClick={()=>setTab(t)} aria-pressed={tab===t} title={t==='Décodé'?'Champs décodés autorisés du paquet':undefined} className={`h-9 shrink-0 whitespace-nowrap text-[12.5px] border-b-2 ${tab===t?'border-[var(--app-accent)] text-foreground font-medium':'border-transparent text-muted-foreground hover:text-foreground'}`}>{t}</button>)}
         <button onClick={onHide} title="Masquer le panneau" className="ml-auto mb-2 w-7 h-7 shrink-0 rounded-md grid place-items-center text-subtle hover:bg-muted hover:text-foreground"><I d="M15 4v16M4 4h16v16H4z" c="w-3.5 h-3.5"/></button>
       </div>
       <div className="flex-1 min-h-0 overflow-auto scroll-thin p-3 text-[12px]">
@@ -936,7 +936,7 @@ function Inspector({s,sel,lens,setLens,width,onHide}) {
           <div>event_id <PayloadValue value={available(proof.event_id ?? evidence?.id)}/> · seq <PayloadValue value={available(proof.seq)}/></div>{provenance.isError && <div>{provenance.error.message}</div>}{packets.data && <div>Paquets : {records(packets.data.data,'packets').length}</div>}<div>Règles : {rules.isError ? rules.error.message : JSON.stringify(rules.data?.data ?? [])}</div>{d.links.map((l,k)=>(
           <div key={k} className="rounded-md border border-border p-3"><div className="flex items-center gap-2"><Tag i={l[2]} protocol={d.evidence?.[l[0]]?.protocol}/><span className="text-subtle">→</span><Tag i={l[3]} protocol={d.evidence?.[l[1]]?.protocol}/><span className="ml-auto"><Stat s={l[5]}/></span></div>
           <div className="font-mono text-[11.5px] mt-2 text-ink-2">{l[4]}</div><div className="text-[11.5px] text-subtle mt-0.5">messages {l[0]===null?'—':l[0]+1}{l[1]!==null?` ↔ ${l[1]+1}`:` → aucun message ${interfaceProtocolLabel('N4')}`} · matched_rules : {JSON.stringify(l[6] ?? [])}</div></div>))}</div>}
-        {tab==='Hex' && (()=>{ if(decoded.isPending && decoded.fetchStatus!=='idle') return <div className="text-muted-foreground">Chargement du décodage…</div>;
+        {tab==='Décodé' && (()=>{ if(decoded.isPending && decoded.fetchStatus!=='idle') return <div className="text-muted-foreground">Chargement du décodage…</div>;
           if(!decoded.data && !decoded.error) return <div role="status" className="text-muted-foreground">Paquet non identifié : décodage indisponible.</div>;
           const view=decodedViewState(decoded.data?.data, decoded.error); if(view.kind!=='fields') return <div role="status" className={view.kind==='unavailable'?'text-muted-foreground':'rounded-md border border-border bg-surface-2 px-2 py-1.5 text-ink-2'}>{view.message}</div>;
           if(!view.fields.length) return <div role="status" className="text-muted-foreground">Aucun champ décodé sur la liste blanche.</div>;

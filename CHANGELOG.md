@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.16 — 2026-12-04
+
+- Analyzer : rétablit l’onglet « Décodé » et l’info-bulle « Champs décodés autorisés du paquet ».
+
 ## 2.10.15 — 2026-12-04
 
 - Analyzer : arbre décodé ouvert par défaut, onglet UE Info séparé et normalisation du libellé SBI: HTTP/2.
