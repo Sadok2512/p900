@@ -1,5 +1,30 @@
 # Changelog
 
+## 2.9.4 — 2026-12-04 — Requêtes : recherche par IMEI(SV) / PEI, MSISDN / GPSI et TMSI / GUTI
+
+Ordre cœur OIRAN-POLARIS #13 7396229645, S7 côté web, annoncé en 7396426171. Il s'appuie sur l'Analyzer 2.32.0 (`identity.kind` : `imei_or_pei`, `msisdn_or_gpsi`, `guti_or_tmsi`). Empilé sur 2.9.3 `9b7e375`.
+
+- **Tuiles réactivées** : TMSI / GUTI, IMEI(SV) / PEI et MSISDN / GPSI (`identityKindSupport`). **S-TMSI et M-TMSI restent désactivés**, puisque l'Analyzer ne les cherche pas.
+- **Envoi** : `filterBody` envoie `identity: {kind, value}`, **jamais `search`**. La valeur est normalisée comme la lit l'Analyzer (`identityValue`) :
+  - IMEI : préfixes `imei-`, `imeisv-` et `pei-` retirés, 14 à 16 chiffres ;
+  - MSISDN : `tel:`, `+` et `msisdn-` retirés, 5 à 15 chiffres ;
+  - TMSI : `0x` retiré, au moins 10 chiffres hexadécimaux, en nombre pair.
+  - L'IMSI garde son chemin `search`, inchangé.
+- **`querySupport`** :
+  - une seule identité IMEI, MSISDN ou TMSI par requête, puisque l'API en prend une ;
+  - une forme invalide est refusée avant l'envoi, par exemple « Forme invalide : IMEI(SV) / PEI attend 14 à 16 chiffres » ;
+  - une identité masquée (requête enregistrée) doit être saisie de nouveau.
+- **Jamais en clair dans le `localStorage`** : un MSISDN court et un TMSI hexadécimal échappaient au masque des 14 à 16 chiffres.
+  - `saveSavedQueries` et `normalizeSavedQueries` remplacent la valeur de **toute** condition d'identité (IMSI, TMSI, S-TMSI, M-TMSI, IMEI, MSISDN) par `masqué` ;
+  - `redactQueryName` masque, dans les noms de requêtes et les clés de `polaris-saved-meta`, un numéro de 10 chiffres ou plus, et une suite hexadécimale de 10 caractères ou plus qui contient un chiffre.
+  - **Déclaré** : une requête enregistrée avant 2.9.4, dont le nom portait un tel numéro, perd son favori et son compteur. Son nom est désormais masqué, alors que la clé de méta stockée ne l'était pas.
+- **Gardes**, rouges aux preuves `proof 2.9.4` et `proof 2.9.4 (2)` :
+  - `src/lib/requetes-2.9.4.test.ts` (4 tests) ;
+  - `requetes-2.9.3-b.test.ts` (b), qui attend désormais S-TMSI et M-TMSI seuls désactivés ;
+  - `polaris-screens.test.tsx`, avec les tuiles TMSI, IMEI et MSISDN actives, et S-TMSI et M-TMSI grisées.
+  - **Changement de garde déclaré** : les deux gardes 2.9.3 qui figeaient la désactivation sont mises à jour.
+- **Version** : 2.9.4 dans `package.json` et dans `package-lock.json`. `package.json` était resté à 2.9.2 en 2.9.3, alors que `package-lock.json` était à 2.9.3 : **écart de 2.9.3 déclaré**, corrigé ici.
+
 ## 2.9.3 — 2026-12-03 — Page « Requêtes » : critères tels que l'Analyzer les lit, aucune identité en clair 
 
 Ordre cœur OIRAN-POLARIS #13 7392830832 §2. Audit CLAUDE1 7392868443 et 7392876127. Empilé sur 2.9.2 `bec673a`. La refonte de Sadok est fusionnée : `f701213`, sur `feat/p900-2.9.3-requetes-v2`, depuis la base `21f5544`. Elle est publiée par une session de Sadok (cœur 7393051231).

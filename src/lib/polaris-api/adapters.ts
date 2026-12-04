@@ -165,17 +165,34 @@ export type Draft = {
 /** 2.9.3 (CLAUDE1 OIRAN-POLARIS #13 7392868443 §1) — types d'identité que
  * l'Analyzer sait chercher. */
 export const IDENTITY_KIND_LABELS: Record<string, string> = { IMSI: 'IMSI / SUPI', TMSI: 'TMSI / GUTI', 'S-TMSI': 'S-TMSI', 'M-TMSI': 'M-TMSI', IMEI: 'IMEI(SV) / PEI', MSISDN: 'MSISDN / GPSI' };
+/** 2.9.4 (Analyzer 2.32.0, S7) — `identity.kind` de `/sessions/filter`. */
+export const IDENTITY_API_KINDS: Record<string, string> = { IMEI: 'imei_or_pei', MSISDN: 'msisdn_or_gpsi', TMSI: 'guti_or_tmsi' };
+const IDENTITY_FORM_HINTS: Record<string, string> = { IMEI: 'attend 14 à 16 chiffres', MSISDN: 'attend 5 à 15 chiffres', TMSI: 'attend au moins 10 chiffres hexadécimaux (5 octets)' };
 export function identityKindSupport(kind: string): string | null {
-  // Seul le SUPI est pseudonymisé en chiffres décimaux au décodage ; IMEI, TMSI/GUTI et
-  // S-TMSI le sont sur les octets bruts de l'IE, M-TMSI et MSISDN n'ont pas de type.
-  if (kind === 'IMSI') return null;
+  // 2.9.4 — l'Analyzer 2.32.0 cherche l'IMEI, le MSISDN et le TMSI sous les formes
+  // canoniques des décodeurs ; S-TMSI (LTE) et M-TMSI restent sans recherche.
+  if (kind === 'IMSI' || IDENTITY_API_KINDS[kind]) return null;
   const label = IDENTITY_KIND_LABELS[kind];
   return label ? `Non disponible : l’Analyzer ne sait pas encore chercher par ${label}` : null;
 }
 /** 2.9.4 — la valeur d'une identité IMEI, MSISDN ou TMSI sous la forme que
  * lit l'Analyzer 2.32.0 ; `null` si elle n'en a pas la forme. */
 export function identityValue(kind: string, raw: string): string | null {
-  void kind; void raw;
+  let text = raw.trim().toLowerCase();
+  if (kind === 'IMEI') {
+    for (const prefix of ['imeisv-', 'imei-', 'pei-']) if (text.startsWith(prefix)) { text = text.slice(prefix.length); break; }
+    const digits = text.replace(/[ .-]/g, '');
+    return /^\d{14,16}$/.test(digits) ? digits : null;
+  }
+  if (kind === 'MSISDN') {
+    for (const prefix of ['tel:', '+', 'msisdn-']) if (text.startsWith(prefix)) text = text.slice(prefix.length);
+    const digits = text.replace(/[ .-]/g, '');
+    return /^\d{5,15}$/.test(digits) ? digits : null;
+  }
+  if (kind === 'TMSI') {
+    const hex = text.replace(/^0x/, '').replace(/[ :-]/g, '');
+    return hex.length >= 10 && hex.length % 2 === 0 && /^[0-9a-f]+$/.test(hex) ? hex : null;
+  }
   return null;
 }
 export function querySupport(d: Draft, demo: boolean): string | null {
@@ -185,11 +202,20 @@ export function querySupport(d: Draft, demo: boolean): string | null {
   if (d.conds.some(c => c[0] === 'Message' && (c[2] === '≠' || c[2] === 'dans'))) return 'Non disponible : sur un Message, seul « = » est appliqué par l’Analyzer';
   const unsupported = d.conds.map(c => c[1] ? identityKindSupport(c[0] ?? '') : null).find(Boolean);
   if (unsupported) return unsupported;
+  // 2.9.4 — IMEI, MSISDN, TMSI : une seule par requête (`identity`), saisie de nouveau
+  // après enregistrement, et de la forme que lit l'Analyzer.
+  const apiIdentities = d.conds.filter(c => IDENTITY_API_KINDS[c[0] ?? ''] && c[1]);
+  if (apiIdentities.length > 1) return 'Non disponible : une seule identité IMEI, MSISDN ou TMSI par requête';
+  for (const c of apiIdentities) {
+    const label = IDENTITY_KIND_LABELS[c[0] ?? ''] ?? c[0];
+    if (/masqué|•/.test(c[1] ?? '')) return `Identité masquée : saisissez de nouveau l’${label}, elle n’est jamais enregistrée en clair`;
+    if (identityValue(c[0] ?? '', c[1] ?? '') === null) return `Forme invalide : ${label} ${IDENTITY_FORM_HINTS[c[0] ?? '']}`;
+  }
   // Une requête enregistrée garde l'IMSI masqué : il se saisit de nouveau, jamais stocké en clair.
   if (d.conds.some(c => c[0] === 'IMSI' && c[1] && !/^\d{14,16}$/.test(c[1]))) return 'Identité masquée : saisissez de nouveau l’IMSI, il n’est jamais enregistré en clair';
   if (d.group && d.group !== 'Aucun') return 'Non disponible : backend à venir (Regrouper par)';
   if (d.tpl && d.tpl !== 'Parcourir') return 'Non disponible : backend à venir (Gabarit)';
-  if (d.conds.some(c => !['Message', 'Paramètre', 'Cause', 'Interface', 'IMSI', 'Résultat', 'RAT'].includes(c[0] ?? ''))) return 'Non disponible : backend à venir (condition)';
+  if (d.conds.some(c => !['Message', 'Paramètre', 'Cause', 'Interface', 'IMSI', 'IMEI', 'MSISDN', 'TMSI', 'Résultat', 'RAT'].includes(c[0] ?? ''))) return 'Non disponible : backend à venir (condition)';
   return null;
 }
 export function filterBody(d: Draft) {
@@ -213,6 +239,10 @@ export function filterBody(d: Draft) {
   if (criteria.length) { body['criteria'] = criteria; body['combinator'] = d.join === 'OU' ? 'or' : 'and'; }
   if (causes.length) body['causes'] = causes;
   if (identity) body['search'] = identity[1];
+  // 2.9.4 (Analyzer 2.32.0) — IMEI, MSISDN, TMSI : `identity`, jamais `search`.
+  const apiIdentity = d.conds.find(c => IDENTITY_API_KINDS[c[0] ?? ''] && c[1]);
+  const apiValue = apiIdentity ? identityValue(apiIdentity[0] ?? '', apiIdentity[1] ?? '') : null;
+  if (apiIdentity && apiValue) body['identity'] = { kind: IDENTITY_API_KINDS[apiIdentity[0] ?? ''], value: apiValue };
   else if (d.search?.trim()) body['search'] = d.search.trim();
   if (!d.legacyColumns && d.rat) body['technologies'] = [d.rat];
   if (!d.legacyColumns && d.nodes?.length) body['network_elements'] = d.nodes;
