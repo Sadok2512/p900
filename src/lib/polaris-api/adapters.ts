@@ -9,8 +9,11 @@ function failureCausesText(value: unknown): string {
   const causes = records(value).map(cause => [cause['domain'], cause['value']].filter(part => typeof part === 'string' && part).join(' ')).filter(Boolean);
   return causes.length ? causes.join(', ') : '—';
 }
-/** 2.9.6 — part des events décodés dans `decode_completeness` (`decoded`, `partial`). */
+/** 2.9.6 — part des events décodés dans `decode_completeness` (`decoded`, `partial`).
+ * 2.9.9 (ANR2 OIRAN-POLARIS #13 7406272885) — un pourcentage déjà servi comme
+ * nombre (forme historique) est rendu tel quel, comme avant 2.9.6. */
 function decodedShare(value: unknown): number | '—' {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
   if (!value || typeof value !== 'object') return '—';
   const { decoded, partial } = value as Record<string, unknown>;
   if (typeof decoded !== 'number' || typeof partial !== 'number' || decoded + partial <= 0) return '—';

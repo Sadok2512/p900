@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.9.9 — 2026-12-04 — Correction de l'échec du banc : « Compl. » sous sa forme numérique
+
+ANR2, OIRAN-POLARIS #13 7406272885. Empilé sur 2.9.8 `b9fac6f`. **C'est la version à poser**, après l'Analyzer. Elle contient 2.9.6, 2.9.7 et 2.9.8.
+
+- **La cause, une régression de 2.9.6** : `decodedShare` ne lisait que l'objet `decode_completeness: {decoded, partial}`. Un pourcentage servi comme **nombre**, forme historique encore produite (`decode_completeness: 97`), devenait « — ». Le test `src/lib/polaris-api/adapters.test.ts` « maps the observed session fields and never fabricates an identifier » l'attendait à 97 : c'était l'échec 1/355 du banc.
+- **Le correctif** : un nombre fini est rendu tel quel, et l'objet garde la règle de 2.9.6.
+- **Preuve** : ce test existant, rouge à `b9fac6f` (2.9.8) et vert ici. Il n'est pas modifié.
+
 ## 2.9.8 — 2026-12-04 — Sessions : « Interfaces impliquées » et filtre par interface
 
 Ordre cœur OIRAN-POLARIS #13 7406138035 et 7406169955, d'après une demande de Sadok. Cette version s'appuie sur l'Analyzer 2.38.1 (`interface_events`) et remplace 2.9.7 : il n'y aura qu'une pose web, après l'Analyzer. Empilé sur 2.9.7 `31e84b7`.
