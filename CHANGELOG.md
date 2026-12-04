@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.21 — 2026-12-04
+
+- Analyzer : résumé de la requête toujours visible avant exécution, avec nom, périmètre réseau, période ou run sélectionné et conditions reliées par ET / OU. Les paramètres et valeurs choisis sont affichés avec leurs pastilles d’interface ; les identités restent masquées. Le résumé suit les modifications sans nouvel appel réseau et sans changer les critères envoyés au serveur. Pied d’action adaptable aux petits écrans.
+
 ## 2.10.20 — 2026-12-04
 
 - Accueil « pro » : filigrane retiré de l’Accueil et réduit à 3,5 % derrière les autres pages ; onglets KPI et Live accessibles, avec menu « Plus » quand la largeur manque et sans défilement sous la navigation.

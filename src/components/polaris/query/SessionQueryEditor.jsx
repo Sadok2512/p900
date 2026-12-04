@@ -3,6 +3,7 @@ import { records, supportsQueryApi, useDatasets, useQueryCatalog, useQueryCatalo
 import { INTERFACE_PROTOCOL, interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import { CATALOG_DEFAULT_KEYS } from '@/lib/polaris-ui/column-catalog';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
+import { Button as ActionButton } from '@/components/ui/button';
 
 export const SESSION_QUERY_BASE_COLUMN_KEYS = ['start','res','cause','rat','sub','dur'];
 export const SESSION_QUERY_INTERFACE_COLUMNS = {
@@ -346,7 +347,9 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,save,cancel
 
   const criteria = d.conds.filter(c=>c[1]);
   const scopeLabel = d.periodMode==='run' ? (runOptions.find(item=>String(item.id)===String(d.scope))?.label || 'Run non sélectionné') : d.period==='personnalisée' ? 'période personnalisée' : (d.period==='24 h'?'24 dernières heures':d.period==='1 h'?'dernière heure':'15 dernières minutes');
-  const identityCount = criteria.filter(c=>IDENTITY_KEYS.includes(c[0])).length;
+  const summaryPeriod = d.periodMode==='run'
+    ? (runOptions.find(item=>String(item.id)===String(d.scope))?.label || d.scope || '—')
+    : d.period==='personnalisée' ? `${d.from ? d.from.replace('T',' · ') : '—'} → ${d.to ? d.to.replace('T',' · ') : '—'} · heure locale` : scopeLabel;
 
   return <div className="flex-1 min-h-0 flex flex-col bg-surface-2">
    <div className="flex-1 min-h-0 overflow-auto scroll-thin"><div className="w-full px-8 py-5 space-y-3.5">
@@ -396,12 +399,21 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,save,cancel
       </React.Fragment>; })}
     {blocks[blocks.length-1].conds.length>0&&<div className="flex flex-wrap items-center gap-2 pl-5 text-[12.5px]"><span className="font-semibold text-foreground">Ajouter un critère</span>{[['ET','et aussi'],['OU','ou bien']].map(([value,hint])=><button key={value} type="button" onClick={()=>addBlock(value)} title={blocks.length>1&&d.join!==value?`Passe toute la requête en ${value} : un seul opérateur par requête`:undefined} className="h-8 pl-2.5 pr-3 rounded-md border border-border bg-card inline-flex items-center gap-1.5 font-semibold text-ink-2 hover:border-[var(--app-accent)] hover:text-brand"><span className="text-[15px] leading-none">+</span>{value}<span className="font-normal text-muted-foreground">{hint}</span></button>)}<span className="text-muted-foreground">ouvre un nouveau choix : identité abonné ou interface · protocole · message</span></div>}
    </div></div>
-   <footer className="shrink-0 bg-card border-t border-border px-8 h-14 flex items-center gap-3">
-     <div className="min-w-0 flex-1 flex items-center gap-1.5 overflow-hidden text-[12px] text-muted-foreground"><span className="shrink-0 rounded-full border border-border bg-surface-2 px-2.5 py-1 text-ink-2">{d.rat}</span>{d.nodes.length>0&&<span className="shrink-0 rounded-full border border-border bg-surface-2 px-2.5 py-1 text-ink-2">{d.nodes.join(' · ')}</span>}<span className="shrink-0 rounded-full border border-border bg-surface-2 px-2.5 py-1 text-ink-2">{scopeLabel}</span><span className={`shrink-0 rounded-full border px-2.5 py-1 ${criteria.length?'border-border bg-surface-2 text-ink-2':'border-success-line bg-success-soft text-success font-medium'}`}>{criteria.length?`${criteria.length} critère${criteria.length>1?'s':''}${identityCount?` dont ${identityCount} identité${identityCount>1?'s':''}`:''}`:'toutes les sessions'}</span></div>
-     <div className="shrink-0 text-right leading-tight" title="Estimation sans exécution"><div className="text-[18px] font-semibold tabular-nums text-foreground" aria-label="Estimation des sessions">{estimateLabel}</div><div className="text-[10.5px] text-muted-foreground">sessions estimées</div></div>
-     <button type="button" onClick={cancel} className="h-9 px-4 rounded-md border border-border bg-card text-[13px] text-ink-2 hover:bg-surface-2">Annuler</button>
-     <button type="button" onClick={save} className="h-9 px-4 rounded-md border border-border bg-card text-[13px] text-ink-2 hover:bg-surface-2">Enregistrer</button>
-     <button type="button" onClick={run} className="h-9 px-5 rounded-md bg-[var(--app-accent)] text-white text-[13px] font-semibold">{criteria.length?'Exécuter →':'Afficher toutes les sessions →'}</button>
+   <footer className="shrink-0 min-w-0 bg-card border-t border-border px-4 sm:px-8">
+     <section aria-label="Résumé de la requête" className="max-h-36 overflow-auto scroll-thin py-3 text-[12px] tabular-nums">
+       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-2"><h2 className="text-[13px] font-semibold text-foreground">Résumé de la requête</h2><span className="min-w-0 break-all text-muted-foreground">{d.name||'Nouvelle requête'}</span></div>
+       <dl className="flex flex-wrap gap-x-6 gap-y-1.5 text-ink-2">
+         <div className="flex flex-wrap gap-x-2"><dt className="text-muted-foreground">Périmètre</dt><dd className="break-words">{d.rat} · {d.nodes.length?d.nodes.join(' · '):'Tous les éléments de réseau'}</dd></div>
+         <div className="flex flex-wrap gap-x-2"><dt className="text-muted-foreground">{d.periodMode==='run'?'Run de scénario':'Période'}</dt><dd className="break-words">{summaryPeriod}</dd></div>
+       </dl>
+       {criteria.length ? <ol className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">{criteria.map((c,i)=><li key={i} className="flex min-w-0 max-w-full items-start gap-2">{i>0&&<span className="font-semibold text-brand">{d.join}</span>}<div className="min-w-0 flex flex-wrap items-center gap-2">{c[3]&&(c[0]==='Message'||c[0]==='Paramètre')&&<InterfaceBadge name={c[3]} protocol={c[6]}/>}<span className="break-all text-foreground">{criterionLabel(c)}</span></div></li>)}</ol> : <p className="mt-2 text-ink-2">Toutes les sessions du périmètre et de la période · aucun critère supplémentaire</p>}
+     </section>
+     <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle py-2">
+       <div className="mr-auto text-right leading-tight" title="Estimation sans exécution"><div className="text-[18px] font-semibold tabular-nums text-foreground" aria-label="Estimation des sessions">{estimateLabel}</div><div className="text-[10.5px] text-muted-foreground">sessions estimées</div></div>
+       <ActionButton type="button" variant="outline" onClick={cancel}>Annuler</ActionButton>
+       <ActionButton type="button" variant="outline" onClick={save}>Enregistrer</ActionButton>
+       <ActionButton type="button" onClick={run} className="bg-brand text-primary-foreground hover:bg-brand/90">{criteria.length?'Exécuter →':'Afficher toutes les sessions →'}</ActionButton>
+     </div>
    </footer>
   </div>;
 }

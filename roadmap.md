@@ -10,3 +10,6 @@
 - [x] Harmoniser les libellés et réaligner le verrou npm sans changer de dépendances déclarées.
 - [x] Mettre à jour version, changelog et coordination ; tester et vérifier à l’écran.
 - [x] Simplifier l’en-tête selon la dernière demande : retirer Réglages, Sondes et Retard ; garder l’état Live clignotant.
+# Résumé des requêtes — 2.10.21
+- [x] Afficher le périmètre, la période et les conditions avant exécution sans modifier la requête.
+- [x] Vérifier les tests et le parcours réel à l’écran (78 tests ; 1188 × 724 et 390 × 844 ; le lab retourne actuellement une liste vide).
