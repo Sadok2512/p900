@@ -20,3 +20,8 @@
 # Actions de bibliothèque — 2.10.23
 - [x] Ajouter Modifier aux modèles et alléger le bouton Exécuter.
 - [x] Vérifier modification et exécution dans la bibliothèque (copie système, résumé mis à jour, résultats du lab).
+# Identité KPI et Dashboards
+- [ ] Harmoniser typographie, turquoise, arborescences et panneaux sans modifier les contrats serveur.
+- [ ] Vérifier les parcours réels et livrer captures avant/après 1920 × 1080.
+- [ ] Comparaison avec la référence : en attente de la capture mentionnée dans le document.
+- [ ] Multi-KPI, axes et styles avancés : en attente de l’extension serveur précédemment demandée.

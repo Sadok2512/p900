@@ -123,6 +123,13 @@
 :root {
   --polaris-teal: #0F5B56;
   --polaris-turquoise: #0E7490;
+  --kpi-selected: oklch(0.944 0.021 215);
+  --kpi-workspace-bg: oklch(0.974 0.005 258);
+  --kpi-text: oklch(0.253 0.035 257);
+  --kpi-secondary: oklch(0.554 0.041 257);
+  --kpi-muted-icon: oklch(0.704 0.04 257);
+  --kpi-guide: oklch(0.916 0.013 250);
+  --font-kpi: "Inter", var(--font-sans);
   --radius: 0.625rem;
   --background: oklch(0.985 0 0);
   --foreground: oklch(0.235 0.035 264);
