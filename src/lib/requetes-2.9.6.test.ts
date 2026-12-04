@@ -2,7 +2,7 @@
 // 7405228341, 7405254930) — catalogue des colonnes, Résultat / Cause lus des
 // clés que l'Analyzer servira, complétude de décodage lue dans son objet.
 import { describe, expect, it } from 'vitest';
-import { CATALOG_DEFAULT_KEYS, COLUMN_CATALOG, catalogStatusLabel } from './polaris-ui/column-catalog';
+import { CATALOG_DEFAULT_KEYS, COLUMN_CATALOG, XDR_COLUMNS, XDR_ORDER, catalogStatusLabel } from './polaris-ui/column-catalog';
 import { toLegacySession } from './polaris-api/adapters';
 import { defaultQueryColumns } from '@/components/polaris/query/SessionQueryEditor';
 
@@ -21,10 +21,21 @@ describe('2.9.6 — liste principale des colonnes', () => {
     expect(catalogStatusLabel('not_captured')).toBe('non capturé');
     expect(catalogStatusLabel('served')).toBeNull();
   });
-  it('opens a query with Cellule, Nb de messages and Interfaces vues, plus the columns of its interfaces', () => {
-    expect(CATALOG_DEFAULT_KEYS).toEqual(['cell', 'msgs', 'ifc']);
-    expect(defaultQueryColumns([])).toEqual(['cell', 'msgs', 'ifc']);
-    expect(defaultQueryColumns(['N1'])).toEqual(['cell', 'msgs', 'ifc', 'proc', 'n1cause', 'tmsi']);
+  // 2.9.6 (cœur #13 7405300148, sources CLAUDE1 7405354254) — la vue xDR de Sadok.
+  it('opens a query on the 20 xDR columns, in order, the unserved ones marked « à venir »', () => {
+    expect(XDR_COLUMNS.map(column => column.label)).toEqual([
+      'Début UTC', 'Type de session', 'Type de trafic', 'Application / domaine', 'Résultat', "Cause d'échec", 'Étape en échec',
+      'IMSI / SUPI', 'MSISDN', 'IMEI', 'Terminal', 'RAT', 'Cellule / TAC', 'DNN / APN', '5QI / QCI', 'Durée',
+      'Volume DL / UL', 'Débit moyen DL / UL', "Temps d'établissement", 'Voix (appelé, code SIP, durée)',
+    ]);
+    expect(XDR_ORDER).toEqual(XDR_COLUMNS.map(column => column.key));
+    const served = XDR_COLUMNS.filter(column => column.status === 'served').map(column => column.label);
+    expect(served).toEqual(['Début UTC', 'Résultat', "Cause d'échec", 'IMSI / SUPI', 'MSISDN', 'IMEI', 'RAT', 'Cellule / TAC', 'Durée']);
+    expect(XDR_COLUMNS.filter(column => column.status !== 'served').every(column => column.status === 'pending')).toBe(true);
+    const base = ['start', 'res', 'cause', 'rat', 'sub', 'dur'];
+    expect(CATALOG_DEFAULT_KEYS).toEqual(XDR_ORDER.filter(key => !base.includes(key)));
+    expect(defaultQueryColumns([])).toEqual(CATALOG_DEFAULT_KEYS);
+    expect(defaultQueryColumns(['N1'])).toEqual([...CATALOG_DEFAULT_KEYS, 'proc', 'n1cause', 'tmsi']);
   });
 });
 
