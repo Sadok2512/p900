@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { catalogFields, fieldLabel, protocolColumnHeader } from '@/lib/polaris-ui/protocol-columns';
+import { catalogErrorText, catalogFields, fieldLabel, protocolColumnHeader } from '@/lib/polaris-ui/protocol-columns';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
 
 // 2.9.10 (cœur OIRAN-POLARIS #13 7406299982 §1) — l'explorateur en 4 niveaux
@@ -9,7 +9,7 @@ const unique = list => [...new Set(list)];
 const Level = ({title,children}) => <div className="flex min-h-0 min-w-0 flex-col border-r border-border last:border-r-0"><div className="h-7 shrink-0 px-2 flex items-center border-b border-border bg-surface-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{title}</div><div className="flex-1 min-h-0 overflow-auto scroll-thin p-1">{children}</div></div>;
 const Choice = ({active,children,...props}) => <button type="button" {...props} className={`w-full min-h-7 px-2 py-0.5 rounded flex items-center gap-1.5 text-left text-[11.5px] ${active?'bg-brand-soft text-[var(--app-accent)] font-semibold':'text-ink-2 hover:bg-surface-2'}`}>{children}</button>;
 
-export default function FieldColumnExplorer({catalog,loading=false,onPick}) {
+export default function FieldColumnExplorer({catalog,loading=false,error=null,onRetry,onPick}) {
   const fields = useMemo(()=>catalogFields(catalog),[catalog]);
   const [iface,setIface] = useState(null);
   const [proto,setProto] = useState(null);
@@ -25,7 +25,8 @@ export default function FieldColumnExplorer({catalog,loading=false,onPick}) {
   const inMessage = fields.filter(field=>field.interface===currentIface&&field.protocol===currentProto&&field.message===currentMessage);
   const leaves = inMessage.filter(field=>!inMessage.some(other=>other.param_path.startsWith(`${field.param_path}/`)&&fieldLabel(other.param_path)===fieldLabel(field.param_path)));
   return <div role="group" aria-label="Interface → Protocole → Message → Champ" className="mt-2 overflow-hidden rounded border border-border">
-    {!fields.length ? <div className="p-2 text-[12px] text-muted-foreground">{loading?'Chargement des champs observés…':'Aucun champ observé dans le catalogue.'}</div>
+    {error ? <div role="alert" className="p-2 text-[12px] text-warning">{catalogErrorText(error)} {onRetry&&<button type="button" onClick={onRetry} className="underline">Réessayer</button>}</div>
+    : !fields.length ? <div className="p-2 text-[12px] text-muted-foreground">{loading?'Chargement des champs observés…':'Aucun champ observé dans le catalogue.'}</div>
     : <div className="grid h-56" style={{gridTemplateColumns:'0.8fr 0.8fr 1.2fr 1.6fr'}}>
       <Level title="Interface">{interfaces.map(name=><Choice key={name} aria-label={`Interface ${name}`} active={name===currentIface} onClick={()=>{setIface(name);setProto(null);setMessage(null);}}><InterfaceBadge name={name}/></Choice>)}</Level>
       <Level title="Protocole">{protocols.map(name=><Choice key={name} aria-label={`Protocole ${name}`} active={name===currentProto} onClick={()=>{setProto(name);setMessage(null);}}>{name}</Choice>)}</Level>

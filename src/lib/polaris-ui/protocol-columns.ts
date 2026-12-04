@@ -59,8 +59,12 @@ export function fieldLabel(paramPath: string): string {
 /** 2.9.11 (CLAUDE1 #13 7406772778 §1) — l'échec du catalogue n'est jamais
  * un catalogue vide : le code, et pour une publication en cours, le délai. */
 export function catalogErrorText(error: unknown): string {
-  void error;
-  return '';
+  const failure = error && typeof error === 'object' ? (error as Rec) : {};
+  if (failure['code'] === 'HEAVY_WORK_IN_PROGRESS') {
+    const delay = typeof failure['retryAfterSeconds'] === 'number' ? failure['retryAfterSeconds'] : 60;
+    return `Publication en cours : nouvel essai dans ${delay} s.`;
+  }
+  return `Catalogue indisponible : ${typeof failure['code'] === 'string' && failure['code'] ? failure['code'] : 'erreur'}.`;
 }
 
 /** L'en-tête : `S1AP · InitialUEMessage · RRC Establishment Cause`. */

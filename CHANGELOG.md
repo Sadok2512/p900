@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.9.11 — 2026-12-04 — Explorateur de champs : erreur du catalogue et chargement à l'ouverture
+
+Relecture CLAUDE1 OIRAN-POLARIS #13 7406772778. Empilé sur 2.9.10 `3803b49`, qu'elle remplace comme pose web unique si le cœur la retient.
+
+- **Erreur visible** : quand `GET /sessions/catalog` échoue, l'explorateur Interface → Protocole → Message → Champ n'affiche plus « Aucun champ observé ». Il affiche le motif (`catalogErrorText`) avec un bouton **Réessayer**.
+  - En 503 `HEAVY_WORK_IN_PROGRESS` : « Publication en cours : nouvel essai dans N s. », avec N tiré de `Retry-After`, 60 par défaut.
+  - Pour tout autre échec : « Catalogue indisponible : CODE. »
+- **Moins de charge** : le catalogue complet (`build_protocol_tree` sur tous les jeux, sous le verrou mémoire) n'est plus chargé à chaque affichage du tableau des sessions. Il l'est à l'ouverture de « Ajouter une colonne de protocole ».
+- **Gardes**, rouges à la preuve `proof 2.9.11` :
+  - `src/lib/requetes-2.9.11.test.ts` ;
+  - `polaris-screens` « 2.9.11 the field explorer reports a catalog failure… » : un 503 donne l'alerte et jamais « Aucun champ observé », puis « Réessayer » affiche les interfaces.
+- **Non gardé, déclaré** : le chargement à l'ouverture. Le cache de requêtes est partagé avec l'éditeur, qui charge aussi le catalogue, donc un comptage d'appels ne discriminerait pas les deux versions.
+
 ## 2.9.10 — 2026-12-04 — Colonnes de protocole : n'importe quel champ de n'importe quel message
 
 Ordre cœur OIRAN-POLARIS #13 7406299982 et 7406553575, d'après une demande de Sadok, avec l'Analyzer 2.38.2. Empilé sur 2.9.9 `609443a`. **C'est la pose web unique**, après l'Analyzer 2.38.2. Elle contient 2.9.6 à 2.9.9.
