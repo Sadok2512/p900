@@ -29,6 +29,11 @@ describe('libellé Interface: Protocole', () => {
     expect(interfaceProtocolLabel('N2·NGAP')).toBe('N2: NGAP');
   });
 
+  it('keeps NAS on the observed control-plane interface and leaves a protocol-only record unpaired', () => {
+    expect(interfaceProtocolLabel('N2','NAS-5GS')).toBe('N2: NGAP · NAS-5GS');
+    expect(interfaceProtocolLabel('','HTTP/2')).toBe('HTTP/2');
+  });
+
   it('the search text of a plane answers to its name, its protocol and the pair', () => {
     for (const query of ['n2', 'ngap', 'n2·ngap']) {
       expect(interfaceSearchText('N2').toLowerCase()).toContain(query);
