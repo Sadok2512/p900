@@ -807,7 +807,7 @@ describe('main screens with simulated REST responses',()=>{
     open('live');
     const input=screen.getByPlaceholderText('UE-…');
     fireEvent.change(input,{target:{value:'001010000000201'}});
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('imsi');
+    expect((screen.getByRole('combobox',{name:'Type d’identifiant'}) as HTMLSelectElement).value).toBe('imsi');
     fireEvent.click(screen.getByRole('button',{name:'Rechercher'}));
     expect(await screen.findByText('UE Info')).toBeInTheDocument();
     expect(screen.queryByText(/PDU #1 · 5QI 9/)).not.toBeInTheDocument();
@@ -875,7 +875,7 @@ describe('main screens with simulated REST responses',()=>{
     } finally { payloads['/live/traces']=previous; }
     return (event:Record<string,unknown>)=>act(()=>listeners['message']!({data:JSON.stringify({
       capture_id:'live-test',packet_number:1,event_id:'live-1',source:{network_function:'gNB'},destination:{network_function:'AMF'},
-      timestamp:{seconds:1796400000,nanoseconds:123400000},...event,
+      procedure:'Test procedure',timestamp:{seconds:1796400000,nanoseconds:123400000},...event,
     })}));
   }
   it('Live filters by the served interface and keeps nested NAS with its NGAP transport', async()=>{
@@ -903,7 +903,7 @@ describe('main screens with simulated REST responses',()=>{
           {name:'subscriber_pseudonym',value:'psn-approved'},
           {name:'pdu_session_id',value:'raw-session-field',pseudonymized:false},
         ]},
-        {name:'IMEI',value:'raw-equipment-field'},
+        {name:'Equipment',fields:[{name:'IMEI',value:'raw-equipment-field',label:'raw-equipment-label'}]},
       ],
       session_identifiers:[{name:'teid',value:'raw-top-level-field',pseudonymized:false}],
     });
@@ -912,7 +912,8 @@ describe('main screens with simulated REST responses',()=>{
     const detail = screen.getByRole('complementary',{name:'Détail du message'});
     fireEvent.click(within(detail).getByRole('button',{name:'Déplier session_identifiers'}));
     expect(within(detail).getByText('psn-approved')).toBeInTheDocument();
-    expect(detail).not.toHaveTextContent(/raw-session-field|raw-equipment-field|raw-top-level-field/);
+    fireEvent.click(within(detail).getByRole('button',{name:'Déplier Equipment'}));
+    expect(detail).not.toHaveTextContent(/raw-session-field|raw-equipment-field|raw-equipment-label|raw-top-level-field/);
   });
   it('Live pause retains selected message and delivers buffered events on resume', async()=>{
     const send = await openLiveDesignTrace();
