@@ -229,7 +229,17 @@ describe('main screens with simulated REST responses',()=>{
   it('2.9.6 offers the main column list in query mode, served columns active and the others greyed', async()=>{
     open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     await screen.findAllByText('ue-test');
-    expect(screen.getByRole('columnheader',{name:'Cellule'})).toBeInTheDocument();
+    // 2.9.6 (cœur #13 7405300148) — la vue xDR par défaut, dans l'ordre ; les colonnes non servies sont visibles, « à venir ».
+    const headers=screen.getAllByRole('columnheader').map(header=>header.textContent||'');
+    const at=(text: string)=>headers.findIndex(header=>header.startsWith(text));
+    expect(at('Début UTC')).toBeGreaterThanOrEqual(0);
+    expect(at('Début UTC')).toBeLessThan(at('Type de session'));
+    expect(at('Type de session')).toBeLessThan(at('Résultat'));
+    expect(at('Résultat')).toBeLessThan(at('MSISDN'));
+    expect(at('Cellule')).toBeLessThan(at('Durée'));
+    expect(at('Durée')).toBeLessThan(at('Volume DL / UL'));
+    expect(headers[at('Type de session')]).toContain('à venir');
+    expect(headers[at('Cellule')]).not.toContain('à venir');
     fireEvent.click(screen.getByTitle("Plus d'actions"));
     fireEvent.click(screen.getByRole('button',{name:'Gérer les colonnes'}));
     const manager=screen.getByRole('dialog',{name:'Gérer les colonnes'});
