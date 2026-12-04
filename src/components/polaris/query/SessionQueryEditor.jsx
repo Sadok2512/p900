@@ -15,6 +15,8 @@ export const SESSION_QUERY_INTERFACE_COLUMNS = {
   'S1-U': [['s1uvolume','Volume UL/DL'],['s1urate','Débit max'],['s1uteid','TEID']],
 };
 export const defaultVariableColumns = interfaces => interfaces.flatMap(name=>(SESSION_QUERY_INTERFACE_COLUMNS[name]||[]).map(([key])=>key));
+/** 2.9.6 — les colonnes d'une requête à l'ouverture : catalogue par défaut puis colonnes des interfaces. */
+export const defaultQueryColumns = interfaces => defaultVariableColumns(interfaces);
 
 const unique = values => [...new Set(values.filter(value => value != null && String(value).trim() && String(value) !== '—' && String(value) !== 'undefined').map(String))];
 const Button = ({active=false,disabled=false,children,...props}) => <button type="button" disabled={disabled} {...props} className={`h-8 px-3 rounded-md border text-[12.5px] transition ${active?'border-[var(--app-accent)] bg-[var(--app-accent)] text-white':'border-border bg-white text-ink-2 hover:border-border-strong'} disabled:cursor-not-allowed disabled:opacity-45`}>{children}</button>;

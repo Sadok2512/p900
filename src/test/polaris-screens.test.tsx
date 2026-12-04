@@ -226,6 +226,37 @@ describe('main screens with simulated REST responses',()=>{
     expect(defaultVariableColumns(['N1'])).toEqual(['proc','n1cause','tmsi']);
     expect(defaultVariableColumns(['N2','N3'])).toEqual(['core','ran','ngapcause','n3volume','n3rate','n3qos']);
   });
+  it('2.9.6 offers the main column list in query mode, served columns active and the others greyed', async()=>{
+    open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
+    await screen.findAllByText('ue-test');
+    expect(screen.getByRole('columnheader',{name:'Cellule'})).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle("Plus d'actions"));
+    fireEvent.click(screen.getByRole('button',{name:'Gérer les colonnes'}));
+    const manager=screen.getByRole('dialog',{name:'Gérer les colonnes'});
+    expect(manager).toHaveTextContent('Radio / cellule');
+    expect(screen.getByRole('checkbox',{name:'Cellule (NCI / ECI)'})).not.toBeDisabled();
+    expect(screen.getByRole('checkbox',{name:'TAC'})).toBeDisabled();
+    expect(screen.getByRole('checkbox',{name:'PCI'})).toBeDisabled();
+    expect(manager).toHaveTextContent('à venir');
+    expect(manager).toHaveTextContent('non capturé');
+  },15000);
+  it('2.9.6 protocol search explains an empty field and a publication in progress', async()=>{
+    const base=fetcher.getMockImplementation();
+    fetcher.mockImplementation(async (url: string, options?: RequestInit) => String(url).includes('/sessions/catalog/search')
+      ? new Response(JSON.stringify({error:{code:'HEAVY_WORK_IN_PROGRESS',message:'publication'}}),{status:503,headers:{'Content-Type':'application/json','Retry-After':'60'}})
+      : base!(url, options));
+    try {
+      payloads['/version']={...payloads['/version'],backend_api:'2.19.1'};
+      open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
+      await screen.findAllByText('ue-test');
+      fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
+      const dialog=screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'});
+      await waitFor(()=>expect(dialog).toHaveTextContent('Tapez un nom de paramètre'));
+      fireEvent.change(screen.getByRole('textbox',{name:'Rechercher un paramètre après affichage'}),{target:{value:'amf'}});
+      await waitFor(()=>expect(dialog).toHaveTextContent('Publication en cours'));
+      expect(screen.getByRole('checkbox',{name:'Toutes les interfaces'})).toBeInTheDocument();
+    } finally { fetcher.mockImplementation(base!); payloads['/version']={...payloads['/version'],backend_api:'2.11.6'}; }
+  },15000);
   it('2.7.0 opens protocol-column management after results without rerunning the filter', async()=>{
     open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     await screen.findAllByText('ue-test');
