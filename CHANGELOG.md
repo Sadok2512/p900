@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.14 — 2026-12-04
+
+- Dashboards : bibliothèque et éditeur connectés au stockage Analyzer, avec widgets KPI réels et disposition persistante.
+
 ## 2.10.13 — 2026-12-04
 
 - Live Trace : exige `pseudonymized === true` pour chaque identifiant de session affiché, conserve uniquement l’IMSI/SUPI en clair et retire les libellés de bearer et de QoS prédéfinis du panneau débit.

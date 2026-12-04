@@ -1022,7 +1022,7 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.change(within(dialog).getByLabelText('Nom'),{target:{value:'Dashboard proof'}});
     fireEvent.click(within(dialog).getByRole('button',{name:'Créer'}));
     expect(await screen.findByRole('button',{name:'Ajouter un widget'})).toBeEnabled();
-    expect(within(screen.getByRole('navigation',{name:'Bibliothèque de dashboards'})).getByText('Dashboard proof')).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation',{name:'Bibliothèque de dashboards'})).getAllByRole('button',{name:'Dashboard proof',exact:true})[0]).toBeInTheDocument();
   });
   // 2.9.3 (cœur #13 7394347496 §3) — point de sécurité : en mode réel, aucun compte
   // fictif ni changement de compte ; le rôle affiché vient de l'API (/auth/me).

@@ -4,7 +4,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { realLibraryUser } from './library-user';
-import { dashboardsUnavailable } from './kpi-availability';
 
 describe('2.9.3 — utilisateur réel de la bibliothèque', () => {
   it('takes the role from /auth/me, read-only, with no demo account and no invented identity', () => {
@@ -14,11 +13,7 @@ describe('2.9.3 — utilisateur réel de la bibliothèque', () => {
   });
 });
 
-describe('2.9.3 — tableaux de bord sans API réelle', () => {
-  it('disables the dashboards in real mode with a clear reason, keeps them in Demo', () => {
-    expect(dashboardsUnavailable(false)).toBe('Non disponible : l’Analyzer n’a pas encore d’API de tableaux de bord');
-    expect(dashboardsUnavailable(true)).toBeNull();
-  });
+describe('2.9.3 — tableaux de bord de démonstration', () => {
   it('draws dashboard series with the repository colour tokens, never a hard-coded colour', () => {
     const source = readFileSync('src/components/polaris/kpi/Dashboards.jsx', 'utf8');
     expect(source).not.toMatch(/#[0-9a-fA-F]{6}\b/);

@@ -19,6 +19,35 @@ const WORKSPACE_EN = {
   'Mes tableaux de bord': 'My Dashboards',
   'Tableaux de bord partagés': 'Shared Dashboards',
   'Non disponible : l’Analyzer n’a pas encore d’API de tableaux de bord': 'Dashboard service unavailable: Analyzer has no dashboard API yet',
+  'Nouveau tableau de bord': 'New Dashboard',
+  'Rechercher un tableau de bord': 'Search dashboards',
+  'Largeur de la bibliothèque': 'Library width',
+  'Ajouter un widget': 'Add Widget',
+  'Configurer le widget': 'Configure widget',
+  'Aperçu': 'Preview', 'Édition': 'Edit', 'Lecture': 'View',
+  'Reprendre l’édition': 'Resume editing',
+  'Annuler': 'Cancel', 'Enregistrer': 'Save', 'Modifier': 'Edit',
+  'Appliquer': 'Apply', 'Réinitialiser': 'Reset',
+  'Déplacer': 'Move', 'Redimensionner': 'Resize',
+  'Ouvrir': 'Open', 'Renommer': 'Rename', 'Partager': 'Share',
+  'Dupliquer': 'Duplicate', 'Archiver': 'Archive', 'Confirmer': 'Confirm',
+  'Configurer': 'Configure', 'Retirer': 'Remove', 'Ajouter': 'Add', 'Créer': 'Create',
+  'Privé': 'Private', 'Visibilité': 'Visibility',
+  'Visibilité gérée par rôle Analyzer': 'Visibility is managed by Analyzer role',
+  'Période enregistrée par widget': 'Using saved periods for each widget',
+  'Actualisation automatique · 60 s': 'Auto-refresh · 60 s',
+  'Aucun widget': 'No widgets', 'KPI indisponible': 'KPI unavailable',
+  'Aucun favori': 'No favorites', 'Aucun tableau partagé': 'No dashboards shared',
+  'Aucun tableau de bord': 'No dashboards', 'Aucun résultat': 'No results',
+  'Créer votre premier tableau de bord': 'Create your first dashboard',
+  'Stockage des tableaux de bord en lecture seule ou indisponible': 'Dashboard storage is read-only or unavailable',
+  'Service de tableaux de bord indisponible': 'Dashboard service unavailable',
+  'Accès aux tableaux de bord refusé': 'Dashboard access denied',
+  'Chargement des tableaux de bord…': 'Loading dashboards…',
+  'Chargement du tableau de bord…': 'Loading dashboard…',
+  'Échec de l’opération sur le tableau de bord': 'Dashboard operation failed',
+  'Le tableau a été modifié. Rechargez-le avant de réessayer.': 'The dashboard was changed. Reload before saving.',
+  'Abandonner les modifications non enregistrées ?': 'Discard unsaved changes?',
   'Nombre indisponible': 'Count unavailable',
   'Dernière modification': 'Last modified',
   'Rechercher un KPI': 'Search KPIs',
@@ -138,7 +167,7 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
       <nav aria-label={workspaceText('Navigation KPI')} className="h-9 shrink-0 bg-card border-b border-border flex items-stretch px-3 gap-5">
         {TABS.map(([k, n]) => <button key={k} onClick={() => { setTab(k); setOpenDash(null); }} aria-current={tab === k ? 'page' : undefined} className={`text-[13px] border-b-2 -mb-px outline-none focus-visible:bg-surface-2 ${tab === k ? 'border-[var(--kpi-accent)] font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{workspaceText(n)}</button>)}
       </nav>
-      {!demo ? (tab === 'dash' ? <DashboardLibrary t={workspaceText} /> : <RealKpiCatalogue t={workspaceText} english={lang === 'en'} admin={admin} definitions={KPIS} />) : tab === 'dash' ? <Dashboards t={t} demo={demo} all={all} byId={byId} mockSeries={mockSeries} fmtV={fmtV} setPage={setPage} user={user} userName={userName} openKpi={id => { try { localStorage.setItem('polaris-kpi-sel', JSON.stringify(id)); } catch {} setTab('catalog'); }} /> :
+      {!demo ? (tab === 'dash' ? <DashboardLibrary t={workspaceText} english={lang === "en"} /> : <RealKpiCatalogue t={workspaceText} english={lang === 'en'} admin={admin} definitions={KPIS} />) : tab === 'dash' ? <Dashboards t={t} demo={demo} all={all} byId={byId} mockSeries={mockSeries} fmtV={fmtV} setPage={setPage} user={user} userName={userName} openKpi={id => { try { localStorage.setItem('polaris-kpi-sel', JSON.stringify(id)); } catch {} setTab('catalog'); }} /> :
       <div className="flex-1 min-h-0 overflow-auto scroll-thin p-2">
         {tab === 'catalog' && <Catalog {...ctx} />}
         {demo && tab === 'builder' && <Builder key={(editKpi?.id || 'new') + bk} {...ctx} initial={editKpi} onNew={() => { setEditKpi(null); setBk(b => b + 1); }} />}

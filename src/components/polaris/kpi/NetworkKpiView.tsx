@@ -3,17 +3,17 @@ import { useQuery } from '@tanstack/react-query';
 import { PolarisApiError, request } from '@/lib/polaris-api/client';
 import { KPI_RANGES, NETWORK_KPIS, kpiWindow, type NetworkSeries } from './network-kpis';
 
-type Props = { id:string; t:(text:string)=>string; english:boolean };
+type Props = { id:string; t:(text:string)=>string; english:boolean; widget?: {minutes:number;step:number;now:number;refresh:number} };
 const finite = (value:unknown): value is number => typeof value==='number' && Number.isFinite(value);
 
-export default function NetworkKpiView({id,t,english}:Props) {
+export default function NetworkKpiView({id,t,english,widget}:Props) {
   const [range,setRange] = useState(0);
   const [clock,setClock] = useState(()=>Date.now());
   const [table,setTable] = useState(false);
   const interval = KPI_RANGES[range] ?? KPI_RANGES[0];
-  const params = kpiWindow(interval.minutes,interval.step,clock);
+  const params = widget ? kpiWindow(widget.minutes,widget.step,widget.now) : kpiWindow(interval.minutes,interval.step,clock);
   const query = useQuery({
-    queryKey:['polaris','kpi-series',id,params],
+    queryKey:['polaris','kpi-series',id,params,widget?.refresh ?? 0],
     queryFn:({signal})=>request<NetworkSeries>('/kpi/series',{params:{kpi:id,...params},signal}),
     retry:false,
     staleTime:60_000,
@@ -45,10 +45,11 @@ export default function NetworkKpiView({id,t,english}:Props) {
     : t('Échec de la requête KPI');
   return <section className="min-w-0 px-4 py-3" aria-label={t('Série KPI')}>
     <div className="mb-3 flex flex-wrap items-center gap-2">
+      {!widget && <>
       <select aria-label={t('Période')} value={range} onChange={event=>{setRange(Number(event.target.value));setClock(Date.now());}} className="h-8 rounded-md border border-border bg-card px-2 text-[12px]">
         {KPI_RANGES.map((choice,index)=><option key={choice.minutes} value={index}>{english && choice.minutes === 10080 ? '7 d' : choice.label}</option>)}
       </select>
-      <button type="button" className="h-8 rounded-md border border-border px-2 text-[12px]" onClick={()=>{const now = Date.now(); if (kpiWindow(interval.minutes, interval.step, now).to === params.to) void query.refetch(); else setClock(now);}}>{t('Actualiser')}</button>
+      <button type="button" className="h-8 rounded-md border border-border px-2 text-[12px]" onClick={()=>{const now = Date.now(); if (kpiWindow(interval.minutes, interval.step, now).to === params.to) void query.refetch(); else setClock(now);}}>{t('Actualiser')}</button></>}
       {points.length>0&&<button type="button" aria-pressed={table} className="h-8 rounded-md border border-border px-2 text-[12px]" onClick={()=>setTable(value=>!value)}>{t('Tableau')}</button>}
       <span className="text-[11.5px] text-muted-foreground">{t('Historique')} · UTC</span>
     </div>

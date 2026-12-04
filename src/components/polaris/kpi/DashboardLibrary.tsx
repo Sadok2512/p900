@@ -1,32 +1,254 @@
-import React, { useState } from 'react';
-import { dashboardsUnavailable } from '@/lib/kpi-availability';
+import React, { useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuthMe } from '@/lib/polaris-api';
+import { PolarisApiError } from '@/lib/polaris-api/client';
+import { dashboardGet, dashboardList, dashboardWrite, fits, nextLayout, type Dashboard, type Metadata, type Summary, type Widget, type Layout } from './dashboard-api';
+import { KPI_RANGES, NETWORK_KPIS } from './network-kpis';
+import NetworkKpiView from './NetworkKpiView';
+import './dashboard-library.css';
 
-const categories = [
-  'Tous les tableaux de bord', 'Favoris', 'Tableaux de bord système', 'Mes tableaux de bord', 'Tableaux de bord partagés',
-] as const;
-const columns = ['Favori', 'Nom', 'Propriétaire', 'Catégorie', 'Technologie', 'Widgets', 'Dernière modification', 'Actions'];
-type Props = { t: (text: string) => string };
+const categories=['Tous les tableaux de bord','Favoris','Tableaux de bord système','Mes tableaux de bord','Tableaux de bord partagés'] as const;
+const columns=['Favori','Nom','Propriétaire','Catégorie','Technologie','Widgets','Dernière modification','Actions'];
+const blank:Metadata={name:'',description:'',visibility:'private'};
+const control='kpi-control';
+type Translate=(text:string)=>string;
+type Action='create'|'rename'|'duplicate'|'share'|'archive';
+const actions:Record<Action,string>={create:'Nouveau tableau de bord',rename:'Renommer',duplicate:'Dupliquer',share:'Partager',archive:'Archiver'};
+const layoutRow=48;
+const getError=(error:unknown)=>{
+  if(error instanceof PolarisApiError) {
+    if(error.code==='DASHBOARD_STORE_WRITE_FAILED') return 'Stockage des tableaux de bord en lecture seule ou indisponible';
+    if(error.status===401||error.status===403) return 'Accès aux tableaux de bord refusé';
+    if(error.code==='DASHBOARD_REVISION_CONFLICT') return 'Le tableau a été modifié. Rechargez-le avant de réessayer.';
+    if(error.status===404||error.status===405||error.status>=500||error.status===0) return 'Service de tableaux de bord indisponible';
+  }
+  return 'Échec de l’opération sur le tableau de bord';
+};
 
-export default function DashboardLibrary({ t }: Props) {
-  const [selected, setSelected] = useState<(typeof categories)[number]>(categories[0]);
-  const [collapsed, setCollapsed] = useState(false);
-  return <section className="kpi-workspace">
-    <nav className={collapsed ? 'kpi-rail' : 'kpi-panel kpi-library'} aria-label={t('Bibliothèque de dashboards')}>
-      <button type="button" className="kpi-control" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}
-        aria-label={t(collapsed ? 'Afficher la bibliothèque' : 'Masquer la bibliothèque')}>{collapsed ? '›' : '‹'}</button>
-      {!collapsed && categories.map(category => <button key={category} type="button" className="kpi-row"
-        aria-current={selected === category ? 'true' : undefined} onClick={() => setSelected(category)}>
-        <span>{t(category)}</span><span className="text-muted-foreground" aria-label={t('Nombre indisponible')}>—</span>
-      </button>)}
-    </nav>
-    <div className="kpi-panel kpi-content">
-      <h2 className="px-3 py-2 text-sm font-semibold">{t(selected)}</h2>
-      <div className="overflow-auto">
-        <table className="w-full whitespace-nowrap text-left text-xs" aria-label={t(selected)}>
-          <thead className="sticky top-0 bg-surface-2"><tr>{columns.map(column => <th className="px-3 py-2" key={column} scope="col">{t(column)}</th>)}</tr></thead>
-          <tbody><tr><td className="px-3 py-4 text-muted-foreground" colSpan={columns.length}><p role="status">{t(dashboardsUnavailable(false) ?? '')}</p></td></tr></tbody>
-        </table>
+export default function DashboardLibrary({t,english=false}:{t:Translate;english?:boolean}) {
+  const auth=useAuthMe();
+  const role=auth.data?.data?.['role'];
+  const write=auth.data?.data?.['authenticated']===true&&(role==='operator'||role==='administrator');
+  const canEdit=(dashboard:Pick<Summary,'owner_role'>)=>write&&(role==='administrator'||dashboard.owner_role===role);
+  const scope=String(role??'');
+  const queryClient=useQueryClient();
+  const listKey=['polaris','dashboard-list',scope];
+  const list=useQuery({queryKey:listKey,queryFn:({signal})=>dashboardList(signal),enabled:!auth.isPending,retry:false});
+  const [category,setCategory]=useState(0);
+  const [collapsed,setCollapsed]=useState(false);
+  const [sideWidth,setSideWidth]=useState(260);
+  const [search,setSearch]=useState('');
+  const [id,setId]=useState<string>();
+  const [draft,setDraft]=useState<Dashboard>();
+  const [preview,setPreview]=useState(false);
+  const [pending,setPending]=useState(false);
+  const [error,setError]=useState('');
+  const [dialog,setDialog]=useState<{action:Action;target?:Summary;fields:Metadata}>();
+  const [favoriteIds,setFavorites]=useState<string[]>([]);
+  useEffect(()=>{
+    try {const ids:unknown=JSON.parse(localStorage.getItem('polaris-dashboard-favorites:'+scope)??'[]');setFavorites(Array.isArray(ids)?ids.filter((item):item is string=>typeof item==='string'):[]);}
+    catch {setFavorites([]);}
+  },[scope]);
+  const toggleFavorite=(id:string)=>{
+    const next=favoriteIds.includes(id)?favoriteIds.filter(value=>value!==id):[...favoriteIds,id];
+    setFavorites(next);
+    try {localStorage.setItem('polaris-dashboard-favorites:'+scope,JSON.stringify(next));} catch {}
+  };
+  const detail=useQuery({queryKey:['polaris','dashboard',scope,id],queryFn:({signal})=>dashboardGet(id!,signal),enabled:!!id,retry:false,refetchOnWindowFocus:false});
+  const current=draft?.id===id?draft??detail.data:detail.data;
+  const [widgetEditor,setWidgetEditor]=useState<{index:number;widget:Widget}>();
+  const [time,setTime]=useState(0);
+  const [clock,setClock]=useState(Date.now);
+  const [refresh,setRefresh]=useState(0);
+  const [auto,setAuto]=useState(false);
+  const [windowOverride,setWindowOverride]=useState<number>();
+  const refreshWidgets=()=>{setClock(Date.now());setRefresh(value=>value+1);};
+  useEffect(()=>{
+    if(!auto||!id) return;
+    const timer=setInterval(()=>{if(!document.hidden){setClock(Date.now());setRefresh(value=>value+1);}},60000);
+    return ()=>clearInterval(timer);
+  },[auto,id]);
+  const dashboards=list.data??[];
+  const byCategory=(index:number)=>dashboards.filter(item=>index===0||index===1&&favoriteIds.includes(item.id)||index===3&&item.owner_role===role||index===4&&item.visibility==='shared'&&item.owner_role!==role);
+  const filtered=(items:Summary[])=>items.filter(item=>item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const grid=useRef<HTMLDivElement>(null);
+  const [dragging,setDragging]=useState<{index:number;original:Layout;mode:'move'|'resize';left:number;top:number;pointer:number}>();
+  const select=(next?:string)=>{
+    if(draft&&!window.confirm(t('Abandonner les modifications non enregistrées ?')))return;
+    setId(next);setDraft(undefined);setPreview(false);setWindowOverride(undefined);setWidgetEditor(undefined);setError('');setClock(Date.now());
+  };
+  const commit=async(work:()=>Promise<Dashboard>,open:'edit'|'view'|'list')=>{
+    if(pending)return;
+    setPending(true);setError('');
+    try {
+      const out=await work();
+      queryClient.setQueryData(['polaris','dashboard',scope,out.id],out);
+      await queryClient.invalidateQueries({queryKey:listKey});
+      setDialog(undefined);setWidgetEditor(undefined);setPreview(false);setWindowOverride(undefined);
+      setId(open==='list'?undefined:out.id);setDraft(open==='edit'?out:undefined);
+      if(open==='edit')setCategory(3);
+    } catch (problem){setError(getError(problem));}
+    finally{setPending(false);}
+  };
+  const ask=(action:Action,target?:Summary)=>{
+    if(draft&&!window.confirm(t('Abandonner les modifications non enregistrées ?')))return;
+    setError('');setDialog({action,...(target?{target}:{}),fields:target?{name:action==='duplicate'?target.name.slice(0,70)+' — copie':target.name,description:target.description,visibility:action==='duplicate'?'private':target.visibility}:blank});
+  };
+  const updateWidgets=(widgets:Widget[])=>setDraft(value=>value?{...value,widgets}:value);
+  const place=(index:number,layout:Layout)=>{
+    if(!draft||!fits(layout,draft.widgets.filter((_,i)=>i!==index)))return;
+    updateWidgets(draft.widgets.map((item,i)=>i===index?{...item,layout}:item));
+  };
+  const addWidget=()=>{
+    if(!draft||draft.widgets.length>=24)return;
+    try{setWidgetEditor({index:-1,widget:{kpi:NETWORK_KPIS[0].id,title:'',window_s:3600,step_s:60,layout:nextLayout(draft.widgets)}});}
+    catch{setError('Grille pleine');}
+  };
+  const duplicateWidget=(widget:Widget)=>{
+    if(!draft||draft.widgets.length>=24)return;
+    try{updateWidgets([...draft.widgets,{...widget,layout:nextLayout(draft.widgets)}]);}
+    catch{setError('Grille pleine');}
+  };
+  const choose=(index:number)=>{select();setCategory(index);};
+  const timestamp=(value:string)=>new Date(Number(value)/1e6).toLocaleString(english?'en-GB':'fr-FR');
+  const series=(widget:Widget,override?:number)=>{
+    const interval=override==null?undefined:KPI_RANGES[override];
+    return {minutes:interval?.minutes??widget.window_s/60,step:interval?.step??widget.step_s,now:clock,refresh};
+  };
+  return <section className="kpi-workspace dashboard-workspace">
+    <nav className={collapsed?'kpi-rail':'kpi-panel kpi-library dashboard-sidebar'} style={{width:collapsed?undefined:sideWidth}} aria-label={t('Bibliothèque de dashboards')}>
+      <div className="flex items-center gap-1">
+        <button className={control} aria-expanded={!collapsed} aria-label={t(collapsed?'Afficher la bibliothèque':'Masquer la bibliothèque')} onClick={()=>setCollapsed(!collapsed)}>{collapsed?'›':'‹'}</button>
+        {!collapsed&&<input className={control+' min-w-0 flex-1'} aria-label={t('Rechercher un tableau de bord')} placeholder={t('Rechercher…')} value={search} onChange={event=>setSearch(event.target.value)}/>}
+        <button className={control} aria-label={t('Nouveau tableau de bord')} disabled={!write||pending||list.isError} onClick={()=>ask('create')}>+</button>
       </div>
+      {!collapsed&&categories.map((label,index)=><details key={label} open={index===category}>
+        <summary><button className="kpi-row" aria-current={index===category?'true':undefined} onClick={()=>choose(index)}><span>{t(label)}</span><span>{list.data?byCategory(index).length:'—'}</span></button></summary>
+        {filtered(byCategory(index)).map(item=><button className="kpi-row pl-5" key={item.id} aria-current={item.id===id?'true':undefined} onClick={()=>select(item.id)}>{item.name}</button>)}
+      </details>)}
+    </nav>
+    {!collapsed&&<div className="kpi-resize" role="separator" aria-label={t('Largeur de la bibliothèque')} aria-orientation="vertical" aria-valuenow={sideWidth} tabIndex={0}
+      onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight')setSideWidth(Math.max(200,Math.min(460,sideWidth+(e.key==='ArrowLeft'?-16:16))));}}
+      onPointerDown={e=>{const target=e.currentTarget;target.setPointerCapture(e.pointerId);const x=e.clientX;const move=(event:PointerEvent)=>setSideWidth(Math.max(200,Math.min(460,sideWidth+event.clientX-x)));target.addEventListener('pointermove',move);target.addEventListener('lostpointercapture',()=>target.removeEventListener('pointermove',move),{once:true});}}/>}
+    <div className="kpi-panel kpi-content dashboard-main">
+      <header className="kpi-heading">
+        <h2>{current?.name??t(categories[category]!)}</h2>
+        {current&&<span className="text-xs text-muted-foreground">{t(draft?(preview?'Aperçu':'Édition'):'Lecture')}</span>}
+        {current&&!draft&&canEdit(current)&&<button className={control} onClick={()=>setDraft(current)}>{t('Modifier')}</button>}
+        {draft&&<><button className={control} disabled={pending||preview||draft.widgets.length>=24} onClick={addWidget}>{t('Ajouter un widget')}</button>
+          <button className={control} onClick={()=>setPreview(!preview)}>{t(preview?'Reprendre l’édition':'Aperçu')}</button>
+          <button className={control} disabled={pending} onClick={()=>{setDraft(undefined);setPreview(false);setWidgetEditor(undefined);}}>{t('Annuler')}</button>
+          <button className={control+' dashboard-primary'} disabled={pending||!canEdit(draft)} onClick={()=>void commit(()=>dashboardWrite(draft,draft),'view')}>{t('Enregistrer')}</button></>}
+        <button className={control+' dashboard-primary ml-auto'} disabled={!write||pending||list.isError} onClick={()=>ask('create')}>+ {t('Nouveau tableau de bord')}</button>
+      </header>
+      {error&&<p role="alert" className="px-3 py-2 text-sm text-danger">{t(error)}</p>}
+      {id ? detail.isError ? <p role="alert" className="p-3 text-sm text-danger">{t(getError(detail.error))}</p>:!current?<p role="status" className="p-3 text-sm">{t('Chargement du tableau de bord…')}</p>:<>
+        <div className="kpi-heading">
+          <label className="flex items-center gap-2 text-xs">{t('Période')}<select className={control} value={time} onChange={e=>setTime(Number(e.target.value))}>{KPI_RANGES.map((r,index)=><option value={index} key={r.minutes}>{r.label}</option>)}</select></label>
+          <button className={control} onClick={()=>{const range=KPI_RANGES[time]!;if(draft)updateWidgets(draft.widgets.map(widget=>({...widget,window_s:range.minutes*60,step_s:range.step})));setWindowOverride(time);refreshWidgets();}}>{t('Appliquer')}</button>
+          <button className={control} onClick={()=>{setWindowOverride(undefined);setTime(0);if(draft&&detail.data)updateWidgets(draft.widgets.map((widget,index)=>{const saved=detail.data?.widgets[index];return saved?{...widget,window_s:saved.window_s,step_s:saved.step_s}:widget;}));}}>{t('Réinitialiser')}</button>
+          <button className={control} onClick={refreshWidgets}>{t('Actualiser')}</button>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={auto} onChange={event=>setAuto(event.target.checked)}/>{t('Actualisation automatique · 60 s')}</label>
+          {windowOverride==null&&<span className="text-xs text-muted-foreground">{t('Période enregistrée par widget')}</span>}
+        </div>
+        <div className="dashboard-widget-grid" ref={grid} style={{gridAutoRows:layoutRow+'px'}}>
+          {current.widgets.map((widget,index)=>{
+            const definition=NETWORK_KPIS.find(k=>k.id===widget.kpi);
+            const title=widget.title||(english?definition?.en:definition?.name)||widget.kpi;
+            const editable=!!draft&&!preview;
+            const start=(event:React.PointerEvent<HTMLElement>,mode:'move'|'resize')=>{
+              if(!editable||event.button!==0)return;
+              event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);
+              setDragging({index,original:widget.layout,mode,left:event.clientX,top:event.clientY,pointer:event.pointerId});
+            };
+            const move=(event:React.PointerEvent<HTMLElement>)=>{
+              if(!dragging||dragging.index!==index||dragging.pointer!==event.pointerId||!grid.current)return;
+              const dx=Math.round((event.clientX-dragging.left)/(grid.current.clientWidth/12));
+              const dy=Math.round((event.clientY-dragging.top)/layoutRow);
+              const o=dragging.original;
+              place(index,dragging.mode==='move'?{...o,x:o.x+dx,y:o.y+dy}:{...o,w:o.w+dx,h:o.h+dy});
+            };
+            const keyboard=(event:React.KeyboardEvent,mode:'move'|'resize')=>{
+              const delta:Record<string,[number,number]>={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+              const direction=delta[event.key];
+              if(!direction)return;
+              event.preventDefault();
+              const [dx,dy]=direction, position=widget.layout;
+              place(index,mode==='move'?{...position,x:position.x+dx,y:position.y+dy}:{...position,w:position.w+dx,h:position.h+dy});
+            };
+            return <article className="dashboard-widget" key={index} style={{gridColumn:(widget.layout.x+1)+' / span '+widget.layout.w,gridRow:(widget.layout.y+1)+' / span '+widget.layout.h}}>
+              <header className="kpi-heading"><h3 title={title}>{title}</h3>
+                {editable&&<div className="ml-auto flex gap-1">
+                  <button className={control+' dashboard-drag'} aria-label={t('Déplacer')+' '+title} onKeyDown={e=>keyboard(e,'move')} onPointerDown={e=>start(e,'move')} onPointerMove={move} onLostPointerCapture={()=>setDragging(undefined)}>↔</button>
+                  <button className={control+' dashboard-drag'} aria-label={t('Redimensionner')+' '+title} onKeyDown={e=>keyboard(e,'resize')} onPointerDown={e=>start(e,'resize')} onPointerMove={move} onLostPointerCapture={()=>setDragging(undefined)}>⤢</button>
+                  <details className="dashboard-menu"><summary aria-label={t('Actions')}>⋮</summary><div>
+                    <button className={control} onClick={()=>setWidgetEditor({index,widget})}>{t('Configurer')}</button>
+                    <button className={control} disabled={draft.widgets.length>=24} onClick={()=>duplicateWidget(widget)}>{t('Dupliquer')}</button>
+                    <button className={control} onClick={()=>updateWidgets(draft.widgets.filter((_,i)=>i!==index))}>{t('Retirer')}</button>
+                  </div></details>
+                </div>}
+              </header>
+              {widget.kpi_available===false||!definition?<p className="p-3 text-xs text-muted-foreground">{t('KPI indisponible')}</p>:<NetworkKpiView id={widget.kpi} t={t} english={english} widget={series(widget,windowOverride)}/>}
+            </article>;
+          })}
+        </div>
+        {!current.widgets.length&&<p className="p-3 text-sm text-muted-foreground">{t('Aucun widget')}</p>}
+      </>:<div className="overflow-auto">
+        <table className="dashboard-table w-full whitespace-nowrap text-left text-xs" aria-label={t(categories[category]!)}>
+          <thead className="sticky top-0 bg-surface-2"><tr>{columns.map(column=><th className="px-3 py-2" key={column} scope="col">{t(column)}</th>)}</tr></thead>
+          <tbody>{filtered(byCategory(category)).map(item=><tr key={item.id}>
+            <td><button className={control} aria-label={t('Favori')+' '+item.name} aria-pressed={favoriteIds.includes(item.id)} onClick={()=>toggleFavorite(item.id)}>{favoriteIds.includes(item.id)?'★':'☆'}</button></td>
+            <td><button className="font-semibold hover:underline" onClick={()=>select(item.id)}>{item.name}</button></td><td>{item.owner_role}</td><td>{t(item.visibility==='shared'?'Partagé':'Privé')}</td><td>—</td><td>{item.widget_count}</td><td>{timestamp(item.updated_at_ns)}</td>
+            <td><details className="dashboard-menu"><summary aria-label={t('Actions')+' '+item.name}>⋮</summary><div>
+              <button className={control} onClick={()=>select(item.id)}>{t('Ouvrir')}</button>
+              {write&&<button className={control} onClick={()=>ask('duplicate',item)}>{t('Dupliquer')}</button>}
+              {canEdit(item)&&(['rename','share','archive'] as const).map(action=><button className={control} key={action} onClick={()=>ask(action,item)}>{t(actions[action])}</button>)}
+            </div></details></td>
+          </tr>)}
+          {!filtered(byCategory(category)).length&&<tr><td className="px-3 py-4 text-muted-foreground" colSpan={columns.length}><p role="status">{t(list.isError?getError(list.error):list.isPending?'Chargement des tableaux de bord…':search?'Aucun résultat':category===1?'Aucun favori':category===4?'Aucun tableau partagé':'Aucun tableau de bord')}</p>
+            {category===3&&write&&!list.isError&&!list.isPending&&!search&&<button className={control+' mt-2'} onClick={()=>ask('create')}>{t('Créer votre premier tableau de bord')}</button>}</td></tr>}
+          </tbody>
+        </table>
+      </div>}
     </div>
+    {dialog&&<div className="dashboard-overlay"><form className="kpi-panel dashboard-dialog" role="dialog" aria-modal="true" aria-label={t(actions[dialog.action])} onSubmit={event=>{
+      event.preventDefault(); const {action,target,fields}=dialog;
+      void commit(async()=>{
+        if(action==='create')return dashboardWrite(fields);
+        const saved=await dashboardGet(target!.id);
+        if(action==='duplicate')return dashboardWrite({...fields,visibility:'private',widgets:saved.widgets});
+        const patched={...saved,...(action==='rename'?{name:fields.name}:action==='share'?{visibility:fields.visibility}:{})};
+        return dashboardWrite(patched,saved,action==='archive');
+      },action==='create'||action==='duplicate'?'edit':action==='archive'?'list':'view');
+    }}>
+      <h3 className="font-semibold">{t(actions[dialog.action])}</h3>
+      {dialog.action==='archive'?<p>{t('Archiver')} « {dialog.target?.name} » ?</p>:<>
+        {dialog.action!=='share'&&<label>{t('Nom')}<input className={control} required maxLength={80} autoFocus value={dialog.fields.name} onChange={e=>setDialog({...dialog,fields:{...dialog.fields,name:e.target.value}})}/></label>}
+        {dialog.action==='create'&&<label>{t('Description')}<textarea className={control} maxLength={500} value={dialog.fields.description} onChange={e=>setDialog({...dialog,fields:{...dialog.fields,description:e.target.value}})}/></label>}
+        {['create','share'].includes(dialog.action)&&<label>{t('Visibilité')}<select className={control} value={dialog.fields.visibility} onChange={e=>setDialog({...dialog,fields:{...dialog.fields,visibility:e.target.value as Metadata['visibility']}})}><option value="private">{t('Privé')}</option><option value="shared">{t('Partagé')}</option></select></label>}
+        {['create','share'].includes(dialog.action)&&<p className="text-xs text-muted-foreground">{t('Visibilité gérée par rôle Analyzer')}</p>}
+      </>}
+      {error&&<p role="alert" className="text-sm text-danger">{t(error)}</p>}
+      <div className="flex justify-end gap-2"><button type="button" className={control} disabled={pending} onClick={()=>{setDialog(undefined);setError('');}}>{t('Annuler')}</button><button className={control+' dashboard-primary'} disabled={pending}>{t(dialog.action==='create'?'Créer':dialog.action==='archive'?'Archiver':'Confirmer')}</button></div>
+    </form></div>}
+    {widgetEditor&&draft&&<div className="dashboard-overlay"><form className="kpi-panel dashboard-dialog" role="dialog" aria-modal="true" aria-label={t('Configurer le widget')} onSubmit={event=>{
+      event.preventDefault();
+      const {index,widget}=widgetEditor;
+      if(index<0)updateWidgets([...draft.widgets,widget]);
+      else updateWidgets(draft.widgets.map((item,i)=>i===index?widget:item));
+      setWidgetEditor(undefined);
+    }}>
+      <h3 className="font-semibold">{t('Configurer le widget')}</h3>
+      <label>{t('KPI')}<select className={control} value={widgetEditor.widget.kpi} onChange={e=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,kpi:e.target.value,kpi_available:true}})}>
+        {NETWORK_KPIS.map(k=><option key={k.id} value={k.id}>{english?k.en:k.name}</option>)}
+      </select></label>
+      <label>{t('Nom')}<input className={control} maxLength={80} value={widgetEditor.widget.title} onChange={e=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,title:e.target.value}})}/></label>
+      <label>{t('Période')}<select className={control} value={widgetEditor.widget.window_s} onChange={e=>{const range=KPI_RANGES.find(item=>item.minutes*60===Number(e.target.value));if(range)setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,window_s:range.minutes*60,step_s:range.step}});}}>
+        {!KPI_RANGES.some(range=>range.minutes*60===widgetEditor.widget.window_s)&&<option value={widgetEditor.widget.window_s}>{widgetEditor.widget.window_s} s</option>}
+        {KPI_RANGES.map(range=><option key={range.minutes} value={range.minutes*60}>{range.label}</option>)}
+      </select></label>
+      <NetworkKpiView id={widgetEditor.widget.kpi} t={t} english={english} widget={series(widgetEditor.widget)}/>
+      <div className="flex justify-end gap-2"><button type="button" className={control} onClick={()=>setWidgetEditor(undefined)}>{t('Annuler')}</button><button className={control+' dashboard-primary'}>{t(widgetEditor.index<0?'Ajouter':'Appliquer')}</button></div>
+    </form></div>}
   </section>;
 }

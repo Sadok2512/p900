@@ -21,5 +21,5 @@ export type NetworkSeries = {
 
 export function kpiWindow(minutes:number,step:number,now:number) {
   const end = BigInt(Math.floor(now / (step*1000))*step) * 1_000_000_000n;
-  return {from:String(end-BigInt(minutes)*60_000_000_000n),to:String(end),step};
+  return {from:String(end-BigInt(Math.round(minutes*60))*1_000_000_000n),to:String(end),step};
 }
