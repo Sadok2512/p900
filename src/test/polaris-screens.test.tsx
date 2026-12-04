@@ -979,6 +979,19 @@ describe('main screens with simulated REST responses',()=>{
     expect(await screen.findByRole('cell',{name:'Buffered sample'})).toBeInTheDocument();
     expect(screen.getByRole('complementary',{name:'Détail du message'})).toHaveTextContent('Selected before pause');
   });
+  it('keeps one active trace and selected message while changing Live tabs',async()=>{
+    const send=await openLiveDesignTrace();
+    send({interface:'N2',protocol:'NGAP',message_name:'Persistent selected message'});
+    fireEvent.click(screen.getByRole('button',{name:'Lignes'}));
+    fireEvent.click(screen.getByRole('cell',{name:'Persistent selected message'}));
+    fireEvent.click(screen.getByRole('tab',{name:'KPI Live'}));
+    send({interface:'N4',protocol:'PFCP',message_name:'Message received in KPI tab',packet_number:2,event_id:'live-tab-2'});
+    fireEvent.click(screen.getByRole('tab',{name:'Procédures'}));
+    fireEvent.click(screen.getByRole('tab',{name:'UE Info'}));
+    expect(screen.getByRole('cell',{name:'Message received in KPI tab'})).toBeInTheDocument();
+    expect(screen.getByRole('complementary',{name:'Détail du message'})).toHaveTextContent('Persistent selected message');
+    expect(fetcher.mock.calls.filter(([url,options])=>url==='/api/v1/live/traces'&&options?.method==='POST')).toHaveLength(1);
+  });
   it('2.8.11 — ouvre directement le call flow provisoire de la trace et conserve IMS et N3-IMS', async()=>{
     class FakeEventSource { onmessage=null; onerror=null; addEventListener(){} close(){} constructor(){} }
     vi.stubGlobal('EventSource', FakeEventSource);

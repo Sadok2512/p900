@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { appendLiveThroughputPoint, liveThroughputPoint } from "./live-throughput";
 
 describe("2.8.11 — Live throughput replay timestamps", () => {
+  it('keeps missing directions unavailable, distinct from an explicit zero',()=>{
+    expect(liveThroughputPoint({second:1000,dl_bytes_s:0})).toEqual({ts:1000000,dl:0,ul:null});
+  });
   it("uses the payload bucket second instead of the browser receipt time", () => {
     expect(
       liveThroughputPoint({ second: 1_795_213_714, dl_bytes_s: 1_000_000, ul_bytes_s: 250_000 }),

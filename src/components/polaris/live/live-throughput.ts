@@ -6,8 +6,8 @@ export type LiveThroughputPayload = {
 
 export type LiveThroughputPoint = {
   ts: number;
-  dl: number;
-  ul: number;
+  dl: number | null;
+  ul: number | null;
 };
 
 const LIVE_THROUGHPUT_WINDOW_MS = 30 * 60 * 1_000;
@@ -19,8 +19,8 @@ export function liveThroughputPoint(data: LiveThroughputPayload): LiveThroughput
   if (!Number.isSafeInteger(timestamp)) return null;
   return {
     ts: timestamp,
-    dl: (Number(data.dl_bytes_s || 0) * 8) / 1e6,
-    ul: (Number(data.ul_bytes_s || 0) * 8) / 1e6,
+    dl: typeof data.dl_bytes_s==='number' && Number.isFinite(data.dl_bytes_s) && data.dl_bytes_s>=0 ? data.dl_bytes_s*8/1e6 : null,
+    ul: typeof data.ul_bytes_s==='number' && Number.isFinite(data.ul_bytes_s) && data.ul_bytes_s>=0 ? data.ul_bytes_s*8/1e6 : null,
   };
 }
 

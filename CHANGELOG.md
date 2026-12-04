@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.27 — 2026-12-04
+
+- Live Trace : deux panneaux pleine hauteur, séparation 60/40 redimensionnable et mémorisée, panneau UE repliable, onglets UE Info / Procédures / KPI Live sans interruption d’acquisition. Débits DL/UL déplacés dans KPI Live ; sélection inline, séries compatibles, vues Ligne/Aire/Barres/Points/Valeur/Tableau, duplication et ordre mémorisés dans le navigateur.
+- Procédures : seuls les groupes, phases et résultats réellement servis sont présentés ; une requête ou une fin sans résultat ne devient jamais un succès, un résultat absent ne devient jamais un échec. Valeur de débit absente distincte d’un zéro ; données effacées au changement de trace. Aucune nouvelle API ni donnée de démonstration.
+
 ## 2.10.26 — 2026-12-04
 
 - Dashboards : menus d’actions en listes flottantes compactes avec icônes, sans agrandir les lignes du tableau ni les widgets. Fermeture après sélection, clic extérieur ou Échap ; action d’archivage séparée visuellement. Actions et permissions inchangées.
