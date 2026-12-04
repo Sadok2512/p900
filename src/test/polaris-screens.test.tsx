@@ -68,6 +68,30 @@ describe('main screens with simulated REST responses',()=>{
     } finally { release(); }
   });
 
+  it.each([null, 'system'])('2.10.6 starts light with a dark system preference and stored theme %s', stored => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      media, matches: media === '(prefers-color-scheme: dark)',
+      addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
+    if (stored) localStorage.setItem('polaris-display-mode', stored);
+    open('home');
+    expect(document.documentElement).not.toHaveClass('dark');
+  });
+
+  it('2.10.6 preserves explicit dark and toggles and persists the theme from the header', () => {
+    localStorage.setItem('polaris-display-mode', 'dark');
+    const app = open('home');
+    expect(document.documentElement).toHaveClass('dark');
+    fireEvent.click(screen.getByRole('button', {name:'Activer le thème clair'}));
+    expect(document.documentElement).not.toHaveClass('dark');
+    expect(localStorage.getItem('polaris-display-mode')).toBe('light');
+    fireEvent.click(screen.getByRole('button', {name:'Activer le thème sombre'}));
+    expect(localStorage.getItem('polaris-display-mode')).toBe('dark');
+    app.unmount();
+    open('home');
+    expect(document.documentElement).toHaveClass('dark');
+  });
+
   it('2.10.5 Home shows aggregate metrics and hides infrastructure from the standard user', async()=>{
     open('home');
     await screen.findByText('18');
