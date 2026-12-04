@@ -15,7 +15,9 @@ describe('2.9.6 — liste principale des colonnes', () => {
       expect(find(label)).toEqual({ label, status: 'served', gridKey: key });
     }
     for (const label of ['TAC', 'PLMN', 'SMF', 'UPF', 'Procédure principale', 'DNN / APN', 'S-NSSAI', 'Cause NGAP', 'Appel IMS']) expect(find(label)?.status).toBe('pending');
-    for (const label of ['PCI', 'ARFCN / EARFCN', 'Volume DL/UL', 'Débit DL/UL']) expect(find(label)?.status).toBe('not_captured');
+    for (const label of ['PCI', 'ARFCN / EARFCN']) expect(find(label)?.status).toBe('not_captured');
+    // 2.9.7 (CLAUDE1 7405437380) — Volume et Débit sont dérivables (D?, `original_length` GTP-U) : « à venir », comme dans la vue xDR.
+    for (const label of ['Volume DL/UL', 'Débit DL/UL']) expect(find(label)?.status).toBe('pending');
     expect(COLUMN_CATALOG.flatMap(group => group.columns).every(column => (column.status === 'served') === Boolean(column.gridKey))).toBe(true);
     expect(catalogStatusLabel('pending')).toBe('à venir');
     expect(catalogStatusLabel('not_captured')).toBe('non capturé');
