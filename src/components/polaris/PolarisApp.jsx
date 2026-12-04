@@ -30,7 +30,7 @@ import { interfaceInk } from '@/lib/polaris-ui/interfaceColors';
 import { APP_THEMES, DEFAULT_THEME, POLARIS_TEAL, accentOf, normalizeTheme } from '@/lib/polaris-ui/appThemes';
 import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import { PayloadValue } from './ui/PayloadValue';
-import { visibleMessages, withoutNestedNas, withNestedNasLabels, filterOptions, emptyFilter, filterActive, pageItems, pageSlice, verdict, timeOf, toMs, fmtUtc, fmtDuration, sessionNumberLabel } from './analyzer/analysis';
+import { visibleMessages, withoutNestedNas, withNestedNasLabels, filterOptions, emptyFilter, filterActive, pageItems, pageSlice, timeOf, toMs, fmtUtc, fmtDuration, sessionNumberLabel } from './analyzer/analysis';
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 
 /* Données fictives — PLMN de test 001/01. Tri canonique (capture_id, seq). */
@@ -245,9 +245,13 @@ const protocolSearchErrorText = error => error?.code==='HEAVY_WORK_IN_PROGRESS' 
 function sessionOutcome(row) {
   const reported = String(row.result ?? row.res ?? '').trim().toUpperCase();
   switch (reported) {
+    case 'SUCCÈS':
     case 'SUCCESS': return 'SUCCESS';
+    case 'ÉCHEC':
     case 'FAILURE':
     case 'FAILED': return 'FAILED';
+    case 'PARTIEL':
+    case 'INCOMPLET':
     case 'PARTIAL':
     case 'INCOMPLETE': return 'PARTIAL';
     default: return '—';
