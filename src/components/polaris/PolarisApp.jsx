@@ -4,6 +4,11 @@ import OverflowNavigation from './ui/OverflowNavigation';
 import { Button } from '@/components/ui/button';
 import { ChevronDown, ChevronRight, EllipsisVertical, Layers, LoaderCircle, Moon, Sun, PanelLeftClose, PanelLeftOpen, Play, Plus, Search, Server, Star, UserRound, UsersRound, X } from 'lucide-react';
 import KpiModule from './kpi/KpiModule';
+import { TreeBranch } from './kpi/WorkspaceTree';
+import ActionMenu from './kpi/ActionMenu';
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { Copy, FileJson, FileSearch, Pencil, Share2, LockKeyhole, Trash2 } from 'lucide-react';
+import './query/query-workspace.css';
 import { Modal as LibModal, Menu as LibMenu, btn as libBtn, btnP as libBtnP, inp as libInp, useStore as useLibStore } from './kpi/Dashboards';
 import { ConditionBadge } from './ui/ConditionBadge';
 import { conditionTone } from '@/lib/polaris-ui/conditionTone';
@@ -1160,7 +1165,7 @@ const savedConditionSummary = condition => {
   return `${field} ${op} ${field==='Interface'?interfaceProtocolLabel(value):value}`;
 };
 
-const QUERY_SIDEBAR_WIDTH = 260;
+const QUERY_SIDEBAR_WIDTH = 320;
 const QUERY_FILTERS = [
   ['all','Bibliothèque','Library',Layers],
   ['fav','Favoris','Favorites',Star],
@@ -1227,7 +1232,6 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
   const [density,setDensity] = useLibStore('polaris-query-density','compact');
   const compact = density!=='comfortable';
   const [sel,setSel] = useState(null);
-  const [menu,setMenu] = useState(null);
   const [modal,setModal] = useState(null);
   const [sort,setSort] = useState(['',1]);
   const mine = x => !x.sys && (!user || x.owner===user.id);
@@ -1260,12 +1264,11 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
       own&&onDelete&&[L('Supprimer','Delete'),()=>setModal({k:'delete',x}),true],
     ];
   };
-  const sideRow = active => `query-nav-row ${active?'query-nav-active':''}`;
-  const search = <div className="query-library-search">
+  const search = <div className="query-library-search kpi-search">
     <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true"/>
-    <input value={q} onChange={event=>setQ(event.target.value)} placeholder={L('Rechercher…','Search…')}
+    <input value={q} onChange={event=>setQ(event.target.value)} placeholder={L('Rechercher une requête…','Search queries…')}
       aria-label={L('Rechercher une requête','Search queries')} className="w-full min-w-0 bg-transparent outline-none"/>
-    {q&&<button type="button" onClick={()=>setQ('')} aria-label={L('Effacer la recherche','Clear search')} className="query-icon-button"><X className="size-3.5"/></button>}
+    {q&&<Button variant="ghost" type="button" onClick={()=>setQ('')} aria-label={L('Effacer la recherche','Clear search')} className="query-icon-button"><X className="size-3.5"/></Button>}
   </div>;
   const empty = needle ? L(`Aucune requête ne correspond à « ${q.trim()} ».`,`No queries match “${q.trim()}”.`) : ({
     my:L('Aucune requête personnelle.','No personal queries.'),
@@ -1280,25 +1283,21 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
   const numberFormat = new Intl.NumberFormat(lang==='en'?'en-GB':'fr-FR');
   const loadingAll = executing==='all';
 
-  return <div className="query-library flex flex-1 min-h-0 min-w-0">
+  return <div className="kpi-module query-library flex flex-1 min-h-0 min-w-0">
     {side&&<>
-      <aside aria-label={L('Bibliothèque de requêtes','Query library')} style={{width:sideW}} className="query-sidebar">
-        <div className="flex items-center gap-1.5 px-2.5 py-2.5">
-          {search}
-          <button type="button" onClick={()=>setSide(false)} title={L('Masquer la bibliothèque','Hide query library')} aria-label={L('Masquer la bibliothèque','Hide query library')} className="query-icon-button"><PanelLeftClose className="size-4"/></button>
+      <aside aria-label={L('Bibliothèque de requêtes','Query library')} style={{width:sideW}} className="query-sidebar kpi-panel kpi-library">
+        <header className="kpi-sidebar-heading"><h2>{L('Requêtes','Queries')}</h2>
+          <Button variant="ghost" size="icon" onClick={()=>setSide(false)} title={L('Masquer la bibliothèque','Hide query library')} aria-label={L('Masquer la bibliothèque','Hide query library')}><PanelLeftClose className="size-4"/></Button>
+        </header>
+        <div className="kpi-sidebar-filters">{search}
+          <Button variant="ghost" className="kpi-control" onClick={()=>onNew()}><Plus className="size-4"/>{L('Créer une requête','Create a query')}</Button>
         </div>
-        <nav aria-label={L('Catégories de requêtes','Query categories')} className="min-h-0 flex-1 overflow-auto scroll-thin px-2 pb-3">
+        <nav aria-label={L('Catégories de requêtes','Query categories')} className="kpi-tree-scroll scroll-thin">
           {QUERY_FILTERS.map(([key,fr,en,Icon])=>{
-            const label=L(fr,en);
             const items=cats[key].filter(match);
-            return <div key={key} className={key==='system'?'mt-2 border-t border-border pt-2':undefined}>
-              <div className={sideRow(cat===key)}>
-                <button type="button" aria-current={cat===key?'true':undefined} onClick={()=>setCat(key)} className="query-category-button">
-                  <Icon className="size-3.5 shrink-0 opacity-80" aria-hidden="true"/><span className="truncate">{label}</span>
-                  <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">{items.length}</span>
-                </button>
-              </div>
-            </div>;
+            return <TreeBranch key={key} label={L(fr,en)} count={items.length} icon={Icon} initialOpen={cat===key} active={cat===key} forceOpen={!!needle} onSelect={()=>setCat(key)}>
+              {items.map(x=><Button variant="ghost" key={queryKey(x)} className="kpi-row kpi-leaf" title={x.n} aria-label={L(`Sélectionner ${x.n}`,`Select ${x.n}`)} aria-current={sel===queryKey(x)?'true':undefined} onClick={()=>{setCat(key);setSel(queryKey(x));}} onDoubleClick={()=>run(x)}><FileSearch className="kpi-tree-icon size-4" strokeWidth={1.6}/><span className="kpi-tree-name">{x.n}</span></Button>)}
+            </TreeBranch>;
           })}
         </nav>
       </aside>
@@ -1307,16 +1306,16 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
     </>}
     <section aria-label={title} className="query-workspace">
       <div className="query-toolbar">
-        {!side&&<button type="button" onClick={()=>setSide(true)} title={L('Afficher la bibliothèque','Show query library')} aria-label={L('Afficher la bibliothèque','Show query library')} className="query-icon-button"><PanelLeftOpen className="size-4"/></button>}
+        {!side&&<Button variant="ghost" type="button" onClick={()=>setSide(true)} title={L('Afficher la bibliothèque','Show query library')} aria-label={L('Afficher la bibliothèque','Show query library')} className="query-icon-button"><PanelLeftOpen className="size-4"/></Button>}
         <h2 className="text-[14px] font-semibold whitespace-nowrap">{title}</h2>
         <span className="text-[12px] text-muted-foreground tabular-nums whitespace-nowrap">{list.length}{needle?` / ${base.length}`:''} {L(list.length===1?'requête':'requêtes',list.length===1?'query':'queries')}</span>
         {!side&&<div className="min-w-[155px] w-[235px]">{search}</div>}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="query-toolbar-actions">
           <div role="group" aria-label={L('Densité','Density')} className="query-density">
-            {[['comfortable',L('Confortable','Comfortable')],['compact',L('Compact','Compact')]].map(([value,label])=><button key={value} type="button" aria-pressed={(value==='compact')===compact} onClick={()=>setDensity(value)}>{label}</button>)}
+            {[['comfortable',L('Confortable','Comfortable')],['compact',L('Compact','Compact')]].map(([value,label])=><Button variant="ghost" key={value} type="button" aria-pressed={(value==='compact')===compact} onClick={()=>setDensity(value)}>{label}</Button>)}
           </div>
-          {onDisplayAll&&<button type="button" onClick={onDisplayAll} disabled={executing!==null} className={libBtn}>{loadingAll?L('Chargement…','Loading…'):L('Afficher toutes les sessions','Show all sessions')}</button>}
-          <button type="button" onClick={()=>onNew()} className={`${libBtnP} query-primary`}><Plus className="size-3.5" aria-hidden="true"/>{L('Nouvelle requête','New query')}</button>
+          {onDisplayAll&&<Button variant="ghost" type="button" onClick={onDisplayAll} disabled={executing!==null} className="kpi-control">{loadingAll?L('Chargement…','Loading…'):L('Afficher toutes les sessions','Show all sessions')}</Button>}
+          <Button variant="ghost" type="button" onClick={()=>onNew()} className="kpi-control query-primary"><Plus className="size-3.5" aria-hidden="true"/>{L('Nouvelle requête','New query')}</Button>
         </div>
       </div>
       <div className="query-table-scroll scroll-thin">
@@ -1328,7 +1327,7 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
             return <th scope="col" key={column.key} aria-sort={column.sort?(sorted?(sort[1]>0?'ascending':'descending'):'none'):undefined}
               className={column.key==='r'||column.key==='fail'?'text-right':column.key==='fav'?'text-center':''}>
               {column.key==='fav'?<><Star className="mx-auto size-3.5 text-muted-foreground" aria-hidden="true"/><span className="sr-only">{label}</span></>:
-                column.sort?<button type="button" className="query-header-button" onClick={()=>setSort(current=>[column.key,current[0]===column.key?-current[1]:1])}>{label}{sorted&&(sort[1]>0?' ↑':' ↓')}</button>:label}
+                column.sort?<Button variant="ghost" type="button" className="query-header-button" onClick={()=>setSort(current=>[column.key,current[0]===column.key?-current[1]:1])}>{label}{sorted&&(sort[1]>0?' ↑':' ↓')}</Button>:label}
               {column.min&&<QueryResizeHandle label={L(`Largeur de la colonne ${label}`,`${label} column width`)} value={widthOf(column)} min={column.min} max={640}
                 onChange={value=>setWidths(current=>({...current,[column.key]:value}))} onReset={()=>setWidths(current=>({...current,[column.key]:column.width}))} className="query-column-resize"/>}
             </th>;
@@ -1349,11 +1348,11 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
               const owner = x.sys?L('Système','System'):mine(x)?L('Vous','You'):userName(x.owner);
               const visibility = x.pub?L('Partagée','Shared'):L('Privée','Private');
               return <tr key={key} aria-selected={sel===key} aria-busy={running||undefined} onClick={()=>setSel(key)} onDoubleClick={()=>run(x)}>
-                <td><button type="button" disabled={!onToggleFav} onClick={event=>{event.stopPropagation();onToggleFav?.(x);}} aria-pressed={!!x.fav}
+                <td><Button variant="ghost" type="button" disabled={!onToggleFav} onClick={event=>{event.stopPropagation();onToggleFav?.(x);}} aria-pressed={!!x.fav}
                   aria-label={x.fav?L(`Retirer « ${x.n} » des favoris`,`Remove “${x.n}” from favorites`):L(`Ajouter « ${x.n} » aux favoris`,`Add “${x.n}” to favorites`)}
                   title={x.fav?L('Retirer des favoris','Remove from favorites'):L('Ajouter aux favoris','Add to favorites')} className={`query-icon-button mx-auto ${x.fav?'text-brand':'text-muted-foreground'}`}>
                   <Star className={`size-4 ${x.fav?'fill-current':''}`} aria-hidden="true"/>
-                </button></td>
+                </Button></td>
                 <td><span className="query-name" title={x.n}>{x.n}</span>{x.desc&&<span className="query-description" title={x.desc}>{x.desc}</span>}</td>
                 <td><span className="query-owner" title={owner}><OwnerIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true"/><span className="truncate">{owner}</span></span>
                   {!x.sys&&<span className="query-visibility">{visibility}</span>}</td>
@@ -1367,13 +1366,16 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
                 <td className="query-secondary whitespace-nowrap tabular-nums">{modified?<time dateTime={modified.toISOString()} title={modified.toISOString()}>{recordFormat.format(modified)} UTC</time>:'—'}</td>
                 <td onClick={event=>event.stopPropagation()} onDoubleClick={event=>event.stopPropagation()}>
                   <div className="flex items-center justify-end gap-1 relative whitespace-nowrap">
-                    <Button type="button" variant="ghost" size="sm" onClick={()=>run(x)} disabled={executing!==null} className="query-run text-brand font-normal shadow-none hover:bg-brand-soft hover:text-brand" aria-busy={running||undefined} title={L('Exécuter et ouvrir dans un onglet','Run and open in a tab')}>
+                    <Button type="button" variant="ghost" size="sm" onClick={()=>run(x)} disabled={executing!==null} className="query-run font-normal shadow-none" aria-busy={running||undefined} title={L('Exécuter et ouvrir dans un onglet','Run and open in a tab')}>
                       {running?<LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden="true"/>:<Play className="size-3.5" aria-hidden="true"/>}
                       {running?L('En cours…','Running…'):L('Exécuter','Run')}
                     </Button>
-                    <button type="button" onClick={()=>setMenu(menu===key?null:key)} aria-expanded={menu===key} aria-haspopup="menu" aria-label={L(`Actions pour ${x.n}`,`Actions for ${x.n}`)}
-                      title={L('Actions','Actions')} className="query-icon-button"><EllipsisVertical className="size-4" aria-hidden="true"/></button>
-                    {menu===key&&<LibMenu items={actions(x)} onClose={()=>setMenu(null)}/>}
+                    <ActionMenu label={L(`Actions pour ${x.n}`,`Actions for ${x.n}`)}>
+                      {actions(x).filter(Boolean).map(([label,action,danger])=>{
+                        const Icon = label===L('Modifier','Edit')||label===L('Renommer','Rename')?Pencil:label===L('Dupliquer','Duplicate')?Copy:label===L('Exporter (JSON)','Export (JSON)')?FileJson:danger?Trash2:x.pub?LockKeyhole:Share2;
+                        return <React.Fragment key={label}>{danger&&<DropdownMenuSeparator/>}<DropdownMenuItem className={danger?'dashboard-action-danger':undefined} onSelect={action}><Icon/>{label}</DropdownMenuItem></React.Fragment>;
+                      })}
+                    </ActionMenu>
                   </div>
                 </td>
               </tr>;
@@ -1383,9 +1385,9 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
         </table>
       </div>
     </section>
-      {modal?.k==='rename' && <LibModal title={L('Renommer la requête','Rename query')} onClose={()=>setModal(null)} footer={<><button className={libBtn} onClick={()=>setModal(null)}>{L('Annuler','Cancel')}</button><button className={libBtnP} disabled={!modal.name.trim()||everything.some(y=>y.n===modal.name.trim()&&y!==modal.x)} onClick={()=>{ onRename(modal.x,modal.name.trim()); setModal(null); }}>{L('Renommer','Rename')}</button></>}><input autoFocus value={modal.name} onChange={e=>setModal({...modal,name:e.target.value})} className={libInp}/>{everything.some(y=>y.n===modal.name.trim()&&y!==modal.x)&&<div className="text-[11.5px] text-warning">{L('Ce nom est déjà utilisé.','That name is already in use.')}</div>}</LibModal>}
-      {modal?.k==='export' && <LibModal w={560} title={L(`Exporter « ${modal.x.n} » (JSON)`,`Export “${modal.x.n}” (JSON)`)} onClose={()=>setModal(null)} footer={<button className={libBtnP} onClick={()=>setModal(null)}>{L('Fermer','Close')}</button>}><textarea readOnly onFocus={e=>e.target.select()} value={JSON.stringify({name:modal.x.n,join:modal.x.draft?.join||'ET',rat:savedScope(modal.x)[0],period:savedScope(modal.x)[1],conditions:modal.x.c.map(y=>['IMSI','TMSI','S-TMSI','M-TMSI','IMEI','MSISDN'].includes(y[0])?[y[0],'(identité non exportée)']:y)},null,1)} className="w-full h-[240px] rounded-[5px] border border-border p-2 font-mono text-[11.5px] outline-none"/></LibModal>}
-      {modal?.k==='delete' && <LibModal title={L('Supprimer la requête','Delete query')} onClose={()=>setModal(null)} footer={<><button className={libBtn} onClick={()=>setModal(null)}>{L('Annuler','Cancel')}</button><button className="h-[30px] px-3 rounded-[5px] bg-danger text-white text-[12.5px] font-semibold" onClick={()=>{ onDelete(modal.x); setModal(null); }}>{L('Supprimer','Delete')}</button></>}><div className="text-[13px]">{L(`« ${modal.x.n} » sera supprimée. Cette action ne peut pas être annulée.`,`“${modal.x.n}” will be deleted permanently.`)}</div></LibModal>}
+      {modal?.k==='rename' && <LibModal title={L('Renommer la requête','Rename query')} onClose={()=>setModal(null)} footer={<><Button variant="ghost" className={libBtn} onClick={()=>setModal(null)}>{L('Annuler','Cancel')}</Button><Button variant="ghost" className={libBtnP} disabled={!modal.name.trim()||everything.some(y=>y.n===modal.name.trim()&&y!==modal.x)} onClick={()=>{ onRename(modal.x,modal.name.trim()); setModal(null); }}>{L('Renommer','Rename')}</Button></>}><input autoFocus value={modal.name} onChange={e=>setModal({...modal,name:e.target.value})} className={libInp}/>{everything.some(y=>y.n===modal.name.trim()&&y!==modal.x)&&<div className="text-[11.5px] text-warning">{L('Ce nom est déjà utilisé.','That name is already in use.')}</div>}</LibModal>}
+      {modal?.k==='export' && <LibModal w={560} title={L(`Exporter « ${modal.x.n} » (JSON)`,`Export “${modal.x.n}” (JSON)`)} onClose={()=>setModal(null)} footer={<Button variant="ghost" className={libBtnP} onClick={()=>setModal(null)}>{L('Fermer','Close')}</Button>}><textarea readOnly onFocus={e=>e.target.select()} value={JSON.stringify({name:modal.x.n,join:modal.x.draft?.join||'ET',rat:savedScope(modal.x)[0],period:savedScope(modal.x)[1],conditions:modal.x.c.map(y=>['IMSI','TMSI','S-TMSI','M-TMSI','IMEI','MSISDN'].includes(y[0])?[y[0],'(identité non exportée)']:y)},null,1)} className="w-full h-[240px] rounded-[5px] border border-border p-2 font-mono text-[11.5px] outline-none"/></LibModal>}
+      {modal?.k==='delete' && <LibModal title={L('Supprimer la requête','Delete query')} onClose={()=>setModal(null)} footer={<><Button variant="ghost" className={libBtn} onClick={()=>setModal(null)}>{L('Annuler','Cancel')}</Button><Button variant="ghost" className="h-[30px] px-3 rounded-[5px] bg-danger text-white text-[12.5px] font-semibold" onClick={()=>{ onDelete(modal.x); setModal(null); }}>{L('Supprimer','Delete')}</Button></>}><div className="text-[13px]">{L(`« ${modal.x.n} » sera supprimée. Cette action ne peut pas être annulée.`,`“${modal.x.n}” will be deleted permanently.`)}</div></LibModal>}
   </div>;
 }
 

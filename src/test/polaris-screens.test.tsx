@@ -40,8 +40,8 @@ function open(hash: string) {
 describe('main screens with simulated REST responses',()=>{
   it('opens a modifiable copy of a system query without overwriting its template', async()=>{
     open('sessions');
-    fireEvent.click(await screen.findByRole('button',{name:'Actions pour Toutes les sessions'}));
-    fireEvent.click(screen.getByRole('menuitem',{name:'Modifier'}));
+    fireEvent.keyDown(await screen.findByRole('button',{name:'Actions pour Toutes les sessions'}),{key:'ArrowDown'});
+    fireEvent.click(await screen.findByRole('menuitem',{name:'Modifier'}));
     const name = await screen.findByRole('textbox',{name:'Nom de la requête'});
     expect(name).toHaveValue('Toutes les sessions (copie)');
     fireEvent.change(name,{target:{value:'Ma copie'}});
@@ -572,8 +572,8 @@ describe('main screens with simulated REST responses',()=>{
       fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
       fireEvent.click(screen.getByTitle('Requêtes')); await screen.findAllByText('Critères sauvegardés');
       // Bibliothèque v3 (7295331) : « Modifier » est dans le menu d'actions de la ligne.
-      fireEvent.click(screen.getByRole('button',{name:'Actions pour Critères sauvegardés'}));
-      fireEvent.click(screen.getByRole('menuitem',{name:'Modifier'}));
+      fireEvent.keyDown(screen.getByRole('button',{name:'Actions pour Critères sauvegardés'}),{key:'ArrowDown'});
+      fireEvent.click(await screen.findByRole('menuitem',{name:'Modifier'}));
       // Second commit de Sadok (7295331) : la carte « Critères retenus » est supprimée
       // (étape 3 répétable). Le critère restauré se prouve par le corps de la requête relancée.
       expect(await screen.findByDisplayValue('Critères sauvegardés')).toBeInTheDocument();

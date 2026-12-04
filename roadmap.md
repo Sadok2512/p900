@@ -32,3 +32,7 @@
 - [x] Déplacer les débits UE disponibles dans KPI Live, préserver acquisition, sélection et historique.
 - [x] Vérifier les parcours et captures ; documenter les capacités manquantes (141 tests ; trace réelle armée, pause/reprise et onglets ; aucune mesure reçue).
 - [ ] TCP/RTP/répartitions, instances de procédure et séries avancées : bloqués par les contrats per-UE manquants du serveur, décrits dans docs/LIVE_WORKSPACE_AUDIT.md.
+
+# Requêtes Analyzer — alignement KPI
+- [x] Harmoniser bibliothèque, arborescence, typographie, boutons et menus avec KPI sans changer les recherches.
+- [x] Vérifier modification, filtres, repli et affichage ordinateur/téléphone (76 tests ; lab connecté, rôle Opérateur ; 1188 × 724 et 390 × 844, aucun débordement).
