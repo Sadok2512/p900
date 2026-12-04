@@ -1,6 +1,6 @@
 import Home from './home/Home';
 import { visibleHomeAlerts } from './home/telemetry';
-import { ChevronDown, ChevronRight, EllipsisVertical, Layers, LoaderCircle, PanelLeftClose, PanelLeftOpen, Play, Plus, Search, Server, Star, UserRound, UsersRound, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, EllipsisVertical, Layers, LoaderCircle, Moon, Sun, PanelLeftClose, PanelLeftOpen, Play, Plus, Search, Server, Star, UserRound, UsersRound, X } from 'lucide-react';
 import KpiModule from './kpi/KpiModule';
 import { Modal as LibModal, Menu as LibMenu, btn as libBtn, btnP as libBtnP, inp as libInp, useStore as useLibStore } from './kpi/Dashboards';
 import { ConditionBadge } from './ui/ConditionBadge';
@@ -146,7 +146,10 @@ function AccountMenu({user,onSwitch,onMine,onSettings,accent}) {
   );
 }
 
-function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,version,demo,hidden=[],user,onSwitchUser,onMine,alertCount,onOpenAlerts}) {
+function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,version,demo,hidden=[],user,onSwitchUser,onMine,alertCount,onOpenAlerts,displayMode,onToggleDisplayMode}) {
+  const dark = displayMode==='dark';
+  const ThemeIcon = dark ? Sun : Moon;
+  const themeAction = dark ? (LANG==='en'?'Switch to light theme':'Activer le thème clair') : (LANG==='en'?'Switch to dark theme':'Activer le thème sombre');
   return (
     <header className="h-14 shrink-0 bg-card border-b border-border flex items-center px-4 lg:px-5 gap-4 lg:gap-8 min-w-0">
       <div className="flex items-center gap-2.5 shrink-0">
@@ -165,6 +168,9 @@ function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,version,demo,
         <button type="button" onClick={onOpenAlerts} title={t("Notifications")} aria-label={alertCount?(LANG==='en'?`${alertCount} active alert${alertCount===1?'':'s'}`:`${alertCount} alerte${alertCount===1?'':'s'} active${alertCount===1?'':'s'}`):t("Notifications")} className="relative w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground">
           <I d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" c="w-[18px] h-[18px]"/>
           {alertCount>0&&<span className="home-bell-count" aria-hidden="true">{alertCount}</span>}
+        </button>
+        <button type="button" onClick={onToggleDisplayMode} title={themeAction} aria-label={themeAction} className="w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--app-accent-ink)]">
+          <ThemeIcon size={18} aria-hidden="true"/>
         </button>
         <button type="button" onClick={onSettings} title={t("Paramètres")} className="w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground"><I d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.1v4h-.1a1.7 1.7 0 0 0-1.5 1Z" c="w-[18px] h-[18px]"/></button>
         {user && <><span className="w-px h-6 bg-border"/><AccountMenu user={user} onSwitch={onSwitchUser} onMine={onMine} onSettings={onSettings} accent={accent}/></>}
@@ -1530,7 +1536,6 @@ function Settings({theme,setTheme,displayMode,setDisplayMode,lang,setLang,onClos
               <label className="mb-4 flex w-fit items-center gap-3 text-[13px]">
                 {lang==='en'?'Theme':'Thème'}
                 <select value={displayMode} onChange={event=>setDisplayMode(event.target.value)} className="h-8 rounded-md border border-border bg-card px-2">
-                  <option value="system">{lang==='en'?'System':'Système'}</option>
                   <option value="light">{lang==='en'?'Light':'Clair'}</option>
                   <option value="dark">{lang==='en'?'Dark':'Sombre'}</option>
                 </select>
@@ -1664,21 +1669,14 @@ function App() {
   const accent = accentOf(theme);
   const [displayMode,setDisplayMode] = useState(()=>{
     try {
-      const mode = localStorage.getItem('polaris-display-mode');
-      return mode==='light'||mode==='dark'?mode:'system';
-    } catch { return 'system'; }
+      return localStorage.getItem('polaris-display-mode')==='dark'?'dark':'light';
+    } catch { return 'light'; }
   });
   useEffect(()=>{
     try { localStorage.setItem('polaris-display-mode',displayMode); } catch {}
     const root = document.documentElement;
-    const preferred = window.matchMedia?.('(prefers-color-scheme: dark)');
-    const apply = () => root.classList.toggle('dark', displayMode==='dark'||(displayMode==='system'&&!!preferred?.matches));
-    apply();
-    preferred?.addEventListener?.('change',apply);
-    return ()=>{
-      preferred?.removeEventListener?.('change',apply);
-      root.classList.remove('dark');
-    };
+    root.classList.toggle('dark',displayMode==='dark');
+    return ()=>root.classList.remove('dark');
   },[displayMode]);
   useEffect(()=>{
     const root = document.documentElement;
@@ -1861,7 +1859,7 @@ function App() {
   useEffect(()=>{ setMsg(0); setLens(null); },[s?.id]);
   return (
     <div style={{"--app-accent":accent}} className="h-screen flex flex-col bg-surface-2 text-foreground text-base">
-      <TopBar page={page} setPage={setPage} onAnalyzer={()=>setAview('queries')} accent={accent} onSettings={()=>setPage('settings')} metrics={metrics} version={version} demo={demo} hidden={navHidden} user={user} onSwitchUser={setUser} alertCount={homeAlerts.length} onOpenAlerts={()=>{setPage('home');setAlertFocus(value=>value+1);}} onMine={()=>{ setPage('sessions'); setAview('queries'); setLibFilter('my'); }}/>
+      <TopBar page={page} setPage={setPage} onAnalyzer={()=>setAview('queries')} accent={accent} onSettings={()=>setPage('settings')} metrics={metrics} version={version} demo={demo} hidden={navHidden} user={user} onSwitchUser={setUser} displayMode={displayMode} onToggleDisplayMode={()=>setDisplayMode(mode=>mode==='dark'?'light':'dark')} alertCount={homeAlerts.length} onOpenAlerts={()=>{setPage('home');setAlertFocus(value=>value+1);}} onMine={()=>{ setPage('sessions'); setAview('queries'); setLibFilter('my'); }}/>
       {sessionFilter.publicationRetrySeconds != null ? <div role="status" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div> : requestError && <div role="alert" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">{requestError}</div>}
       {page==='settings' ? <Settings theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} admin={admin} showTraffic={TRAFFIC_ENABLED&&demo} demo={demo} metrics={metrics} health={health} safety={storageSafety} alerts={homeAlerts} lang={lang} alertFocus={alertFocus} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
       {!full && <Tabs tabs={tabs} active={view==='library'?null:tabId} home={view==='library'} onPick={pickTab} onClose={closeTab} onHome={()=>setAview('queries')} onNew={()=>newTab()}/>}

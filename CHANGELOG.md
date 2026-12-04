@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.6 — 2026-12-04
+
+- Apparence — thème clair par défaut, bouton soleil/lune dans l’en-tête et conservation du choix explicite par navigateur.
+
 ## 2.10.5 — 2026-12-04
 
 - Accueil — modules prioritaires, supervision compacte, débit réellement observé et alertes opérationnelles sans détails d’infrastructure. Nodes est réservé au rôle administrateur dans l’interface.
