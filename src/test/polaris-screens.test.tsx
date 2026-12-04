@@ -68,17 +68,26 @@ describe('main screens with simulated REST responses',()=>{
     } finally { release(); }
   });
 
-  it('Home shows server metrics without Traffic or fabricated recent activity', async()=>{
-    open('home'); await screen.findByText('18'); expect(screen.queryByText('Traffic')).not.toBeInTheDocument(); expect(screen.getByText("Aucune activité pour l'instant")).toBeInTheDocument();
-    expect(screen.getByText('Stock capture')).toBeInTheDocument();
+  it('2.10.5 Home shows aggregate metrics and hides infrastructure from the standard user', async()=>{
+    open('home');
+    await screen.findByText('18');
+    expect(screen.getByRole('heading',{name:'Vue d’ensemble'})).toBeInTheDocument();
+    expect(screen.getByText('Nombre de probes')).toBeInTheDocument();
     expect(screen.getByTestId('capture-stock-percent')).toHaveTextContent('563,8 %');
-    expect(screen.getByText('Segments quarantinés')).toBeInTheDocument();
     expect(screen.getByTestId('quarantine-count')).toHaveTextContent('1');
-    fireEvent.click(screen.getByText('Voir la liste'));
-    expect(screen.getByText('N2-00042.pcapng')).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain('/capture/');
-    expect(screen.queryByRole('button',{name:'operator'})).not.toBeInTheDocument();
+    expect(screen.queryByText('POLARIS Nodes')).not.toBeInTheDocument();
+    expect(screen.queryByText('N2-00042.pcapng')).not.toBeInTheDocument();
+    expect(fetcher.mock.calls.some(([url])=>String(url).startsWith('/api/v1/probes'))).toBe(false);
+    expect(screen.getByRole('button',{name:'2 alertes actives'})).toBeInTheDocument();
   });
+
+  it('2.10.5 a standard user cannot open Nodes through the hash', async()=>{
+    open('nodes');
+    await screen.findByRole('heading',{name:'Vue d’ensemble'});
+    expect(screen.queryByRole('tab',{name:'Node Manager'})).not.toBeInTheDocument();
+    expect(fetcher.mock.calls.some(([url])=>String(url).startsWith('/api/v1/probes'))).toBe(false);
+  });
+
   it('Home renders an em dash when capture stock and quarantine are null', async()=>{
     const previousHealth=payloads['/health']; const previousMetrics=payloads['/metrics'];
     payloads['/health']={status:'healthy',quarantined_segments:null};
