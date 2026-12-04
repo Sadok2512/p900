@@ -156,7 +156,11 @@ describe('main screens with simulated REST responses',()=>{
     await waitFor(()=>expect(screen.getByLabelText('Estimation des sessions')).toHaveTextContent('1'));
     fireEvent.click(screen.getByRole('tab',{name:/^Identité abonné/}));
     expect(screen.getByRole('radio',{name:/^IMSI \/ SUPI/})).not.toBeDisabled();
-    for (const label of ['TMSI / GUTI','S-TMSI','M-TMSI','IMEI\\(SV\\) \\/ PEI','MSISDN / GPSI']) {
+    // 2.9.4 (Analyzer 2.32.0) — IMEI, MSISDN et TMSI réactivés ; S-TMSI et M-TMSI restent désactivés.
+    for (const label of ['TMSI / GUTI','IMEI\\(SV\\) \\/ PEI','MSISDN / GPSI']) {
+      expect(screen.getByRole('radio',{name:new RegExp('^'+label)})).not.toBeDisabled();
+    }
+    for (const label of ['S-TMSI','M-TMSI']) {
       const tile=screen.getByRole('radio',{name:new RegExp('^'+label)});
       expect(tile).toBeDisabled();
       expect(tile.getAttribute('title')).toMatch(/^Non disponible : l’Analyzer ne sait pas encore chercher par /);
