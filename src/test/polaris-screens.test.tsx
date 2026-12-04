@@ -49,6 +49,28 @@ describe('main screens with simulated REST responses',()=>{
     expect(screen.queryByText('Cette page n’a pas pu être chargée')).not.toBeInTheDocument();
   });
 
+  it('2.10.4 localizes the query library and blocks a duplicate execution while pending', async()=>{
+    localStorage.setItem('polaris-saved-queries',JSON.stringify([{n:'Contrôle PFCP',desc:'Examiner la signalisation de la session.',c:[]}]));
+    const original = fetcher.getMockImplementation()!;
+    let release!: () => void;
+    const pending = new Promise<void>(resolve=>{release=resolve;});
+    fetcher.mockImplementation(async (url:string,options?:RequestInit)=>{
+      if(url==='/api/v1/sessions/filter' && options?.method==='POST') await pending;
+      return original(url,options);
+    });
+    try {
+      open('sessions');
+      expect(screen.getByRole('button',{name:/Requêtes système/})).toBeInTheDocument();
+      expect(screen.getByRole('button',{name:/Requêtes partagées/})).toBeInTheDocument();
+      const row = (await screen.findByText('Contrôle PFCP',{selector:'td span'})).closest('tr')!;
+      expect(within(row).getByText('Examiner la signalisation de la session.')).toBeInTheDocument();
+      fireEvent.click(within(row).getByRole('button',{name:'Exécuter'}));
+      await waitFor(()=>expect(within(row).getByRole('button',{name:'En cours…'})).toBeDisabled());
+      fireEvent.doubleClick(row);
+      expect(fetcher.mock.calls.filter(([url,options])=>url==='/api/v1/sessions/filter'&&options?.method==='POST')).toHaveLength(1);
+    } finally { release(); }
+  });
+
   it('Home shows server metrics without Traffic or fabricated recent activity', async()=>{
     open('home'); await screen.findByText('18'); expect(screen.queryByText('Traffic')).not.toBeInTheDocument(); expect(screen.getByText("Aucune activité pour l'instant")).toBeInTheDocument();
     expect(screen.getByText('Stock capture')).toBeInTheDocument();
