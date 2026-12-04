@@ -858,6 +858,75 @@ describe('main screens with simulated REST responses',()=>{
       expect(screen.getAllByText('Registration Request').length).toBeGreaterThan(0);
     } finally { payloads['/live/traces']=previous; }
   });
+  async function openLiveDesignTrace() {
+    const listeners: Record<string,(event:{data:string})=>void> = {};
+    class FakeEventSource {
+      addEventListener(name:string, listener:(event:{data:string})=>void) { listeners[name]=listener; }
+      close() {}
+    }
+    vi.stubGlobal('EventSource', FakeEventSource);
+    const previous=payloads['/live/traces'];
+    payloads['/live/traces']={trace_id:'trace-design',armed:true,expires_at:Math.floor(Date.now()/1000)+1800,subscriber_pseudonyms:['psn-test']};
+    try {
+      open('live');
+      fireEvent.change(screen.getByPlaceholderText('UE-…'),{target:{value:'001010000000201'}});
+      fireEvent.click(screen.getByRole('button',{name:'Rechercher'}));
+      await waitFor(()=>expect(listeners['message']).toBeTypeOf('function'));
+    } finally { payloads['/live/traces']=previous; }
+    return (event:Record<string,unknown>)=>act(()=>listeners['message']!({data:JSON.stringify({
+      capture_id:'live-test',packet_number:1,event_id:'live-1',source:{network_function:'gNB'},destination:{network_function:'AMF'},
+      timestamp:{seconds:1796400000,nanoseconds:123400000},...event,
+    })}));
+  }
+  it('Live filters by the served interface and keeps nested NAS with its NGAP transport', async()=>{
+    const send = await openLiveDesignTrace();
+    send({interface:'N2',protocol:'NAS',message_name:'Nested NAS sample'});
+    send({interface:'N4',protocol:'PFCP',message_name:'PFCP sample',packet_number:2,event_id:'live-2'});
+    send({protocol:'NAS',message_name:'No reported interface',packet_number:3,event_id:'live-3'});
+    fireEvent.click(screen.getByRole('button',{name:'Lignes'}));
+    expect(screen.getByRole('columnheader',{name:'Début UTC'})).toHaveClass('live-trace-utc');
+    const nas = screen.getAllByRole('row').find(row=>row.textContent?.includes('Nested NAS sample'))!;
+    expect(within(nas).getByText('N2: NGAP · NAS')).toBeInTheDocument();
+    const unknown = screen.getAllByRole('row').find(row=>row.textContent?.includes('No reported interface'))!;
+    expect(within(unknown).getByText('NAS',{exact:true})).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox',{name:'Interface'}),{target:{value:'N2'}});
+    fireEvent.change(screen.getByRole('combobox',{name:'Protocole'}),{target:{value:'NAS'}});
+    expect(screen.queryByRole('cell',{name:'PFCP sample'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('cell',{name:'No reported interface'})).not.toBeInTheDocument();
+    expect(screen.getByRole('cell',{name:'Nested NAS sample'})).toBeInTheDocument();
+  });
+  it('Live decoding displays the server pseudonym but excludes raw session identifiers', async()=>{
+    const send = await openLiveDesignTrace();
+    send({interface:'N2',protocol:'NGAP',message_name:'Identity guard sample',
+      decoded_ie_tree:[
+        {name:'session_identifiers',source:'session_identifiers',fields:[
+          {name:'subscriber_pseudonym',value:'psn-approved'},
+          {name:'pdu_session_id',value:'raw-session-field',pseudonymized:false},
+        ]},
+        {name:'IMEI',value:'raw-equipment-field'},
+      ],
+      session_identifiers:[{name:'teid',value:'raw-top-level-field',pseudonymized:false}],
+    });
+    fireEvent.click(screen.getByRole('button',{name:'Lignes'}));
+    fireEvent.click(screen.getByRole('cell',{name:'Identity guard sample'}));
+    const detail = screen.getByRole('complementary',{name:'Détail du message'});
+    fireEvent.click(within(detail).getByRole('button',{name:'Déplier session_identifiers'}));
+    expect(within(detail).getByText('psn-approved')).toBeInTheDocument();
+    expect(detail).not.toHaveTextContent(/raw-session-field|raw-equipment-field|raw-top-level-field/);
+  });
+  it('Live pause retains selected message and delivers buffered events on resume', async()=>{
+    const send = await openLiveDesignTrace();
+    send({interface:'N2',protocol:'NGAP',message_name:'Selected before pause'});
+    fireEvent.click(screen.getByRole('button',{name:'Lignes'}));
+    fireEvent.click(screen.getByRole('cell',{name:'Selected before pause'}));
+    fireEvent.click(screen.getByRole('button',{name:/Pause$/}));
+    expect(screen.getByRole('status',{name:'État du flux'})).toHaveTextContent('En pause');
+    send({interface:'N2',protocol:'NGAP',message_name:'Buffered sample',packet_number:2,event_id:'live-2'});
+    expect(screen.queryByRole('cell',{name:'Buffered sample'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:/Reprendre/}));
+    expect(await screen.findByRole('cell',{name:'Buffered sample'})).toBeInTheDocument();
+    expect(screen.getByRole('complementary',{name:'Détail du message'})).toHaveTextContent('Selected before pause');
+  });
   it('2.8.11 — ouvre directement le call flow provisoire de la trace et conserve IMS et N3-IMS', async()=>{
     class FakeEventSource { onmessage=null; onerror=null; addEventListener(){} close(){} constructor(){} }
     vi.stubGlobal('EventSource', FakeEventSource);
