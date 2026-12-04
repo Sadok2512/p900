@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.17 — 2026-12-04
+
+- Santé de connexion : la bannière interrogeait systématiquement `/polaris-api/v1/health`. Le proxy du lab dessert ce chemin et répond 200 ; dans l'aperçu, seul `/api/v1` est relayé et TanStack traite l'autre chemin comme une page, d'où le 406 renvoyé à la requête JSON. Le client reconnaît ce 406 précis et bascule la santé vers le relais API configuré ; après le 200, la bannière affiche « POLARIS connecté » et les actualisations utilisent le relais. Les en-têtes JSON, l'authentification et les rôles serveur sont préservés.
+
 ## 2.10.16 — 2026-12-04
 
 - Analyzer : rétablit l’onglet « Décodé » et l’info-bulle « Champs décodés autorisés du paquet ».

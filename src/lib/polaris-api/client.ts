@@ -2,11 +2,26 @@ import type { ApiFailure, Envelope, QueryParams } from './types';
 
 export class PolarisApiError extends Error implements ApiFailure {
   public retryAfterSeconds?: number;
-  constructor(public code: string, message: string, public status: number, retryAfterSeconds?: number) {
+  /** 2.10.17 — texte d'erreur brut renvoyé par le serveur, conservé pour reconnaître
+   *  une rejection précise sans changer le message affiché à l'utilisateur. */
+  public serverError?: string;
+  constructor(public code: string, message: string, public status: number, retryAfterSeconds?: number, serverError?: string) {
     super(message);
     this.name = 'PolarisApiError';
     if (retryAfterSeconds !== undefined) this.retryAfterSeconds = retryAfterSeconds;
+    if (serverError !== undefined) this.serverError = serverError;
   }
+}
+/**
+ * 2.10.17 — dans l'aperçu, seul /api/v1 est relayé : /polaris-api/v1 est servi comme
+ * une page et répond 406 avec cette phrase. Ce n'est pas une panne du laboratoire,
+ * qui sert lui les deux chemins.
+ */
+export const HTML_ONLY_ERROR = 'Only HTML requests are supported here';
+export function isHtmlOnlyRejection(error: unknown): boolean {
+  return error instanceof PolarisApiError
+    && error.status === 406
+    && error.serverError === HTML_ONLY_ERROR;
 }
 export function relativeBase(base = import.meta.env['VITE_POLARIS_API_BASE'] ?? '/api/v1'): string {
   if (!/^\/(?!\/)/.test(base) || /[\\?#]/.test(base) || base.split('/').includes('..')) throw new PolarisApiError('INVALID_BASE', 'Chemin POLARIS invalide', 0);
@@ -152,7 +167,7 @@ export async function requestFrom<T>(base: string, path: string, options: Reques
     const code = typeof detail['code'] === 'string' ? detail['code'] : 'HTTP_ERROR';
     const retrySeconds = response.status === 503 && code === 'HEAVY_WORK_IN_PROGRESS' ? retryAfterSeconds(response) : undefined;
     const message = retrySeconds === undefined ? (response.status === 403 ? 'Action refusée par le serveur (HTTP 403)' : `${method} ${path} · HTTP ${response.status}${serverMessage}`) : `Publication en cours, nouvel essai dans ${retrySeconds} s`;
-    throw new PolarisApiError(code, message, response.status, retrySeconds);
+    throw new PolarisApiError(code, message, response.status, retrySeconds, typeof error['error'] === 'string' ? error['error'] : undefined);
   }
   if (!payload || typeof payload !== 'object' || !('data' in payload)) throw new PolarisApiError('INVALID_RESPONSE', `Réponse invalide pour ${method} ${path} (HTTP ${response.status})`, response.status);
   const envelope = payload as { data: T; meta?: unknown };

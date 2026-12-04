@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { queryOptions, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { request, requestFrom, PolarisApiError, type RequestOptions } from './client';
+import { request, requestFrom, PolarisApiError, relativeBase, isHtmlOnlyRejection, type RequestOptions } from './client';
 import { demoResponse } from './demo';
 import { ALL_KPIS, mockSeries, seedRand, SAVED } from './demo/catalogue';
 import { TR_CATS, TR_APPS, TR_CELLS, TR_V, TR_FLOWS } from './demo/traffic';
@@ -261,7 +261,29 @@ export const usePacketDecoded = (captureId?: unknown, packetNumber?: unknown, en
 export const useAdminUsers = () => useResource<RecordData[]>('/users', {}, true, false);
 export const useAdminRoles = () => useResource<RecordData[]>('/roles', {}, true, false);
 export const useAuditLog = () => useResource<RecordData[]>('/audit', {}, true, false);
-const polarisOptions = <T,>(path: string, options: RequestOptions = {}) => queryOptions({ queryKey: ['polaris-control', path], queryFn: ({ signal }) => requestFrom<T>('/polaris-api/v1', path, { ...options, signal }), staleTime: 5_000, retry: false, refetchOnWindowFocus: false });
+// 2.10.17 — le laboratoire sert /polaris-api/v1, l'aperçu ne relaie que /api/v1 et
+// répond 406 « Only HTML requests are supported here » sur l'autre chemin. Ce n'est
+// pas une panne : on bascule une seule fois vers le relais configuré, et les
+// actualisations suivantes l'utilisent. L'authentification et les en-têtes JSON
+// restent ceux du client POLARIS.
+const CONTROL_API_BASE = '/polaris-api/v1';
+let controlBase = CONTROL_API_BASE;
+export const controlApiBase = () => controlBase;
+export const resetControlApiBase = () => { controlBase = CONTROL_API_BASE; };
+const polarisOptions = <T,>(path: string, options: RequestOptions = {}) => queryOptions({
+  queryKey: ['polaris-control', path],
+  queryFn: async ({ signal }) => {
+    try {
+      return await requestFrom<T>(controlBase, path, { ...options, signal });
+    } catch (error) {
+      const relay = relativeBase();
+      if (!isHtmlOnlyRejection(error) || controlBase === relay) throw error;
+      controlBase = relay;
+      return requestFrom<T>(relay, path, { ...options, signal });
+    }
+  },
+  staleTime: 5_000, retry: false, refetchOnWindowFocus: false,
+});
 export const usePolarisControlHealth = () => useQuery({ ...polarisOptions<Health>('/health', { timeoutMs: 8_000 }), refetchInterval: BACKGROUND_POLL_MS, refetchIntervalInBackground: false });
 // Unreachable simulator: back off to 60 s so the topology stops flickering every 5 s.
 const simulatorPoll = (q: { state: { status: string } }) => (q.state.status === 'error' ? 60_000 : 15_000);
