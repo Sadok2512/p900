@@ -767,6 +767,34 @@ describe('main screens with simulated REST responses',()=>{
     expect(screen.queryByText('Probe Health')).not.toBeInTheDocument();
     expect(screen.queryByText('50.0 %')).not.toBeInTheDocument();
   });
+  it('allows verified administrators to see the existing aggregate Probe Health value', async()=>{
+    const original = payloads['/auth/me'];
+    payloads['/auth/me'] = {role:'administrator',authenticated:true};
+    try {
+      open('kpi');
+      fireEvent.click(await screen.findByText('Probe Health'));
+      fireEvent.click(screen.getByRole('button',{name:'Dumpcap actifs'}));
+      expect(await screen.findByText('50.0 %')).toBeInTheDocument();
+      expect(fetcher.mock.calls.some(([url]) => String(url).startsWith('/api/v1/probes'))).toBe(false);
+    } finally { payloads['/auth/me'] = original; }
+  });
+  it('renders actual KPI zeroes and keeps missing buckets distinct', async()=>{
+    const fallback = fetcher.getMockImplementation() as (url: string, options?: RequestInit) => Promise<Response>;
+    fetcher.mockImplementation((url, options) => {
+      if (!String(url).startsWith('/api/v1/kpi/series?')) return fallback(url, options);
+      return Promise.resolve(new Response(JSON.stringify({data:{points:[
+        {t_ns:'1796392800000000000',value:0},
+        {t_ns:'1796392860000000000',value:null},
+      ]}}),{status:200}));
+    });
+    open('kpi');
+    await screen.findByRole('img',{name:'Série chronologique du KPI'});
+    fireEvent.click(screen.getByRole('button',{name:'Tableau'}));
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    expect(within(rows[1]!).getAllByRole('cell')[1]).toHaveTextContent(/^0$/);
+    expect(within(rows[2]!).getAllByRole('cell')[1]).toHaveTextContent(/^—$/);
+    expect(fetcher.mock.calls.some(([url]) => String(url).includes('kpi=kpi.sessions.total'))).toBe(true);
+  });
   it('Live exposes the real trace search without enabling Demo', async()=>{
     open('live'); expect(screen.getByRole('button',{name:'Rechercher'})).toBeEnabled();
     expect(screen.getByRole('option',{name:'Pseudonyme'})).toBeInTheDocument();
@@ -869,7 +897,7 @@ describe('main screens with simulated REST responses',()=>{
     expect(within(screen.getByRole('navigation',{name:'Navigation KPI'})).getByRole('button',{name:'Dashboards'})).toBeEnabled();
     fireEvent.click(screen.getByRole('button',{name:'Dashboards'}));
     expect(screen.getByRole('navigation',{name:'Bibliothèque de dashboards'})).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('API de tableaux de bord');
+    expect(within(screen.getByRole('table',{name:'Tous les tableaux de bord'})).getByRole('status')).toHaveTextContent('API de tableaux de bord');
     expect(screen.queryByRole('button',{name:/Nouveau tableau de bord|Créer/})).not.toBeInTheDocument();
   });
   // 2.9.3 (cœur #13 7394347496 §3) — point de sécurité : en mode réel, aucun compte

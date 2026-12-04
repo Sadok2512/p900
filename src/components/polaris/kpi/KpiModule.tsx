@@ -1,9 +1,71 @@
 import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 // @ts-nocheck
-import { usePolarisMode, useMetrics, useStorageSafety, healthKpi, useKpiCatalogue, useKpiDemo } from '@/lib/polaris-api';
+import { usePolarisMode, useKpiDemo } from '@/lib/polaris-api';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Dashboards from './Dashboards';
-import { dashboardsUnavailable } from '@/lib/kpi-availability';
+import { accentOf } from '@/lib/polaris-ui/appThemes';
+import DashboardLibrary from './DashboardLibrary';
+import RealKpiCatalogue from './RealKpiCatalogue';
+import './workspace.css';
+
+const WORKSPACE_EN = {
+  'Navigation KPI': 'KPI navigation',
+  'Catalogue KPI': 'KPI Catalogue',
+  'Bibliothèque de dashboards': 'Dashboard library',
+  'Afficher la bibliothèque': 'Show dashboard library',
+  'Masquer la bibliothèque': 'Hide dashboard library',
+  'Tous les tableaux de bord': 'All Dashboards',
+  'Tableaux de bord système': 'System Dashboards',
+  'Mes tableaux de bord': 'My Dashboards',
+  'Tableaux de bord partagés': 'Shared Dashboards',
+  'Non disponible : l’Analyzer n’a pas encore d’API de tableaux de bord': 'Dashboard service unavailable: Analyzer has no dashboard API yet',
+  'Nombre indisponible': 'Count unavailable',
+  'Dernière modification': 'Last modified',
+  'Rechercher un KPI': 'Search KPIs',
+  'Masquer le catalogue': 'Hide catalogue',
+  'Afficher le catalogue': 'Show catalogue',
+  'Toutes technologies': 'All technologies',
+  'Tous propriétaires': 'All owners',
+  'Toutes catégories': 'All categories',
+  'KPI système': 'System KPI',
+  'Mes KPI': 'My KPI',
+  'KPI personnels': 'Personal KPI',
+  'Brouillons': 'Drafts',
+  'KPI partagés': 'Shared KPI',
+  'KPI en partage': 'Shared with me',
+  'KPI d’équipe': 'Team KPI',
+  'Favoris': 'Favorites',
+  'Favori': 'Favorite',
+  'Système': 'System',
+  'Personnel': 'Personal',
+  'Partagé': 'Shared',
+  'Réseau': 'Network',
+  'Nom': 'Name',
+  'Propriétaire': 'Owner',
+  'Technologie': 'Technology',
+  'Numérateur': 'Numerator',
+  'Dénominateur': 'Denominator',
+  'Règle de déduplication': 'Deduplication rule',
+  'Bibliothèque': 'Library',
+  'Identifiant': 'Identifier',
+  'Série KPI': 'KPI series',
+  'Période': 'Period',
+  'Actualiser': 'Refresh',
+  'Tableau': 'Table',
+  'Historique': 'Historical',
+  'Chargement du KPI…': 'Loading KPI…',
+  'Accès KPI refusé': 'KPI access denied',
+  'Index KPI en préparation': 'KPI index warming up',
+  'Service de séries KPI indisponible': 'KPI series service unavailable',
+  'Échec de la requête KPI': 'KPI request failed',
+  'Aucune donnée pour cette période': 'No data for this period',
+  'Tranche UTC': 'UTC bucket',
+  'Valeur': 'Value',
+  'Dernière tranche': 'Latest bucket',
+  'Série chronologique du KPI': 'KPI time series',
+  'Source de supervision indisponible': 'Monitoring data source unavailable',
+  'Mesure indisponible': 'Measurement unavailable',
+};
 
 /* ===== Persistence ===== */
 const useStore = (key, init) => {
@@ -54,11 +116,9 @@ const LIBC = { SYSTEM: '#171717', PUBLIC: '#0062A1', PRIVATE: '#A15C07' };
 const Empty = ({ title, sub }) => <div className="h-full min-h-[220px] grid place-items-center text-center px-6"><div><div className="mx-auto w-9 h-9 rounded-full bg-muted grid place-items-center text-subtle">∅</div><div className="mt-3 text-[13px] font-medium text-foreground">{title}</div><div className="mt-1 text-[12.5px] text-muted-foreground max-w-[360px]">{sub}</div></div></div>;
 
 /* ===== Main ===== */
-export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmtV, DashboardView, user, userName }) {
+export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmtV, DashboardView, user, userName, admin, lang }) {
   const [tab, setTab] = useStore('polaris-kpi-tab', 'catalog');
   const { demo, setDemo } = usePolarisMode();
-  const metrics = useMetrics(); const safety = useStorageSafety();
-  const measurement = id => healthKpi(id, metrics.data?.data, safety.data?.data);
   const [custom, setCustom] = useStore('polaris-kpi-custom', []);
   const [favs, setFavs] = useStore('polaris-kpi-favs', []);
   const [dashes, setDashes] = useStore('polaris-dashboards', []);
@@ -69,23 +129,18 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
   const log = (a) => setAudit(x => [{ ts: new Date().toLocaleString('fr-FR'), who: 'SD', a }, ...x].slice(0, 100));
   const all = useMemo(() => [...KPIS.filter(k => demo || k.id.startsWith('kpi.probe.')).map(k => ({ ...k, lib: 'SYSTEM', owner: 'system', tech: TECH(k.id) })), ...(demo ? custom : [])], [KPIS, custom, demo]);
   const byId = (id) => all.find(k => k.id === id);
-  const metricEvidence = metrics.data?.data; const storageEvidence = safety.data?.data;
-  const ctx = { metricEvidence, storageEvidence, measurement, t, demo, all, byId, custom, setCustom, favs, setFavs, dashes, setDashes, log, audit, mockSeries, MockChart, fmtV, setPage, setTab, setEditKpi, setOpenDash };
+  const ctx = { t, demo, all, byId, custom, setCustom, favs, setFavs, dashes, setDashes, log, audit, mockSeries, MockChart, fmtV, setPage, setTab, setEditKpi, setOpenDash };
+  const workspaceText = label => lang === 'en' ? (WORKSPACE_EN[label] ?? t(label)) : t(label);
   const TABS = demo ? [['catalog', 'Catalogue KPI'], ['dash', 'Dashboards'], ['anom', 'Anomalies'], ['builder', 'KPI Builder']] : [['catalog', 'Catalogue KPI'], ['dash', 'Dashboards']];
-  // 2.9.3 (cœur #13 7394347496 §4) — sans API réelle, les tableaux de bord sont désactivés en mode réel.
-  const dashReason = dashboardsUnavailable(demo);
-  useEffect(() => { if (!demo && tab !== 'catalog') setTab('catalog'); }, [demo, tab, setTab]);
+  useEffect(() => { if (!demo && tab !== 'catalog' && tab !== 'dash') setTab('catalog'); }, [demo, tab]);
   return (
-    <div className="flex-1 min-h-0 flex flex-col bg-surface-2">
-      {/* Navigation secondaire compacte (36 px) : plus de bandeau, plus de titre, plus de second bouton Démo. */}
-      <nav aria-label="Navigation KPI" className="h-9 shrink-0 bg-card border-b border-border flex items-stretch px-3 gap-5">
-        {TABS.map(([k, n]) => <button key={k} disabled={k === 'dash' && !!dashReason} title={k === 'dash' && dashReason ? dashReason : undefined} onClick={() => { setTab(k); setOpenDash(null); }} aria-current={tab === k ? 'page' : undefined} className={`text-[13px] border-b-2 -mb-px outline-none focus-visible:bg-surface-2 ${tab === k ? 'border-[var(--app-accent)] font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{t(n)}</button>)}
-        {!demo && (metrics.isError || safety.isError) && <span className="ml-auto self-center text-[12px] text-subtle flex items-center gap-2"><span className="w-[7px] h-[7px] rounded-full bg-track" />{t('POLARIS non connecté : aucune donnée en direct.')}</span>}
+    <div className="flex-1 min-h-0 flex flex-col bg-surface-2" style={{'--kpi-accent': accentOf('cyan'), '--kpi-ink': 'color-mix(in srgb, var(--kpi-accent) 72%, var(--foreground))'}}>
+      <nav aria-label={workspaceText('Navigation KPI')} className="h-9 shrink-0 bg-card border-b border-border flex items-stretch px-3 gap-5">
+        {TABS.map(([k, n]) => <button key={k} onClick={() => { setTab(k); setOpenDash(null); }} aria-current={tab === k ? 'page' : undefined} className={`text-[13px] border-b-2 -mb-px outline-none focus-visible:bg-surface-2 ${tab === k ? 'border-[var(--kpi-accent)] font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{workspaceText(n)}</button>)}
       </nav>
-      {tab === 'dash' && !dashReason ? <Dashboards t={t} demo={demo} all={all} byId={byId} mockSeries={mockSeries} fmtV={fmtV} setPage={setPage} user={user} userName={userName} openKpi={id => { try { localStorage.setItem('polaris-kpi-sel', JSON.stringify(id)); } catch {} setTab('catalog'); }} /> :
+      {!demo ? (tab === 'dash' ? <DashboardLibrary t={workspaceText} /> : <RealKpiCatalogue t={workspaceText} english={lang === 'en'} admin={admin} definitions={KPIS} />) : tab === 'dash' ? <Dashboards t={t} demo={demo} all={all} byId={byId} mockSeries={mockSeries} fmtV={fmtV} setPage={setPage} user={user} userName={userName} openKpi={id => { try { localStorage.setItem('polaris-kpi-sel', JSON.stringify(id)); } catch {} setTab('catalog'); }} /> :
       <div className="flex-1 min-h-0 overflow-auto scroll-thin p-2">
         {tab === 'catalog' && <Catalog {...ctx} />}
-        {!demo && tab!=='catalog' && tab!=='dash' && <Empty title={t('Non disponible : backend à venir')} sub={t('Source POLARIS indisponible pour cette fonction.')} />}
         {demo && tab === 'builder' && <Builder key={(editKpi?.id || 'new') + bk} {...ctx} initial={editKpi} onNew={() => { setEditKpi(null); setBk(b => b + 1); }} />}
         {demo && tab === 'anom' && <Anomalies {...ctx} />}
       </div>}
@@ -123,7 +178,6 @@ function Catalog(p) {
   const [gran, setGran] = useState('15 min'); const [drill, setDrill] = useState(0); const [addTo, setAddTo] = useState(false); const [qOpen, setQOpen] = useState(false);
   const k = byId(sel) || all[0];
   const series = demo && k ? mockSeries(k, gran) : null;
-  const measured = !demo && k ? p.measurement(k.id) : null;
   const drag = (e) => { const x0 = e.clientX, w0 = treeW; const mv = (ev) => setTreeW(Math.max(220, Math.min(480, w0 + ev.clientX - x0))); const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); };
   const dragR = (e) => { const x0 = e.clientX, w0 = sheetW; const mv = (ev) => setSheetW(Math.max(260, Math.min(560, w0 - (ev.clientX - x0)))); const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); };
   const dup = () => { const id = 'kpi.my.' + k.id.split('.').pop() + '.' + Date.now().toString(36).slice(-4); setCustom(c => [...c, { ...k, id, name: k.name + ' (copie)', lib: 'PRIVATE', owner: 'SD', ver: '0.1.0', status: 'draft', folder: 'My KPI' }]); log('KPI dupliqué ' + k.id + ' → ' + id); setSel(id); };
@@ -162,7 +216,7 @@ function Catalog(p) {
             <span className="ml-auto whitespace-nowrap text-[11.5px] text-subtle">{t("Drill-down")}:</span>
             {DR.map((d, i) => <button key={d} onClick={() => { setDrill(i); if (i > 0 && demo) setPage('sessions'); }} disabled={!demo && i > 0} className={`text-[11.5px] px-2 h-6 whitespace-nowrap rounded ${drill === i ? 'bg-muted font-semibold' : 'text-muted-foreground'} disabled:opacity-40`}>{t(d)}{i < 4 ? ' →' : ''}</button>)}
           </div>
-          <div className="h-[max(320px,calc(100vh-330px))] p-4">{measured!=null ? <div><span title={`event_id=${(k.id==='kpi.probe.disk'?p.storageEvidence:p.metricEvidence)?.event_id ?? '—'} · seq=${(k.id==='kpi.probe.disk'?p.storageEvidence:p.metricEvidence)?.seq ?? '—'}`} className="text-[26px] font-semibold tabular-nums">{fmtV(measured,k.unit)}</span><div className="mt-2 text-[12px]">Santé sonde POLARIS</div></div> : series ? <div className="h-full flex flex-col"><div className="flex items-baseline gap-3"><span className="text-[26px] font-semibold tabular-nums text-foreground">{fmtV(series[series.length - 1], k.unit)}</span><span className="text-[12px] text-subtle">{t('moyenne')} {fmtV(series.reduce((a, b) => a + b, 0) / series.length, k.unit)}</span><Tag c="#A15C00">{t('Données de démo')}</Tag></div><div className="flex-1 min-h-0"><MockChart data={series} unit={k.unit} /></div></div> : <Empty title={t('Aucune donnée à afficher')} sub={t(k.id.startsWith('kpi.probe.') ? 'POLARIS non connecté.' : 'Non disponible : backend à venir')} />}</div>
+          <div className="h-[max(320px,calc(100vh-330px))] p-4">{series ? <div className="h-full flex flex-col"><div className="flex items-baseline gap-3"><span className="text-[26px] font-semibold tabular-nums text-foreground">{fmtV(series[series.length - 1], k.unit)}</span><span className="text-[12px] text-subtle">{t('moyenne')} {fmtV(series.reduce((a, b) => a + b, 0) / series.length, k.unit)}</span><Tag c="#A15C00">{t('Données de démo')}</Tag></div><div className="flex-1 min-h-0"><MockChart data={series} unit={k.unit} /></div></div> : <Empty title={t('Aucune donnée à afficher')} sub={t('Aucune série de démonstration disponible')} />}</div>
           <div className="border-t border-border-subtle px-5 py-2.5"><button onClick={() => setQOpen(!qOpen)} className="w-full flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-subtle hover:text-foreground"><span className={`text-[11px] transition ${qOpen ? 'rotate-90' : ''}`}>▶</span>{t('Requête générée')} · v{k.ver}</button>{qOpen && <pre className="mt-2 font-mono text-[11.5px] text-ink-2 bg-surface-2 border border-border-subtle rounded-md p-3 whitespace-pre-wrap">{k.q}</pre>}</div>
         </div>}
       </div>

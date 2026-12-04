@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.8 — 2026-12-04
+
+- KPI : six métriques Analyzer réellement servies dans un catalogue à panneaux réglables, états de données distincts, santé des sondes réservée au rôle vérifié et bibliothèque Dashboards accessible avec état d’indisponibilité explicite en l’absence d’API.
+
 ## 2.10.7 — 2026-12-04
 
 - Accueil — restaure les quatre cartes horizontales avec icônes turquoise et conserve la carte Nodes visible, désactivée pour les utilisateurs non autorisés.
