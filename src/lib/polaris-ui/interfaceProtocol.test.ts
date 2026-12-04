@@ -47,3 +47,8 @@ describe('libellé Interface: Protocole', () => {
     expect(visibleMessages(flow, [], { ...emptyFilter(), text: 'HTTP/2' })).toEqual([1]);
   });
 });
+
+it('normalizes the served SBI decoder name', () => {
+  expect(interfaceProtocolLabel('SBI','SBI-HTTP2')).toBe('SBI: HTTP/2');
+  expect(interfaceProtocolLabel('SBI: SBI-HTTP2')).toBe('SBI: HTTP/2');
+});
