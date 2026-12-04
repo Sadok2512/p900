@@ -10,6 +10,7 @@ import { useHealth, useAuthMe, useVersion, useMetrics, useLiveMetrics, useInterf
 import { decodedViewState } from '@/lib/polaris-ui/decoded';
 import { cellFromTree } from '@/lib/polaris-ui/ie-tree';
 import DecodeTree from './ui/DecodeTree';
+import WatermarkedWorkspace from './ui/WatermarkedWorkspace';
 import { ladderLabel, ladderLabelSpace } from '@/lib/polaris-ui/ladder-label';
 import { LAYOUT_DEFAULTS, LAYOUT_KEY, loadLayout } from '@/lib/polaris-ui/layout';
 import { loadSavedQueries, saveSavedQueries, saveSavedMeta, savedListWithMeta, SAVED_META_KEY } from '@/lib/saved-queries';
@@ -1470,7 +1471,7 @@ function Settings({theme,setTheme,displayMode,setDisplayMode,lang,setLang,onClos
     <div className="px-7 pt-6 pb-5 border-b border-border-subtle"><h2 className="text-[18px] font-semibold tracking-[-0.01em] text-foreground">{title}</h2><p className="mt-1 text-[14px] text-muted-foreground">{desc}</p></div>
     <div className="p-7">{children}</div></section>;
   return (
-    <div className="flex-1 overflow-auto scroll-thin">
+    <WatermarkedWorkspace>
       <div className="relative h-36 shrink-0" style={{background:`linear-gradient(120deg, ${accent}, ${accent}CC 60%, ${accent}88)`}}>
         <svg aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1200 144" preserveAspectRatio="xMidYMid slice">
           <defs><radialGradient id="polGlow"><stop offset="0" stopColor="#fff" stopOpacity=".9"/><stop offset=".3" stopColor="#cfe8ff" stopOpacity=".35"/><stop offset="1" stopColor="#fff" stopOpacity="0"/></radialGradient></defs>
@@ -1530,7 +1531,7 @@ function Settings({theme,setTheme,displayMode,setDisplayMode,lang,setLang,onClos
           </div>
         </div>
       </div>
-    </div>);
+    </WatermarkedWorkspace>);
 }
 
 /* ---------------- Traffic (flux, santé TCP, applications, congestion) — démo ---------------- */

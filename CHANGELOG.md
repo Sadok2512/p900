@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.12 — 2026-12-04
+
+- Ajout du filigrane POLARIS à huit pointes, fixe et à 10 % d’opacité, sur Accueil et Paramètres.
+
 ## 2.10.10 — 2026-12-04
 
 - Live Trace : barre compacte et filtres interface/protocole, Début UTC figé, détail redimensionnable avec l’arbre décodé du flux et reprise à la position consultée.

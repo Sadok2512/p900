@@ -1,0 +1,31 @@
+.polaris-watermarked-workspace {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.polaris-workspace-watermark {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 55%;
+  height: 100%;
+  fill: var(--polaris-teal);
+  opacity: 0.1;
+  pointer-events: none;
+}
+
+.polaris-watermarked-scroll {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+@media print {
+  .polaris-workspace-watermark {
+    display: none;
+  }
+}

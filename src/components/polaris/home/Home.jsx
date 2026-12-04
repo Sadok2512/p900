@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, BarChart3, CircleAlert, HardDrive, Info, Layers, LayoutGrid, Network, Plus, Radar, Search } from 'lucide-react';
 import { useMetrics } from '@/lib/polaris-api';
 import { accentOf } from '@/lib/polaris-ui/appThemes';
+import WatermarkedWorkspace from '../ui/WatermarkedWorkspace';
 import { isVisible } from '../admin/modules';
 import { addCaptureSample, CAPTURE_WINDOW, captureRuns, nonNegative } from './telemetry';
 
@@ -124,7 +125,7 @@ export default function Home({setPage,onNew,hidden,admin,demo,metrics,health,saf
     ['sessions','sessions',Layers,L('Explorer un run','Explore a run')],
     ['live','live',Radar,L('Trace live','Live trace')],
   ];
-  return <main className="home-shell scroll-thin">
+  return <WatermarkedWorkspace as="main" className="home-shell">
     <div className="home-content">
       <header className="home-heading">
         <h1>{L('Vue d’ensemble','Overview')}</h1>
@@ -192,5 +193,5 @@ export default function Home({setPage,onNew,hidden,admin,demo,metrics,health,saf
         </section>
       </div>
     </div>
-  </main>;
+  </WatermarkedWorkspace>;
 }

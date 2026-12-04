@@ -662,9 +662,6 @@
 
 /* Home uses the shared surfaces, status colors and brand teal. */
 .home-shell {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
   background: var(--surface-2);
   --home-brand-ink: var(--polaris-teal);
   --home-brand-soft: color-mix(in oklab, var(--polaris-teal) 8%, var(--card));
