@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.9.10 — 2026-12-04 — Colonnes de protocole : n'importe quel champ de n'importe quel message
+
+Ordre cœur OIRAN-POLARIS #13 7406299982 et 7406553575, d'après une demande de Sadok, avec l'Analyzer 2.38.2. Empilé sur 2.9.9 `609443a`. **C'est la pose web unique**, après l'Analyzer 2.38.2. Elle contient 2.9.6 à 2.9.9.
+
+- **Accès** : « Gérer les colonnes » → section **« Colonnes de protocole »** → **« + Ajouter »**. La section liste les colonnes de la requête, avec leur agrégat, et chacune se retire par « × ». L'entrée « Ajouter une colonne de protocole » du menu reste disponible.
+- **L'explorateur en 4 niveaux** : **Interface → Protocole → Message → Champ** (`FieldColumnExplorer`).
+  - Il est alimenté par les **champs réellement observés** (`protocol_tree` de `GET /sessions/catalog`, via `catalogFields`). Il n'y a aucune liste écrite à la main, et l'Analyzer 2.38.2 en a déjà retiré les clés et les identités.
+  - Un IE et son sous-champ de même nom (`RRC-Establishment-Cause` et `…/rrc_establishment_cause`) ne sont proposés qu'une fois, par le sous-champ.
+  - La **recherche directe** reste `GET /sessions/catalog/search`, normalisée par l'Analyzer 2.38.2 : « establishment cause » trouve S1AP et NGAP.
+- **La valeur par session** : **dernière** (par défaut), première, toutes les valeurs distinctes, ou nombre d'occurrences (`PROTOCOL_COLUMN_MODES`). Une colonne `all` déjà enregistrée reste affichée.
+- **L'en-tête** : `S1AP · InitialUEMessage · RRC Establishment Cause`, avec `protocolColumnHeader` et `fieldLabel` (tirets, soulignés et casse chameau rendus lisibles). Un sous-champ qui répète le nom de son IE n'est pas redit.
+- **Les valeurs** : le **libellé servi par l'Analyzer** (`label`, par exemple `3 (mo-Signalling)`), avec la **valeur brute en info-bulle** (« valeur brute : 3 ») et la preuve. Aucun libellé n'est calculé dans le navigateur. Sans libellé servi, la valeur brute s'affiche ; c'est le cas de la cause RRC S1AP, OUVERTE au décodeur (Analyzer 2.38.2).
+- **Tri et filtre** : les colonnes de protocole sont triables et prises par le filtre texte. Avant cette version, trier une colonne de protocole cherchait la colonne dans `GRID_COLS` seulement.
+- **Persistance** : les colonnes sont enregistrées avec la requête (`customColumns`). On peut en ajouter plusieurs.
+- **Confidentialité** : un refus `FIELD_NOT_EXPOSABLE` de l'Analyzer (identité ou matériau de clé) s'affiche en alerte à côté du titre « Sessions ».
+- **Gardes**, rouges à la preuve `proof 2.9.10` :
+  - `src/lib/requetes-2.9.10.test.ts` (4 tests) : les agrégats, l'en-tête pour les deux graphies S1AP et NGAP, l'affichage du libellé sans en inventer, et le catalogue mis à plat ;
+  - `polaris-screens` « 2.9.10 adds a protocol column from the four-level explorer… » : le parcours depuis « Gérer les colonnes », deux colonnes (S1AP et NGAP), les en-têtes, la cellule `3 (mo-Signalling)` avec « valeur brute : 3 », le S1AP brut `6`, le corps de `POST /sessions/columns`, le tri et le retrait.
+
 ## 2.9.9 — 2026-12-04 — Correction de l'échec du banc : « Compl. » sous sa forme numérique
 
 ANR2, OIRAN-POLARIS #13 7406272885. Empilé sur 2.9.8 `b9fac6f`. **C'est la version à poser**, après l'Analyzer. Elle contient 2.9.6, 2.9.7 et 2.9.8.
