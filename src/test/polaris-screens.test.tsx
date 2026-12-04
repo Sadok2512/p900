@@ -99,10 +99,27 @@ describe('main screens with simulated REST responses',()=>{
     expect(screen.getByText('Nombre de probes')).toBeInTheDocument();
     expect(screen.getByTestId('capture-stock-percent')).toHaveTextContent('563,8 %');
     expect(screen.getByTestId('quarantine-count')).toHaveTextContent('1');
-    expect(screen.queryByText('POLARIS Nodes')).not.toBeInTheDocument();
+    const modules = within(screen.getByRole('region',{name:'Modules POLARIS'}));
+    expect(modules.getAllByRole('button')).toHaveLength(4);
+    const nodes = modules.getByRole('button',{name:/POLARIS Nodes/});
+    expect(nodes).toBeDisabled();
+    expect(nodes).toHaveTextContent('ADMINISTRATEUR');
+    fireEvent.click(nodes);
     expect(screen.queryByText('N2-00042.pcapng')).not.toBeInTheDocument();
     expect(fetcher.mock.calls.some(([url])=>String(url).startsWith('/api/v1/probes'))).toBe(false);
     expect(screen.getByRole('button',{name:'2 alertes actives'})).toBeInTheDocument();
+  });
+
+  it('2.10.7 allows the verified administrator to open the Nodes card', async()=>{
+    const original = payloads['/auth/me'];
+    payloads['/auth/me'] = {role:'administrator',authenticated:true};
+    try {
+      open('home');
+      const nodes = await screen.findByRole('button',{name:/POLARIS Nodes/});
+      await waitFor(()=>expect(nodes).toBeEnabled());
+      fireEvent.click(nodes);
+      expect(await screen.findByRole('tab',{name:'Node Manager'})).toBeInTheDocument();
+    } finally { payloads['/auth/me'] = original; }
   });
 
   it('2.10.5 a standard user cannot open Nodes through the hash', async()=>{
