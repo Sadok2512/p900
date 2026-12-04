@@ -48,6 +48,14 @@ export const XDR_COLUMNS: XdrColumn[] = [
   xdr('xdr_setup', "Temps d'établissement", 'pending'),
   xdr('xdr_voice', 'Voix (appelé, code SIP, durée)', 'pending'),
 ];
+/** 2.9.8 (cœur #13 7406138035 ; Analyzer 2.38.1) — les interfaces d'une ligne
+ * et leur nombre d'events (`interface_events`) ; repli sur `interfaces` (noms
+ * seuls, nombre `null`) avec un Analyzer antérieur. */
+export type InterfaceEvents = { name: string; events: number | null };
+export function interfaceEventsOf(row: Record<string, unknown>): InterfaceEvents[] {
+  void row;
+  return [];
+}
 export const XDR_ORDER: string[] = XDR_COLUMNS.map(column => column.key);
 const BASE_KEYS = ['start', 'res', 'cause', 'rat', 'sub', 'dur'];
 /** Colonnes par défaut hors Base (verrouillée) : la vue xDR. */

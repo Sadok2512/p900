@@ -27,12 +27,12 @@ describe('2.9.6 — liste principale des colonnes', () => {
   it('opens a query on the 20 xDR columns, in order, the unserved ones marked « à venir »', () => {
     expect(XDR_COLUMNS.map(column => column.label)).toEqual([
       'Début UTC', 'Type de session', 'Type de trafic', 'Application / domaine', 'Résultat', "Cause d'échec", 'Étape en échec',
-      'IMSI / SUPI', 'MSISDN', 'IMEI', 'Terminal', 'RAT', 'Cellule / TAC', 'DNN / APN', '5QI / QCI', 'Durée',
+      'IMSI / SUPI', 'MSISDN', 'IMEI', 'Terminal', 'RAT', 'Interfaces impliquées', 'Cellule / TAC', 'DNN / APN', '5QI / QCI', 'Durée',
       'Volume DL / UL', 'Débit moyen DL / UL', "Temps d'établissement", 'Voix (appelé, code SIP, durée)',
     ]);
     expect(XDR_ORDER).toEqual(XDR_COLUMNS.map(column => column.key));
     const served = XDR_COLUMNS.filter(column => column.status === 'served').map(column => column.label);
-    expect(served).toEqual(['Début UTC', 'Résultat', "Cause d'échec", 'IMSI / SUPI', 'MSISDN', 'IMEI', 'RAT', 'Cellule / TAC', 'Durée']);
+    expect(served).toEqual(['Début UTC', 'Résultat', "Cause d'échec", 'IMSI / SUPI', 'MSISDN', 'IMEI', 'RAT', 'Interfaces impliquées', 'Cellule / TAC', 'Durée']);
     expect(XDR_COLUMNS.filter(column => column.status !== 'served').every(column => column.status === 'pending')).toBe(true);
     const base = ['start', 'res', 'cause', 'rat', 'sub', 'dur'];
     expect(CATALOG_DEFAULT_KEYS).toEqual(XDR_ORDER.filter(key => !base.includes(key)));

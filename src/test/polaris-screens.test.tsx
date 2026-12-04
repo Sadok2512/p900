@@ -250,6 +250,28 @@ describe('main screens with simulated REST responses',()=>{
     expect(manager).toHaveTextContent('à venir');
     expect(manager).toHaveTextContent('non capturé');
   },15000);
+  it('2.9.8 shows the interfaces of each session with their event counts, and filters by interface', async()=>{
+    const previousFilter=payloads['/sessions/filter'];
+    payloads['/sessions/filter']=[
+      {...session,session_id:'s1',interface_events:[{name:'N2',events:3},{name:'N3',events:2}]},
+      {...session,session_id:'s2',ue_pseudonym:'ue-two',interface_events:[{name:'N2',events:1},{name:'N4',events:1}]},
+    ];
+    try {
+      open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
+      expect(await screen.findByTitle('N2 : 3 events')).toBeInTheDocument();
+      const headers=screen.getAllByRole('columnheader').map(header=>header.textContent||'');
+      const at=(text: string)=>headers.findIndex(header=>header.startsWith(text));
+      expect(at('Interfaces impliquées')).toBe(at('RAT')+1);
+      expect(screen.getByTitle('N4 : 1 events')).toBeInTheDocument();
+      fireEvent.change(screen.getByRole('combobox',{name:'Filtrer par interface'}),{target:{value:'N3'}});
+      fireEvent.change(screen.getByRole('combobox',{name:"Mode du filtre d'interface"}),{target:{value:'without'}});
+      await waitFor(()=>expect(screen.queryByTitle('N2 : 3 events')).not.toBeInTheDocument());
+      expect(screen.getByTitle('N4 : 1 events')).toBeInTheDocument();
+      fireEvent.change(screen.getByRole('combobox',{name:"Mode du filtre d'interface"}),{target:{value:'via'}});
+      await waitFor(()=>expect(screen.queryByTitle('N4 : 1 events')).not.toBeInTheDocument());
+      expect(screen.getByTitle('N2 : 3 events')).toBeInTheDocument();
+    } finally { payloads['/sessions/filter']=previousFilter; }
+  },15000);
   it('2.9.6 protocol search explains an empty field and a publication in progress', async()=>{
     const base=fetcher.getMockImplementation();
     fetcher.mockImplementation(async (url: string, options?: RequestInit) => String(url).includes('/sessions/catalog/search')
