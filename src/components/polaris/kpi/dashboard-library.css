@@ -24,3 +24,31 @@
 .dashboard-widget section { padding: .5rem; }
 .dashboard-widget section > div:first-child { margin-bottom: .25rem; }
 .dashboard-widget section > svg { max-height: 120px; }
+
+/* Create / rename / share dialog — compact POLARIS window */
+.dashboard-overlay:has(.dashboard-create) { background: color-mix(in oklab, var(--foreground) 18%, transparent); backdrop-filter: blur(2px); }
+.dashboard-create { --dash-accent: var(--polaris-turquoise); width: min(94vw, 30rem); background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 24px 60px -20px color-mix(in oklab, var(--foreground) 35%, transparent); padding: 1.25rem 1.375rem; gap: 1rem; }
+.dashboard-create-head { display: flex; align-items: center; gap: .75rem; }
+.dashboard-create-head h3 { flex: 1; font-size: 1.125rem; font-weight: 600; color: var(--foreground); }
+.dashboard-create-icon { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 10px; color: var(--dash-accent); background: color-mix(in oklab, var(--dash-accent) 10%, var(--card)); }
+.dashboard-create-close { width: 2rem; height: 2rem; border-radius: 8px; font-size: 1.25rem; line-height: 1; color: var(--muted-foreground); }
+.dashboard-create-close:hover { background: var(--surface-2); color: var(--foreground); }
+.dashboard-create > label, .dashboard-create label > span { font-weight: 500; color: var(--foreground); }
+.dashboard-field { width: 100%; border: 1px solid var(--border); border-radius: 9px; padding: .6rem .75rem; font-size: .875rem; background: var(--card); transition: border-color .15s, box-shadow .15s; }
+.dashboard-field::placeholder { color: var(--subtle); }
+.dashboard-field:focus { outline: none; border-color: var(--dash-accent); box-shadow: 0 0 0 3px color-mix(in oklab, var(--dash-accent) 18%, transparent); }
+textarea.dashboard-field { resize: vertical; min-height: 4.5rem; }
+.dashboard-optional { font-style: normal; font-size: .6875rem; font-weight: 500; padding: .05rem .45rem; border-radius: 999px; background: var(--surface-2); color: var(--muted-foreground); }
+.dashboard-visibility { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; border: 0; padding: 0; margin: 0; }
+.dashboard-visibility legend { font-size: .8125rem; font-weight: 500; margin-bottom: .375rem; }
+.dashboard-visibility label { display: flex !important; align-items: flex-start; gap: .5rem; padding: .625rem .75rem; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.dashboard-visibility label.is-selected { border-color: var(--dash-accent); background: color-mix(in oklab, var(--dash-accent) 6%, var(--card)); }
+.dashboard-visibility input { accent-color: var(--dash-accent); margin-top: .2rem; }
+.dashboard-visibility span { display: grid; gap: .1rem; }
+.dashboard-visibility strong { font-size: .8125rem; font-weight: 600; }
+.dashboard-visibility small { font-size: .75rem; color: var(--muted-foreground); }
+.dashboard-create-foot { display: flex; justify-content: flex-end; gap: .5rem; padding-top: .25rem; }
+.dashboard-btn { height: 2.5rem; padding: 0 1rem; border-radius: 9px; border: 1px solid var(--border); font-size: .875rem; font-weight: 500; background: var(--card); }
+.dashboard-btn:hover { background: var(--surface-2); }
+.dashboard-btn-primary { background: var(--dash-accent); border-color: var(--dash-accent); color: white; padding: 0 1.25rem; }
+.dashboard-btn-primary:hover { background: var(--dash-accent); opacity: .92; }

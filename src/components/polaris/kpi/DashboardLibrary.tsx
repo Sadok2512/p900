@@ -13,7 +13,7 @@ const blank:Metadata={name:'',description:'',visibility:'private'};
 const control='kpi-control';
 type Translate=(text:string)=>string;
 type Action='create'|'rename'|'duplicate'|'share'|'archive';
-const actions:Record<Action,string>={create:'Nouveau tableau de bord',rename:'Renommer',duplicate:'Dupliquer',share:'Partager',archive:'Archiver'};
+const actions:Record<Action,string>={create:'Nouveau dashboard',rename:'Renommer',duplicate:'Dupliquer',share:'Partager',archive:'Archiver'};
 const layoutRow=48;
 const getError=(error:unknown)=>{
   if(error instanceof PolarisApiError) {
@@ -211,7 +211,7 @@ export default function DashboardLibrary({t,english=false}:{t:Translate;english?
         </table>
       </div>}
     </div>
-    {dialog&&<div className="dashboard-overlay"><form className="kpi-panel dashboard-dialog" role="dialog" aria-modal="true" aria-label={t(actions[dialog.action])} onSubmit={event=>{
+    {dialog&&<div className="dashboard-overlay" onMouseDown={event=>{if(event.target===event.currentTarget&&!pending){setDialog(undefined);setError('');}}}><form className="dashboard-dialog dashboard-create" role="dialog" aria-modal="true" aria-label={t(actions[dialog.action])} onSubmit={event=>{
       event.preventDefault(); const {action,target,fields}=dialog;
       void commit(async()=>{
         if(action==='create')return dashboardWrite(fields);
@@ -221,15 +221,23 @@ export default function DashboardLibrary({t,english=false}:{t:Translate;english?
         return dashboardWrite(patched,saved,action==='archive');
       },action==='create'||action==='duplicate'?'edit':action==='archive'?'list':'view');
     }}>
-      <h3 className="font-semibold">{t(actions[dialog.action])}</h3>
-      {dialog.action==='archive'?<p>{t('Archiver')} « {dialog.target?.name} » ?</p>:<>
-        {dialog.action!=='share'&&<label>{t('Nom')}<input className={control} required maxLength={80} autoFocus value={dialog.fields.name} onChange={e=>setDialog({...dialog,fields:{...dialog.fields,name:e.target.value}})}/></label>}
-        {dialog.action==='create'&&<label>{t('Description')}<textarea className={control} maxLength={500} value={dialog.fields.description} onChange={e=>setDialog({...dialog,fields:{...dialog.fields,description:e.target.value}})}/></label>}
-        {['create','share'].includes(dialog.action)&&<label>{t('Visibilité')}<select aria-label={t('Visibilité')} className={control} value={dialog.fields.visibility} onChange={e=>setDialog({...dialog,fields:{...dialog.fields,visibility:e.target.value as Metadata['visibility']}})}><option value="private">{t('Privé')}</option><option value="shared">{t('Partagé')}</option></select></label>}
-        {['create','share'].includes(dialog.action)&&<p className="text-xs text-muted-foreground">{t('Visibilité gérée par rôle Analyzer')}</p>}
+      <header className="dashboard-create-head">
+        <span className="dashboard-create-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></span>
+        <h3>{t(actions[dialog.action])}</h3>
+        <button type="button" className="dashboard-create-close" aria-label={t('Fermer')} disabled={pending} onClick={()=>{setDialog(undefined);setError('');}}>×</button>
+      </header>
+      {dialog.action==='archive'?<p className="text-sm">{t('Archiver')} « {dialog.target?.name} » ?</p>:<>
+        {dialog.action!=='share'&&<label><span>{t('Nom')} <b className="text-danger" aria-hidden="true">*</b></span><input className="dashboard-field" required maxLength={80} autoFocus placeholder={t('Ex. 5G SA Performance')} value={dialog.fields.name} onChange={e=>setDialog({...dialog,fields:{...dialog.fields,name:e.target.value}})}/></label>}
+        {dialog.action==='create'&&<label><span className="flex items-center gap-2">{t('Description')}<em className="dashboard-optional">{t('Facultatif')}</em></span><textarea className="dashboard-field" rows={3} maxLength={500} placeholder={t('Description du dashboard…')} value={dialog.fields.description} onChange={e=>setDialog({...dialog,fields:{...dialog.fields,description:e.target.value}})}/></label>}
+        {['create','share'].includes(dialog.action)&&<fieldset className="dashboard-visibility"><legend>{t('Visibilité')}</legend>
+          {([['private','Privé','Accessible uniquement par vous'],['shared','Partagé','Visible par les autres utilisateurs']] as const).map(([value,label,hint])=><label key={value} className={dialog.fields.visibility===value?'is-selected':''}>
+            <input type="radio" name="dashboard-visibility" value={value} checked={dialog.fields.visibility===value} onChange={()=>setDialog({...dialog,fields:{...dialog.fields,visibility:value}})}/>
+            <span><strong>{t(label)}</strong><small>{t(hint)}</small></span>
+          </label>)}
+        </fieldset>}
       </>}
       {error&&<p role="alert" className="text-sm text-danger">{t(error)}</p>}
-      <div className="flex justify-end gap-2"><button type="button" className={control} disabled={pending} onClick={()=>{setDialog(undefined);setError('');}}>{t('Annuler')}</button><button className={control+' dashboard-primary'} disabled={pending}>{t(dialog.action==='create'?'Créer':dialog.action==='archive'?'Archiver':'Confirmer')}</button></div>
+      <footer className="dashboard-create-foot"><button type="button" className="dashboard-btn" disabled={pending} onClick={()=>{setDialog(undefined);setError('');}}>{t('Annuler')}</button><button className="dashboard-btn dashboard-btn-primary" disabled={pending}>{t(dialog.action==='create'?'Créer le dashboard':dialog.action==='archive'?'Archiver':'Confirmer')}</button></footer>
     </form></div>}
     {widgetEditor&&draft&&<div className="dashboard-overlay"><form className="kpi-panel dashboard-dialog" role="dialog" aria-modal="true" aria-label={t('Configurer le widget')} onSubmit={event=>{
       event.preventDefault();

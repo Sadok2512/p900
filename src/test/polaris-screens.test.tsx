@@ -1044,9 +1044,9 @@ describe('main screens with simulated REST responses',()=>{
     const create=await screen.findByRole('button',{name:/^\+ Nouveau tableau de bord$/});
     await waitFor(()=>expect(create).toBeEnabled());
     fireEvent.click(create);
-    const dialog=screen.getByRole('dialog',{name:'Nouveau tableau de bord'});
-    fireEvent.change(within(dialog).getByLabelText('Nom'),{target:{value:'Dashboard proof'}});
-    fireEvent.click(within(dialog).getByRole('button',{name:'Créer'}));
+    const dialog=screen.getByRole('dialog',{name:'Nouveau dashboard'});
+    fireEvent.change(within(dialog).getByLabelText(/^Nom/),{target:{value:'Dashboard proof'}});
+    fireEvent.click(within(dialog).getByRole('button',{name:'Créer le dashboard'}));
     expect(await screen.findByRole('button',{name:'Ajouter un widget'})).toBeEnabled();
     expect(within(screen.getByRole('navigation',{name:'Bibliothèque de dashboards'})).getAllByRole('button',{name:'Dashboard proof'})[0]).toBeInTheDocument();
   });
