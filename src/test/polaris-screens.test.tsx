@@ -290,6 +290,24 @@ describe('main screens with simulated REST responses',()=>{
       expect(within(table).getAllByText(clearSubscriber)).not.toHaveLength(0);
     } finally { payloads['/sessions/s1/identities']=previous; }
   });
+  it('2.10.2 shows declared outcomes without using a session state as an outcome', async()=>{
+    const previous = payloads['/sessions/filter'];
+    payloads['/sessions/filter'] = [
+      {...session, result:'SUCCESS'},
+      {...session, session_id:'s2', result:'FAILURE'},
+      {...session, session_id:'s3', result:'INCOMPLETE'},
+      {...session, session_id:'s4', state:'ACTIVE'},
+    ];
+    try {
+      open('sessions');
+      fireEvent.click(screen.getByRole('button',{name:'Afficher toutes les sessions'}));
+      const header = await screen.findByRole('columnheader',{name:'Résultat'}) as HTMLTableCellElement;
+      const table = header.closest('table')!;
+      await waitFor(()=>expect(Array.from(table.tBodies[0]!.rows,row=>row.cells[header.cellIndex]?.textContent)).toEqual([
+        'SUCCESS','FAILED','PARTIAL','—',
+      ]));
+    } finally { payloads['/sessions/filter']=previous; }
+  });
   it('2.9.6 offers the main column list in query mode, served columns active and the others greyed', async()=>{
     open('sessions'); fireEvent.click(newQueryButton()); fireEvent.click(screen.getByRole('button',{name:/^(Exécuter|Afficher toutes les sessions) →$/}));
     await screen.findAllByText('ue-test');

@@ -30,8 +30,9 @@ describe('2.9.1 — W3 Ladder : noms de messages complets', () => {
 });
 
 describe('2.9.1 — W3 disposition : le Ladder d’abord, tailles relues du stockage', () => {
-  it('gives the Ladder at least half of the workspace by default', () => {
-    expect(ladderShare(LAYOUT_DEFAULTS)).toBeGreaterThanOrEqual(0.5);
+  it('gives the Ladder 55–60% of the left workspace height by default', () => {
+    expect(ladderShare(LAYOUT_DEFAULTS)).toBeGreaterThanOrEqual(0.55);
+    expect(ladderShare(LAYOUT_DEFAULTS)).toBeLessThanOrEqual(0.60);
     expect(LAYOUT_KEY).toBe('polaris-layout-v3');
   });
 
