@@ -27,9 +27,10 @@
 }
 .kpi-control:hover, .kpi-row:hover, .kpi-side summary:hover { background: var(--surface-2); }
 .kpi-workspace :focus-visible { outline: 2px solid var(--kpi-accent); outline-offset: -2px; }
-.kpi-filter-grid { display: flex; flex-wrap: wrap; gap: .375rem; padding: .5rem; border-bottom: 1px solid var(--border); }
-.kpi-filter-grid input { flex: 1; min-width: 0; }
-.kpi-filter-grid select { max-width: 100%; }
+.kpi-filter-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: .375rem; padding: .5rem; border-bottom: 1px solid var(--border); }
+.kpi-filter-grid input { grid-column: span 2; min-width: 0; }
+.kpi-filter-grid select { min-width: 0; }
+.kpi-filter-grid select:last-child { grid-column: 1 / -1; }
 .kpi-side details details { padding-inline-start: .625rem; }
 .kpi-side summary { cursor: pointer; font-size: .75rem; font-weight: 600; padding: .375rem .625rem; }
 .kpi-side summary span { float: inline-end; font-weight: 400; font-variant-numeric: tabular-nums; }

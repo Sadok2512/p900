@@ -29,7 +29,7 @@ export default function NetworkKpiView({id,t,english}:Props) {
     const ms = Number(stamp)/1e6;
     return Number.isFinite(ms)?new Date(ms).toLocaleString(locale,{timeZone:'UTC',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
   };
-  const peak = ratio?1:Math.max(1,...points.map(point=>finite(point.value)?point.value:0));
+  const peak = ratio?1:Math.max(2,2*Math.ceil(Math.max(0,...points.map(point=>finite(point.value)?point.value:0))/2));
   const coords = (value:number,index:number) => [51+index*605/Math.max(1,points.length-1),169-value/peak*146] as const;
   const runs: string[][] = [];
   let previous: string[] | undefined;
