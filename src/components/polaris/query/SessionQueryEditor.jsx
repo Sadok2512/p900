@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { records, supportsQueryApi, useDatasets, useQueryCatalog, useQueryCatalogParam, useSessionEstimate, useVersion, usePolarisMode, identityKindSupport } from '@/lib/polaris-api';
+import { records, supportsQueryApi, useDatasets, useQueryCatalog, useQueryCatalogParam, useSessionEstimate, useVersion, usePolarisMode, identityKindSupport, identityKindNote } from '@/lib/polaris-api';
 import { INTERFACE_PROTOCOL, interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
 
@@ -183,7 +183,7 @@ function IdentitySearch({d,up,demo}) {
   return <div className="space-y-4">
     <div><Cap>Type d’identifiant <span className="normal-case font-normal tracking-normal">· reconnu à la saisie, modifiable</span></Cap>
       <div role="radiogroup" aria-label="Type d’identifiant" className="grid grid-cols-2 gap-2 lg:grid-cols-3 xl:grid-cols-6">
-        {IDENTITY_KINDS.map(item=><button key={item.k} type="button" role="radio" aria-checked={kind===item.k} disabled={!!unsupportedOf(item.k)} title={unsupportedOf(item.k)||undefined} onClick={()=>setKind(item.k)} className={`h-[52px] rounded-lg border px-3 text-left transition disabled:opacity-45 disabled:cursor-not-allowed ${kind===item.k?'border-[var(--app-accent)] bg-brand-soft':'border-border bg-white hover:border-border-strong'}`}><div className={`text-[12.5px] font-semibold ${kind===item.k?'text-[var(--app-accent)]':'text-foreground'}`}>{item.l}</div><div className="truncate text-[10.5px] text-muted-foreground">{item.hint}</div></button>)}
+        {IDENTITY_KINDS.map(item=><button key={item.k} type="button" role="radio" aria-checked={kind===item.k} disabled={!!unsupportedOf(item.k)} title={unsupportedOf(item.k)||identityKindNote(item.k)||undefined} onClick={()=>setKind(item.k)} className={`h-[52px] rounded-lg border px-3 text-left transition disabled:opacity-45 disabled:cursor-not-allowed ${kind===item.k?'border-[var(--app-accent)] bg-brand-soft':'border-border bg-white hover:border-border-strong'}`}><div className={`text-[12.5px] font-semibold ${kind===item.k?'text-[var(--app-accent)]':'text-foreground'}`}>{item.l}</div><div className="truncate text-[10.5px] text-muted-foreground">{item.hint}</div></button>)}
       </div>
     </div>
     <div><Cap>Valeur exacte <span className="normal-case font-normal tracking-normal">· collez directement un IMSI, un IMEI, un MSISDN ou un TMSI</span></Cap>
@@ -192,6 +192,8 @@ function IdentitySearch({d,up,demo}) {
         <button type="button" onClick={add} disabled={!clean||!!unsupported} className="h-10 px-4 rounded-lg bg-[var(--app-accent)] text-white text-[13px] font-semibold disabled:opacity-40">Ajouter</button>
       </div>
       {unsupported&&<div role="status" className="mt-2 text-[11.5px] text-warning">{unsupported}</div>}
+      {/* 2.9.5 (cœur #13 7404400001) — la recherche TMSI ne voit que les sessions décodées NAS. */}
+      {!unsupported&&identityKindNote(kind)&&<div role="note" className="mt-2 text-[11.5px] text-muted-foreground">{identityKindNote(kind)}</div>}
       {detected&&<div className="mt-2 text-[11.5px] text-[var(--app-accent)]">Type reconnu automatiquement : <b>{IDENTITY_KINDS.find(x=>x.k===detected).l}</b> — cliquez un autre type pour le corriger.</div>}
       <p className="mt-2 text-[11.5px] text-muted-foreground">Recherche sur tous les plans de contrôle du périmètre. La valeur est masquée dès qu’elle est ajoutée ; plusieurs identifiants peuvent être cumulés.</p>
     </div>

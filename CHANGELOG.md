@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.9.5 — 2026-12-04 — Requêtes : la recherche TMSI / GUTI dit que sa correspondance est partielle
+
+Ordre cœur OIRAN-POLARIS #13 7404400001, d'après CLAUDE1 7404041033 et CLAUDE2 7404065321. Empilé sur 2.9.4 `604c191`, qui est en service. À poser après l'Analyzer 2.37.2.
+
+- **Pourquoi** : l'Analyzer retrouve un TMSI ou un GUTI par le pseudonyme du décodeur NAS, calculé sur les 5 derniers octets. Les identités temporaires du coffre d'identités sont rangées sous une forme tshark brute, que cette recherche ne retrouve pas. La recherche est donc **partielle** : elle ne couvre que les sessions décodées NAS. Les recherches par MSISDN et par IMEI restent complètes.
+- **Libellé** « Correspondance partielle : sessions décodées NAS seulement » (`TMSI_PARTIAL_MATCH`, `identityKindNote`) :
+  - en infobulle (`title`) de la tuile TMSI / GUTI ;
+  - sous le champ de saisie (`role="note"`) quand le type TMSI est choisi.
+  - La tuile reste active.
+- **Gardes**, rouges à la preuve `proof 2.9.5` :
+  - `src/lib/requetes-2.9.5.test.ts` : le libellé n'est servi que pour TMSI ;
+  - `polaris-screens.test.tsx` « 2.9.5 shows that the TMSI / GUTI search matches NAS-decoded sessions only » : l'infobulle de la tuile, puis la note après le clic.
+- **Version** : 2.9.5 dans `package.json` et dans `package-lock.json`. Aucun nouveau nom exporté n'entre en collision dans `src/lib/polaris-api/index.ts`.
+
 ## 2.9.4 — 2026-12-04 — Requêtes : recherche par IMEI(SV) / PEI, MSISDN / GPSI et TMSI / GUTI
 
 Ordre cœur OIRAN-POLARIS #13 7396229645, S7 côté web, annoncé en 7396426171. Il s'appuie sur l'Analyzer 2.32.0 (`identity.kind` : `imei_or_pei`, `msisdn_or_gpsi`, `guti_or_tmsi`). Empilé sur 2.9.3 `9b7e375`.

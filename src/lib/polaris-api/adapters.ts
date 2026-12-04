@@ -173,8 +173,7 @@ const IDENTITY_FORM_HINTS: Record<string, string> = { IMEI: 'attend 14 à 16 chi
  * celles du coffre sont rangées sous une forme tshark brute. */
 export const TMSI_PARTIAL_MATCH = 'Correspondance partielle : sessions décodées NAS seulement';
 export function identityKindNote(kind: string): string | null {
-  void kind;
-  return null;
+  return kind === 'TMSI' ? TMSI_PARTIAL_MATCH : null;
 }
 export function identityKindSupport(kind: string): string | null {
   // 2.9.4 — l'Analyzer 2.32.0 cherche l'IMEI, le MSISDN et le TMSI sous les formes
