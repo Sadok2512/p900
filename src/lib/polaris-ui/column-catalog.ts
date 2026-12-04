@@ -39,6 +39,7 @@ export const XDR_COLUMNS: XdrColumn[] = [
   xdr('imei', 'IMEI'),
   xdr('xdr_terminal', 'Terminal', 'pending'),
   xdr('rat', 'RAT'),
+  xdr('ifaces', 'Interfaces impliquées'),
   xdr('cell', 'Cellule / TAC'),
   xdr('xdr_dnn', 'DNN / APN', 'pending'),
   xdr('xdr_5qi', '5QI / QCI', 'pending'),
@@ -53,8 +54,15 @@ export const XDR_COLUMNS: XdrColumn[] = [
  * seuls, nombre `null`) avec un Analyzer antérieur. */
 export type InterfaceEvents = { name: string; events: number | null };
 export function interfaceEventsOf(row: Record<string, unknown>): InterfaceEvents[] {
-  void row;
-  return [];
+  const served = row['interface_events'];
+  if (Array.isArray(served)) {
+    return served
+      .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object' && typeof (item as Record<string, unknown>)['name'] === 'string')
+      .map(item => ({ name: String(item['name']), events: typeof item['events'] === 'number' ? item['events'] : null }));
+  }
+  const names = row['interfaces'];
+  if (!Array.isArray(names)) return [];
+  return [...new Set(names.filter((name): name is string => typeof name === 'string' && name.length > 0))].map(name => ({ name, events: null }));
 }
 export const XDR_ORDER: string[] = XDR_COLUMNS.map(column => column.key);
 const BASE_KEYS = ['start', 'res', 'cause', 'rat', 'sub', 'dur'];

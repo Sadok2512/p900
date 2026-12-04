@@ -21,7 +21,7 @@ import { loadHidden, saveHidden, toggleHidden, isVisible, sanitizeHidden } from 
 import SubscriberJourney, { OtherSessions } from './analyzer/SubscriberJourney';
 import GeoPanel from './analyzer/GeoPanel';
 import SessionQueryEditor, { SESSION_QUERY_BASE_COLUMN_KEYS, SESSION_QUERY_INTERFACE_COLUMNS, defaultQueryColumns } from './query/SessionQueryEditor';
-import { COLUMN_CATALOG, CATALOG_DEFAULT_KEYS, XDR_COLUMNS, catalogStatusLabel, orderXdrFirst } from '@/lib/polaris-ui/column-catalog';
+import { COLUMN_CATALOG, CATALOG_DEFAULT_KEYS, XDR_COLUMNS, catalogStatusLabel, interfaceEventsOf, orderXdrFirst } from '@/lib/polaris-ui/column-catalog';
 import { shortPseudo, groupBySubscriber } from './analyzer/subscriber';
 import { InterfaceBadge, AvailabilityStatus, TechnicalValue, BpfFilterDisplay } from './ui/InterfaceBadge';
 import { INTERFACE_FAMILY_HEX, interfaceFamilyOf } from '@/lib/polaris-ui/interfaceColors';
@@ -277,6 +277,8 @@ const GRID_COLS = [
   {k:'xdr_rate',l:'Débit moyen DL / UL',g:'session',w:112,queryOnly:true,pending:true,v:()=>'—'},
   {k:'xdr_setup',l:"Temps d'établissement",g:'session',w:112,queryOnly:true,pending:true,v:()=>'—'},
   {k:'xdr_voice',l:'Voix (appelé, code SIP, durée)',g:'session',w:132,queryOnly:true,pending:true,v:()=>'—'},
+  // 2.9.8 (cœur #13 7406138035) — interfaces de la session et nombre d'events (`interface_events`, Analyzer 2.38.1).
+  {k:'ifaces',l:'Interfaces impliquées',g:'correlation',w:150,v:r=>interfaceEventsOf(r).map(item=>item.name).join(' ')||'—'},
   {k:'msgs',l:'Nb messages',g:'correlation',w:84,v:r=>r.message_count??'—',sort:r=>Number(r.message_count)||-1,mono:true},
   {k:'dataset',l:'Jeu de données',g:'session',w:132,v:r=>r.dataset_id??'—',mono:true},
   {k:'ex',l:'Liens EXACT',g:'correlation',w:90,v:r=>r.ex,mono:true},
@@ -348,11 +350,15 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     const up = () => { window.removeEventListener('mousemove',mv); window.removeEventListener('mouseup',up); document.body.style.cursor=''; };
     document.body.style.cursor='col-resize'; window.addEventListener('mousemove',mv); window.addEventListener('mouseup',up); };
   const q = txt.trim().toLowerCase();
+  // 2.9.8 (cœur #13 7406138035) — filtre par interface sur la liste chargée : « passe par » ou « sans ».
+  const [ifaceFilter,setIfaceFilter] = useState({name:'',mode:'via'});
+  const ifaceNames = useMemo(()=>[...new Set(rows.flatMap(r=>interfaceEventsOf(r).map(item=>item.name)))].sort(),[rows]);
   const shown = useMemo(()=>{
     let out = q ? rows.filter(r=>GRID_COLS.some(c=>!c.identity&&String(c.v(r)).toLowerCase().includes(q))) : rows;
+    if (ifaceFilter.name) out = out.filter(r=>{ const has=interfaceEventsOf(r).some(item=>item.name===ifaceFilter.name); return ifaceFilter.mode==='without'?!has:has; });
     if (sort) { const c=GRID_COLS.find(x=>x.k===sort[0]); const f=c.sort||c.v; out=[...out].sort((a,b)=>{const x=f(a),y=f(b); return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*sort[1];}); }
     return out;
-  },[rows,q,sort]);
+  },[rows,q,sort,ifaceFilter]);
   const [grouped,setGrouped] = useState(false); const [openGroups,setOpenGroups] = useState([]);
   const [size,setSize] = useState(25); const [page,setPage] = useState(1);
   const condKey = JSON.stringify(conds);
@@ -376,6 +382,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     if (c.k==='res') return v==='—' ? <span className="text-subtle" title="Aucun résultat de procédure fourni pour cette session">—</span> : <VerdictBadge v={v}/>;
     if (c.k==='sub') { const fallbackSubscriber=r.subscriber_imsi ?? (r.subscriber_pseudonym?shortPseudo(r.subscriber_pseudonym):null); const subscriber=r.identities?observedIdentity(r.identities,'subscriber'):(fallbackSubscriber??'—'); if (!r.identities && !fallbackSubscriber) return <span className="text-subtle" title="Identité chargée à l’ouverture de la session">—</span>; return subscriber==='—' ? <span className="text-subtle">non observé</span> : <span className="inline-flex items-center gap-1" title={r.subscriber_pseudonym||undefined}>{subscriber}{r.subscriber_session_count!=null && <span className="rounded bg-brand-soft text-brand px-1 text-[11px] font-sans font-semibold">{r.subscriber_session_count} sessions</span>}</span>; }
     if (c.k==='ifc') return <span className="flex gap-1">{[...new Set(r.interfaces ?? [])].map(i=><Tag key={i} i={i}/>)}</span>;
+    if (c.k==='ifaces') { const list=interfaceEventsOf(r); return list.length?<span className="flex flex-wrap gap-1">{list.map(item=><span key={item.name} title={item.events==null?`${item.name} : nombre non servi`:`${item.name} : ${item.events} events`}><Tag i={item.name}/></span>)}</span>:<span className="text-subtle">—</span>; }
     if (c.identity) {
       // 2.4.0 (ANR1 #10) — distinction stricte :
       //   undefined => pas encore chargé pour cette session
@@ -402,6 +409,8 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     <section className="flex flex-col min-h-0 bg-white shrink-0 rounded-xl border border-border overflow-hidden" style={{height}}>
       <div className="h-10 shrink-0 flex items-center gap-3 px-3 border-b border-border">
         <span className="text-[13px] font-semibold text-foreground">Sessions</span>
+        <select aria-label="Filtrer par interface" value={ifaceFilter.name} onChange={event=>setIfaceFilter(f=>({...f,name:event.target.value}))} className="h-7 rounded-md border border-border bg-white px-1.5 text-[12px]"><option value="">Toutes interfaces</option>{ifaceNames.map(name=><option key={name} value={name}>{name}</option>)}</select>
+        <select aria-label="Mode du filtre d'interface" value={ifaceFilter.mode} onChange={event=>setIfaceFilter(f=>({...f,mode:event.target.value}))} className="h-7 rounded-md border border-border bg-white px-1.5 text-[12px]"><option value="via">Passe par</option><option value="without">Sans</option></select>
         <div className="flex-1 h-7 rounded-md border border-border flex items-center gap-1.5 px-2 focus-within:border-[var(--app-accent)]">
           <I d={ic.search} c="w-[14px] h-[14px] text-muted-foreground"/>
           {conds.map((c,i) => { const identity=['IMSI','TMSI','S-TMSI','M-TMSI','IMEI','MSISDN'].includes(c[0]); const param=c[0]==='Paramètre'&&c[5]; return <ConditionBadge key={i} field={param?c[5]:c[0]} value={identity?(c[1]==='masqué'?'masqué':String(c[1]).length>4?'••••'+String(c[1]).slice(-4):c[1]):param?c[7]:c[1]} op={param&&c[2]==='dans'?'∈':(c[2]||'=')} className="pr-1"><button onClick={()=>setConds(conds.filter((_,j)=>j!==i))} aria-label="Retirer" className="opacity-70 hover:opacity-100"><I d={ic.x} c="w-3 h-3"/></button></ConditionBadge>; })}

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.9.8 — 2026-12-04 — Sessions : « Interfaces impliquées » et filtre par interface
+
+Ordre cœur OIRAN-POLARIS #13 7406138035 et 7406169955, d'après une demande de Sadok. Cette version s'appuie sur l'Analyzer 2.38.1 (`interface_events`) et remplace 2.9.7 : il n'y aura qu'une pose web, après l'Analyzer. Empilé sur 2.9.7 `31e84b7`.
+
+- **Colonne « Interfaces impliquées »** dans la vue xDR par défaut, **juste après RAT**. La vue passe donc à 21 colonnes.
+  - Pastilles aux couleurs du Ladder (`InterfaceBadge`), avec le **nombre d'events** en info-bulle (« N2 : 3 events »).
+  - La donnée vient de `interface_events`, servie par l'Analyzer 2.38.1. Avec un Analyzer antérieur, la colonne se replie sur `interfaces` (les noms seuls), avec l'info-bulle « nombre non servi » : aucun nombre n'est inventé.
+  - Une interface non capturée n'apparaît pas.
+- **Filtre par interface** sur la liste chargée, à côté du titre « Sessions » : une interface choisie parmi celles des lignes, puis **« Passe par »** ou **« Sans »**.
+- `interfaceEventsOf` vit dans `src/lib/polaris-ui/column-catalog.ts`, hors de `polaris-api` : aucune collision d'export.
+- **Au lab, le NAS est publié sous N2** (CLAUDE1 7406218550). La colonne montre donc N2, sans pastille N1 dérivée.
+- **Gardes**, rouges à la preuve `proof 2.9.8` :
+  - `src/lib/requetes-2.9.8.test.ts` : la position après RAT, la colonne servie, le repli sans nombre inventé ;
+  - `polaris-screens.test.tsx` « 2.9.8 shows the interfaces… » : l'info-bulle de comptage, l'ordre des en-têtes, et le filtre « Sans N3 » puis « Passe par N3 ».
+  - **Changement de garde déclaré** : le test xDR 2.9.6 liste désormais 21 colonnes.
+- **Encore ouvert** : la correction de l'échec du banc 2.9.7 (1 test sur 355). Le nom du test est attendu d'ANR2 ; la correction viendra dans une version suivante.
+
 ## 2.9.7 — 2026-12-04 — Version propre de la vue xDR, et libellés Volume / Débit
 
 Relecture de CLAUDE1 en OIRAN-POLARIS #13 7405437380. Empilé sur 2.9.6 `ba74360`.
