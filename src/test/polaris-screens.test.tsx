@@ -958,8 +958,13 @@ describe('main screens with simulated REST responses',()=>{
     expect(fetcher.mock.calls.some(([url])=>String(url).includes(`/sessions/live-${traceId}`))).toBe(false);
   });
   it.each([['home',true],['settings',true],['sessions',false],['kpi',false],['live',false],['nodes',false]])(
-    'POLARIS watermark scope on %s', (page, expected) => {
-      open(page);
+    'POLARIS watermark scope on %s', async (page, expected) => {
+      if (page === 'nodes') {
+        openNodesAsAdministrator();
+        await screen.findByText('lab-probe');
+      } else {
+        open(page);
+      }
       const mark = document.querySelector('.polaris-workspace-watermark');
       if (expected) {
         expect(mark).toHaveAttribute('aria-hidden','true');
