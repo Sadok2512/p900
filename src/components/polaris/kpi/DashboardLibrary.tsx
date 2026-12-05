@@ -7,6 +7,7 @@ import { TreeBranch } from './WorkspaceTree';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthMe } from '@/lib/polaris-api';
 import { PolarisApiError } from '@/lib/polaris-api/client';
+import { forgetVisualizations, keepVisualizations, withStoredVisualizations } from './dashboard-visualizations';
 import { isSystemDashboard, systemDashboard, systemSummaries, SYSTEM_OWNER } from './system-dashboards';
 import { dashboardGet, dashboardList, dashboardWrite, fits, nextLayout, type Dashboard, type Metadata, type Summary, type Widget, type Layout } from './dashboard-api';
 import { NETWORK_KPIS } from './network-kpis';
@@ -66,7 +67,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
     setFavorites(next);
     try {localStorage.setItem('polaris-dashboard-favorites:'+scope,JSON.stringify(next));} catch {}
   };
-  const detail=useQuery({queryKey:['polaris','dashboard',scope,id],queryFn:({signal})=>{const builtIn=id&&isSystemDashboard(id)?systemDashboard(id):undefined;return builtIn?Promise.resolve(builtIn):id&&!isSystemDashboard(id)?dashboardGet(id,signal):Promise.reject(new Error('No dashboard selected'));},enabled:!!id,retry:false,refetchOnWindowFocus:false});
+  const detail=useQuery({queryKey:['polaris','dashboard',scope,id],queryFn:({signal})=>{const builtIn=id&&isSystemDashboard(id)?systemDashboard(id):undefined;return builtIn?Promise.resolve(builtIn):id&&!isSystemDashboard(id)?dashboardGet(id,signal).then(withStoredVisualizations):Promise.reject(new Error('No dashboard selected'));},enabled:!!id,retry:false,refetchOnWindowFocus:false});
   const current=draft?.id===id?draft??detail.data:detail.data;
   const [widgetEditor,setWidgetEditor]=useState<{index:number;widget:Widget}>();
   const [globalTime,setGlobalTime]=useState<TimeRange>(DEFAULT_TIME_RANGE);
@@ -169,7 +170,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
         {draft&&<><Button variant="ghost" className={control} disabled={pending||preview||draft.widgets.length>=24} onClick={addWidget}>{t('Ajouter un widget')}</Button>
           <Button variant="ghost" className={control} onClick={()=>setPreview(!preview)}>{t(preview?'Reprendre l’édition':'Aperçu')}</Button>
           <Button variant="ghost" className={control} disabled={pending} onClick={()=>{setDraft(undefined);setPreview(false);setWidgetEditor(undefined);}}>{t('Annuler')}</Button>
-          <Button variant="ghost" className={control+' dashboard-primary'} disabled={pending||!canEdit(draft)} onClick={()=>void commit(()=>dashboardWrite(draft,draft),'view')}>{t('Enregistrer')}</Button></>}
+          <Button variant="ghost" className={control+' dashboard-primary'} disabled={pending||!canEdit(draft)} onClick={()=>void commit(async()=>keepVisualizations(await dashboardWrite(draft,draft),draft.widgets),'view')}>{t('Enregistrer')}</Button></>}
         <Button variant="ghost" className={control+' dashboard-primary ml-auto'} disabled={!write||pending||list.isError} onClick={()=>ask('create')}>+ {t('Nouveau tableau de bord')}</Button>
       </header>
       {error&&<p role="alert" className="px-3 py-2 text-sm text-danger">{t(error)}</p>}
@@ -254,10 +255,12 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
         if(action==='create')return dashboardWrite(fields);
         if(!target)throw new Error('No dashboard selected');
         const builtIn=isSystemDashboard(target.id)?systemDashboard(target.id):undefined;
-        const saved=builtIn??await dashboardGet(target.id);
-        if(action==='duplicate')return dashboardWrite({...fields,visibility:'private',widgets:saved.widgets,...(saved.time_range?{time_range:saved.time_range}:{}),...(saved.aggregation?{aggregation:saved.aggregation}:{})});
+        const saved=builtIn??withStoredVisualizations(await dashboardGet(target.id));
+        if(action==='duplicate')return keepVisualizations(await dashboardWrite({...fields,visibility:'private',widgets:saved.widgets,...(saved.time_range?{time_range:saved.time_range}:{}),...(saved.aggregation?{aggregation:saved.aggregation}:{})}),saved.widgets);
         const patched={...saved,...(action==='rename'?{name:fields.name}:action==='share'?{visibility:fields.visibility}:{})};
-        return dashboardWrite(patched,saved,action==='archive');
+        const written=await dashboardWrite(patched,saved,action==='archive');
+        if(action==='archive'){forgetVisualizations(written.id);return written;}
+        return keepVisualizations(written,saved.widgets);
       },action==='create'||action==='duplicate'?'edit':action==='archive'?'list':'view');
     }}>
       <header className="dashboard-create-head">
@@ -275,7 +278,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
           </label>)}
         </fieldset>}
       </>}
-      {dialog.action==='duplicate'&&isSystemDashboard(dialog.target?.id)&&<p className="text-xs text-muted-foreground">{t('La copie reprend les KPI et la disposition. Le type de graphique n’est pas encore enregistrable : la copie s’ouvrira en courbes.')}</p>}
+      {dialog.action==='duplicate'&&isSystemDashboard(dialog.target?.id)&&<p className="text-xs text-muted-foreground">{t('La copie est modifiable. Elle reprend les KPI, la disposition et les types de graphique.')}</p>}
       {error&&<p role="alert" className="text-sm text-danger">{t(error)}</p>}
       <footer className="dashboard-create-foot"><Button variant="ghost" type="button" className="dashboard-btn" disabled={pending} onClick={()=>{setDialog(undefined);setError('');}}>{t('Annuler')}</Button><Button variant="ghost" className="dashboard-btn dashboard-btn-primary" disabled={pending}>{t(dialog.action==='create'?'Créer le dashboard':dialog.action==='archive'?'Archiver':'Confirmer')}</Button></footer>
     </form></div>}
@@ -291,13 +294,16 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
         {NETWORK_KPIS.map(k=><option key={k.id} value={k.id}>{english?k.en:k.name}</option>)}
       </select></label>
       <label>{t('Nom')}<input className={control} maxLength={80} value={widgetEditor.widget.title} onChange={e=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,title:e.target.value}})}/></label>
+      <label>{t('Type de graphique')}<select aria-label={t('Type de graphique')} className={control} value={widgetEditor.widget.visualization??'line'} onChange={e=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,visualization:e.target.value as NonNullable<Widget['visualization']>}})}>
+        <option value="line">{t('Courbe')}</option><option value="bar">{t('Barres')}</option><option value="pie">{t('Secteurs par cause')}</option><option value="card">{t('Carte')}</option>
+      </select><span className="text-xs text-muted-foreground">{t('Le type de graphique est gardé dans ce navigateur : le serveur ne l’enregistre pas encore.')}</span></label>
       <fieldset className="kpi-time-graph-settings"><legend>{t('Temps')}</legend>
         <label><input type="radio" name="graph-time-mode" checked={widgetTime(widgetEditor.widget).mode==='global'} onChange={()=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:{mode:'global'}}})}/>{t('Utiliser la période globale')}</label>
         <label><input type="radio" name="graph-time-mode" checked={widgetTime(widgetEditor.widget).mode!=='global'} onChange={()=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:series(widgetEditor.widget)}})}/>{t('Période personnalisée')}</label>
         {widgetTime(widgetEditor.widget).mode!=='global'&&<TimeRangeSelector value={series(widgetEditor.widget)} aggregation={graphAggregation(widgetEditor.widget)} onChange={(range,interval)=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:range,...(interval!==graphAggregation(widgetEditor.widget)?{aggregation:interval}:{})}})} english={english} now={clock} label={t('Période du graphique')}/>}
       </fieldset>
       <fieldset className="kpi-time-graph-settings"><legend>{t('Agrégation temporelle')}</legend><label><input type="checkbox" checked={widgetAggregation(widgetEditor.widget)==='global'} onChange={event=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,aggregation:event.target.checked?'global':graphAggregation(widgetEditor.widget)}})}/>{t('Utiliser l’agrégation globale')}</label>{widgetAggregation(widgetEditor.widget)!=='global'&&<AggregationControl value={graphAggregation(widgetEditor.widget)} english={english} onChange={interval=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,aggregation:interval}})}/>}</fieldset>
-      <NetworkKpiView id={widgetEditor.widget.kpi} aggregation={graphAggregation(widgetEditor.widget)} t={t} english={english} range={series(widgetEditor.widget)} now={clock} refresh={refresh} showSelector={false} onRangeChange={range=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:range}})}/>
+      <NetworkKpiView {...(widgetEditor.widget.visualization?{visualization:widgetEditor.widget.visualization}:{})} id={widgetEditor.widget.kpi} aggregation={graphAggregation(widgetEditor.widget)} t={t} english={english} range={series(widgetEditor.widget)} now={clock} refresh={refresh} showSelector={false} onRangeChange={range=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:range}})}/>
 
       <div className="flex justify-end gap-2"><Button variant="ghost" type="button" className={control} onClick={()=>setWidgetEditor(undefined)}>{t('Annuler')}</Button><Button variant="ghost" className={control+' dashboard-primary'}>{t(widgetEditor.index<0?'Ajouter':'Appliquer')}</Button></div>
     </form></div>}

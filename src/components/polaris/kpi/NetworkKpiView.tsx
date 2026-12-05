@@ -24,6 +24,8 @@ export default function NetworkKpiView({compact=false,visualization,id,t,english
   const [settings,setSettings]=useState(false);
   // Choix d’affichage local à la vue : le contrat /dashboards ne porte pas encore de type de graphique, rien n’est donc enregistré ni envoyé.
   const [view,setView]=useState<KpiVisualization>(visualization??'line');
+  // Le type choisi dans la configuration du widget s’applique aussitôt à la vue déjà affichée.
+  useEffect(()=>{setView(visualization??'line');},[visualization]);
   const [auto,setAuto]=useState(false);
   const [selection,setSelection]=useState<{start:number;end:number}>();
   const [zoomBase,setZoomBase]=useState<TimeRange>();

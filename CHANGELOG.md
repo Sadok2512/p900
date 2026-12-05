@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.34 — 2026-12-05
+
+- Dashboards : le type de graphique devient un réglage du widget. Dans « Configurer le widget », une liste « Type de graphique » propose Courbe, Barres, Secteurs par cause et Carte, avec l’aperçu.
+- Le type est gardé dans le navigateur, par tableau de bord : le serveur ne l’enregistre pas encore, et rien ne lui est envoyé. Il suit l’enregistrement, le renommage, le partage et la duplication ; il est oublié à l’archivage. Sur un autre poste, le tableau s’ouvre en courbes.
+- La copie d’un tableau système (« Synthèse réseau ») est modifiable et garde ses cartes, ses secteurs et ses barres : on peut y configurer, dupliquer et retirer des widgets, puis la dupliquer ou l’archiver.
+
 ## 2.10.33 — 2026-12-05
 
 - Dashboards : widgets compacts. Les réglages propres à chaque widget (période, actualisation, navigation, visualisation, tableau) sont repliés derrière un bouton « Réglages » dans le widget ; rien n’est supprimé. La période affichée reste visible, et les widgets ne défilent plus à l’intérieur de leur cadre. Cela vaut pour tous les tableaux de bord, système et personnels.
