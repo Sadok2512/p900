@@ -7,6 +7,7 @@ import { TreeBranch } from './WorkspaceTree';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthMe } from '@/lib/polaris-api';
 import { PolarisApiError } from '@/lib/polaris-api/client';
+import { isSystemDashboard, systemDashboard, systemSummaries, SYSTEM_OWNER } from './system-dashboards';
 import { dashboardGet, dashboardList, dashboardWrite, fits, nextLayout, type Dashboard, type Metadata, type Summary, type Widget, type Layout } from './dashboard-api';
 import { NETWORK_KPIS } from './network-kpis';
 import TimeRangeSelector, { AggregationControl, TimeNavigation } from './TimeRangeSelector';
@@ -40,7 +41,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
   const auth=useAuthMe();
   const role=auth.data?.data?.['role'];
   const write=auth.data?.data?.['authenticated']===true&&(role==='operator'||role==='administrator');
-  const canEdit=(dashboard:Pick<Summary,'owner_role'>)=>write&&(role==='administrator'||dashboard.owner_role===role);
+  const canEdit=(dashboard:Pick<Summary,'owner_role'>)=>write&&dashboard.owner_role!==SYSTEM_OWNER&&(role==='administrator'||dashboard.owner_role===role);
   const scope=String(role??'');
   const queryClient=useQueryClient();
   const listKey=['polaris','dashboard-list',scope];
@@ -65,7 +66,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
     setFavorites(next);
     try {localStorage.setItem('polaris-dashboard-favorites:'+scope,JSON.stringify(next));} catch {}
   };
-  const detail=useQuery({queryKey:['polaris','dashboard',scope,id],queryFn:({signal})=>id?dashboardGet(id,signal):Promise.reject(new Error('No dashboard selected')),enabled:!!id,retry:false,refetchOnWindowFocus:false});
+  const detail=useQuery({queryKey:['polaris','dashboard',scope,id],queryFn:({signal})=>{const builtIn=id&&isSystemDashboard(id)?systemDashboard(id):undefined;return builtIn?Promise.resolve(builtIn):id&&!isSystemDashboard(id)?dashboardGet(id,signal):Promise.reject(new Error('No dashboard selected'));},enabled:!!id,retry:false,refetchOnWindowFocus:false});
   const current=draft?.id===id?draft??detail.data:detail.data;
   const [widgetEditor,setWidgetEditor]=useState<{index:number;widget:Widget}>();
   const [globalTime,setGlobalTime]=useState<TimeRange>(DEFAULT_TIME_RANGE);
@@ -101,8 +102,9 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
     const timer=setInterval(()=>{if(!document.hidden)setClock(Date.now());},60000);
     return ()=>clearInterval(timer);
   },[auto,id,relativeActive]);
-  const dashboards=list.data??[];
-  const byCategory=(index:number)=>dashboards.filter(item=>index===0||index===1&&favoriteIds.includes(item.id)||index===3&&item.owner_role===role||index===4&&item.visibility==='shared'&&item.owner_role!==role);
+  // Les tableaux système s’ajoutent à la liste servie ; tant que la liste n’est pas servie, rien n’est montré (états d’erreur et de chargement inchangés).
+  const dashboards=list.data?[...systemSummaries(),...list.data]:[];
+  const byCategory=(index:number)=>dashboards.filter(item=>index===0||index===1&&favoriteIds.includes(item.id)||index===2&&item.owner_role===SYSTEM_OWNER||index===3&&item.owner_role===role||index===4&&item.visibility==='shared'&&item.owner_role!==role&&item.owner_role!==SYSTEM_OWNER);
   const filtered=(items:Summary[])=>items.filter(item=>item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const grid=useRef<HTMLDivElement>(null);
   const [dragging,setDragging]=useState<{index:number;original:Layout;mode:'move'|'resize';left:number;top:number;pointer:number}>();
@@ -228,7 +230,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
           <thead className="sticky top-0 bg-surface-2"><tr>{columns.map(column=><th className="px-3 py-2" key={column} scope="col">{t(column)}</th>)}</tr></thead>
           <tbody>{filtered(byCategory(category)).map(item=><tr key={item.id}>
             <td><Button variant="ghost" className={control} aria-label={t('Favori')+' '+item.name} aria-pressed={favoriteIds.includes(item.id)} onClick={()=>toggleFavorite(item.id)}>{favoriteIds.includes(item.id)?'★':'☆'}</Button></td>
-            <td><Button variant="ghost" className="font-semibold hover:underline" onClick={()=>select(item.id)}>{item.name}</Button></td><td>{item.owner_role}</td><td>{t(item.visibility==='shared'?'Partagé':'Privé')}</td><td>—</td><td>{item.widget_count}</td><td>{timestamp(item.updated_at_ns)}</td>
+            <td><Button variant="ghost" className="font-semibold hover:underline" onClick={()=>select(item.id)}>{item.name}</Button></td><td>{item.owner_role===SYSTEM_OWNER?t('Système'):item.owner_role}</td><td>{t(item.visibility==='shared'?'Partagé':'Privé')}</td><td>—</td><td>{item.widget_count}</td><td>{item.owner_role===SYSTEM_OWNER?'—':timestamp(item.updated_at_ns)}</td>
             <td><ActionMenu label={t('Actions')+' '+item.name}>
               <DropdownMenuItem onSelect={()=>select(item.id)}><FolderOpen/>{t('Ouvrir')}</DropdownMenuItem>
               {write&&<DropdownMenuItem onSelect={()=>ask('duplicate',item)}><Copy/>{t('Dupliquer')}</DropdownMenuItem>}
@@ -251,7 +253,8 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
       void commit(async()=>{
         if(action==='create')return dashboardWrite(fields);
         if(!target)throw new Error('No dashboard selected');
-        const saved=await dashboardGet(target.id);
+        const builtIn=isSystemDashboard(target.id)?systemDashboard(target.id):undefined;
+        const saved=builtIn??await dashboardGet(target.id);
         if(action==='duplicate')return dashboardWrite({...fields,visibility:'private',widgets:saved.widgets,...(saved.time_range?{time_range:saved.time_range}:{}),...(saved.aggregation?{aggregation:saved.aggregation}:{})});
         const patched={...saved,...(action==='rename'?{name:fields.name}:action==='share'?{visibility:fields.visibility}:{})};
         return dashboardWrite(patched,saved,action==='archive');
@@ -272,6 +275,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
           </label>)}
         </fieldset>}
       </>}
+      {dialog.action==='duplicate'&&isSystemDashboard(dialog.target?.id)&&<p className="text-xs text-muted-foreground">{t('La copie reprend les KPI et la disposition. Le type de graphique n’est pas encore enregistrable : la copie s’ouvrira en courbes.')}</p>}
       {error&&<p role="alert" className="text-sm text-danger">{t(error)}</p>}
       <footer className="dashboard-create-foot"><Button variant="ghost" type="button" className="dashboard-btn" disabled={pending} onClick={()=>{setDialog(undefined);setError('');}}>{t('Annuler')}</Button><Button variant="ghost" className="dashboard-btn dashboard-btn-primary" disabled={pending}>{t(dialog.action==='create'?'Créer le dashboard':dialog.action==='archive'?'Archiver':'Confirmer')}</Button></footer>
     </form></div>}

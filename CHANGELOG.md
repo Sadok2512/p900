@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.32 — 2026-12-05
+
+- Dashboards : premier tableau de bord système, « Synthèse réseau », dans la catégorie « Tableaux de bord système » jusque-là toujours vide. Huit widgets sur 24 heures : quatre cartes (sessions observées, sessions en échec, taux d’échec, taux de réussite Registration), les causes d’échec en secteurs, les sessions en échec et observées en barres, le taux de réussite PDU en courbe.
+- Il est livré avec l’application, en lecture seule (ni modification, ni renommage, ni partage, ni archivage) et duplicable. Il n’utilise que les six KPI réellement servis et les données du lab ; aucun appel `/dashboards` pour lui.
+- La copie reprend les KPI et la disposition ; le type de graphique n’étant pas encore enregistrable, elle s’ouvre en courbes, et la fenêtre de duplication le dit.
+
 ## 2.10.31 — 2026-12-05
 
 - KPI et Dashboards : chaque graphique reçoit un sélecteur « Visualisation » — Courbe, Barres, Secteurs par cause, Carte. Barres et Carte utilisent les points déjà servis ; les Secteurs utilisent la répartition par cause déjà présente dans la réponse de série. Aucune nouvelle requête, aucun changement d’API.
