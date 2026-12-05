@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.31 — 2026-12-05
+
+- KPI et Dashboards : chaque graphique reçoit un sélecteur « Visualisation » — Courbe, Barres, Secteurs par cause, Carte. Barres et Carte utilisent les points déjà servis ; les Secteurs utilisent la répartition par cause déjà présente dans la réponse de série. Aucune nouvelle requête, aucun changement d’API.
+- Une option impossible pour le KPI est grisée ; une tranche sans valeur ne produit pas de barre (absent distinct de zéro). L’affichage par défaut est inchangé : courbe, et tableau pour les KPI à causes.
+- Le choix est local à la vue et n’est pas enregistré avec le dashboard : le contrat `/dashboards` ne porte pas encore de type de graphique. Données du lab exclusivement.
+
 ## 2.10.30 — 2026-12-05
 
 - Catalogue KPI : intégration sans raccordement serveur des 103 lignes du document Analyzer 2.43.0, soit 133 définitions après déclinaison des quatre mesures par catégorie de service. Recherche par nom, code et ID ; fiches avec descriptions, formules explicitement fournies, références et état de raccordement.
