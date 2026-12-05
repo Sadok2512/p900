@@ -1029,13 +1029,15 @@ describe('main screens with simulated REST responses',()=>{
   it('relocates the expanded Payload and preserves the split and message when panels are toggled',async()=>{
     const send=await openLiveDesignTrace();
     send({interface:'N2',protocol:'NGAP',message_name:'Decoded event',decoded_ie_tree:[
-      {name:'Parameters',fields:[{name:'ObservedCause',value:'received'},{name:'OtherField',value:'available'}]},
+      {name:'Parameters',fields:[{name:'Nested',fields:[{name:'ObservedCause',value:'received'},{name:'OtherField',value:'available'}]},
+        {name:'session_identifiers',fields:[{name:'unchecked_nested',value:'raw-nested'}]}]},
     ]});
     expect(screen.getByRole('separator',{name:'Largeur du détail'})).toHaveAttribute('aria-valuenow','35');
     fireEvent.click(screen.getByRole('button',{name:/^Decoded event · N2/}));
     const payload=screen.getByRole('tabpanel',{name:'Payload'});
     const tree=within(payload);
     expect(tree.getByText('received')).toBeInTheDocument();
+    expect(tree.queryByText('raw-nested')).not.toBeInTheDocument();
     fireEvent.change(tree.getByRole('textbox',{name:'Rechercher un champ'}),{target:{value:'ObservedCause'}});
     expect(tree.queryByText('OtherField')).not.toBeInTheDocument();
     fireEvent.change(tree.getByRole('textbox',{name:'Rechercher un champ'}),{target:{value:''}});
