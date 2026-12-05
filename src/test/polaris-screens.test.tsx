@@ -1078,6 +1078,34 @@ describe('main screens with simulated REST responses',()=>{
     expect(fetcher.mock.calls.some(([url])=>String(url).includes('/dashboards/system'))).toBe(false);
     expect(fetcher.mock.calls.some(([url,options])=>String(url).includes('/dashboards')&&(options as RequestInit|undefined)?.method!=null&&(options as RequestInit).method!=='GET')).toBe(false);
   });
+  it('A system dashboard copy stores its chart types on the server', async()=>{
+    const fallback=fetcher.getMockImplementation() as (url:string,options?:RequestInit)=>Promise<Response>;
+    const payloads:Array<{visibility:string;widgets:Array<{graph:{id:string;kind:string;series:Array<{kind:string}>}}>}>=[];
+    fetcher.mockImplementation(async(url,options)=>{
+      const request=options as RequestInit|undefined;
+      if(String(url).endsWith('/auth/me'))return new Response(JSON.stringify({data:{authenticated:true,role:'operator'}}),{headers:{'Content-Type':'application/json'}});
+      if(String(url).endsWith('/dashboards')&&request?.method==='POST'){
+        const data=JSON.parse(String(request.body));
+        payloads.push(data);
+        return new Response(JSON.stringify({data:{...data,id:'dashboard-system-copy',owner_role:'operator',revision:1,archived:false}}),{status:201,headers:{'Content-Type':'application/json'}});
+      }
+      return fallback(String(url),request);
+    });
+    open('kpi');fireEvent.click(screen.getByRole('button',{name:'Dashboards'}));
+    const create=await screen.findByRole('button',{name:/^\+ Nouveau tableau de bord$/});
+    await waitFor(()=>expect(create).toBeEnabled());
+    const actions=await within(await screen.findByRole('table')).findByRole('button',{name:'Actions Synthèse réseau'});
+    fireEvent.keyDown(actions,{key:'Enter'});
+    fireEvent.click(await screen.findByRole('menuitem',{name:'Dupliquer'}));
+    fireEvent.click(within(await screen.findByRole('dialog',{name:'Dupliquer'})).getByRole('button',{name:'Confirmer'}));
+    expect(await screen.findByRole('button',{name:'Ajouter un widget'})).toBeEnabled();
+    expect(payloads).toHaveLength(1);
+    const copy=payloads[0]!;
+    expect(copy.visibility).toBe('private');
+    expect(copy.widgets.map(widget=>widget.graph?.kind)).toEqual(['card','card','card','card','pie','cartesian','cartesian','cartesian']);
+    expect(copy.widgets.slice(5).map(widget=>widget.graph.series[0]?.kind)).toEqual(['bar','bar','line']);
+    expect(new Set(copy.widgets.map(widget=>widget.graph.id)).size).toBe(8);
+  });
   it('Dashboard creation writes to Analyzer and starts the editor', async()=>{
     const fallback=fetcher.getMockImplementation() as (url:string,options?:RequestInit)=>Promise<Response>;
     const respond=(data:unknown)=>new Response(JSON.stringify({data}),{status:200,headers:{'Content-Type':'application/json'}});
