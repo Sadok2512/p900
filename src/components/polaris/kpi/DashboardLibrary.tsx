@@ -220,7 +220,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
                   </ActionMenu>
                 </div>}
               </header>
-              {widget.kpi_available===false||!definition?<p className="p-3 text-xs text-muted-foreground">{t('KPI indisponible')}</p>:<NetworkKpiView {...(isSystemDashboard(current?.id)?{compact:true}:{})} {...(widget.visualization?{visualization:widget.visualization}:{})} id={widget.kpi} t={t} english={english} range={series(widget,index)} aggregation={graphAggregation(widget,index)} onAggregationChange={interval=>changeGraphAggregation(index,interval)} now={clock} refresh={refresh} {...(widget.time_range||viewTimes[index]?{}:{step:widget.step_s})} onRangeChange={range=>changeGraphTime(index,range)}/>}
+              {widget.kpi_available===false||!definition?<p className="p-3 text-xs text-muted-foreground">{t('KPI indisponible')}</p>:<NetworkKpiView compact {...(widget.visualization?{visualization:widget.visualization}:{})} id={widget.kpi} t={t} english={english} range={series(widget,index)} aggregation={graphAggregation(widget,index)} onAggregationChange={interval=>changeGraphAggregation(index,interval)} now={clock} refresh={refresh} {...(widget.time_range||viewTimes[index]?{}:{step:widget.step_s})} onRangeChange={range=>changeGraphTime(index,range)}/>}
             </article>;
           })}
         </div>

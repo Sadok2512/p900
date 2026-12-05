@@ -19,14 +19,14 @@ export const SYSTEM_DASHBOARDS: Dashboard[] = [{
   created_at_ns: '',
   updated_at_ns: '',
   widgets: [
-    widget('kpi.sessions.total', 'Sessions observées', 'card', 0, 0, 3, 4),
-    widget('kpi.sessions.failed', 'Sessions en échec', 'card', 3, 0, 3, 4),
-    widget('kpi.sessions.failure_ratio', 'Taux d’échec des sessions', 'card', 6, 0, 3, 4),
-    widget('kpi.registration.success_ratio', 'Taux de réussite Registration', 'card', 9, 0, 3, 4),
-    widget('kpi.causes.top', 'Causes d’échec — répartition', 'pie', 0, 4, 6, 6),
-    widget('kpi.sessions.failed', 'Sessions en échec par tranche', 'bar', 6, 4, 6, 6),
-    widget('kpi.sessions.total', 'Sessions observées par tranche', 'bar', 0, 10, 6, 6),
-    widget('kpi.pdu.success_ratio', 'Taux de réussite PDU', 'line', 6, 10, 6, 6),
+    widget('kpi.sessions.total', 'Sessions observées', 'card', 0, 0, 3, 5),
+    widget('kpi.sessions.failed', 'Sessions en échec', 'card', 3, 0, 3, 5),
+    widget('kpi.sessions.failure_ratio', 'Taux d’échec des sessions', 'card', 6, 0, 3, 5),
+    widget('kpi.registration.success_ratio', 'Taux de réussite Registration', 'card', 9, 0, 3, 5),
+    widget('kpi.causes.top', 'Causes d’échec — répartition', 'pie', 0, 5, 6, 6),
+    widget('kpi.sessions.failed', 'Sessions en échec par tranche', 'bar', 6, 5, 6, 6),
+    widget('kpi.sessions.total', 'Sessions observées par tranche', 'bar', 0, 11, 6, 6),
+    widget('kpi.pdu.success_ratio', 'Taux de réussite PDU', 'line', 6, 11, 6, 6),
   ],
 }];
 

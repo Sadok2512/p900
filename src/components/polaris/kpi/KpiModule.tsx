@@ -82,6 +82,7 @@ const WORKSPACE_EN = {
   'Actualiser': 'Refresh',
   'Tableau': 'Table',
   'Visualisation': 'Visualisation',
+  'Réglages du widget': 'Widget settings',
   'Total sur la période': 'Total over the period',
   'Moyenne des tranches mesurées': 'Mean of measured buckets',
   'La copie reprend les KPI et la disposition. Le type de graphique n’est pas encore enregistrable : la copie s’ouvrira en courbes.': 'The copy keeps the KPIs and the layout. The chart type cannot be saved yet: the copy will open as line charts.',

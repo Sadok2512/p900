@@ -2,9 +2,9 @@
 
 ## 2.10.33 — 2026-12-05
 
-- Tableau système « Synthèse réseau » : widgets compacts. Les contrôles propres à chaque widget (période, actualisation, navigation, visualisation, tableau) sont retirés des tableaux système ; la période affichée reste visible. Les widgets ne défilent plus à l’intérieur de leur cadre.
+- Dashboards : widgets compacts. Les réglages propres à chaque widget (période, actualisation, navigation, visualisation, tableau) sont repliés derrière un bouton « Réglages » dans le widget ; rien n’est supprimé. La période affichée reste visible, et les widgets ne défilent plus à l’intérieur de leur cadre. Cela vaut pour tous les tableaux de bord, système et personnels.
 - Affichage « Carte » : la valeur principale est le total de la période pour un compteur, et la moyenne des tranches mesurées pour un taux, nommée comme telle. La dernière tranche, le minimum et le maximum passent en dessous. Avant, la carte montrait la dernière tranche, souvent à zéro hors trafic.
-- Les tableaux de bord des utilisateurs gardent tous leurs contrôles.
+- « Synthèse réseau » : hauteurs réduites.
 
 ## 2.10.32 — 2026-12-05
 

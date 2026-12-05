@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { RefreshCw, Table2 } from 'lucide-react';
+import { RefreshCw, Settings2, Table2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useQuery } from '@tanstack/react-query';
 import { PolarisApiError } from '@/lib/polaris-api/client';
@@ -20,6 +20,8 @@ export default function NetworkKpiView({compact=false,visualization,id,t,english
   const [local,setLocal]=useState<TimeRange>(DEFAULT_TIME_RANGE);
   const [clock,setClock]=useState(()=>Date.now());
   const [table,setTable]=useState(false);
+  // Mode compact : les réglages du widget sont repliés derrière le bouton « Réglages », jamais supprimés.
+  const [settings,setSettings]=useState(false);
   // Choix d’affichage local à la vue : le contrat /dashboards ne porte pas encore de type de graphique, rien n’est donc enregistré ni envoyé.
   const [view,setView]=useState<KpiVisualization>(visualization??'line');
   const [auto,setAuto]=useState(false);
@@ -75,10 +77,10 @@ export default function NetworkKpiView({compact=false,visualization,id,t,english
     :apiError?.code==='KPI_STEP_INVALID'?t('Granularité non prise en charge par le serveur')
     :apiError?.status===404?t('Service de séries KPI indisponible'):t('Échec de la requête KPI');
   const pointerX=(event:React.PointerEvent<SVGSVGElement>)=>{const rect=event.currentTarget.getBoundingClientRect();return Math.max(51,Math.min(656,(event.clientX-rect.left)/rect.width*684));};
-  // Mode compact (tableaux système) : aucun contrôle par widget, seule la période affichée reste ; la place va à la mesure.
+  // Mode compact (widgets de tableau de bord) : la place va à la mesure ; période, actualisation, navigation, visualisation et tableau s’ouvrent par « Réglages ».
   const sum=measured.reduce((total,value)=>total+value,0);
   return <section className={compact?'min-w-0 px-3 py-2':'min-w-0 px-4 py-3'} aria-label={t('Série KPI')}>
-    <div className={compact?'hidden':'mb-2 flex flex-wrap items-center gap-2'}>
+    <div className={compact&&!settings?'hidden':'mb-2 flex flex-wrap items-center gap-2'}>
       {showSelector&&<><TimeRangeSelector value={range} aggregation={aggregation} onChange={(value,interval)=>{apply(value);changeAggregation(interval);}} english={english} now={currentTime} {...(retention?{retention}:{})}/>
         <Button variant="ghost" type="button" className="kpi-control" onClick={()=>{if(canAutoRefresh(range)&&now==null)setClock(Date.now());void query.refetch();}}><RefreshCw/>{t('Actualiser')}</Button>
         {now==null&&<label className="flex items-center gap-1.5 text-xs text-muted-foreground"><input type="checkbox" checked={auto&&canAutoRefresh(range)} disabled={!canAutoRefresh(range)} onChange={event=>setAuto(event.target.checked)}/>{t('Auto · 60 s')}</label>}</>}
@@ -91,7 +93,7 @@ export default function NetworkKpiView({compact=false,visualization,id,t,english
       </select>}
       {points.length>0&&<Button variant="ghost" type="button" aria-pressed={table} className="kpi-control" onClick={()=>setTable(value=>!value)}><Table2/>{t('Tableau')}</Button>}
     </div>
-    <p className="kpi-time-bounds mb-3"><time dateTime={new Date(bounds.from).toISOString()}>{formatTimestamp(bounds.from,range.zone,english)}</time> → <time dateTime={new Date(bounds.to).toISOString()}>{formatTimestamp(bounds.to,range.zone,english)}</time> · {aggregationLabel(aggregation)}</p>
+    <p className={compact?'kpi-time-bounds mb-2 flex items-center gap-2':'kpi-time-bounds mb-3'}>{compact&&<Button variant="ghost" type="button" size="icon" className="h-6 w-6 shrink-0" aria-label={t('Réglages du widget')} title={t('Réglages du widget')} aria-expanded={settings} aria-pressed={settings} onClick={()=>setSettings(open=>!open)}><Settings2/></Button>}<span><time dateTime={new Date(bounds.from).toISOString()}>{formatTimestamp(bounds.from,range.zone,english)}</time> → <time dateTime={new Date(bounds.to).toISOString()}>{formatTimestamp(bounds.to,range.zone,english)}</time> · {aggregationLabel(aggregation)}</span></p>
     {validation==='retention'?<p role="alert" className="text-sm text-warning">{t('Période hors de l’historique disponible')}</p>
       :query.isPending?<p role="status" className="text-sm text-muted-foreground">{t('Chargement du KPI…')}</p>
       :query.isError?<p role="alert" className="text-sm text-danger">{error}</p>
