@@ -1049,8 +1049,31 @@ describe('main screens with simulated REST responses',()=>{
     expect(within(screen.getByRole('navigation',{name:'Navigation principale'})).queryByRole('button',{name:'Dashboards'})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'Dashboards'}));
     expect(screen.getByRole('navigation',{name:'Bibliothèque de dashboards'})).toBeInTheDocument();
+    // 2.10.32 : la liste servie, même vide, porte le tableau système livré avec l'application.
+    expect((await screen.findAllByRole('button',{name:'Synthèse réseau'})).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Service de tableaux de bord indisponible')).not.toBeInTheDocument();
+    // L'état vide reste visible là où le tableau système n'apparaît pas.
+    fireEvent.click(screen.getByRole('button',{name:/^Mes tableaux de bord/}));
     expect(await screen.findByText('Aucun tableau de bord')).toBeInTheDocument();
     expect(screen.queryByText('Service de tableaux de bord indisponible')).not.toBeInTheDocument();
+  });
+  it('An unavailable dashboard service shows no system dashboard either', async()=>{
+    const fallback=fetcher.getMockImplementation() as (url:string,options?:RequestInit)=>Promise<Response>;
+    fetcher.mockImplementation((url:string,options?:RequestInit)=>{
+      if(url==='/api/v1/dashboards')return Promise.resolve(new Response(JSON.stringify({error:{code:'UPSTREAM'}}),{status:502,headers:{'Content-Type':'application/json'}}));
+      return fallback(url,options);
+    });
+    open('kpi');fireEvent.click(screen.getByRole('button',{name:'Dashboards'}));
+    expect(await screen.findByText('Service de tableaux de bord indisponible')).toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Synthèse réseau'})).not.toBeInTheDocument();
+  });
+  it('The system dashboard is built in, read-only and never requested from Analyzer', async()=>{
+    open('kpi');fireEvent.click(screen.getByRole('button',{name:'Dashboards'}));
+    fireEvent.click((await screen.findAllByRole('button',{name:'Synthèse réseau'}))[0]!);
+    expect(await screen.findByRole('heading',{level:2,name:'Synthèse réseau'})).toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Modifier'})).not.toBeInTheDocument();
+    expect(fetcher.mock.calls.some(([url])=>String(url).includes('/dashboards/system'))).toBe(false);
+    expect(fetcher.mock.calls.some(([url,options])=>String(url).includes('/dashboards')&&(options as RequestInit|undefined)?.method!=null&&(options as RequestInit).method!=='GET')).toBe(false);
   });
   it('Dashboard creation writes to Analyzer and starts the editor', async()=>{
     const fallback=fetcher.getMockImplementation() as (url:string,options?:RequestInit)=>Promise<Response>;
