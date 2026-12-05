@@ -1099,6 +1099,17 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.click(within(dialog).getByRole('button',{name:'Créer le dashboard'}));
     expect(await screen.findByRole('button',{name:'Ajouter un widget'})).toBeEnabled();
     expect(within(screen.getByRole('navigation',{name:'Bibliothèque de dashboards'})).getAllByRole('button',{name:'Dashboard proof'})[0]).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Ajouter un widget'}));
+    expect(screen.getByText('Glisser un KPI ici')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog',{name:'Configurer le widget'})).not.toBeInTheDocument();
+    const settings=screen.getByRole('complementary',{name:'Graph Settings'});
+    expect(within(settings).getByRole('button',{name:'Series',exact:true})).toBeInTheDocument();
+    const resources=screen.getByRole('navigation',{name:'Bibliothèque de dashboards'});
+    fireEvent.click(within(resources).getByRole('button',{name:'Sessions observées',exact:true}));
+    fireEvent.click(within(resources).getByRole('button',{name:'Ajouter Sessions en échec'}));
+    expect(within(settings).getByRole('button',{name:'Sessions observées',exact:true})).toBeInTheDocument();
+    expect(within(settings).getByRole('button',{name:'Sessions en échec',exact:true})).toBeInTheDocument();
+
   });
   // 2.9.3 (cœur #13 7394347496 §3) — point de sécurité : en mode réel, aucun compte
   // fictif ni changement de compte ; le rôle affiché vient de l'API (/auth/me).
