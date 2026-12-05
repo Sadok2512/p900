@@ -5,7 +5,7 @@ import { TreeBranch } from './WorkspaceTree';
 import TimeRangeSelector, { AggregationControl } from './TimeRangeSelector';
 import { AGGREGATIONS, type TemporalAggregation } from './temporal-aggregation';
 import { NETWORK_KPIS, NETWORK_KPI_FAVORITES_KEY } from './network-kpis';
-import { accepts, graphKinds, KPI_DRAG, unitFor, type AxisSide, type Graph, type GraphSeries } from './visual-graph';
+import { accepts, graphKinds, KPI_DRAG, SERIES_COLORS, unitFor, type AxisSide, type Graph, type GraphSeries } from './visual-graph';
 import type { TimeRange } from './time-range';
 
 type T=(text:string)=>string;
@@ -35,6 +35,14 @@ export function GraphResources({t,english,onKpi}:{t:T;english:boolean;onKpi:(kpi
     </div></>;
 }
 
+function SeriesColor({value,onChange,label}:{value:string;onChange:(value:string)=>void;label:string}) {
+  const custom=value==='custom'||value.startsWith('#');
+  return <label>{label}<select value={custom?'custom':value} onChange={event=>{const choice=event.target.value;if(choice==='custom'){const picker=document.createElement('input');picker.type='color';onChange(picker.value);}else onChange(choice);}}>
+    {SERIES_COLORS.map((token,index)=><option key={token} value={token}>{index===0?'POLARIS':`Palette ${index}`}</option>)}
+    <option value="custom">Custom</option>
+  </select>{custom&&<input type="color" value={value==="custom"?undefined:value} onChange={event=>onChange(event.target.value)}/>}</label>;
+}
+
 const kinds={cartesian:'Cartesian',pie:'Pie',donut:'Donut',card:'Single Value',gauge:'Gauge',table:'Table',histogram:'Histogram'} as const;
 const seriesModes={line:'Line',bar:'Bar',points:'Points',area:'Area','line-points':'Line + Points'} as const;
 const seriesDrag='application/x-polaris-series';
@@ -58,7 +66,7 @@ export default function GraphSettings({graph,title,range,aggregation,now,english
       </div>)}
       {series&&<fieldset>
         <label>{t('Alias')}<input value={series.alias} maxLength={60} onChange={e=>update({alias:e.target.value})}/></label>
-        <label>{t('Color')}<input type="color" value={series.color} onChange={e=>update({color:e.target.value})}/></label>
+        <SeriesColor label={t('Color')} value={series.color} onChange={color=>update({color})}/>
         <label>{t('Visualization')}<select value={series.kind} disabled={series.kpi==='kpi.causes.top'} onChange={e=>update({kind:e.target.value as GraphSeries['kind']})}>{Object.entries(seriesModes).map(([v,n])=><option key={v} value={v}>{t(n)}</option>)}</select></label>
         <label>{t('Axis')}<select value={series.axis} onChange={e=>update({axis:e.target.value as AxisSide})}>{(['left','right'] as const).map(side=><option key={side} value={side} disabled={!accepts(graph,series.kpi,side,series.id)}>{t(side==='left'?'Y Left':'Y Right')}</option>)}</select></label>
         {series.kpi!=='kpi.causes.top'&&<label>{t('Agrégation temporelle')}<select value={series.aggregation??''} onChange={event=>{
@@ -88,11 +96,11 @@ export default function GraphSettings({graph,title,range,aggregation,now,english
         <label>{t('Decimals')}<input type="number" min={0} max={6} value={a.decimals} onChange={e=>{const n=e.target.valueAsNumber;if(Number.isInteger(n)&&n>=0&&n<=6)patch({decimals:n});}}/></label>
         <label className="visual-check"><input type="checkbox" disabled={a.min!=null&&a.min<=0&&!a.logarithmic} checked={a.logarithmic} onChange={e=>patch({logarithmic:e.target.checked})}/>{t('Logarithmic')}</label>
       </fieldset>;})}
-      <Button variant="ghost" disabled={graph.thresholds.length>=8} onClick={()=>set({thresholds:[...graph.thresholds,{value:0,label:'',color:'#64748B',axis:'left',dash:'dashed'}]})}><Plus size={14}/>{t('Threshold')}</Button>
+      <Button variant="ghost" disabled={graph.thresholds.length>=8} onClick={()=>set({thresholds:[...graph.thresholds,{value:0,label:'',color:'kpi-accent',axis:'left',dash:'dashed'}]})}><Plus size={14}/>{t('Threshold')}</Button>
       {graph.thresholds.map((threshold,index)=>{const change=(patch:Partial<typeof threshold>)=>set({thresholds:graph.thresholds.map((item,i)=>i===index?{...item,...patch}:item)});return <fieldset key={index}><legend>{t('Threshold')} {index+1}</legend>
         <label>{t('Threshold value')}<input type="number" value={threshold.value} onChange={e=>{if(Number.isFinite(e.target.valueAsNumber))change({value:e.target.valueAsNumber});}}/></label>
         <label>{t('Label')}<input value={threshold.label} maxLength={60} onChange={e=>change({label:e.target.value})}/></label>
-        <label>{t('Color')}<input type="color" value={threshold.color} onChange={e=>change({color:e.target.value})}/></label>
+        <SeriesColor label={t('Color')} value={threshold.color} onChange={color=>change({color})}/>
         <label>{t('Axis')}<select value={threshold.axis} onChange={e=>change({axis:e.target.value as AxisSide})}><option value="left">Y Left</option><option value="right">Y Right</option></select></label>
         <label>{t('Line style')}<select value={threshold.dash} onChange={e=>change({dash:e.target.value as GraphSeries['dash']})}>{['solid','dashed','dotted'].map(v=><option key={v}>{v}</option>)}</select></label>
         <Button variant="ghost" onClick={()=>set({thresholds:graph.thresholds.filter((_,i)=>i!==index)})}>{t('Retirer')}</Button>

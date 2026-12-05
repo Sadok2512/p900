@@ -1,9 +1,9 @@
-import { accentOf } from '@/lib/polaris-ui/appThemes';
 import { NETWORK_KPIS } from './network-kpis';
 import type { GraphAggregation, TemporalAggregation } from './temporal-aggregation';
 import type { GraphTimeRange } from './time-range';
 
-export const SERIES_COLORS = [accentOf('cyan'),'#D97706','#8B5CF6','#2563EB','#64748B'] as const;
+export const SERIES_COLORS = ['kpi-accent','chart-1','chart-2','chart-3','chart-4','chart-5'] as const;
+export const graphColor = (color:string) => SERIES_COLORS.some(token=>token===color) ? `var(--${color})` : color;
 export type SeriesKind = 'line'|'bar'|'points'|'area'|'line-points';
 export type GraphKind = 'cartesian'|'pie'|'donut'|'card'|'gauge'|'table'|'histogram';
 export type AxisSide = 'left'|'right';

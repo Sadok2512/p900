@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.35
+
+- Resolve dashboard graph and threshold palette defaults through theme tokens.
+
 ## 2.10.34 — 2026-12-05
 
 - Dashboards : création directe de graphiques, dépôt de KPI, séries multiples et réglages latéraux avec persistance du modèle visuel.

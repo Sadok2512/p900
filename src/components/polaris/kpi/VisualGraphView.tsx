@@ -1,3 +1,4 @@
+import { graphColor } from './visual-graph';
 import React, { useEffect, useRef, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { request } from '@/lib/polaris-api/client';
@@ -93,7 +94,7 @@ export default function VisualGraphView({graph,range,aggregation,now,refresh,eng
       {graph.kind==='donut'&&<circle cx="90" cy="70" r="31" fill="var(--card)"/>}
     </svg>}
     {ready&&graph.kind==='histogram'&&samples.length>0&&<svg viewBox="0 0 360 140" className="h-full w-full" role="img" aria-label={t('Histogramme des tranches observées')}>
-      {bins.map((count,i)=><rect key={i} x={25+i*40} y={114-count/binPeak*94} width="37" height={count/binPeak*94} fill={first?.series.color}><title>{valueText(binMin+i*binWidth,first?.series.axis??'left')} · {count} {t('tranches')}</title></rect>)}
+      {bins.map((count,i)=><rect key={i} x={25+i*40} y={114-count/binPeak*94} width="37" height={count/binPeak*94} fill={first&&graphColor(first.series.color)}><title>{valueText(binMin+i*binWidth,first?.series.axis??'left')} · {count} {t('tranches')}</title></rect>)}
       <text x="25" y="130" fill="var(--muted-foreground)" fontSize="10">{valueText(binMin,first?.series.axis??'left')} {first?.unit}</text>
       <text x="342" y="130" textAnchor="end" fill="var(--muted-foreground)" fontSize="10">{valueText(Math.max(...samples),first?.series.axis??'left')} {first?.unit}</text>
     </svg>}
@@ -106,7 +107,7 @@ export default function VisualGraphView({graph,range,aggregation,now,refresh,eng
       </g>;})}
       {graph.xLabels!==false&&Array.from({length:tickCount},(_,i)=>i/(tickCount-1)).map(f=><text key={f} x={left+(right-left)*f} y={bottom+17} fill="var(--muted-foreground)" fontSize="10" textAnchor={f===0?'start':f===1?'end':'middle'}>{formatX(bounds.from+(bounds.to-bounds.from)*f)}</text>)}
       <svg x={left} y={top} width={right-left} height={bottom-top} overflow="hidden"><g transform={`translate(${-left},${-top})`}>
-      {graph.thresholds.map((threshold,i)=>{const s=scales[threshold.axis];return s.items.length&&(!s.log||threshold.value>0)?<g key={i}><line x1={left} x2={right} y1={s.y(threshold.value)} y2={s.y(threshold.value)} stroke={threshold.color} strokeDasharray={dash(threshold.dash)}/><text x={right-4} y={s.y(threshold.value)-3} textAnchor="end" fill={threshold.color} fontSize="10">{threshold.label}</text></g>:null;})}
+      {graph.thresholds.map((threshold,i)=>{const s=scales[threshold.axis];return s.items.length&&(!s.log||threshold.value>0)?<g key={i}><line x1={left} x2={right} y1={s.y(threshold.value)} y2={s.y(threshold.value)} stroke={graphColor(threshold.color)} strokeDasharray={dash(threshold.dash)}/><text x={right-4} y={s.y(threshold.value)-3} textAnchor="end" fill={graphColor(threshold.color)} fontSize="10">{threshold.label}</text></g>:null;})}
       {visible.map(({series,points},index)=>{
         const s=scales[series.axis];
         const runs:{time:number;value:number}[][]=[];
@@ -115,7 +116,7 @@ export default function VisualGraphView({graph,range,aggregation,now,refresh,eng
         const barCount=visible.filter(v=>v.series.kind==='bar').length;
         const barIndex=visible.slice(0,index).filter(v=>v.series.kind==='bar').length;
         const bar=Math.max(1,(right-left)/Math.max(1,pointTimes.length)*series.barWidth/Math.max(1,barCount));
-        return <g key={series.id} stroke={series.color} fill={series.color} opacity={series.opacity}>
+        return <g key={series.id} stroke={graphColor(series.color)} fill={graphColor(series.color)} opacity={series.opacity}>
           {['line','area','line-points'].includes(series.kind)&&runs.map((run,i)=><React.Fragment key={i}>{series.kind==='area'&&<polygon opacity=".15" points={`${x(run[0]!.time)},${bottom} ${run.map(p=>`${x(p.time)},${s.y(p.value)}`).join(' ')} ${x(run.at(-1)!.time)},${bottom}`}/>}<polyline fill="none" strokeWidth={series.width} strokeDasharray={dash(series.dash)} points={run.map(p=>`${x(p.time)},${s.y(p.value)}`).join(' ')}/>{run.length===1&&series.kind==='line'&&<circle cx={x(run[0]!.time)} cy={s.y(run[0]!.value)} r="2"/>}</React.Fragment>)}
           {runs.flatMap(run=>run.map(p=>series.kind==='bar'?<rect key={p.time} x={x(p.time)+(barIndex-(barCount-1)/2)*bar-bar/2} y={Math.min(bottom,s.y(p.value))} width={bar} height={Math.abs(bottom-s.y(p.value))} stroke="none"/>:series.kind==='points'||series.kind==='line-points'?series.pointShape==='square'?<rect key={p.time} x={x(p.time)-series.pointSize/2} y={s.y(p.value)-series.pointSize/2} width={series.pointSize} height={series.pointSize}/>:<circle key={p.time} cx={x(p.time)} cy={s.y(p.value)} r={series.pointSize/2}/>:null))}
         </g>;
@@ -125,6 +126,6 @@ export default function VisualGraphView({graph,range,aggregation,now,refresh,eng
       </g></svg></svg>}
     {nearest!=null&&graph.tooltip&&graph.kind==='cartesian'&&<div className="visual-plot-tooltip"><b>{formatTimestamp(nearest,active.zone,english)}</b>{visible.map(s=><div key={s.series.id}>{seriesName(s.series,english)} · {valueText(s.points.find(p=>p.time===nearest)?.value,s.series.axis)} {s.unit}</div>)}</div>}
     </div>
-    {(graph.legend||zoom)&&<div className="visual-legend">{graph.legend&&graph.series.filter(s=>s.visible).map(s=><button type="button" key={s.id} aria-pressed={!hidden.includes(s.id)} onClick={()=>setHidden(items=>items.includes(s.id)?items.filter(id=>id!==s.id):[...items,s.id])}><span style={{background:s.color}}/>{seriesName(s,english)}</button>)}{zoom&&<button type="button" onClick={()=>setZoom(undefined)}>{t('Réinitialiser le zoom')}</button>}</div>}
+    {(graph.legend||zoom)&&<div className="visual-legend">{graph.legend&&graph.series.filter(s=>s.visible).map(s=><button type="button" key={s.id} aria-pressed={!hidden.includes(s.id)} onClick={()=>setHidden(items=>items.includes(s.id)?items.filter(id=>id!==s.id):[...items,s.id])}><span style={{background:graphColor(s.color)}}/>{seriesName(s,english)}</button>)}{zoom&&<button type="button" onClick={()=>setZoom(undefined)}>{t('Réinitialiser le zoom')}</button>}</div>}
   </div>;
 }
