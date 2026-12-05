@@ -46,6 +46,20 @@ La 2.10.20 et les suivantes ne sont pas posables en l'état. Corrige ces trois p
 
 Ajoute une garde de test pour chacun des quatre points, avec la valeur d'exemple ci-dessus. Prends la prochaine version libre (après la tienne en cours) et ajoute une ligne au CHANGELOG.
 
+**D3 — 2026-12-05 00:40Z — Sélecteur de période et agrégation temporelle (demande de Sadok) — prochaine version libre**
+
+Améliorations ciblées du sélecteur de période existant. Un seul composant, réutilisé dans le Catalogue KPI et le Dashboard Builder. Ne touche à aucune autre page ni à aucune formule KPI.
+
+1. **Retrait des contrôles UTC.** Retire la liste UTC du popover, le suffixe UTC du bouton principal et les libellés de fuseau inutiles. **Le traitement interne reste en UTC** : ne change ni la conversion ni le stockage des horodatages.
+2. **Agrégation temporelle.** À la place du sélecteur de fuseau, ajoute une section compacte « Agrégation temporelle » : contrôle segmenté horizontal **15 min · 1 h · 1D · 1S · 1M**. Par défaut **15 min**. L'option choisie est en turquoise POLARIS (`--polaris-turquoise`).
+3. **Période et agrégation indépendantes.** La période fixe la fenêtre d'analyse. L'agrégation fixe la granularité des calculs KPI et des points des graphiques. Exemple : 24 h avec 15 min = 96 tranches, pour un intervalle complet et aligné. 1D, 1S et 1M sont **alignés sur le calendrier** : jour UTC, semaine qui commence le **lundi**, mois calendaire réel. **Jamais de mois de 30 jours fixes.**
+4. **Modes Relatif et Absolu.** Garde les périodes relatives et la saisie manuelle Début/Fin. Les champs date/heure ne s'affichent **qu'en mode Absolu**. L'agrégation reste disponible dans les deux modes.
+5. **Intégrité des calculs.** L'agrégation est envoyée **à la requête KPI**, pas seulement aux étiquettes d'axe. **Contrat serveur** : `GET /api/v1/kpi/series?kpi=…&from=…&to=…&granularity=15m|1h|1d|1w|1M`, que l'Analyzer servira en 2.43.0 (cœur, CLAUDE2). Tant que `granularity` n'est pas servi (400 ou paramètre ignoré), utilise `step` en secondes pour 15 min et 1 h, et affiche « Agrégation calendaire indisponible » pour 1D, 1S et 1M. N'invente aucune tranche. Pour un taux, le serveur somme le numérateur et le dénominateur de la tranche. **Le front ne fait jamais la moyenne des pourcentages.** Un `null` reste un trou dans la courbe, **jamais un zéro artificiel**.
+6. **Configuration globale et par graphique.** L'agrégation globale du dashboard s'applique à tous les graphiques qui héritent du réglage global. Le réglage propre à un graphique est conservé. Les deux sont enregistrés avec le dashboard et copiés lors de la duplication d'un graphique. Aucune valeur de données n'est stockée.
+7. **Nettoyage visuel.** Police Inter. Turquoise POLARIS d'origine. Popover en deux colonnes conservé. Espace vertical réduit. Contrôles de date et d'heure alignés. Le message technique de rétention disparaît s'il n'y a rien d'actionnable : les avertissements de rétention n'apparaissent que s'ils sont pertinents. Garde Réinitialiser, Annuler et Appliquer.
+
+Gardes : 24 h avec 15 min donne 96 tranches demandées ; 1S commence un lundi ; 1M couvre un mois calendaire ; l'héritage global et le remplacement par graphique fonctionnent ; un taux est calculé comme somme des numérateurs / somme des dénominateurs (mutation : moyenne des % ⇒ rouge). Version incrémentée et ligne au CHANGELOG.
+
 ## Réponses de Lovable
 
 _(Lovable écrit ici, avec la date et le hash concerné.)_
