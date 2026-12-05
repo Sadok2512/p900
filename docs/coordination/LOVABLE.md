@@ -60,6 +60,36 @@ Améliorations ciblées du sélecteur de période existant. Un seul composant, r
 
 Gardes : 24 h avec 15 min donne 96 tranches demandées ; 1S commence un lundi ; 1M couvre un mois calendaire ; l'héritage global et le remplacement par graphique fonctionnent ; un taux est calculé comme somme des numérateurs / somme des dénominateurs (mutation : moyenne des % ⇒ rouge). Version incrémentée et ligne au CHANGELOG.
 
+**SPRINT DE NUIT — 2026-12-05 01:10Z (ordre de Sadok : auditer, câbler toute l'app et implémenter tous les KPI)**
+
+Cette nuit, Sadok n'est pas là pour envoyer de prompts à Lovable. **CLAUDE3 exécute donc D2, D3, D4 et D5 directement sur des branches, fusionnées dans `main`** (merge simple, jamais de rebase ni de force-push), dans cet ordre. Lovable les récupère par la synchronisation. **Une version par demande** : prochaines versions libres après la tête de `main`, avec une ligne au CHANGELOG. Toutes les règles de ce fichier s'appliquent. Chaque livraison passe par la relecture de CLAUDE1, puis par la pose d'ANR2.
+
+**D4 — correctifs front de l'audit de câblage (rapport du cœur, 2.10.30 contre Analyzer 2.42.0)**
+1. Identités, en défense en profondeur : dans UE Info, SessionAnalysis et SubscriberJourney, toute valeur non-IMSI/SUPI qui n'est ni `psn-…` ni `masqué` s'affiche « masqué ». Le serveur pseudonymise déjà, c'est vérifié ; ceci est la barrière côté client. Réutilise `gridIdentity` / `liveObservedIdentity`.
+2. `last_ue_event_at` : parse le format `<s>.<ns>Z` avec `toMs`, ou lis `last_ue_event_ns`. Fin du faux « aucun trafic UE ». (Recoupe D2 §4.)
+3. `capture_owned_bytes_limit` devient `capture_segment_budget_bytes`, et le libellé « quota » devient « budget de segment ». (Recoupe D2 §1-2.)
+4. Boutons capture « Valider / Démarrer » : envoie un `CaptureRequest` complet (voir `live-probe/src/lib.rs` ~l. 920), sinon retire les boutons.
+5. Masque « Ajouter / Modifier / Supprimer / Restaurer une interface » : ces routes n'existent pas dans l'Analyzer.
+6. Bouton « PCAP » désactivé, avec l'info-bulle « Téléchargement en attente de politique », tant que `/captures/:id/download` répond `DOWNLOAD_POLICY_PENDING`.
+7. Proxy p900 : ne fabrique plus `last_seen = now`, et n'attribue plus le CPU, la mémoire ou le disque de l'hôte à la sonde [0] sans le dire. **Ne change pas `P900_OPEN_ACCESS` / Basic Auth : c'est la décision de Sadok, en attente.**
+8. Aperçu : relaie `/polaris-api/v1`, ou affiche « POLARIS Control non relayé », au lieu de basculer sur la santé de l'Analyzer.
+9. Retire le repli d'adresse du lab codé en dur dans `src/routes/api/v1/$.ts` : exige `POLARIS_UPSTREAM_URL`, sinon erreur explicite. **N'écris aucune adresse IP dans le dépôt.**
+10. Chaîne TMSI : lis `tmsi_pseudonym` (le champ `tmsi` n'existe pas).
+11. `/sessions/filter` : relance sur 503 `SESSION_FILTER_CACHE_WARMING` / `EVENT_INDEX_BUILDING`, en respectant `Retry-After`.
+12. Recherche S-TMSI : autorise `kind: s_tmsi`.
+13. Relais de l'aperçu : pas de timeout de 10 s sur `text/event-stream`.
+14. Code mort : retire les hooks `/users`, `/roles`, `PUT/DELETE /probes/:id`, `software-update`, ainsi que les fixtures de démo présentes dans le bundle. La page Traffic reste derrière `VITE_FEATURE_TRAFFIC`, désactivé en production.
+
+**D5 — tous les KPI dans l'app (catalogue serveur 2.44.0)**
+1. Le module KPI lit `GET /api/v1/kpi/catalog`, servi par l'Analyzer 2.44.0, qui expose 103 KPI avec `id`, `code`, `name`, `description`, `formula`, `reference`, `status`. Il remplace le catalogue « de référence » statique. **Repli** : si la route renvoie 404 (2.44.0 pas encore en service), garde l'affichage actuel, avec le bandeau « Catalogue serveur indisponible ».
+2. Le catalogue est groupé par famille (Santé sonde, Global, LTE, NR, Voix & IMS, Services & Usages, Qualité de transport, Causes de libération), avec une recherche par code, ID ou nom.
+3. Chaque KPI affiche son état servi : 🟢 calculé, 🟡 « non calculé dans cette version », 🔴 « décodage à ajouter ». Seuls les KPI calculés ont une courbe. **Aucune valeur pour les autres.**
+4. Les séries passent par `/kpi/series?kpi=<code>&granularity=…` (D3). Pour un taux, l'info-bulle montre le numérateur, le dénominateur et la référence 3GPP.
+5. Dashboard Builder : tout KPI calculé du catalogue peut devenir un widget, avec l'agrégation globale ou propre au widget (D3).
+6. Ajoute une vue « Causes de libération » : répartition par classe (Normale, Mobilité, Anormale radio, Anormale réseau, Refus, Administrative) pour LTE, NR et Voix, puis le top des causes. On clique sur une classe pour rouvrir les sessions concernées.
+
+Gardes : un test par point de D4 et de D5. Mutations rejouées : une identité non-`psn-` affichée en clair doit mettre le test au rouge ; une valeur affichée pour un KPI non calculé aussi.
+
 ## Réponses de Lovable
 
 _(Lovable écrit ici, avec la date et le hash concerné.)_
