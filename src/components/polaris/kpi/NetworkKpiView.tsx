@@ -10,10 +10,10 @@ import { DEFAULT_TIME_RANGE, canAutoRefresh, formatTimestamp, rangeValidation, r
 
 export type KpiVisualization='line'|'bar'|'pie'|'card';
 const sliceColors=['var(--kpi-accent)','var(--chart-1)','var(--chart-2)','var(--chart-3)','var(--chart-4)','var(--chart-5)'];
-type Props = {visualization?:KpiVisualization;id:string;t:(text:string)=>string;english:boolean;range?:TimeRange;now?:number;refresh?:number;onRangeChange?:(range:TimeRange)=>void;showSelector?:boolean;step?:number;aggregation?:TemporalAggregation;onAggregationChange?:(value:TemporalAggregation)=>void};
+type Props = {compact?:boolean;visualization?:KpiVisualization;id:string;t:(text:string)=>string;english:boolean;range?:TimeRange;now?:number;refresh?:number;onRangeChange?:(range:TimeRange)=>void;showSelector?:boolean;step?:number;aggregation?:TemporalAggregation;onAggregationChange?:(value:TemporalAggregation)=>void};
 const finite=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
 
-export default function NetworkKpiView({visualization,id,t,english,range:controlled,now,refresh=0,onRangeChange,showSelector=true,step,aggregation:controlledAggregation,onAggregationChange}:Props) {
+export default function NetworkKpiView({compact=false,visualization,id,t,english,range:controlled,now,refresh=0,onRangeChange,showSelector=true,step,aggregation:controlledAggregation,onAggregationChange}:Props) {
   const [localAggregation,setLocalAggregation]=useState<TemporalAggregation>(DEFAULT_AGGREGATION);
   const aggregation=controlledAggregation??localAggregation;
   const changeAggregation=(value:TemporalAggregation)=>onAggregationChange?onAggregationChange(value):setLocalAggregation(value);
@@ -75,8 +75,10 @@ export default function NetworkKpiView({visualization,id,t,english,range:control
     :apiError?.code==='KPI_STEP_INVALID'?t('Granularité non prise en charge par le serveur')
     :apiError?.status===404?t('Service de séries KPI indisponible'):t('Échec de la requête KPI');
   const pointerX=(event:React.PointerEvent<SVGSVGElement>)=>{const rect=event.currentTarget.getBoundingClientRect();return Math.max(51,Math.min(656,(event.clientX-rect.left)/rect.width*684));};
-  return <section className="min-w-0 px-4 py-3" aria-label={t('Série KPI')}>
-    <div className="mb-2 flex flex-wrap items-center gap-2">
+  // Mode compact (tableaux système) : aucun contrôle par widget, seule la période affichée reste ; la place va à la mesure.
+  const sum=measured.reduce((total,value)=>total+value,0);
+  return <section className={compact?'min-w-0 px-3 py-2':'min-w-0 px-4 py-3'} aria-label={t('Série KPI')}>
+    <div className={compact?'hidden':'mb-2 flex flex-wrap items-center gap-2'}>
       {showSelector&&<><TimeRangeSelector value={range} aggregation={aggregation} onChange={(value,interval)=>{apply(value);changeAggregation(interval);}} english={english} now={currentTime} {...(retention?{retention}:{})}/>
         <Button variant="ghost" type="button" className="kpi-control" onClick={()=>{if(canAutoRefresh(range)&&now==null)setClock(Date.now());void query.refetch();}}><RefreshCw/>{t('Actualiser')}</Button>
         {now==null&&<label className="flex items-center gap-1.5 text-xs text-muted-foreground"><input type="checkbox" checked={auto&&canAutoRefresh(range)} disabled={!canAutoRefresh(range)} onChange={event=>setAuto(event.target.checked)}/>{t('Auto · 60 s')}</label>}</>}
@@ -101,9 +103,10 @@ export default function NetworkKpiView({visualization,id,t,english,range:control
         <ul className="min-w-0 flex-1 space-y-1 text-[13px]">{causes.map((cause,index)=><li key={JSON.stringify([cause.domain,cause.value])} className="flex items-center gap-2"><span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-[2px]" style={{background:sliceColors[index%sliceColors.length]}}/><span className="truncate">{cause.domain} · {cause.value}</span><span className="ml-auto tabular-nums text-muted-foreground">{whole.format(cause.sessions)}</span><span className="w-14 text-right tabular-nums font-medium">{share(cause.sessions).toFixed(1)} %</span></li>)}</ul>
       </div>
       :card&&!table?<div>
-        <p className="text-[34px] font-semibold leading-tight tabular-nums kpi-technical">{format(measured.at(-1))}</p>
-        <p className="text-xs text-muted-foreground">{t('Dernière tranche')}</p>
-        <dl className="mt-3 grid grid-cols-3 gap-3 text-[13px]">{([[t('Moyenne'),measured.reduce((sum,value)=>sum+value,0)/measured.length],[t('Minimum'),Math.min(...measured)],[t('Maximum'),Math.max(...measured)]] as [string,number][]).map(([label,value])=><div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="tabular-nums font-medium">{format(value)}</dd></div>)}</dl>
+        {/* Compteur : total exact de la période. Taux : moyenne des tranches mesurées, nommée comme telle (ce n’est pas le taux global). */}
+        <p className="text-[34px] font-semibold leading-tight tabular-nums kpi-technical">{format(ratio?sum/measured.length:sum)}</p>
+        <p className="text-xs text-muted-foreground">{ratio?t('Moyenne des tranches mesurées'):t('Total sur la période')}</p>
+        <dl className="mt-2 grid grid-cols-3 gap-3 text-[13px]">{([[t('Dernière tranche'),measured.at(-1) as number],[t('Minimum'),Math.min(...measured)],[t('Maximum'),Math.max(...measured)]] as [string,number][]).map(([label,value])=><div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="tabular-nums font-medium">{format(value)}</dd></div>)}</dl>
       </div>
       :causes.length>0||table?<div className="max-h-96 overflow-auto scroll-thin"><table className="w-full text-[13px]"><thead className="sticky top-0 bg-surface-2"><tr><th scope="col" className="p-2 text-left">{causes.length?t('Cause'):t('Date et heure')}</th><th scope="col" className="p-2 text-right">{causes.length?t('Sessions'):t('Valeur')}</th></tr></thead><tbody>
         {causes.length?causes.map(cause=><tr key={JSON.stringify([cause.domain,cause.value])} className="border-b border-border-subtle"><td className="p-2">{cause.domain} · {cause.value}</td><td className="p-2 text-right tabular-nums">{format(cause.sessions)}</td></tr>):points.map(point=><tr key={point.t_ns} className="border-b border-border-subtle"><td className="p-2">{time(point.t_ns)}</td><td className="p-2 text-right tabular-nums">{format(point.value)}</td></tr>)}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.33 — 2026-12-05
+
+- Tableau système « Synthèse réseau » : widgets compacts. Les contrôles propres à chaque widget (période, actualisation, navigation, visualisation, tableau) sont retirés des tableaux système ; la période affichée reste visible. Les widgets ne défilent plus à l’intérieur de leur cadre.
+- Affichage « Carte » : la valeur principale est le total de la période pour un compteur, et la moyenne des tranches mesurées pour un taux, nommée comme telle. La dernière tranche, le minimum et le maximum passent en dessous. Avant, la carte montrait la dernière tranche, souvent à zéro hors trafic.
+- Les tableaux de bord des utilisateurs gardent tous leurs contrôles.
+
 ## 2.10.32 — 2026-12-05
 
 - Dashboards : premier tableau de bord système, « Synthèse réseau », dans la catégorie « Tableaux de bord système » jusque-là toujours vide. Huit widgets sur 24 heures : quatre cartes (sessions observées, sessions en échec, taux d’échec, taux de réussite Registration), les causes d’échec en secteurs, les sessions en échec et observées en barres, le taux de réussite PDU en courbe.
