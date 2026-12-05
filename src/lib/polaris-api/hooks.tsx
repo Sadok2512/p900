@@ -221,18 +221,8 @@ export function useSessionFilter() {
   const mutation = useMutation({ mutationFn: async (draft: Draft) => { const unsupported = querySupport(draft, demo); if (unsupported) throw new PolarisApiError('UNAVAILABLE', unsupported, 0); return demo ? demoResponse<Session[]>('/sessions/filter') as Envelope<Session[]> : fetchAllFilteredSessions(filterBody(draft), (body) => request<Session[]>('/sessions/filter', { method: 'POST', body, keepIdentities: true, retryHeavyWork: true, onHeavyWorkRetry: setPublicationRetrySeconds })); }, onSuccess: () => { client.invalidateQueries({ queryKey: ['polaris', 'api', '/sessions'] }); } });
   return { ...mutation, publicationRetrySeconds };
 }
-export function useSessionEstimate(draft: Draft, enabled = true) {
-  const { demo } = usePolarisMode();
-  const unsupported = querySupport(draft, demo);
-  const body = filterBody(draft);
-  return useQuery({
-    queryKey: ['polaris', 'api', '/sessions/filter', 'estimate', body],
-    queryFn: () => request<Session[]>('/sessions/filter', { method: 'POST', body: { ...body, limit: 0 }, retryHeavyWork: true }),
-    enabled: enabled && !demo && !unsupported,
-    retry: false,
-    refetchOnWindowFocus: false,
-    staleTime: 5_000,
-  });
+export function estimateSessionDraft(draft: Draft, signal: AbortSignal) {
+  return request<Session[]>('/sessions/filter', { method: 'POST', body: { ...filterBody(draft), limit: 0 }, signal, retryHeavyWork: true });
 }
 export function useCaptureAction() {
   const client = useQueryClient();

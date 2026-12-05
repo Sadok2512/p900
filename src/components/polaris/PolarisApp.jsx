@@ -1742,12 +1742,12 @@ function App() {
   const nameOf = c => `${c.length?c.map(x=>x[1]).join(' · '):'Toutes les sessions'}${demo ? ' · run 482' : ''}`;
   const patch = (id,o) => setTabs(ts=>ts.map(x=>x.id===id?{...x,...o}:x));
   const newTab = (draft=mkDraft(),title) => { const id='q'+Date.now(); setTabs(ts=>[...ts,{id,k:'Requête',n:title||'Nouvelle requête',conds:[],mode:'edit',draft,dirty:!!title,demoOnly:demo}]); setTabId(id); setAview('tab'); };
-  const openSaved = q => { const id='q'+Date.now(); const c=q.c.map(y=>[y[0],y[1],y[2]||'=']); const draft=q.draft?mkDraft({...q.draft,conds:c,name:q.n}):mkDraft({tpl:q.g,scope:q.p,conds:c,name:q.n}); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:c,join:draft.join||'ET',mode:demo?'results':'edit',draft,demoOnly:demo}]); setTabId(id); setAview('tab'); };
+  const openSaved = q => { const id='q'+Date.now(); const c=q.c.map(y=>[y[0],y[1],y[2]||'=',...y.slice(3)]); const draft=q.draft?mkDraft({...q.draft,conds:c,name:q.n}):mkDraft({tpl:q.g,scope:q.p,conds:c,name:q.n}); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:c,join:draft.join||'ET',mode:demo?'results':'edit',draft,demoOnly:demo}]); setTabId(id); setAview('tab'); };
   const savedDraft = q => { const c=q.c.map(y=>[y[0],y[1],y[2]||'=',...y.slice(3)]); return q.draft?mkDraft({...q.draft,conds:c,name:q.n}):mkDraft({tpl:'Parcourir',scope:'',conds:c,name:q.n,rat:c.find(y=>y[0]==='RAT')?.[1]||'5G SA'}); };
   const editSaved = q => { const id='q'+Date.now(); const draft=savedDraft(q); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'edit',draft,demoOnly:demo}]); setTabId(id); setAview('tab'); };
   const runSaved = q => {
     if(libraryExecution.current!==null||sessionFilter.isPending) return;
-    const id='q'+Date.now(); const draft=savedDraft(q); setRequestError('');
+    const id='q'+Date.now(); const draft={...savedDraft(q),timeAnchorMs:Date.now()}; setRequestError('');
     // 2.9.3 (b) — ce que l'Analyzer ne sait pas faire, ou un IMSI masqué à ressaisir : l'éditeur s'ouvre avec la raison.
     const unsupported = querySupport(draft,demo); if (unsupported) { editSaved(q); setRequestError(unsupported); return; }
     if(!beginLibraryExecution(queryKey(q))) return;
@@ -1757,10 +1757,10 @@ function App() {
   const duplicateSaved = q => editSaved({...q,n:q.n+' (copie)'});
   const editActive = () => { if (!active) return; patch(active.id,{mode:'edit',draft:active.draft||mkDraft({conds:active.conds,name:active.n,join:active.join||'ET'})}); };
   const setDraft = d => patch(active.id,{draft:d,dirty:true,n:d.name||'Nouvelle requête'});
-  const runQuery = () => { const d=active.draft; const id=active.id;
-    if(libraryExecution.current!==null) return;
+  const runQuery = d => { const id=active.id;
+    if(libraryExecution.current!==null||sessionFilter.isPending) return;
     setRequestError('');
-    sessionFilter.mutate(d,{onSuccess:response=>{ if (saved.some(x=>x.n===d.name)) recordRun(d.name,response); patch(id,{conds:d.conds,join:d.join,n:d.name||[d.rat,d.periodMode==='run'?d.scope:d.period].filter(Boolean).join(' · ')||nameOf(d.conds),mode:'results',ran:true,apiRows:demo?undefined:records(response.data,'sessions')}); },onError:e=>setRequestError(e.message)});
+    sessionFilter.mutate(d,{onSuccess:response=>{ if (saved.some(x=>x.n===d.name)) recordRun(d.name,response); patch(id,{conds:d.conds,join:d.join,n:d.name||[d.rat,d.periodMode==='run'?d.scope:d.period].filter(Boolean).join(' · ')||nameOf(d.conds),mode:'results',ran:true,draft:d,apiRows:demo?undefined:records(response.data,'sessions')}); },onError:e=>setRequestError(e.message)});
   };
   const displayAllSessions = () => {
     const id='q'+Date.now(); const draft=mkDraft({name:'Toutes les sessions',legacyColumns:true});
@@ -1772,7 +1772,9 @@ function App() {
       setTabId(id); setAview('tab');
     },onError:e=>setRequestError(e.message),onSettled:endLibraryExecution});
   };
-  const saveQuery = () => { const d=active.draft; const n=d.name||nameOf(d.conds);
+  const saveQuery = d => { const n=d.name||nameOf(d.conds);
+    const existing=savedList.find(query=>query.n===n);
+    if(existing&&(existing.owner!==user.id||!window.confirm('Remplacer la requête enregistrée « '+n+' » ?'))) return;
     setSaved(sv=>[{...sv.find(query=>query.n===n),n,g:d.tpl,p:d.scope,c:d.conds,draft:d,owner:user.id},...sv.filter(x=>x.n!==n)]);
     setSavedMeta(m=>({...m,[n]:{...m[n],deleted:false}}));
     patch(active.id,{dirty:false,n,draft:{...d,name:n}}); };
@@ -1835,7 +1837,7 @@ function App() {
       {sessionFilter.publicationRetrySeconds != null ? <div role="status" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div> : requestError && <div role="alert" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">{requestError}</div>}
       {page==='settings' ? <Settings theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} admin={admin} demo={demo} metrics={metrics} health={health} safety={storageSafety} alerts={homeAlerts} lang={lang} alertFocus={alertFocus} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} admin={admin} lang={lang} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
       {!full && <Tabs tabs={tabs} active={view==='library'?null:tabId} home={view==='library'} onPick={pickTab} onClose={closeTab} onHome={()=>setAview('queries')} onNew={()=>newTab()}/>}
-      {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="flex-1 flex min-h-0 p-2 bg-surface-2">
+      {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="flex-1 flex min-h-0 p-2 bg-surface-2">
         <main ref={mainRef} className={`flex-1 min-h-0 min-w-0 overflow-hidden flex-col ${geoMax && selected && !geoHidden && !full ? 'hidden' : 'flex'}`}>
           {!full && !gridHidden && <>
             <Grid key={active?.id} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})}/>

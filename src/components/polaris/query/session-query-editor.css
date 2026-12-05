@@ -1,0 +1,95 @@
+.query-builder-panel {
+  min-width: 0;
+  padding: .55rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  background: var(--card);
+}
+.query-builder-grid {
+  display: grid;
+  height: max(17rem, calc(100dvh - 26rem));
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: .4rem;
+  overflow: hidden;
+  background: var(--card);
+}
+.query-builder-column {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.query-builder-column-head {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .35rem .5rem;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  font-size: .75rem;
+  font-weight: 600;
+}
+.query-builder-divider {
+  cursor: col-resize;
+  touch-action: none;
+  background: var(--border);
+}
+.query-builder-divider:hover,
+.query-builder-divider:focus-visible { background: var(--app-accent); outline-offset: -2px; }
+.query-builder-field { border-bottom: 1px solid var(--border); }
+.query-builder-field > div { margin-inline-start: .9rem; border-inline-start: 1px solid var(--border); }
+.query-builder-criteria,
+.query-builder-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: .4rem .75rem;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+  font-size: .75rem;
+}
+.query-builder-chips {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-height: 4.65rem;
+  overflow: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  align-items: center;
+}
+.query-builder-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  gap: .3rem;
+  padding: .1rem .35rem;
+  border: 1px solid var(--border);
+  border-radius: .35rem;
+  background: var(--brand-soft);
+}
+.query-builder-chip button { min-width: 1rem; }
+.query-builder-chip button:hover { color: var(--danger); }
+.query-builder-tree {
+  margin-block: .2rem;
+  font-size: .75rem;
+}
+.query-builder-tree summary {
+  padding: .2rem .4rem;
+  cursor: pointer;
+  font-weight: 500;
+}
+.query-builder-tree > div {
+  margin-inline-start: .7rem;
+  padding-inline-start: .25rem;
+  border-inline-start: 1px solid var(--border);
+}
+.query-builder-primary {
+  background: var(--app-accent);
+  color: white;
+}
+.query-builder-primary:hover { background: color-mix(in oklab, var(--app-accent) 90%, var(--card)); }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.37
+
+- Separate query criteria selection, application with live estimation, and execution. Compact the builder and make its criteria columns resizable.
+
 ## 2.10.36
 
 - Preserve system dashboard chart types in editable copies through Analyzer persistence and give each copied graph independent identifiers.
