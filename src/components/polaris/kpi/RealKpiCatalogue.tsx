@@ -6,6 +6,7 @@ import { healthKpi, useResource } from '@/lib/polaris-api';
 import type { Metrics, Safety } from '@/lib/polaris-api/types';
 import NetworkKpiView from './NetworkKpiView';
 import { NETWORK_KPIS } from './network-kpis';
+import { DEFAULT_TIME_RANGE, type TimeRange } from './time-range';
 
 type Definition = { id: string; name: string; group: string; unit: string; definition?: string; definitionEn?: string; en?: string; num?: string; den?: string; dedup?: string; inv?: string; ver?: string; src?: string; dims?: string };
 type Props = { t: (text:string) => string; english: boolean; admin: boolean; definitions: Definition[]; sidebarTabs: ReactNode };
@@ -24,6 +25,7 @@ function resize(event: PointerEvent<HTMLDivElement>, width: number, direction: n
 
 export default function RealKpiCatalogue({ t, english, admin, definitions, sidebarTabs }: Props) {
   const [search, setSearch] = useState('');
+  const [timeRange,setTimeRange]=useState<TimeRange>(DEFAULT_TIME_RANGE);
   const [technology, setTechnology] = useState('');
   const [owner, setOwner] = useState('');
   const [category, setCategory] = useState('');
@@ -106,7 +108,7 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
       {probe ? <div className="px-4 py-3" role="status">{value != null
         ? <p className="kpi-technical text-2xl font-semibold tabular-nums">{Number(value).toFixed(kpi.unit === '%' ? 1 : 0)} {kpi.unit === 'count' ? '' : kpi.unit}</p>
         : metric.isPending ? t('Chargement du KPI…') : metric.isError ? t('Source de supervision indisponible') : t('Mesure indisponible')}</div>
-        : <NetworkKpiView key={kpi.id} id={kpi.id} t={t} english={english} />}
+        : <NetworkKpiView key={kpi.id} id={kpi.id} t={t} english={english} range={timeRange} onRangeChange={setTimeRange} />}
     </div>
     {rightOpen && <><div className="kpi-resize" onPointerDown={event => resize(event, rightWidth, -1, setRightWidth)} />
       <aside className="kpi-panel kpi-side" style={{ width: rightWidth }} aria-label={t('Fiche KPI')}>

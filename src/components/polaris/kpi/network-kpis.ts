@@ -15,6 +15,7 @@ export const KPI_RANGES = [
 
 export type NetworkSeries = {
   source?: string;
+  retention?: {from_ns?:string;to_ns?:string};
   points?: {t_ns:string;value:number|null;numerator?:number;denominator?:number}[];
   causes?: {domain:string;value:string;sessions:number}[];
 };

@@ -13,6 +13,7 @@
   color: var(--kpi-text);
   font-variant-numeric: tabular-nums;
 }
+.dark .kpi-module { --kpi-accent: var(--kpi-dark-accent); }
 .kpi-workspace { display: flex; flex: 1; min-height: 0; align-items: stretch; overflow: hidden; background: var(--kpi-workspace-bg); }
 .kpi-panel { background: var(--card); overflow: auto; min-height: 0; max-height: 100%; }
 .kpi-side, .kpi-library { display: flex; flex-direction: column; flex: 0 0 auto; max-width: 34vw; }

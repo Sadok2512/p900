@@ -36,3 +36,9 @@
 # Requêtes Analyzer — alignement KPI
 - [x] Harmoniser bibliothèque, arborescence, typographie, boutons et menus avec KPI sans changer les recherches.
 - [x] Vérifier modification, filtres, repli et affichage ordinateur/téléphone (76 tests ; lab connecté, rôle Opérateur ; 1188 × 724 et 390 × 844, aucun débordement).
+
+# Périodes avancées KPI et Dashboards
+- [ ] Ajouter le sélecteur partagé relatif/absolu, calendrier, saisie manuelle et fuseau explicite.
+- [ ] Préserver période globale, réglages individuels, zoom/navigation et actualisation relative.
+- [ ] Vérifier sauvegarde compatible avec le lab et validation de l’historique disponible sans inventer de données.
+- [ ] Tester les règles temporelles et les parcours réels sur ordinateur/téléphone.

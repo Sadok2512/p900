@@ -32,6 +32,7 @@ use the editor.
 - KPI catalogue and dashboards share WorkspaceTabs, WorkspaceTree branches and module-scoped theme tokens; keeps sidebar typography and colours consistent without restyling other modules.
 - Dashboard and widget actions use the shared ActionMenu with a portaled design-system dropdown; opening actions never changes table or graph dimensions.
 - Analyzer query libraries reuse KPI workspace tokens, TreeBranch and ActionMenu with scoped query styling; visual alignment does not alter query criteria or execution.
+- KPI time ranges use shared pure UTC conversion/validation rules and an anchored Shadcn calendar selector; dashboard serialization rejects unsupported advanced time fields rather than silently losing them.
 - LiveModule owns the trace stream independently of right-panel tabs; LiveKpiPanel consumes only trace-scoped samples and live-procedures contains tested, conservative observed-state rules to prevent cross-UE data or invented outcomes.
 
 - Read lab data through src/lib/polaris-api resource hooks and adapters, never from UI fixtures; keeps the existing views independent of backend schemas.

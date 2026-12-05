@@ -220,6 +220,13 @@
 }
 
 .dark {
+  --kpi-selected: oklch(0.29 0.028 215);
+  --kpi-workspace-bg: oklch(0.18 0.012 250);
+  --kpi-text: oklch(0.94 0.012 250);
+  --kpi-secondary: oklch(0.76 0.024 250);
+  --kpi-muted-icon: oklch(0.65 0.024 250);
+  --kpi-guide: oklch(0.35 0.014 250);
+  --kpi-dark-accent: oklch(0.78 0.085 215);
   --background: oklch(0.129 0.042 264.695);
   --foreground: oklch(0.984 0.003 247.858);
   --card: oklch(0.208 0.042 265.755);

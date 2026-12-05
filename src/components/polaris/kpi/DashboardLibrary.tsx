@@ -8,7 +8,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthMe } from '@/lib/polaris-api';
 import { PolarisApiError } from '@/lib/polaris-api/client';
 import { dashboardGet, dashboardList, dashboardWrite, fits, nextLayout, type Dashboard, type Metadata, type Summary, type Widget, type Layout } from './dashboard-api';
-import { KPI_RANGES, NETWORK_KPIS } from './network-kpis';
+import { NETWORK_KPIS } from './network-kpis';
+import TimeRangeSelector, { TimeNavigation } from './TimeRangeSelector';
+import { DEFAULT_TIME_RANGE, canAutoRefresh, rangeStep, timeBounds, type GraphTimeRange, type TimeRange } from './time-range';
+import { dashboardGraphTime, requiresAdvancedTime, widgetTime } from './dashboard-time';
 import NetworkKpiView from './NetworkKpiView';
 import './dashboard-library.css';
 
@@ -22,6 +25,7 @@ const actions:Record<Action,string>={create:'Nouveau dashboard',rename:'Renommer
 const layoutRow=48;
 const getError=(error:unknown)=>{
   if(error instanceof PolarisApiError) {
+    if(error.code==='DASHBOARD_TIME_RANGE_UNSUPPORTED') return 'Périodes avancées non enregistrables par ce serveur. Vos réglages restent ouverts, sans modifier le dashboard enregistré.';
     if(error.code==='DASHBOARD_STORE_WRITE_FAILED') return 'Stockage des tableaux de bord en lecture seule ou indisponible';
     if(error.status===401||error.status===403) return 'Accès aux tableaux de bord refusé';
     if(error.code==='DASHBOARD_REVISION_CONFLICT') return 'Le tableau a été modifié. Rechargez-le avant de réessayer.';
@@ -62,17 +66,29 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
   const detail=useQuery({queryKey:['polaris','dashboard',scope,id],queryFn:({signal})=>id?dashboardGet(id,signal):Promise.reject(new Error('No dashboard selected')),enabled:!!id,retry:false,refetchOnWindowFocus:false});
   const current=draft?.id===id?draft??detail.data:detail.data;
   const [widgetEditor,setWidgetEditor]=useState<{index:number;widget:Widget}>();
-  const [time,setTime]=useState(0);
+  const [globalTime,setGlobalTime]=useState<TimeRange>(DEFAULT_TIME_RANGE);
+  const [globalBase,setGlobalBase]=useState<TimeRange>();
+  const [viewTimes,setViewTimes]=useState<Record<number,GraphTimeRange>>({});
   const [clock,setClock]=useState(Date.now);
   const [refresh,setRefresh]=useState(0);
   const [auto,setAuto]=useState(false);
-  const [windowOverride,setWindowOverride]=useState<number>();
+  const activeGlobal=current?.time_range??globalTime;
+  const relativeActive=canAutoRefresh(activeGlobal)||!!current?.widgets.some((widget,index)=>canAutoRefresh(dashboardGraphTime({...widget,...(viewTimes[index]?{time_range:viewTimes[index]}:{})},activeGlobal)));
+  const changeGlobal=(range:TimeRange)=>{setGlobalTime(range);if(draft)setDraft({...draft,time_range:range});setClock(Date.now());};
+  const navigateGlobal=(range:TimeRange)=>{if(!globalBase)setGlobalBase(activeGlobal);changeGlobal(range);};
+  const changeGraphTime=(index:number,range:TimeRange)=>{
+    const widget=current?.widgets[index];
+    if(widget&&widgetTime({...widget,...(viewTimes[index]?{time_range:viewTimes[index]}:{})}).mode==='global'){navigateGlobal(range);return;}
+    if(draft)updateWidgets(draft.widgets.map((widget,i)=>i===index?{...widget,time_range:range}:widget));
+    else setViewTimes(value=>({...value,[index]:range}));
+  };
+  const advancedTime=!!draft&&requiresAdvancedTime(draft);
   const refreshWidgets=()=>{setClock(Date.now());setRefresh(value=>value+1);};
   useEffect(()=>{
-    if(!auto||!id) return;
-    const timer=setInterval(()=>{if(!document.hidden){setClock(Date.now());setRefresh(value=>value+1);}},60000);
+    if(!auto||!id||!relativeActive) return;
+    const timer=setInterval(()=>{if(!document.hidden)setClock(Date.now());},60000);
     return ()=>clearInterval(timer);
-  },[auto,id]);
+  },[auto,id,relativeActive]);
   const dashboards=list.data??[];
   const byCategory=(index:number)=>dashboards.filter(item=>index===0||index===1&&favoriteIds.includes(item.id)||index===3&&item.owner_role===role||index===4&&item.visibility==='shared'&&item.owner_role!==role);
   const filtered=(items:Summary[])=>items.filter(item=>item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
@@ -80,7 +96,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
   const [dragging,setDragging]=useState<{index:number;original:Layout;mode:'move'|'resize';left:number;top:number;pointer:number}>();
   const select=(next?:string)=>{
     if(draft&&!window.confirm(t('Abandonner les modifications non enregistrées ?')))return;
-    setId(next);setDraft(undefined);setPreview(false);setWindowOverride(undefined);setWidgetEditor(undefined);setError('');setClock(Date.now());
+    setId(next);setDraft(undefined);setPreview(false);setGlobalTime(DEFAULT_TIME_RANGE);setGlobalBase(undefined);setViewTimes({});setWidgetEditor(undefined);setError('');setClock(Date.now());
   };
   const commit=async(work:()=>Promise<Dashboard>,open:'edit'|'view'|'list')=>{
     if(pending)return;
@@ -89,7 +105,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
       const out=await work();
       queryClient.setQueryData(['polaris','dashboard',scope,out.id],out);
       await queryClient.invalidateQueries({queryKey:listKey});
-      setDialog(undefined);setWidgetEditor(undefined);setPreview(false);setWindowOverride(undefined);
+      setDialog(undefined);setWidgetEditor(undefined);setPreview(false);setGlobalTime(DEFAULT_TIME_RANGE);setViewTimes({});
       setId(open==='list'?undefined:out.id);setDraft(open==='edit'?out:undefined);
       if(open==='edit')setCategory(3);
     } catch (problem){setError(getError(problem));}
@@ -106,7 +122,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
   };
   const addWidget=()=>{
     if(!draft||draft.widgets.length>=24)return;
-    try{setWidgetEditor({index:-1,widget:{kpi:NETWORK_KPIS[0].id,title:'',window_s:3600,step_s:60,layout:nextLayout(draft.widgets)}});}
+    try{setWidgetEditor({index:-1,widget:{kpi:NETWORK_KPIS[0].id,title:'',window_s:activeGlobal.mode==='relative'?activeGlobal.minutes*60:900,step_s:rangeStep(timeBounds(activeGlobal,clock)),time_range:{mode:'global'},layout:nextLayout(draft.widgets)}});}
     catch{setError('Grille pleine');}
   };
   const duplicateWidget=(widget:Widget)=>{
@@ -116,10 +132,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
   };
   const choose=(index:number)=>{select();setCategory(index);};
   const timestamp=(value:string)=>new Date(Number(value)/1e6).toLocaleString(english?'en-GB':'fr-FR');
-  const series=(widget:Widget,override?:number)=>{
-    const interval=override==null?undefined:KPI_RANGES[override];
-    return {minutes:interval?.minutes??widget.window_s/60,step:interval?.step??widget.step_s,now:clock,refresh};
-  };
+  const series=(widget:Widget,index?:number)=>dashboardGraphTime({...widget,...(index!=null&&viewTimes[index]?{time_range:viewTimes[index]}:{})},activeGlobal);
   return <section className="kpi-workspace dashboard-workspace">
     <nav className={collapsed?'kpi-rail':'kpi-panel kpi-library dashboard-sidebar'} style={{width:collapsed?undefined:sideWidth}} aria-label={t('Bibliothèque de dashboards')}>
       {sidebarTabs}
@@ -148,13 +161,12 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
       {error&&<p role="alert" className="px-3 py-2 text-sm text-danger">{t(error)}</p>}
       {id ? detail.isError ? <p role="alert" className="p-3 text-sm text-danger">{t(getError(detail.error))}</p>:!current?<p role="status" className="p-3 text-sm">{t('Chargement du tableau de bord…')}</p>:<>
         <div className="kpi-heading">
-          <label className="flex items-center gap-2 text-xs">{t('Période')}<select aria-label={t('Période')} className={control} value={time} onChange={e=>setTime(Number(e.target.value))}>{KPI_RANGES.map((r,index)=><option value={index} key={r.minutes}>{r.label}</option>)}</select></label>
-          <Button variant="ghost" className={control} onClick={()=>{const range=KPI_RANGES[time];if(!range)return;if(draft)updateWidgets(draft.widgets.map(widget=>({...widget,window_s:range.minutes*60,step_s:range.step})));setWindowOverride(time);refreshWidgets();}}>{t('Appliquer')}</Button>
-          <Button variant="ghost" className={control} onClick={()=>{setWindowOverride(undefined);setTime(0);if(draft&&detail.data)updateWidgets(draft.widgets.map((widget,index)=>{const saved=detail.data?.widgets[index];return saved?{...widget,window_s:saved.window_s,step_s:saved.step_s}:widget;}));}}>{t('Réinitialiser')}</Button>
+          <TimeRangeSelector value={activeGlobal} onChange={range=>{setGlobalBase(undefined);changeGlobal(range);}} english={english} now={clock} label={t('Période globale')}/>
+          <TimeNavigation range={activeGlobal} now={clock} onChange={navigateGlobal} onReset={()=>{changeGlobal(globalBase??DEFAULT_TIME_RANGE);setGlobalBase(undefined);}} english={english}/>
           <Button variant="ghost" className={control} onClick={refreshWidgets}>{t('Actualiser')}</Button>
-          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={auto} onChange={event=>setAuto(event.target.checked)}/>{t('Actualisation automatique · 60 s')}</label>
-          {windowOverride==null&&<span className="text-xs text-muted-foreground">{t('Période enregistrée par widget')}</span>}
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={auto&&relativeActive} disabled={!relativeActive} onChange={event=>setAuto(event.target.checked)}/>{t('Actualisation automatique · 60 s')}</label>
         </div>
+        {advancedTime&&<p role="status" className="px-4 py-2 text-xs text-warning">{t('Périodes avancées non enregistrables par ce serveur. Vos réglages restent ouverts, sans modifier le dashboard enregistré.')}</p>}
         <div className="dashboard-widget-grid" ref={grid} style={{gridAutoRows:layoutRow+'px'}}>
           {current.widgets.map((widget,index)=>{
             const definition=NETWORK_KPIS.find(k=>k.id===widget.kpi);
@@ -193,7 +205,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
                   </ActionMenu>
                 </div>}
               </header>
-              {widget.kpi_available===false||!definition?<p className="p-3 text-xs text-muted-foreground">{t('KPI indisponible')}</p>:<NetworkKpiView id={widget.kpi} t={t} english={english} widget={series(widget,windowOverride)}/>}
+              {widget.kpi_available===false||!definition?<p className="p-3 text-xs text-muted-foreground">{t('KPI indisponible')}</p>:<NetworkKpiView id={widget.kpi} t={t} english={english} range={series(widget,index)} now={clock} refresh={refresh} {...(widget.time_range||viewTimes[index]?{}:{step:widget.step_s})} onRangeChange={range=>changeGraphTime(index,range)}/>}
             </article>;
           })}
         </div>
@@ -227,7 +239,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
         if(action==='create')return dashboardWrite(fields);
         if(!target)throw new Error('No dashboard selected');
         const saved=await dashboardGet(target.id);
-        if(action==='duplicate')return dashboardWrite({...fields,visibility:'private',widgets:saved.widgets});
+        if(action==='duplicate')return dashboardWrite({...fields,visibility:'private',widgets:saved.widgets,...(saved.time_range?{time_range:saved.time_range}:{})});
         const patched={...saved,...(action==='rename'?{name:fields.name}:action==='share'?{visibility:fields.visibility}:{})};
         return dashboardWrite(patched,saved,action==='archive');
       },action==='create'||action==='duplicate'?'edit':action==='archive'?'list':'view');
@@ -262,11 +274,13 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
         {NETWORK_KPIS.map(k=><option key={k.id} value={k.id}>{english?k.en:k.name}</option>)}
       </select></label>
       <label>{t('Nom')}<input className={control} maxLength={80} value={widgetEditor.widget.title} onChange={e=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,title:e.target.value}})}/></label>
-      <label>{t('Période')}<select aria-label={t('Période')} className={control} value={widgetEditor.widget.window_s} onChange={e=>{const range=KPI_RANGES.find(item=>item.minutes*60===Number(e.target.value));if(range)setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,window_s:range.minutes*60,step_s:range.step}});}}>
-        {!KPI_RANGES.some(range=>range.minutes*60===widgetEditor.widget.window_s)&&<option value={widgetEditor.widget.window_s}>{widgetEditor.widget.window_s} s</option>}
-        {KPI_RANGES.map(range=><option key={range.minutes} value={range.minutes*60}>{range.label}</option>)}
-      </select></label>
-      <NetworkKpiView id={widgetEditor.widget.kpi} t={t} english={english} widget={series(widgetEditor.widget)}/>
+      <fieldset className="kpi-time-graph-settings"><legend>{t('Temps')}</legend>
+        <label><input type="radio" name="graph-time-mode" checked={widgetTime(widgetEditor.widget).mode==='global'} onChange={()=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:{mode:'global'}}})}/>{t('Utiliser la période globale')}</label>
+        <label><input type="radio" name="graph-time-mode" checked={widgetTime(widgetEditor.widget).mode!=='global'} onChange={()=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:series(widgetEditor.widget)}})}/>{t('Période personnalisée')}</label>
+        {widgetTime(widgetEditor.widget).mode!=='global'&&<TimeRangeSelector value={series(widgetEditor.widget)} onChange={range=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:range}})} english={english} now={clock} label={t('Période du graphique')}/>}
+      </fieldset>
+      <NetworkKpiView id={widgetEditor.widget.kpi} t={t} english={english} range={series(widgetEditor.widget)} now={clock} refresh={refresh} showSelector={false} onRangeChange={range=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:range}})}/>
+
       <div className="flex justify-end gap-2"><Button variant="ghost" type="button" className={control} onClick={()=>setWidgetEditor(undefined)}>{t('Annuler')}</Button><Button variant="ghost" className={control+' dashboard-primary'}>{t(widgetEditor.index<0?'Ajouter':'Appliquer')}</Button></div>
     </form></div>}
   </section>;
