@@ -5,7 +5,7 @@ import { TreeBranch } from './WorkspaceTree';
 import TimeRangeSelector, { AggregationControl } from './TimeRangeSelector';
 import { AGGREGATIONS, type TemporalAggregation } from './temporal-aggregation';
 import { NETWORK_KPIS, NETWORK_KPI_FAVORITES_KEY } from './network-kpis';
-import { accepts, graphKinds, KPI_DRAG, SERIES_COLORS, unitFor, type AxisSide, type Graph, type GraphSeries } from './visual-graph';
+import { accepts, graphKinds, KPI_DRAG, newGraphId, SERIES_COLORS, unitFor, type AxisSide, type Graph, type GraphSeries } from './visual-graph';
 import type { TimeRange } from './time-range';
 
 type T=(text:string)=>string;
@@ -78,7 +78,7 @@ export default function GraphSettings({graph,title,range,aggregation,now,english
         {(series.kind==='points'||series.kind==='line-points')&&<><label>{t('Point size')}<input type="number" min={1} max={12} value={series.pointSize} onChange={e=>{const value=e.target.valueAsNumber;if(value>=1&&value<=12)update({pointSize:value});}}/></label><label>{t('Point shape')}<select value={series.pointShape} onChange={e=>update({pointShape:e.target.value as GraphSeries['pointShape']})}><option>circle</option><option>square</option></select></label></>}
         {series.kind==='bar'&&<label>{t('Bar width')}<input type="number" min=".1" max="1" step=".05" value={series.barWidth} onChange={e=>{const value=e.target.valueAsNumber;if(value>=.1&&value<=1)update({barWidth:value});}}/></label>}
         <label className="visual-check"><input type="checkbox" checked={series.visible} onChange={e=>update({visible:e.target.checked})}/>{t('Visible')}</label>
-        <div className="flex flex-wrap gap-1"><Button variant="ghost" disabled={graph.series.length>=12||series.kpi==='kpi.causes.top'} onClick={()=>{const copy={...series,id:crypto.randomUUID()};set({series:[...graph.series,copy],kind:'cartesian'});setActive(copy.id);}}><Copy size={14}/>{t('Dupliquer')}</Button>
+        <div className="flex flex-wrap gap-1"><Button variant="ghost" disabled={graph.series.length>=12||series.kpi==='kpi.causes.top'} onClick={()=>{const copy={...series,id:newGraphId()};set({series:[...graph.series,copy],kind:'cartesian'});setActive(copy.id);}}><Copy size={14}/>{t('Dupliquer')}</Button>
           <Button variant="ghost" onClick={()=>{const next={...graph,series:graph.series.filter(s=>s.id!==series.id)};set({series:next.series,kind:graphKinds(next).includes(next.kind)?next.kind:graphKinds(next)[0]!});setActive(undefined);}}><Trash2 size={14}/>{t('Retirer')}</Button></div>
       </fieldset>}
     </>}

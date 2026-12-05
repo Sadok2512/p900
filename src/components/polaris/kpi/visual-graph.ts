@@ -18,14 +18,23 @@ export type Graph = {
   xLabels?:boolean; xTicks?:number; xFormat?:'date-time'|'time'; background?:'panel'|'workspace';
   thresholds:{value:number;label:string;color:string;axis:AxisSide;dash:GraphSeries['dash']}[];
 };
+// getRandomValues is available on the lab's plain HTTP origin.
+export function newGraphId():string {
+  const bytes=crypto.getRandomValues(new Uint8Array(16));
+  bytes[6]=(bytes[6]! & 0x0f) | 0x40;
+  bytes[8]=(bytes[8]! & 0x3f) | 0x80;
+  const hex=Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
+
 export const KPI_DRAG = 'application/x-polaris-kpi';
 export const unitFor = (id:string)=>NETWORK_KPIS.find(kpi=>kpi.id===id)?.unit;
 export const graphSeries = (kpi:string,index:number,axis:AxisSide='left'):GraphSeries => ({
-  id:crypto.randomUUID(),kpi,alias:'',color:SERIES_COLORS[index%SERIES_COLORS.length]??SERIES_COLORS[0],kind:'line',axis,visible:true,dash:'solid',width:1.75,opacity:1,pointSize:3,pointShape:'circle',barWidth:0.65,
+  id:newGraphId(),kpi,alias:'',color:SERIES_COLORS[index%SERIES_COLORS.length]??SERIES_COLORS[0],kind:'line',axis,visible:true,dash:'solid',width:1.75,opacity:1,pointSize:3,pointShape:'circle',barWidth:0.65,
 });
 const axis = ():Axis=>({title:'',min:null,max:null,decimals:2,logarithmic:false});
 export function createGraph(series:GraphSeries[] = []):Graph {
-  return {id:crypto.randomUUID(),series,kind:series[0]?.kpi==='kpi.causes.top'?'pie':'cartesian',axes:{left:axis(),right:axis()},time:{mode:'global'},aggregation:'global',showTitle:true,legend:true,grid:true,tooltip:true,thresholds:[]};
+  return {id:newGraphId(),series,kind:series[0]?.kpi==='kpi.causes.top'?'pie':'cartesian',axes:{left:axis(),right:axis()},time:{mode:'global'},aggregation:'global',showTitle:true,legend:true,grid:true,tooltip:true,thresholds:[]};
 }
 export function accepts(graph:Graph,kpi:string,side:AxisSide,except?:string) {
   const unit=unitFor(kpi);
@@ -40,5 +49,5 @@ export function graphKinds(graph:Graph):GraphKind[] {
   if(graph.series.length===1)return unitFor(graph.series[0]!.kpi)==='%'?['cartesian','card','gauge','histogram','table']:['cartesian','card','histogram','table'];
   return ['cartesian','table'];
 }
-export const cloneGraph=(g:Graph):Graph=>({...structuredClone(g),id:crypto.randomUUID(),series:g.series.map(s=>({...s,id:crypto.randomUUID()}))});
+export const cloneGraph=(g:Graph):Graph=>({...structuredClone(g),id:newGraphId(),series:g.series.map(s=>({...s,id:newGraphId()}))});
 export type DashboardVisual = { time?:import('./time-range').TimeRange; aggregation?:TemporalAggregation };

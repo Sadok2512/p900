@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { graphColor, graphSeries } from './visual-graph';
+import { describe, expect, it, vi } from 'vitest';
+import { cloneGraph, createGraph, graphColor, graphSeries } from './visual-graph';
 
 describe('Dashboard graph palette', () => {
   it('stores theme tokens and resolves them at render time', () => {
@@ -11,4 +11,16 @@ describe('Dashboard graph palette', () => {
   it('preserves a user-selected custom color', () => {
     expect(graphColor('#123456')).toBe('#123456');
   });
+});
+
+it('creates and duplicates graph and series UUIDs without the secure-origin UUID API', () => {
+  const original=globalThis.crypto;
+  vi.stubGlobal('crypto',{getRandomValues:original.getRandomValues.bind(original)});
+  try {
+    const graph=createGraph([graphSeries('kpi.sessions.total',0)]);
+    const copy=cloneGraph(graph);
+    const ids=[graph.id,copy.id,graph.series[0]!.id,copy.series[0]!.id];
+    expect(new Set(ids).size).toBe(4);
+    for(const id of ids)expect(id).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+  } finally { vi.unstubAllGlobals(); }
 });

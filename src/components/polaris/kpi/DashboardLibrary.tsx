@@ -163,10 +163,10 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
   };
   const addWidget=(kpi?:string)=>{
     if(!isEditing||!draft||draft.widgets.length>=24)return;
+    const graph=createGraph(kpi?[graphSeries(kpi,0)]:[]);
     try{
-      const graph=createGraph(kpi?[graphSeries(kpi,0)]:[]);
       const widget:Widget={kpi:kpi??'',title:'',window_s:activeGlobal.mode==='relative'?activeGlobal.minutes*60:900,step_s:rangeStep(timeBounds(activeGlobal,clock)),graph,layout:nextLayout(draft.widgets)};
-      updateWidgets([...draft.widgets,widget]);focusGraph(graph);setResources('catalog');setCollapsed(false);
+      setError('');updateWidgets([...draft.widgets,widget]);focusGraph(graph);setResources('catalog');setCollapsed(false);
     }catch{setError('Grille pleine');}
   };
   const addKpi=(kpi:string,index?:number)=>{
@@ -185,8 +185,9 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
   };
   const duplicateWidget=(widget:Widget)=>{
     if(!draft||draft.widgets.length>=24)return;
+    const graph=cloneGraph(graphOf(widget));
     try{
-      const graph=cloneGraph(graphOf(widget));
+      setError('');
       updateWidgets([...draft.widgets,{...widget,graph,layout:nextLayout(draft.widgets,widget.layout.w,widget.layout.h)}]);focusGraph(graph);
     }catch{setError('Grille pleine');}
   };

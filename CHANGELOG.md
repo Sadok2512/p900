@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.38
+
+- Create and duplicate dashboard widgets and series on HTTP, and allow saving a graph after removing its last series.
+
 ## 2.10.37
 
 - Separate query criteria selection, application with live estimation, and execution. Compact the builder and make its criteria columns resizable.

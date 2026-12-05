@@ -20,7 +20,7 @@ export function dashboardWrite(input:Metadata & {widgets?:Widget[];time_range?:T
   if(!archived&&!extended&&requiresAdvancedTime(input))throw new PolarisApiError('DASHBOARD_TIME_RANGE_UNSUPPORTED','Le serveur ne permet pas encore d’enregistrer les périodes globales ou personnalisées avancées.',400);
   const {name,description,visibility,widgets=[]}=input;
   const visual:DashboardVisual={...(input.time_range?{time:input.time_range}:{}),...(input.aggregation?{aggregation:input.aggregation}:{})};
-  const body={name,description,visibility,...(extended?{visual}:{}),widgets:widgets.map(widget=>({kpi:widget.graph?.series[0]?.kpi??widget.kpi,title:widget.title,...legacyWidgetTime(widget),layout:widget.layout,...(widget.graph?{graph:widget.graph}:{})})), ...(target?{revision:target.revision,archived}:{})};
+  const body={name,description,visibility,...(extended?{visual}:{}),widgets:widgets.map(widget=>({kpi:widget.graph?(widget.graph.series[0]?.kpi??''):widget.kpi,title:widget.title,...legacyWidgetTime(widget),layout:widget.layout,...(widget.graph?{graph:widget.graph}:{})})), ...(target?{revision:target.revision,archived}:{})};
   const options:RequestOptions={method:target?'PUT':'POST',body};
   return request<Dashboard & {visual?:DashboardVisual}>(endpoint(target?.id),options).then(result=>decodeDashboard(result.data));
 }
