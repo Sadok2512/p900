@@ -1,8 +1,16 @@
 # Changelog
 
+## 2.10.41
+
+- Integrate the Dashboard Builder and Live Trace releases on the same production revision.
+
 ## 2.10.40
 
 - Give Live Trace a full-height shared Call Flow and a resizable Payload, UE, Procedures, and KPI workspace with temporary per-UE chart editing.
+
+## 2.10.39
+
+- Streamline dashboard management and graph editing, persist independent graph time ranges, and confirm permanent dashboard deletion.
 
 ## 2.10.38
 

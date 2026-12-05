@@ -11,6 +11,12 @@ import { unitFor, type AxisSide, type Graph, type GraphSeries } from './visual-g
 const number=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
 const dash=(value:string)=>value==='dashed'?'6 4':value==='dotted'?'2 3':undefined;
 const seriesName=(series:GraphSeries,english:boolean)=>series.alias||(english?NETWORK_KPIS.find(x=>x.id===series.kpi)?.en:NETWORK_KPIS.find(x=>x.id===series.kpi)?.name)||series.kpi;
+function graduation(span:number,integer:boolean) {
+  const scale=10**Math.floor(Math.log10(Math.max(span/4,Number.MIN_VALUE)));
+  const normalized=span/4/scale;
+  const step=([1,2,2.5,5,10].find(value=>value>=normalized)??10)*scale;
+  return integer?Math.max(1,step):step;
+}
 export default function VisualGraphView({graph,range,aggregation,now,refresh,english,t}:{graph:Graph;range:TimeRange;aggregation:TemporalAggregation;now:number;refresh:number;english:boolean;t:(s:string)=>string}) {
   const [zoom,setZoom]=useState<TimeRange>();
   const [hidden,setHidden]=useState<string[]>([]);
@@ -48,11 +54,18 @@ export default function VisualGraphView({graph,range,aggregation,now,refresh,eng
   const scale=(side:AxisSide)=>{
     const a=graph.axes[side], items=visible.filter(s=>s.series.axis===side);
     const values=items.flatMap(s=>s.points.flatMap(p=>p.value!=null&&(!a.logarithmic||p.value>0)?[p.value]:[]));
+    const unit=items[0]?.unit;
     const autoMin=a.logarithmic?(values.length?Math.min(...values):1):Math.min(0,...values);
-    const min=a.min??autoMin, max=Math.max(a.max??Math.max(a.logarithmic?10:1,...values),min+0.000001);
+    const autoMax=Math.max(a.logarithmic?10:1,...values);
+    const base=a.min??autoMin, ceiling=Math.max(a.max??autoMax,base+0.000001);
+    const step=graduation(ceiling-base,unit==='sessions');
+    const min=a.min??(a.logarithmic?autoMin:Math.floor(autoMin/step)*step);
+    const max=Math.max(a.max??(a.logarithmic?autoMax:Math.ceil(autoMax/step)*step),min+0.000001);
     const log=a.logarithmic&&min>0;
+    const ticks=log?[0,1,2,3].map(i=>Math.exp(Math.log(min)+(Math.log(max)-Math.log(min))*i/3)):
+      Array.from({length:Math.min(12,Math.floor(max/step+1e-8)-Math.ceil(min/step-1e-8)+1)},(_,i)=>(Math.ceil(min/step-1e-8)+i)*step);
     const y=(value:number)=>bottom-(log?(Math.log(value)-Math.log(min))/(Math.log(max)-Math.log(min)):(value-min)/(max-min))*(bottom-top);
-    return {y,min,max,log,items,unit:items[0]?.unit};
+    return {y,min,max,log,items,unit,ticks};
   };
   const scales={left:scale('left'),right:scale('right')};
   const x=(time:number)=>left+(time-bounds.from)/Math.max(1,bounds.to-bounds.from)*(right-left);
@@ -71,10 +84,13 @@ export default function VisualGraphView({graph,range,aggregation,now,refresh,eng
   const bins=Array.from({length:8},()=>0);
   for(const sample of samples){const i=Math.min(7,Math.floor((sample-binMin)/binWidth));bins[i]=(bins[i]??0)+1;}
   const binPeak=Math.max(1,...bins);
-  const formatX=(time:number)=>graph.xFormat==='time'
-    ?new Intl.DateTimeFormat(english?'en-GB':'fr-FR',{hour:'2-digit',minute:'2-digit',...(active.zone==='UTC'?{timeZone:'UTC'}:{})}).format(time)
-    :formatTimestamp(time,active.zone,english);
-  const tickCount=Math.max(2,Math.min(graph.xTicks??3,Math.floor(width/(graph.xFormat==='time'?55:125))));
+  const short=graph.xFormat==='time'||bounds.to-bounds.from<=86_400_000;
+  const axisDate=new Intl.DateTimeFormat(english?'en-GB':'fr-FR',{
+    ...(short?{hour:'2-digit',minute:'2-digit'}:{day:'2-digit',month:'2-digit',...(bounds.to-bounds.from>31*86_400_000?{year:'2-digit'}:{})}),
+    ...(active.zone==='UTC'?{timeZone:'UTC'}:{}),
+  });
+  const formatX=(time:number)=>axisDate.format(time);
+  const tickCount=Math.max(2,Math.min(graph.xTicks??Math.floor(width/105),Math.floor(width/62)));
   let angle=-Math.PI/2;
   const ready=visible.some(s=>s.points.some(p=>p.value!=null)||s.causes.length>0);
   return <div className="visual-graph-view" data-background={graph.background??'panel'}>
@@ -95,19 +111,20 @@ export default function VisualGraphView({graph,range,aggregation,now,refresh,eng
     </svg>}
     {ready&&graph.kind==='histogram'&&samples.length>0&&<svg viewBox="0 0 360 140" className="h-full w-full" role="img" aria-label={t('Histogramme des tranches observées')}>
       {bins.map((count,i)=><rect key={i} x={25+i*40} y={114-count/binPeak*94} width="37" height={count/binPeak*94} fill={first&&graphColor(first.series.color)}><title>{valueText(binMin+i*binWidth,first?.series.axis??'left')} · {count} {t('tranches')}</title></rect>)}
-      <text x="25" y="130" fill="var(--muted-foreground)" fontSize="10">{valueText(binMin,first?.series.axis??'left')} {first?.unit}</text>
-      <text x="342" y="130" textAnchor="end" fill="var(--muted-foreground)" fontSize="10">{valueText(Math.max(...samples),first?.series.axis??'left')} {first?.unit}</text>
+      <text x="25" y="130" fill="var(--muted-foreground)" fontSize="11">{valueText(binMin,first?.series.axis??'left')} {first?.unit}</text>
+      <text x="342" y="130" textAnchor="end" fill="var(--muted-foreground)" fontSize="11">{valueText(Math.max(...samples),first?.series.axis??'left')} {first?.unit}</text>
     </svg>}
     {ready&&graph.kind==='cartesian'&&<svg ref={plot} viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" role="img" aria-label={t('Graphique multi-KPI')}
       onPointerMove={event=>setHover(findTime(event))} onPointerLeave={()=>{setHover(undefined);setStart(undefined);}}
       onPointerDown={event=>setStart(findTime(event))} onPointerUp={event=>{const end=findTime(event);if(start!=null&&Math.abs(end-start)>(bounds.to-bounds.from)*.025){setZoom(zoomRange(start,end,active.zone)??undefined);setHover(undefined);}setStart(undefined);}}>
-      {(['left','right'] as const).map(side=>{const s=scales[side];if(!s.items.length||graph.axes[side].enabled===false)return null;return <g key={side} fill="var(--muted-foreground)" fontSize="10">
+      {(['left','right'] as const).map(side=>{const s=scales[side];if(!s.items.length||graph.axes[side].enabled===false)return null;return <g key={side} fill="var(--muted-foreground)" fontSize="11">
         <text x={side==='left'?left:right} y="10" textAnchor={side==='left'?'start':'end'}>{graph.axes[side].title||s.unit}</text>
-        {[0,1,2,3].map(i=>{const value=s.log?Math.exp(Math.log(s.min)+(Math.log(s.max)-Math.log(s.min))*i/3):s.min+(s.max-s.min)*i/3;const y=bottom-(bottom-top)*i/3;return <g key={i}>{side==='left'&&graph.grid&&<line x1={left} x2={right} y1={y} y2={y} stroke="var(--border)"/>}<text x={side==='left'?left-5:right+5} y={y+3} textAnchor={side==='left'?'end':'start'}>{valueText(value,side)}</text></g>;})}
+        {s.ticks.map(value=>{const y=s.y(value);return <g key={value}>{(side==='left'||!scales.left.items.length)&&graph.grid&&<line x1={left} x2={right} y1={y} y2={y} stroke="var(--border)"/>}<text x={side==='left'?left-5:right+5} y={y+4} textAnchor={side==='left'?'end':'start'}>{valueText(value,side)}</text></g>;})}
       </g>;})}
-      {graph.xLabels!==false&&Array.from({length:tickCount},(_,i)=>i/(tickCount-1)).map(f=><text key={f} x={left+(right-left)*f} y={bottom+17} fill="var(--muted-foreground)" fontSize="10" textAnchor={f===0?'start':f===1?'end':'middle'}>{formatX(bounds.from+(bounds.to-bounds.from)*f)}</text>)}
+      {graph.xGrid&&Array.from({length:tickCount},(_,i)=><line key={i} x1={left+(right-left)*i/(tickCount-1)} x2={left+(right-left)*i/(tickCount-1)} y1={top} y2={bottom} stroke="var(--border)" strokeDasharray="2 3"/>)}
+      {graph.xLabels!==false&&Array.from({length:tickCount},(_,i)=>i/(tickCount-1)).map(f=><text key={f} x={left+(right-left)*f} y={bottom+17} fill="var(--muted-foreground)" fontSize="11" textAnchor={f===0?'start':f===1?'end':'middle'}>{formatX(bounds.from+(bounds.to-bounds.from)*f)}</text>)}
       <svg x={left} y={top} width={right-left} height={bottom-top} overflow="hidden"><g transform={`translate(${-left},${-top})`}>
-      {graph.thresholds.map((threshold,i)=>{const s=scales[threshold.axis];return s.items.length&&(!s.log||threshold.value>0)?<g key={i}><line x1={left} x2={right} y1={s.y(threshold.value)} y2={s.y(threshold.value)} stroke={graphColor(threshold.color)} strokeDasharray={dash(threshold.dash)}/><text x={right-4} y={s.y(threshold.value)-3} textAnchor="end" fill={graphColor(threshold.color)} fontSize="10">{threshold.label}</text></g>:null;})}
+      {graph.showThresholds!==false&&graph.thresholds.map((threshold,i)=>{const s=scales[threshold.axis];return s.items.length&&(!s.log||threshold.value>0)?<g key={i}><line x1={left} x2={right} y1={s.y(threshold.value)} y2={s.y(threshold.value)} stroke={graphColor(threshold.color)} strokeDasharray={dash(threshold.dash)}/><text x={right-4} y={s.y(threshold.value)-3} textAnchor="end" fill={graphColor(threshold.color)} fontSize="11">{threshold.label}</text></g>:null;})}
       {visible.map(({series,points},index)=>{
         const s=scales[series.axis];
         const runs:{time:number;value:number}[][]=[];
@@ -117,7 +134,13 @@ export default function VisualGraphView({graph,range,aggregation,now,refresh,eng
         const barIndex=visible.slice(0,index).filter(v=>v.series.kind==='bar').length;
         const bar=Math.max(1,(right-left)/Math.max(1,pointTimes.length)*series.barWidth/Math.max(1,barCount));
         return <g key={series.id} stroke={graphColor(series.color)} fill={graphColor(series.color)} opacity={series.opacity}>
-          {['line','area','line-points'].includes(series.kind)&&runs.map((run,i)=><React.Fragment key={i}>{series.kind==='area'&&<polygon opacity=".15" points={`${x(run[0]!.time)},${bottom} ${run.map(p=>`${x(p.time)},${s.y(p.value)}`).join(' ')} ${x(run.at(-1)!.time)},${bottom}`}/>}<polyline fill="none" strokeWidth={series.width} strokeDasharray={dash(series.dash)} points={run.map(p=>`${x(p.time)},${s.y(p.value)}`).join(' ')}/>{run.length===1&&series.kind==='line'&&<circle cx={x(run[0]!.time)} cy={s.y(run[0]!.value)} r="2"/>}</React.Fragment>)}
+          {['line','area','line-points'].includes(series.kind)&&runs.map((run,i)=><React.Fragment key={i}>{series.kind==='area'&&<polygon opacity=".05" points={`${x(run[0]!.time)},${bottom} ${run.map(p=>`${x(p.time)},${s.y(p.value)}`).join(' ')} ${x(run.at(-1)!.time)},${bottom}`}/>}<polyline fill="none" strokeWidth={series.width} strokeDasharray={dash(series.dash)} points={run.map(p=>`${x(p.time)},${s.y(p.value)}`).join(' ')}/>{run.length===1&&series.kind==='line'&&<circle cx={x(run[0]!.time)} cy={s.y(run[0]!.value)} r="2"/>}</React.Fragment>)}
+          {(graph.seriesLabels||graph.showCurrent)&&runs.at(-1)?.at(-1)&&(()=>{
+            const point=runs.at(-1)!.at(-1)!;
+            return <text x={Math.min(right-5,x(point.time))} y={Math.max(top+11,s.y(point.value)-6)} textAnchor="end" stroke="none" fontSize="11">
+              {graph.seriesLabels?seriesName(series,english):''}{graph.seriesLabels&&graph.showCurrent?' · ':''}{graph.showCurrent?valueText(point.value,series.axis):''}
+            </text>;
+          })()}
           {runs.flatMap(run=>run.map(p=>series.kind==='bar'?<rect key={p.time} x={x(p.time)+(barIndex-(barCount-1)/2)*bar-bar/2} y={Math.min(bottom,s.y(p.value))} width={bar} height={Math.abs(bottom-s.y(p.value))} stroke="none"/>:series.kind==='points'||series.kind==='line-points'?series.pointShape==='square'?<rect key={p.time} x={x(p.time)-series.pointSize/2} y={s.y(p.value)-series.pointSize/2} width={series.pointSize} height={series.pointSize}/>:<circle key={p.time} cx={x(p.time)} cy={s.y(p.value)} r={series.pointSize/2}/>:null))}
         </g>;
       })}
