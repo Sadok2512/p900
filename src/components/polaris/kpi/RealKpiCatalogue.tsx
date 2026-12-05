@@ -1,12 +1,13 @@
 import React, { useEffect, useState, type PointerEvent, type ReactNode } from 'react';
-import { ChartNoAxesCombined, Filter, GripVertical, Layers, PanelLeftClose, PanelLeftOpen, Search, Star } from 'lucide-react';
+import { ChartNoAxesCombined, CircleDashed, Filter, GripVertical, Layers, PanelLeftClose, PanelLeftOpen, Search, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TreeBranch } from './WorkspaceTree';
 import CatalogueWorkspace from './CatalogueWorkspace';
 import { addCatalogueSeries, initialGraph, type CatalogueGraph } from './catalogue-charts';
 import { NETWORK_KPIS } from './network-kpis';
+import {REFERENCE_GROUPS,REFERENCE_KPIS} from './reference-catalogue';
 
-type Definition = { id: string; name: string; group: string; unit: string; definition?: string; definitionEn?: string; en?: string; num?: string; den?: string; dedup?: string; inv?: string; ver?: string; src?: string; dims?: string };
+type Definition = { id: string; name: string; group: string; unit: string; definition?: string; definitionEn?: string; en?: string; num?: string; den?: string; dedup?: string; inv?: string; ver?: string; src?: string; dims?: string; source?:'reference';catalogueId?:string;code?:string;status?:'not_connected'|'not_decoded';refs?:string };
 type Props = { t: (text:string) => string; english: boolean; admin: boolean; definitions: Definition[]; sidebarTabs: ReactNode };
 const systemGroups = ['Réseau', 'LTE', '5G NSA', '5G SA', 'User Plane'];
 const favoriteKey = 'polaris-kpi-real-favorites';
@@ -42,9 +43,9 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
       setFavorites(Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []);
     } catch { setFavorites([]); }
   }, []);
-  const groups = admin ? [...systemGroups, 'Probe Health'] : systemGroups;
+  const groups = [...new Set([...systemGroups,...REFERENCE_GROUPS,...(admin?['Probe Health']:[])])];
   const health = admin ? definitions.filter(item => item.id.startsWith('kpi.probe.')).map(item => ({ ...item, group: 'Probe Health' })) : [];
-  const all: readonly Definition[] = [...NETWORK_KPIS, ...health];
+  const all: readonly Definition[] = [...NETWORK_KPIS, ...REFERENCE_KPIS, ...health];
   const kpi: Definition = all.find(item => item.id === selected) ?? NETWORK_KPIS[0];
   const addKpi=(id:string,graphId=activeGraph)=>{
     const item=all.find(k=>k.id===id),graph=graphs.find(g=>g.id===graphId);
@@ -57,12 +58,13 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
   };
   const name = (item: Definition) => english && item.en ? item.en : t(item.name);
   const favorite = favorites.includes(kpi.id);
-  const filtered = all.filter(item => name(item).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
+  const filtered = all.filter(item => [name(item),item.code,item.catalogueId].join(' ').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
     && (!technology || item.group === technology) && (!owner || owner === 'system') && (!category || item.group === category));
   const rows = (items: readonly Definition[]) => items.map(item => <Button variant="ghost" type="button" className="kpi-row kpi-leaf" key={item.id}
     aria-current={item.id === kpi.id ? 'true' : undefined} title={name(item)} draggable onDragStart={event=>{event.dataTransfer.setData('application/polaris-kpi',item.id);event.dataTransfer.effectAllowed='copy';}} onClick={() => addKpi(item.id)}>
     <GripVertical className="kpi-grip" aria-hidden="true"/><ChartNoAxesCombined className="kpi-tree-icon" strokeWidth={1.6} aria-hidden="true"/>
     <span className="kpi-tree-name">{name(item)}</span><span className="kpi-unit">{item.unit}</span>
+    {item.source==='reference'&&<CircleDashed className="size-3 shrink-0 text-muted-foreground" aria-label={english?'Not connected':'Non raccordé'}><title>{item.status==='not_decoded'?(english?'Not decoded · not connected':'Non décodé · non raccordé'):(english?'Not connected':'Non raccordé')}</title></CircleDashed>}
     {favorites.includes(item.id) && <Star className="kpi-tree-icon" aria-hidden="true"/>}
   </Button>);
   const toggleFavorite = () => {
@@ -71,10 +73,15 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
     try { localStorage.setItem(favoriteKey, JSON.stringify(next)); } catch {}
   };
   const fields: [string, string | undefined][] = [
+    ['KPI ID',kpi.catalogueId],['KPI code',kpi.code],
+    [english?'Connection':'Raccordement',kpi.source==='reference'?(english?'Not connected to the server':'Non raccordé au serveur'):undefined],
+    [english?'Calculation status':'État de calcul',kpi.source==='reference'?(kpi.status==='not_decoded'?(english?'Not decoded (document)':'Non décodé (document)'):(english?'Not calculated here':'Non calculé ici')):undefined],
+    [english?'Measurement':'Mesure',kpi.source==='reference'?'—':undefined],
     ['Description', english ? kpi.definitionEn ?? kpi.definition : kpi.definition], ['Numérateur', kpi.num], ['Dénominateur', kpi.den],
     ['Événements sources', kpi.src], ['Technologie', ['LTE', '5G SA'].includes(kpi.group) ? kpi.group : undefined],
     ['Dimensions', kpi.dims], ['Unité', kpi.unit], ['Règle de déduplication', kpi.dedup], ['Invariant', kpi.inv],
     ['Propriétaire', t('Système')], ['Bibliothèque', t('KPI système')], ['Identifiant', kpi.id], ['Version', kpi.ver],
+    [english?'Document references':'Références du document',kpi.refs],
   ];
   return <section className="kpi-workspace">
     {leftOpen ? <aside className="kpi-panel kpi-side" style={{ width: leftWidth }} aria-label={t('Catalogue KPI')}>

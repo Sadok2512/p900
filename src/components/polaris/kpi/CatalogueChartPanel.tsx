@@ -11,6 +11,7 @@ import TimeRangeSelector,{TimeNavigation} from './TimeRangeSelector';
 import {catalogueRange,measuredValue,setSeriesAxis,type CatalogueGraph,type CatalogueKpi} from './catalogue-charts';
 import {formatTimestamp,rangeValidation,retentionFrom,timeBounds,timeRequest,zoomRange,zoneLabel,type TimeRange} from './time-range';
 import type {NetworkSeries} from './network-kpis';
+import {canQueryCatalogueKpi} from './reference-catalogue';
 
 type Props={graph:CatalogueGraph;global:TimeRange;now:number;refresh:number;definitions:readonly CatalogueKpi[];active:boolean;english:boolean;onSelect:()=>void;onKpi:(id:string)=>void;onChange:(graph:CatalogueGraph)=>void;onClose:()=>void;onTime:(range:TimeRange)=>void;onReset:()=>void;onDrop:(id:string)=>void};
 const colors=['var(--kpi-accent)','var(--chart-3)','var(--chart-4)','var(--chart-5)'];
@@ -20,7 +21,7 @@ export default function CatalogueChartPanel(p:Props) {
   const [table,setTable]=useState(false),[settings,setSettings]=useState(false),[fullscreen,setFullscreen]=useState(false);
   const panel=useRef<HTMLElement>(null);
   const range=catalogueRange(graph,global),params=timeRequest(range,now),bounds=timeBounds(range,now);
-  const queries=useQueries({queries:graph.series.map(series=>({queryKey:['polaris','kpi-series',series.id,params,refresh],queryFn:({signal}:{signal:AbortSignal})=>request<NetworkSeries>('/kpi/series',{params:{kpi:series.id,...params},signal}),enabled:!series.id.startsWith('kpi.probe.'),retry:false,staleTime:60000,refetchOnWindowFocus:false}))});
+  const queries=useQueries({queries:graph.series.map(series=>({queryKey:['polaris','kpi-series',series.id,params,refresh],queryFn:({signal}:{signal:AbortSignal})=>request<NetworkSeries>('/kpi/series',{params:{kpi:series.id,...params},signal}),enabled:canQueryCatalogueKpi(definitions.find(d=>d.id===series.id)),retry:false,staleTime:60000,refetchOnWindowFocus:false}))});
   const entries=graph.series.map((series,index)=>({series,definition:definitions.find(d=>d.id===series.id),query:queries[index]}));
   const name=(id:string)=>{const k=definitions.find(d=>d.id===id);return (english?k?.en:undefined)??k?.name??id;};
   const title=graph.series.length===1?name(graph.series[0]?.id??''):L('Graphique','Graph')+' '+graph.id;
@@ -29,7 +30,7 @@ export default function CatalogueChartPanel(p:Props) {
   const retention=entries.map(e=>retentionFrom(e.query?.data?.data.retention??e.query?.data?.meta['retention'])).filter(r=>r!=null).reduce<{from?:number;to?:number}>((out,r)=>({...out,...(r.from==null?{}:{from:Math.max(out.from??r.from,r.from)}),...(r.to==null?{}:{to:Math.min(out.to??r.to,r.to)})}),{});
   const retained=retention.from!=null||retention.to!=null;
   const errors=entries.filter(e=>e.query?.isError);
-  const seriesData=entries.map(e=>({id:e.series.id,axis:e.series.axis,style:e.series.style,unit:e.definition?.unit??'',points:e.query?.data?.data.points??[]}));
+  const seriesData=entries.map(e=>({id:e.series.id,axis:e.series.axis,style:e.series.style,unit:e.definition?.unit??'',points:e.definition?.source==='reference'?[]:e.query?.data?.data.points??[]}));
   const anyPoints=seriesData.some(s=>s.points.length),anyValue=seriesData.some(s=>s.points.some(point=>measuredValue(point.value,s.unit)!=null));
   const causes=entries[0]?.query?.data?.data.causes;
   const stamps=[...new Set(seriesData.flatMap(s=>s.points.map(point=>point.t_ns)))].sort((a,b)=>Number(a)-Number(b));
@@ -53,13 +54,15 @@ export default function CatalogueChartPanel(p:Props) {
     </div>:<div className="catalogue-plot-body">
       <p className="catalogue-plot-bounds">{formatTimestamp(bounds.from,range.zone,english)} → {formatTimestamp(bounds.to,range.zone,english)} · {zoneLabel(range.zone)}{graph.time.mode!=='global'&&' · '+L('Personnalisée','Custom')}</p>
       {errors.map(e=>{const error=e.query?.error;const service=error instanceof PolarisApiError&&(error.status===0||error.status===404||error.status>=500);return <p key={e.series.id} role="alert" className="text-xs text-danger">{name(e.series.id)} · {service?L('Service indisponible','Service unavailable'):L('Erreur de requête','Query error')}{error instanceof PolarisApiError?' · '+error.code:''}</p>;})}
+      {entries.some(e=>e.definition?.source==='reference')&&<p className="text-xs text-muted-foreground">{entries.filter(e=>e.definition?.source==='reference').map(e=>name(e.series.id)).join(' · ')} · {L('Non raccordé au serveur','Not connected to the server')}</p>}
       {!graph.series.length?<p className="catalogue-chart-status">{L('Aucune série','No series')}</p>
+        :entries.every(e=>e.definition?.source==='reference')?<p role="status" className="catalogue-chart-status"><span className="block text-center text-2xl">—</span>{L('Mesures indisponibles','Measurements unavailable')}</p>
         :graph.series[0]?.id.startsWith('kpi.probe.')?<ProbeValue id={graph.series[0].id} unit={definitions.find(d=>d.id===graph.series[0]?.id)?.unit??''} english={english}/>
         :rangeValidation(range,now,retained?retention:undefined)==='retention'?<p role="alert" className="catalogue-chart-status text-warning">{L('Période hors de l’historique disponible','Range outside available history')}</p>
         :causes?.length?<div className="flex-1 overflow-auto"><table className="catalogue-table"><thead><tr><th>{L('Cause','Cause')}</th><th>{L('Sessions','Sessions')}</th></tr></thead><tbody>{causes.map(c=><tr key={c.domain+':'+c.value}><td>{c.domain} · {c.value}</td><td>{numeric(c.sessions,'sessions')}</td></tr>)}</tbody></table></div>
         :table&&anyPoints?<div className="flex-1 overflow-auto"><table className="catalogue-table"><thead><tr><th>{zoneLabel(range.zone)}</th>{seriesData.map(s=><th key={s.id}>{name(s.id)} · {s.unit}</th>)}</tr></thead><tbody>{stamps.map(stamp=><tr key={stamp}><td>{formatTimestamp(Number(stamp)/1e6,range.zone,english)}</td>{seriesData.map(s=><td key={s.id}>{numeric(s.points.find(point=>point.t_ns===stamp)?.value,s.unit)}</td>)}</tr>)}</tbody></table></div>
         :anyValue?<CataloguePlot data={seriesData} bounds={bounds} zone={range.zone} english={english} onZoom={p.onTime}/>
-        :<p role="status" className="catalogue-chart-status">{entries.some(e=>e.query?.isPending)?L('Chargement du KPI…','Loading KPI…'):errors.length?L('Mesures indisponibles','Measurements unavailable'):anyPoints?L('Mesures manquantes','Missing measurements'):L('Aucune observation pour cette période','No observations for this period')}</p>}
+        :<p role="status" className="catalogue-chart-status">{entries.some(e=>canQueryCatalogueKpi(e.definition)&&e.query?.isPending)?L('Chargement du KPI…','Loading KPI…'):errors.length?L('Mesures indisponibles','Measurements unavailable'):anyPoints?L('Mesures manquantes','Missing measurements'):L('Aucune observation pour cette période','No observations for this period')}</p>}
       <div className="catalogue-legend">{graph.series.map((s,i)=><Button key={s.id} variant="ghost" onClick={()=>p.onKpi(s.id)} title={name(s.id)}><svg viewBox="0 0 20 8" aria-hidden="true"><line x1="0" x2="20" y1="4" y2="4" stroke={colors[i%colors.length]} strokeWidth="2"/></svg>{name(s.id)} · {definitions.find(d=>d.id===s.id)?.unit}{s.axis==='right'?' · '+L('axe droit','right axis'):''}</Button>)}</div>
     </div>}
   </article>;

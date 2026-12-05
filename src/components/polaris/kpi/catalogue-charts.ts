@@ -1,6 +1,6 @@
 import { effectiveRange, type GraphTimeRange, type TimeRange } from './time-range';
 
-export type CatalogueKpi={id:string;name:string;en?:string;unit:string;group:string};
+export type CatalogueKpi={id:string;name:string;en?:string;unit:string;group:string;source?:'reference';status?:'not_connected'|'not_decoded'};
 export type CatalogueSeries={id:string;axis:'left'|'right';style:'line'|'bar'|'points'};
 export type CatalogueGraph={id:number;series:CatalogueSeries[];time:GraphTimeRange};
 export const initialGraph=():CatalogueGraph=>({id:1,series:[{id:'kpi.sessions.total',axis:'left',style:'line'}],time:{mode:'global'}});

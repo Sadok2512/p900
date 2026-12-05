@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.30 — 2026-12-05
+
+- Catalogue KPI : intégration sans raccordement serveur des 103 lignes du document Analyzer 2.43.0, soit 133 définitions après déclinaison des quatre mesures par catégorie de service. Recherche par nom, code et ID ; fiches avec descriptions, formules explicitement fournies, références et état de raccordement.
+- Les 20 KPI non décodés restent déclarés comme tels ; toutes les mesures de référence sont nulles et affichées « — ». Aucune requête de catalogue ou de série pour ces définitions, y compris après actualisation ou changement de période. KPI réels, permissions, calculs et Dashboards inchangés.
+
 ## 2.10.29 — 2026-12-05
 
 - Catalogue KPI uniquement : graphiques encadrés, un panneau initial et deux maximum, création immédiate d’un panneau vide, sélection, fermeture, plein écran et séparateur horizontal redimensionnable. Barre de période globale, actualisation, fiches techniques repliables et redimensionnables.

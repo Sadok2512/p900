@@ -48,3 +48,8 @@
 - [x] Encadrer les graphiques et limiter le catalogue seul à deux panneaux sélectionnables.
 - [x] Ajouter séries compatibles, axes indépendants, réglages de style/temps, glisser-déposer et séparateur horizontal.
 - [x] Vérifier données réelles, fermeture, plein écran, fiche KPI, ordinateur/téléphone et tests (101 tests ; 1188 × 724 / 390 × 844, séries multiples, glisser-déposer, axes, périodes individuelles, zoom et thèmes).
+
+# Catalogue de référence sans serveur
+- [x] Intégrer les 103 définitions du document et les quatre mesures par catégorie de service, sans raccordement réseau.
+- [x] Afficher codes, IDs, descriptions, états, références et valeurs indisponibles ; préserver les KPI réels existants.
+- [x] Vérifier recherche/sélection, absence d’appels pour les définitions de référence et tests (88 tests ; fiches, quatre mesures APP, actualisation/période sans appel, 1188 × 724 / 390 × 844).
