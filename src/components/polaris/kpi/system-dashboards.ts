@@ -1,7 +1,7 @@
 import type { Dashboard, Summary, Widget } from './dashboard-api';
 
 // Tableaux de bord système : livrés avec l’application, en lecture seule, duplicables.
-// Ils ne sont pas stockés par l’Analyzer : le contrat /dashboards n’a ni propriétaire « système » ni type de graphique.
+// L’Analyzer stocke uniquement les copies éditables, jamais les modèles système.
 // Ils ne référencent que des KPI réellement servis (NETWORK_KPIS) et n’affichent que des données du lab.
 export const SYSTEM_OWNER = 'system';
 const DAY_S = 86_400, STEP_S = 300;

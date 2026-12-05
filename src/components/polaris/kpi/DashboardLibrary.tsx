@@ -339,7 +339,14 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
         if(!target)throw new Error('No dashboard selected');
         const builtIn=isSystemDashboard(target.id)?systemDashboard(target.id):undefined;
         const saved=builtIn??await dashboardGet(target.id);
-        if(action==='duplicate')return dashboardWrite({...fields,visibility:'private',widgets:saved.widgets,...(saved.time_range?{time_range:saved.time_range}:{}),...(saved.aggregation?{aggregation:saved.aggregation}:{})});
+        if(action==='duplicate'){
+          const widgets=saved.widgets.map(widget=>{
+            if(widget.graph)return {...widget,graph:cloneGraph(widget.graph)};
+            if(widget.visualization)return {...widget,graph:graphOf(widget)};
+            return widget;
+          });
+          return dashboardWrite({...fields,visibility:'private',widgets,...(saved.time_range?{time_range:saved.time_range}:{}),...(saved.aggregation?{aggregation:saved.aggregation}:{})});
+        }
         const patched={...saved,...(action==='rename'?{name:fields.name}:action==='share'?{visibility:fields.visibility}:{})};
         return dashboardWrite(patched,saved,action==='archive');
       },action==='create'||action==='duplicate'?'edit':action==='archive'?'list':'view');
@@ -359,7 +366,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
           </label>)}
         </fieldset>}
       </>}
-      {dialog.action==='duplicate'&&isSystemDashboard(dialog.target?.id)&&<p className="text-xs text-muted-foreground">{t('La copie reprend les KPI et la disposition. Le type de graphique n’est pas encore enregistrable : la copie s’ouvrira en courbes.')}</p>}
+      {dialog.action==='duplicate'&&isSystemDashboard(dialog.target?.id)&&<p className="text-xs text-muted-foreground">{t('La copie reprend les KPI, la disposition et les types de graphique.')}</p>}
       {error&&<p role="alert" className="text-sm text-danger">{t(error)}</p>}
       <footer className="dashboard-create-foot"><Button variant="ghost" type="button" className="dashboard-btn" disabled={pending} onClick={()=>{setDialog(undefined);setError('');}}>{t('Annuler')}</Button><Button variant="ghost" className="dashboard-btn dashboard-btn-primary" disabled={pending}>{t(dialog.action==='create'?'Créer le dashboard':dialog.action==='archive'?'Archiver':'Confirmer')}</Button></footer>
     </form></div>}
