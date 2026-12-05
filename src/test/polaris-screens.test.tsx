@@ -33,12 +33,12 @@ function newQueryButton() {
   return screen.getByRole('button',{name:'Nouvelle requête'});
 }
 async function applyCriteria() {
-  fireEvent.click(screen.getByRole('button',{name:'Appliquer',exact:true}));
+  fireEvent.click(screen.getByRole('button',{name:/^Appliquer$/}));
   await screen.findByText('Critères appliqués',{exact:true});
 }
 async function executeAppliedQuery() {
   await applyCriteria();
-  fireEvent.click(screen.getByRole('button',{name:'Exécuter',exact:true}));
+  fireEvent.click(screen.getByRole('button',{name:/^Exécuter$/}));
 }
 function open(hash: string) {
   window.history.replaceState({},'', '/#'+hash);
@@ -300,12 +300,12 @@ describe('main screens with simulated REST responses',()=>{
       return fallback(url,options);
     });
     open('sessions');fireEvent.click(newQueryButton());
-    const apply=screen.getByRole('button',{name:'Appliquer',exact:true});
-    const execute=screen.getByRole('button',{name:'Exécuter',exact:true});
+    const apply=screen.getByRole('button',{name:/^Appliquer$/});
+    const execute=screen.getByRole('button',{name:/^Exécuter$/});
     fireEvent.click(apply);
     await waitFor(()=>expect(pending).toHaveLength(1));
     expect(execute).toBeDisabled();
-    fireEvent.click(screen.getByRole('button',{name:'LTE',exact:true}));
+    fireEvent.click(screen.getByRole('button',{name:/^LTE$/}));
     expect(pending[0]!.signal.aborted).toBe(true);
     fireEvent.click(apply);
     await waitFor(()=>expect(pending).toHaveLength(2));
@@ -350,7 +350,7 @@ describe('main screens with simulated REST responses',()=>{
       fireEvent.click(screen.getByRole('tab',{name:/^Interface · Protocole · Message/}));
       fireEvent.click((await screen.findAllByRole('button',{name:/^TEST\.Message/}))[0]!);
       fireEvent.click(await screen.findByRole('button',{name:/test\/cause/}));
-      const execute=screen.getByRole('button',{name:'Exécuter',exact:true});
+      const execute=screen.getByRole('button',{name:/^Exécuter$/});
       const filterRequests=()=>fetcher.mock.calls.filter(([url,options])=>url==='/api/v1/sessions/filter'&&options?.method==='POST').map(([,options])=>JSON.parse(String(options?.body)));
       expect(filterRequests()).toEqual([]);
       const value=await screen.findByRole('checkbox',{name:'test/cause = ok'});
