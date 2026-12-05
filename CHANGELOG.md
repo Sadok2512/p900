@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.39
+
+- Streamline dashboard management and graph editing, persist independent graph time ranges, and confirm permanent dashboard deletion.
+
 ## 2.10.38
 
 - Create and duplicate dashboard widgets and series on HTTP, and allow saving a graph after removing its last series.

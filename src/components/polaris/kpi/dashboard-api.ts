@@ -13,6 +13,9 @@ export type Dashboard = Omit<Summary,'widget_count'> & {created_at_ns:string;wid
 const endpoint = (id?:string) => id ? '/dashboards/'+encodeURIComponent(id) : '/dashboards';
 export const dashboardList = (signal:AbortSignal) => request<Summary[]>(endpoint(),{signal}).then(result=>result.data);
 export const dashboardGet = (id:string,signal?:AbortSignal) => request<Dashboard & {visual?:DashboardVisual}>(endpoint(id),signal ? {signal} : {}).then(result=>decodeDashboard(result.data));
+export function dashboardDelete(id:string,revision:number) {
+  return request<{id:string;deleted:true}>(endpoint(id),{method:'DELETE',body:{revision}}).then(result=>result.data);
+}
 export function dashboardWrite(input:Metadata & {widgets?:Widget[];time_range?:TimeRange;aggregation?:TemporalAggregation}, target?:Dashboard, archived = false) {
   const extended=!!target?.visual||!!input.widgets?.some(widget=>widget.graph)||!!target?.widgets.some(widget=>widget.graph);
   if(!archived&&!extended&&(input.aggregation||input.widgets?.some(widget=>widget.aggregation&&(widget.aggregation==='global'||fixedAggregationStep(widget.aggregation)==null))))throw new PolarisApiError('DASHBOARD_AGGREGATION_UNSUPPORTED','Le serveur ne permet pas encore d’enregistrer l’agrégation globale ou calendaire.',400);

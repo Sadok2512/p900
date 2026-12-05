@@ -16,6 +16,7 @@ export type Graph = {
   id:string; legacyStep?:number; series:GraphSeries[]; kind:GraphKind; axes:Record<AxisSide,Axis>;
   time:GraphTimeRange; aggregation:GraphAggregation; showTitle:boolean; legend:boolean; grid:boolean; tooltip:boolean;
   xLabels?:boolean; xTicks?:number; xFormat?:'date-time'|'time'; background?:'panel'|'workspace';
+  xGrid?:boolean; showThresholds?:boolean; seriesLabels?:boolean; showCurrent?:boolean;
   thresholds:{value:number;label:string;color:string;axis:AxisSide;dash:GraphSeries['dash']}[];
 };
 // getRandomValues is available on the lab's plain HTTP origin.

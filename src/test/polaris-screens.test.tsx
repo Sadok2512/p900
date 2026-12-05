@@ -1128,7 +1128,7 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.click((await screen.findAllByRole('button',{name:'Synthèse réseau'}))[0]!);
     expect(await screen.findByRole('heading',{level:2,name:'Synthèse réseau'})).toBeInTheDocument();
     expect(screen.queryByRole('button',{name:'Modifier'})).not.toBeInTheDocument();
-    expect(screen.queryByRole('button',{name:'Ajouter un widget'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Ajouter un graphique'})).not.toBeInTheDocument();
     expect(screen.queryByRole('complementary',{name:'Graph Settings'})).not.toBeInTheDocument();
     expect(screen.queryByText('Glisser un KPI ici')).not.toBeInTheDocument();
     expect(fetcher.mock.calls.some(([url])=>String(url).includes('/dashboards/system'))).toBe(false);
@@ -1154,7 +1154,7 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.keyDown(actions,{key:'Enter'});
     fireEvent.click(await screen.findByRole('menuitem',{name:'Dupliquer'}));
     fireEvent.click(within(await screen.findByRole('dialog',{name:'Dupliquer'})).getByRole('button',{name:'Confirmer'}));
-    expect(await screen.findByRole('button',{name:'Ajouter un widget'})).toBeEnabled();
+    expect(await screen.findByRole('button',{name:'Lecture'})).toHaveAttribute('aria-pressed','true');
     expect(payloads).toHaveLength(1);
     const copy=payloads[0]!;
     expect(copy.visibility).toBe('private');
@@ -1162,7 +1162,7 @@ describe('main screens with simulated REST responses',()=>{
     expect(copy.widgets.slice(5).map(widget=>widget.graph.series[0]?.kind)).toEqual(['bar','bar','line']);
     expect(new Set(copy.widgets.map(widget=>widget.graph.id)).size).toBe(8);
   });
-  it('Dashboard creation writes to Analyzer and starts the editor', async()=>{
+  it('Dashboard creation opens Read mode and Add Graph waits for explicit settings', async()=>{
     const fallback=fetcher.getMockImplementation() as (url:string,options?:RequestInit)=>Promise<Response>;
     const respond=(data:unknown)=>new Response(JSON.stringify({data}),{status:200,headers:{'Content-Type':'application/json'}});
     const saved={id:'dashboard-test',name:'Dashboard proof',description:'',visibility:'private',widgets:[],owner_role:'operator',revision:1,archived:false,updated_at_ns:'1796400000000000000',widget_count:0};
@@ -1184,18 +1184,24 @@ describe('main screens with simulated REST responses',()=>{
     const dialog=screen.getByRole('dialog',{name:'Nouveau dashboard'});
     fireEvent.change(within(dialog).getByLabelText(/^Nom/),{target:{value:'Dashboard proof'}});
     fireEvent.click(within(dialog).getByRole('button',{name:'Créer le dashboard'}));
-    expect(await screen.findByRole('button',{name:'Ajouter un widget'})).toBeEnabled();
+    expect(await screen.findByRole('button',{name:'Lecture'})).toHaveAttribute('aria-pressed','true');
+    expect(screen.queryByRole('button',{name:'Ajouter un graphique'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:/^\+ Nouveau tableau de bord$/})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Édition'}));
     expect(within(screen.getByRole('navigation',{name:'Bibliothèque de dashboards'})).getAllByRole('button',{name:'Dashboard proof'})[0]).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button',{name:'Ajouter un widget'}));
+    fireEvent.click(screen.getByRole('button',{name:'Ajouter un graphique'}));
     expect(screen.getByText('Glisser un KPI ici')).toBeInTheDocument();
-    expect(screen.queryByRole('dialog',{name:'Configurer le widget'})).not.toBeInTheDocument();
-    const settings=screen.getByRole('complementary',{name:'Graph Settings'});
-    expect(within(settings).getByRole('button',{name:/^Series$/})).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const resources=screen.getByRole('navigation',{name:'Bibliothèque de dashboards'});
     fireEvent.click(within(resources).getByRole('button',{name:/^Sessions observées$/}));
     fireEvent.click(within(resources).getByRole('button',{name:'Ajouter Sessions en échec'}));
-    expect(within(settings).getByRole('button',{name:/^Sessions observées$/})).toBeInTheDocument();
-    expect(within(settings).getByRole('button',{name:/^Sessions en échec$/})).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('button',{name:'Actions Graphique'}),{key:'Enter'});
+    fireEvent.click(await screen.findByRole('menuitem',{name:'Modifier'}));
+    const settings=await screen.findByRole('dialog',{name:'Graphique'});
+    expect(within(settings).getByRole('button',{name:'Séries'})).toBeInTheDocument();
+    expect(within(settings).getAllByRole('button',{name:/^Sessions observées$/})[0]).toBeInTheDocument();
+    expect(within(settings).getAllByRole('button',{name:/^Sessions en échec$/})[0]).toBeInTheDocument();
 
   });
   // 2.9.3 (cœur #13 7394347496 §3) — point de sécurité : en mode réel, aucun compte
