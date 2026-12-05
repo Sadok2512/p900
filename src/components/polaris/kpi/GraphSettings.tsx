@@ -48,7 +48,18 @@ function SeriesColor({value,onChange,label}:{value:string;onChange:(value:string
 const kinds={cartesian:'Cartesian',pie:'Pie',donut:'Donut',card:'Single Value',gauge:'Gauge',table:'Table',histogram:'Histogram'} as const;
 const seriesModes={line:'Line',bar:'Bar',points:'Points',area:'Area','line-points':'Line + Points'} as const;
 const seriesDrag='application/x-polaris-series';
-export default function GraphSettings({graph,title,range,aggregation,now,english,t,onGraph,onTitle,onTimeValidity}:{graph:Graph;title:string;range:TimeRange;aggregation:TemporalAggregation;now:number;english:boolean;t:T;onGraph:(g:Graph)=>void;onTitle:(s:string)=>void;onTimeValidity:(valid:boolean)=>void}) {
+const settingsFrench:Record<string,string>={
+  Color:'Couleur',Visualization:'Visualisation',Axis:'Axe', 'Y Left':'Y gauche', 'Y Right':'Y droit',
+  Opacity:'Opacité','Line style':'Style du trait','Line width':'Épaisseur du trait','Point size':'Taille des points',
+  'Point shape':'Forme des points','Bar width':'Largeur des barres','Date format':'Format de date',
+  'Tick count':'Graduations',Labels:'Libellés','Axis title':'Titre de l’axe',Decimals:'Décimales',
+  Logarithmic:'Logarithmique',Threshold:'Seuil','Threshold value':'Valeur du seuil',Label:'Libellé',
+  Background:'Arrière-plan',Title:'Titre',Legend:'Légende',Grid:'Grille',Tooltip:'Infobulle',
+  Cartesian:'Cartésien',Pie:'Secteurs',Donut:'Anneau','Single Value':'Valeur unique',Gauge:'Jauge',Histogram:'Histogramme',Table:'Tableau',
+  Line:'Courbe',Bar:'Barres',Area:'Aire','Line + Points':'Courbe et points',
+};
+export default function GraphSettings({graph,title,range,aggregation,now,english,t:translate,onGraph,onTitle,onTimeValidity}:{graph:Graph;title:string;range:TimeRange;aggregation:TemporalAggregation;now:number;english:boolean;t:T;onGraph:(g:Graph)=>void;onTitle:(s:string)=>void;onTimeValidity:(valid:boolean)=>void}) {
+  const t=(value:string)=>english?translate(value):settingsFrench[value]??translate(value);
   const [tab,setTab]=useState('Series');
   const [active,setActive]=useState<string>();
   const series=graph.series.find(s=>s.id===active)??graph.series[0];
@@ -93,7 +104,7 @@ export default function GraphSettings({graph,title,range,aggregation,now,english
       </fieldset>}
     </>}
     {tab==='Axes'&&<>
-      <fieldset><legend>X Axis</legend>
+      <fieldset><legend>{t('Axe X')}</legend>
         <label>{t('Date format')}<select value={graph.xFormat??'date-time'} onChange={event=>set({xFormat:event.target.value as 'date-time'|'time'})}><option value="date-time">{t('Date et heure')}</option><option value="time">{t('Heure')}</option></select></label>
         <label>{t('Tick count')}<input type="number" min={2} max={10} value={graph.xTicks??3} onChange={event=>{const n=event.target.valueAsNumber;if(Number.isInteger(n)&&n>=2&&n<=10)set({xTicks:n});}}/></label>
         <label className="visual-check"><input type="checkbox" checked={graph.xLabels!==false} onChange={e=>set({xLabels:e.target.checked})}/>{t('Labels')}</label>
