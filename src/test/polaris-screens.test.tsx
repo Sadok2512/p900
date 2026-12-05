@@ -817,6 +817,7 @@ describe('main screens with simulated REST responses',()=>{
     payloads['/auth/me'] = {role:'administrator',authenticated:true};
     try {
       open('kpi');
+      fireEvent.click(await screen.findByRole('button',{name:'Ajouter un graphique'}));
       fireEvent.click(await screen.findByRole('button', {name:/^Probe Health/}));
       fireEvent.click(screen.getByRole('button',{name:/^Dumpcap actifs/}));
       expect(await screen.findByText('50.0 %')).toBeInTheDocument();
@@ -836,8 +837,10 @@ describe('main screens with simulated REST responses',()=>{
     await screen.findByRole('img',{name:'Série chronologique du KPI'});
     fireEvent.click(screen.getByRole('button',{name:'Tableau'}));
     const rows = within(screen.getByRole('table')).getAllByRole('row');
-    expect(within(rows[1]!).getAllByRole('cell')[1]).toHaveTextContent(/^0$/);
-    expect(within(rows[2]!).getAllByRole('cell')[1]).toHaveTextContent(/^—$/);
+    const zero=rows[1],missing=rows[2];
+    if(!zero||!missing)throw new Error('Expected two observed buckets');
+    expect(within(zero).getAllByRole('cell')[1]).toHaveTextContent(/^0$/);
+    expect(within(missing).getAllByRole('cell')[1]).toHaveTextContent(/^—$/);
     expect(fetcher.mock.calls.some(([url]) => String(url).includes('kpi=kpi.sessions.total'))).toBe(true);
   });
   it('Live exposes the real trace search without enabling Demo', async()=>{

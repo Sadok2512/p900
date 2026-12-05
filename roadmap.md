@@ -43,3 +43,8 @@
 - [x] Vérifier sauvegarde compatible avec le lab et validation explicite sans inventer de données ; granularité compatible préservée.
 - [x] Tester les règles temporelles et les parcours réels (95 tests ; 1188 × 724 et 390 × 844, thèmes clair/sombre, sauvegarde relue et duplication).
 - [ ] Sauvegarder les périodes globales/absolues/héritées et valider la rétention réelle : bloqué par le refus serveur de time_range et l’absence de bornes de rétention, voir docs/KPI_TIME_RANGE_CONTRACT.md.
+
+# Catalogue KPI — espace graphique
+- [x] Encadrer les graphiques et limiter le catalogue seul à deux panneaux sélectionnables.
+- [x] Ajouter séries compatibles, axes indépendants, réglages de style/temps, glisser-déposer et séparateur horizontal.
+- [x] Vérifier données réelles, fermeture, plein écran, fiche KPI, ordinateur/téléphone et tests (101 tests ; 1188 × 724 / 390 × 844, séries multiples, glisser-déposer, axes, périodes individuelles, zoom et thèmes).

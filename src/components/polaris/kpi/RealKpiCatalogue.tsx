@@ -2,11 +2,9 @@ import React, { useEffect, useState, type PointerEvent, type ReactNode } from 'r
 import { ChartNoAxesCombined, Filter, GripVertical, Layers, PanelLeftClose, PanelLeftOpen, Search, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TreeBranch } from './WorkspaceTree';
-import { healthKpi, useResource } from '@/lib/polaris-api';
-import type { Metrics, Safety } from '@/lib/polaris-api/types';
-import NetworkKpiView from './NetworkKpiView';
+import CatalogueWorkspace from './CatalogueWorkspace';
+import { addCatalogueSeries, initialGraph, type CatalogueGraph } from './catalogue-charts';
 import { NETWORK_KPIS } from './network-kpis';
-import { DEFAULT_TIME_RANGE, type TimeRange } from './time-range';
 
 type Definition = { id: string; name: string; group: string; unit: string; definition?: string; definitionEn?: string; en?: string; num?: string; den?: string; dedup?: string; inv?: string; ver?: string; src?: string; dims?: string };
 type Props = { t: (text:string) => string; english: boolean; admin: boolean; definitions: Definition[]; sidebarTabs: ReactNode };
@@ -25,7 +23,9 @@ function resize(event: PointerEvent<HTMLDivElement>, width: number, direction: n
 
 export default function RealKpiCatalogue({ t, english, admin, definitions, sidebarTabs }: Props) {
   const [search, setSearch] = useState('');
-  const [timeRange,setTimeRange]=useState<TimeRange>(DEFAULT_TIME_RANGE);
+  const [graphs,setGraphs]=useState<CatalogueGraph[]>(()=>[initialGraph()]);
+  const [activeGraph,setActiveGraph]=useState(1);
+  const [chartError,setChartError]=useState('');
   const [technology, setTechnology] = useState('');
   const [owner, setOwner] = useState('');
   const [category, setCategory] = useState('');
@@ -46,17 +46,21 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
   const health = admin ? definitions.filter(item => item.id.startsWith('kpi.probe.')).map(item => ({ ...item, group: 'Probe Health' })) : [];
   const all: readonly Definition[] = [...NETWORK_KPIS, ...health];
   const kpi: Definition = all.find(item => item.id === selected) ?? NETWORK_KPIS[0];
-  const probe = kpi.group === 'Probe Health';
-  const metrics = useResource<Metrics>('/metrics', {}, probe && kpi.id !== 'kpi.probe.disk', false);
-  const storage = useResource<Safety>('/storage/safety', {}, probe && kpi.id === 'kpi.probe.disk', false);
-  const metric = kpi.id === 'kpi.probe.disk' ? storage : metrics;
-  const value = probe ? healthKpi(kpi.id, metrics.data?.data, storage.data?.data) : null;
+  const addKpi=(id:string,graphId=activeGraph)=>{
+    const item=all.find(k=>k.id===id),graph=graphs.find(g=>g.id===graphId);
+    if(!item)return;
+    setSelected(id);
+    if(!graph){setChartError(english?'No graph selected':'Aucun graphique sélectionné');return;}
+    const out=addCatalogueSeries(graph,item,all);
+    setChartError(out.error?(english?'Incompatible series: use a separate graph.':'Séries incompatibles : utilisez un graphique distinct.'):'');
+    setGraphs(graphs.map(g=>g.id===graphId?out.graph:g));setActiveGraph(graphId);
+  };
   const name = (item: Definition) => english && item.en ? item.en : t(item.name);
   const favorite = favorites.includes(kpi.id);
   const filtered = all.filter(item => name(item).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
     && (!technology || item.group === technology) && (!owner || owner === 'system') && (!category || item.group === category));
   const rows = (items: readonly Definition[]) => items.map(item => <Button variant="ghost" type="button" className="kpi-row kpi-leaf" key={item.id}
-    aria-current={item.id === kpi.id ? 'true' : undefined} title={name(item)} onClick={() => setSelected(item.id)}>
+    aria-current={item.id === kpi.id ? 'true' : undefined} title={name(item)} draggable onDragStart={event=>{event.dataTransfer.setData('application/polaris-kpi',item.id);event.dataTransfer.effectAllowed='copy';}} onClick={() => addKpi(item.id)}>
     <GripVertical className="kpi-grip" aria-hidden="true"/><ChartNoAxesCombined className="kpi-tree-icon" strokeWidth={1.6} aria-hidden="true"/>
     <span className="kpi-tree-name">{name(item)}</span><span className="kpi-unit">{item.unit}</span>
     {favorites.includes(item.id) && <Star className="kpi-tree-icon" aria-hidden="true"/>}
@@ -100,19 +104,10 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
       </div>
     </aside> : <aside className="kpi-rail">{sidebarTabs}<Button variant="ghost" size="icon" title={t('Afficher le catalogue')} aria-label={t('Afficher le catalogue')} onClick={() => setLeftOpen(true)}><PanelLeftOpen/></Button></aside>}
     {leftOpen && <div className="kpi-resize" role="separator" aria-label={t('Largeur du catalogue')} aria-orientation="vertical" aria-valuenow={leftWidth} aria-valuemin={220} aria-valuemax={460} tabIndex={0} onKeyDown={event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();setLeftWidth(Math.min(460,Math.max(220,leftWidth+(event.key==='ArrowLeft'?-16:16))));}}} onPointerDown={event => resize(event, leftWidth, 1, setLeftWidth)} />}
-    <div className="kpi-panel kpi-content">
-      <header className="kpi-heading"><h2>{name(kpi)}</h2><span className="text-xs text-muted-foreground">{t('Système')}</span>
-        <Button variant="ghost" type="button" className="kpi-control ml-auto" aria-pressed={favorite} onClick={toggleFavorite}><Star fill={favorite?'currentColor':'none'}/> {t('Favori')}</Button>
-        <Button variant="ghost" type="button" className="kpi-control" aria-expanded={rightOpen} onClick={() => setRightOpen(!rightOpen)}>{t('Fiche KPI')}</Button>
-      </header>
-      {probe ? <div className="px-4 py-3" role="status">{value != null
-        ? <p className="kpi-technical text-2xl font-semibold tabular-nums">{Number(value).toFixed(kpi.unit === '%' ? 1 : 0)} {kpi.unit === 'count' ? '' : kpi.unit}</p>
-        : metric.isPending ? t('Chargement du KPI…') : metric.isError ? t('Source de supervision indisponible') : t('Mesure indisponible')}</div>
-        : <NetworkKpiView key={kpi.id} id={kpi.id} t={t} english={english} range={timeRange} onRangeChange={setTimeRange} />}
-    </div>
-    {rightOpen && <><div className="kpi-resize" onPointerDown={event => resize(event, rightWidth, -1, setRightWidth)} />
+    <CatalogueWorkspace graphs={graphs} active={activeGraph} definitions={all} english={english} onGraphs={setGraphs} onActive={id=>{if(id===activeGraph)return;setActiveGraph(id);const series=graphs.find(g=>g.id===id)?.series[0];if(series)setSelected(series.id);}} onKpi={setSelected} onDrop={addKpi} error={chartError} sheet={<Button variant="ghost" className="kpi-control" aria-expanded={rightOpen} onClick={()=>setRightOpen(!rightOpen)}>{t('Fiche KPI')}</Button>}/>
+    {rightOpen && <><div className="kpi-resize" role="separator" aria-label={english?'KPI sheet width':'Largeur de la fiche KPI'} aria-orientation="vertical" aria-valuenow={rightWidth} aria-valuemin={220} aria-valuemax={460} tabIndex={0} onKeyDown={event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();setRightWidth(Math.max(220,Math.min(460,rightWidth+(event.key==='ArrowLeft'?16:-16))));}}} onPointerDown={event => resize(event, rightWidth, -1, setRightWidth)} />
       <aside className="kpi-panel kpi-side" style={{ width: rightWidth }} aria-label={t('Fiche KPI')}>
-        <h3 className="kpi-heading font-semibold">{t('Fiche KPI')}</h3>
+        <div className="kpi-heading"><h3 className="font-semibold">{t('Fiche KPI')}</h3><Button variant="ghost" className="kpi-control ml-auto" aria-pressed={favorite} onClick={toggleFavorite}><Star fill={favorite?'currentColor':'none'}/>{t('Favori')}</Button></div>
         <dl className="kpi-definition"><dt>{t('Nom')}</dt><dd>{name(kpi)}</dd>
           {fields.filter(([, field]) => field != null && field !== '').map(([label, field]) => <React.Fragment key={label}><dt>{t(label)}</dt><dd>{field}</dd></React.Fragment>)}
         </dl>

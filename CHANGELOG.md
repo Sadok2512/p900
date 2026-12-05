@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.29 — 2026-12-05
+
+- Catalogue KPI uniquement : graphiques encadrés, un panneau initial et deux maximum, création immédiate d’un panneau vide, sélection, fermeture, plein écran et séparateur horizontal redimensionnable. Barre de période globale, actualisation, fiches techniques repliables et redimensionnables.
+- Séries ajoutées par clic ou glisser-déposer sans remplacer les séries présentes ; unités séparées sur axes gauche/droit, combinaisons incompatibles refusées. Réglages Ligne/Barres/Points, retrait de série, vue tableau, temps individuel et zoom synchronisé pour les panneaux héritant du global. Données du lab exclusivement, valeurs manquantes distinctes de zéro. Dashboards et formules inchangés.
+
 ## 2.10.28 — 2026-12-05
 
 - KPI et Dashboards : sélecteur partagé ancré, onze périodes relatives, dates/heures exactes avec calendriers et saisie HH:mm:ss, UTC et affichage local. Période conservée entre KPI, réglages individuels indépendants, zoom par sélection, navigation et actualisation des périodes relatives uniquement.
