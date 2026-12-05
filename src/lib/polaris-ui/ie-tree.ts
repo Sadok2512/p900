@@ -8,7 +8,7 @@
 // On normalise ce format en objet {name: value} avant le walking
 // pour que le rendu affiche « Node ID: ... » et non « 0 {6} … 11 {6} »
 // (indices + nombres de sous-clés) qui était le rendu brut avant 2.3.0.
-export function normalizeIeTree(input: unknown): unknown {
+export function normalizeIeTree(input: unknown, nestedFields = false): unknown {
   if (Array.isArray(input)) {
     const out: Record<string, unknown> = {};
     const counts: Record<string, number> = {};
@@ -20,13 +20,13 @@ export function normalizeIeTree(input: unknown): unknown {
         // 2.9.0 — Analyzer 2.29.0 : un IE avec `fields` devient un nœud
         // dépliable ; un champ étiqueté montre son étiquette, la brute reste.
         if (Array.isArray(item.fields)) {
-          out[key] = fieldsNode(item.fields);
+          out[key] = fieldsNode(item.fields, nestedFields);
           continue;
         }
         const v = Object.prototype.hasOwnProperty.call(item, 'value') ? item.value : item;
-        out[key] = (v && typeof v === 'object') ? normalizeIeTree(v) : v;
+        out[key] = (v && typeof v === 'object') ? normalizeIeTree(v, nestedFields) : v;
       } else {
-        out[`entry ${Object.keys(out).length}`] = (item && typeof item === 'object') ? normalizeIeTree(item) : item;
+        out[`entry ${Object.keys(out).length}`] = (item && typeof item === 'object') ? normalizeIeTree(item, nestedFields) : item;
       }
     }
     return out;
@@ -34,7 +34,7 @@ export function normalizeIeTree(input: unknown): unknown {
   if (input && typeof input === 'object') {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(input)) {
-      out[k] = (v && typeof v === 'object') ? normalizeIeTree(v) : v;
+      out[k] = (v && typeof v === 'object') ? normalizeIeTree(v, nestedFields) : v;
     }
     return out;
   }
@@ -48,15 +48,19 @@ export function isDisplayLeaf(value: unknown): value is DisplayLeaf {
   return !!value && typeof value === 'object' && typeof (value as DisplayLeaf).__display === 'string';
 }
 
-function fieldsNode(fields: unknown[]): Record<string, unknown> {
+function fieldsNode(fields: unknown[], nestedFields: boolean): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const counts: Record<string, number> = {};
   for (const field of fields) {
     if (!field || typeof field !== 'object') continue;
-    const { name, value, label } = field as { name?: unknown; value?: unknown; label?: unknown };
+    const { name, value, label, fields: children } = field as { name?: unknown; value?: unknown; label?: unknown; fields?: unknown };
     const base = String(name ?? `champ ${Object.keys(out).length}`);
     counts[base] = (counts[base] ?? 0) + 1;
     const key = counts[base] === 1 ? base : `${base} (${counts[base]})`;
+    if (nestedFields && Array.isArray(children)) {
+      out[key] = fieldsNode(children, nestedFields);
+      continue;
+    }
     const raw = value == null ? '' : String(value);
     out[key] = typeof label === 'string' && label !== raw ? { __display: label, __raw: raw } : raw;
   }

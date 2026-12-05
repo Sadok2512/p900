@@ -31,9 +31,9 @@ function DecodeNode({k,v,path,open,expanded,toggle,q,selected,onSelect,copyDispl
 }
 export default function DecodeTree({tree, defaultExpanded=false,filterMatches=false,copyDisplayed=false}) {
   const normalized = useMemo(()=>{
-    const v = normalizeIeTree(tree);
+    const v = normalizeIeTree(tree, filterMatches);
     return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
-  },[tree]);
+  },[tree,filterMatches]);
   const [open,setOpen] = useState({}); const [q,setQ] = useState('');
   const [selected,setSelected] = useState(null);
   const [expanded,setExpanded] = useState(defaultExpanded);

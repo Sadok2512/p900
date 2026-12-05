@@ -27,13 +27,16 @@ const ie = (value: unknown): ServedIe | undefined => value && typeof value === '
  */
 export function liveDecodedTree(tree: unknown): unknown {
   if (!Array.isArray(tree)) return null;
-  const served = tree.flatMap(item => {
+  const screenNodes = (nodes: unknown[]): unknown[] => nodes.flatMap(item => {
     const node = ie(item);
-    if (!node || (node.source !== 'session_identifiers' && node.name !== 'session_identifiers')) return [item];
-    if (!Array.isArray(node.fields)) return approved(node) ? [item] : [];
-    const fields = node.fields.filter(field => approved(ie(field)));
+    if (!node) return [item];
+    const identifiers = node.source === 'session_identifiers' || node.name === 'session_identifiers';
+    if (!Array.isArray(node.fields)) return !identifiers || approved(node) ? [item] : [];
+    const fields = screenNodes(identifiers ? node.fields.filter(field => approved(ie(field))) : node.fields);
+    if (!identifiers) return [{ ...node, fields }];
     return fields.length ? [{ name: 'session_identifiers', source: 'session_identifiers', fields }] : [];
   });
+  const served = screenNodes(tree);
   return served.length ? removeMaskedLabels(redact(served)) : null;
 }
 
