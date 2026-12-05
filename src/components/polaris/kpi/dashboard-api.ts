@@ -4,7 +4,8 @@ import { fixedAggregationStep, type GraphAggregation, type TemporalAggregation }
 import type { GraphTimeRange, TimeRange } from './time-range';
 
 export type Layout = {x:number;y:number;w:number;h:number};
-export type Widget = {kpi:string;title:string;window_s:number;step_s:number;layout:Layout;kpi_available?:boolean;time_range?:GraphTimeRange;aggregation?:GraphAggregation};
+// `visualization` est lu si le serveur le sert un jour ; dashboardWrite ne l’envoie pas (le lab refuse un champ inconnu).
+export type Widget = {visualization?:'line'|'bar'|'pie'|'card';kpi:string;title:string;window_s:number;step_s:number;layout:Layout;kpi_available?:boolean;time_range?:GraphTimeRange;aggregation?:GraphAggregation};
 export type Metadata = {name:string;description:string;visibility:'private'|'shared'};
 export type Summary = Metadata & {id:string;owner_role:string;revision:number;archived:boolean;updated_at_ns:string;widget_count:number};
 export type Dashboard = Omit<Summary,'widget_count'> & {created_at_ns:string;widgets:Widget[];time_range?:TimeRange;aggregation?:TemporalAggregation};
