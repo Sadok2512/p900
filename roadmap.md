@@ -53,3 +53,10 @@
 - [x] Intégrer les 103 définitions du document et les quatre mesures par catégorie de service, sans raccordement réseau.
 - [x] Afficher codes, IDs, descriptions, états, références et valeurs indisponibles ; préserver les KPI réels existants.
 - [x] Vérifier recherche/sélection, absence d’appels pour les définitions de référence et tests (88 tests ; fiches, quatre mesures APP, actualisation/période sans appel, 1188 × 724 / 390 × 844).
+
+# Time Range and Temporal Aggregation
+- [ ] Refine shared selector: remove timezone presentation, absolute-only inputs, compact aggregation control.
+- [ ] Apply independent global/individual aggregation to validated server queries, including UTC calendar boundaries.
+- [ ] Preserve overrides and duplication; save compatible individual intervals without losing unsupported settings.
+- [ ] Test calculation requests, calendar boundaries, persistence and desktop/mobile flows.
+- [ ] Persist global/calendar aggregation metadata: requires lab dashboard contract extension.

@@ -9,10 +9,11 @@ import { useAuthMe } from '@/lib/polaris-api';
 import { PolarisApiError } from '@/lib/polaris-api/client';
 import { dashboardGet, dashboardList, dashboardWrite, fits, nextLayout, type Dashboard, type Metadata, type Summary, type Widget, type Layout } from './dashboard-api';
 import { NETWORK_KPIS } from './network-kpis';
-import TimeRangeSelector, { TimeNavigation } from './TimeRangeSelector';
+import TimeRangeSelector, { AggregationControl, TimeNavigation } from './TimeRangeSelector';
 import { DEFAULT_TIME_RANGE, canAutoRefresh, rangeStep, timeBounds, type GraphTimeRange, type TimeRange } from './time-range';
-import { dashboardGraphTime, requiresAdvancedTime, widgetTime } from './dashboard-time';
+import { dashboardGraphTime, requiresAdvancedTime, widgetTime, widgetAggregation, dashboardGraphAggregation } from './dashboard-time';
 import NetworkKpiView from './NetworkKpiView';
+import { DEFAULT_AGGREGATION, fixedAggregationStep, type GraphAggregation, type TemporalAggregation } from './temporal-aggregation';
 import './dashboard-library.css';
 
 const categories=['Tous les tableaux de bord','Favoris','Tableaux de bord système','Mes tableaux de bord','Tableaux de bord partagés'] as const;
@@ -25,6 +26,7 @@ const actions:Record<Action,string>={create:'Nouveau dashboard',rename:'Renommer
 const layoutRow=48;
 const getError=(error:unknown)=>{
   if(error instanceof PolarisApiError) {
+    if(error.code==='DASHBOARD_AGGREGATION_UNSUPPORTED') return 'Agrégation globale ou calendaire non enregistrable par ce serveur. Vos réglages restent ouverts.';
     if(error.code==='DASHBOARD_TIME_RANGE_UNSUPPORTED') return 'Périodes avancées non enregistrables par ce serveur. Vos réglages restent ouverts, sans modifier le dashboard enregistré.';
     if(error.code==='DASHBOARD_STORE_WRITE_FAILED') return 'Stockage des tableaux de bord en lecture seule ou indisponible';
     if(error.status===401||error.status===403) return 'Accès aux tableaux de bord refusé';
@@ -67,6 +69,9 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
   const current=draft?.id===id?draft??detail.data:detail.data;
   const [widgetEditor,setWidgetEditor]=useState<{index:number;widget:Widget}>();
   const [globalTime,setGlobalTime]=useState<TimeRange>(DEFAULT_TIME_RANGE);
+  const [globalAggregation,setGlobalAggregation]=useState<TemporalAggregation>(DEFAULT_AGGREGATION);
+  const [viewAggregations,setViewAggregations]=useState<Record<number,GraphAggregation>>({});
+  const activeAggregation=current?.aggregation??globalAggregation;
   const [globalBase,setGlobalBase]=useState<TimeRange>();
   const [viewTimes,setViewTimes]=useState<Record<number,GraphTimeRange>>({});
   const [clock,setClock]=useState(Date.now);
@@ -82,6 +87,13 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
     if(draft)updateWidgets(draft.widgets.map((widget,i)=>i===index?{...widget,time_range:range}:widget));
     else setViewTimes(value=>({...value,[index]:range}));
   };
+  const changeGlobalAggregation=(aggregation:TemporalAggregation)=>{setGlobalAggregation(aggregation);setDraft(value=>value?{...value,aggregation}:value);};
+  const changeGraphAggregation=(index:number,aggregation:TemporalAggregation)=>{
+    if(draft)setDraft(value=>value?{...value,widgets:value.widgets.map((widget,i)=>i===index?{...widget,aggregation}:widget)}:value);
+    else setViewAggregations(value=>({...value,[index]:aggregation}));
+  };
+  const advancedAggregation=!!draft&&(!!draft.aggregation||draft.widgets.some(widget=>widget.aggregation&&(widget.aggregation==='global'||fixedAggregationStep(widget.aggregation)==null)));
+  const graphAggregation=(widget:Widget,index?:number)=>dashboardGraphAggregation({...widget,...(index!=null&&viewAggregations[index]?{aggregation:viewAggregations[index]}:{})},activeAggregation);
   const advancedTime=!!draft&&requiresAdvancedTime(draft);
   const refreshWidgets=()=>{setClock(Date.now());setRefresh(value=>value+1);};
   useEffect(()=>{
@@ -96,7 +108,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
   const [dragging,setDragging]=useState<{index:number;original:Layout;mode:'move'|'resize';left:number;top:number;pointer:number}>();
   const select=(next?:string)=>{
     if(draft&&!window.confirm(t('Abandonner les modifications non enregistrées ?')))return;
-    setId(next);setDraft(undefined);setPreview(false);setGlobalTime(DEFAULT_TIME_RANGE);setGlobalBase(undefined);setViewTimes({});setWidgetEditor(undefined);setError('');setClock(Date.now());
+    setId(next);setDraft(undefined);setPreview(false);setGlobalTime(DEFAULT_TIME_RANGE);setGlobalAggregation(DEFAULT_AGGREGATION);setViewAggregations({});setGlobalBase(undefined);setViewTimes({});setWidgetEditor(undefined);setError('');setClock(Date.now());
   };
   const commit=async(work:()=>Promise<Dashboard>,open:'edit'|'view'|'list')=>{
     if(pending)return;
@@ -105,7 +117,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
       const out=await work();
       queryClient.setQueryData(['polaris','dashboard',scope,out.id],out);
       await queryClient.invalidateQueries({queryKey:listKey});
-      setDialog(undefined);setWidgetEditor(undefined);setPreview(false);setGlobalTime(DEFAULT_TIME_RANGE);setViewTimes({});
+      setDialog(undefined);setWidgetEditor(undefined);setPreview(false);setGlobalTime(DEFAULT_TIME_RANGE);setGlobalAggregation(DEFAULT_AGGREGATION);setViewAggregations({});setViewTimes({});
       setId(open==='list'?undefined:out.id);setDraft(open==='edit'?out:undefined);
       if(open==='edit')setCategory(3);
     } catch (problem){setError(getError(problem));}
@@ -122,7 +134,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
   };
   const addWidget=()=>{
     if(!draft||draft.widgets.length>=24)return;
-    try{setWidgetEditor({index:-1,widget:{kpi:NETWORK_KPIS[0].id,title:'',window_s:activeGlobal.mode==='relative'?activeGlobal.minutes*60:900,step_s:rangeStep(timeBounds(activeGlobal,clock)),time_range:{mode:'global'},layout:nextLayout(draft.widgets)}});}
+    try{setWidgetEditor({index:-1,widget:{kpi:NETWORK_KPIS[0].id,title:'',window_s:activeGlobal.mode==='relative'?activeGlobal.minutes*60:900,step_s:rangeStep(timeBounds(activeGlobal,clock)),time_range:{mode:'global'},aggregation:'global',layout:nextLayout(draft.widgets)}});}
     catch{setError('Grille pleine');}
   };
   const duplicateWidget=(widget:Widget)=>{
@@ -161,11 +173,12 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
       {error&&<p role="alert" className="px-3 py-2 text-sm text-danger">{t(error)}</p>}
       {id ? detail.isError ? <p role="alert" className="p-3 text-sm text-danger">{t(getError(detail.error))}</p>:!current?<p role="status" className="p-3 text-sm">{t('Chargement du tableau de bord…')}</p>:<>
         <div className="kpi-heading">
-          <TimeRangeSelector value={activeGlobal} onChange={range=>{setGlobalBase(undefined);changeGlobal(range);}} english={english} now={clock} label={t('Période globale')}/>
+          <TimeRangeSelector value={activeGlobal} aggregation={activeAggregation} onChange={(range,interval)=>{setGlobalBase(undefined);changeGlobal(range);if(interval!==activeAggregation)changeGlobalAggregation(interval);}} english={english} now={clock} label={t('Période globale')}/>
           <TimeNavigation range={activeGlobal} now={clock} onChange={navigateGlobal} onReset={()=>{changeGlobal(globalBase??DEFAULT_TIME_RANGE);setGlobalBase(undefined);}} english={english}/>
           <Button variant="ghost" className={control} onClick={refreshWidgets}>{t('Actualiser')}</Button>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={auto&&relativeActive} disabled={!relativeActive} onChange={event=>setAuto(event.target.checked)}/>{t('Actualisation automatique · 60 s')}</label>
         </div>
+        {advancedAggregation&&<p role="status" className="px-4 py-2 text-xs text-warning">{t('Agrégation globale ou calendaire non enregistrable par ce serveur. Vos réglages restent ouverts.')}</p>}
         {advancedTime&&<p role="status" className="px-4 py-2 text-xs text-warning">{t('Périodes avancées non enregistrables par ce serveur. Vos réglages restent ouverts, sans modifier le dashboard enregistré.')}</p>}
         <div className="dashboard-widget-grid" ref={grid} style={{gridAutoRows:layoutRow+'px'}}>
           {current.widgets.map((widget,index)=>{
@@ -205,7 +218,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
                   </ActionMenu>
                 </div>}
               </header>
-              {widget.kpi_available===false||!definition?<p className="p-3 text-xs text-muted-foreground">{t('KPI indisponible')}</p>:<NetworkKpiView id={widget.kpi} t={t} english={english} range={series(widget,index)} now={clock} refresh={refresh} {...(widget.time_range||viewTimes[index]?{}:{step:widget.step_s})} onRangeChange={range=>changeGraphTime(index,range)}/>}
+              {widget.kpi_available===false||!definition?<p className="p-3 text-xs text-muted-foreground">{t('KPI indisponible')}</p>:<NetworkKpiView id={widget.kpi} t={t} english={english} range={series(widget,index)} aggregation={graphAggregation(widget,index)} onAggregationChange={interval=>changeGraphAggregation(index,interval)} now={clock} refresh={refresh} {...(widget.time_range||viewTimes[index]?{}:{step:widget.step_s})} onRangeChange={range=>changeGraphTime(index,range)}/>}
             </article>;
           })}
         </div>
@@ -239,7 +252,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
         if(action==='create')return dashboardWrite(fields);
         if(!target)throw new Error('No dashboard selected');
         const saved=await dashboardGet(target.id);
-        if(action==='duplicate')return dashboardWrite({...fields,visibility:'private',widgets:saved.widgets,...(saved.time_range?{time_range:saved.time_range}:{})});
+        if(action==='duplicate')return dashboardWrite({...fields,visibility:'private',widgets:saved.widgets,...(saved.time_range?{time_range:saved.time_range}:{}),...(saved.aggregation?{aggregation:saved.aggregation}:{})});
         const patched={...saved,...(action==='rename'?{name:fields.name}:action==='share'?{visibility:fields.visibility}:{})};
         return dashboardWrite(patched,saved,action==='archive');
       },action==='create'||action==='duplicate'?'edit':action==='archive'?'list':'view');
@@ -277,9 +290,10 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
       <fieldset className="kpi-time-graph-settings"><legend>{t('Temps')}</legend>
         <label><input type="radio" name="graph-time-mode" checked={widgetTime(widgetEditor.widget).mode==='global'} onChange={()=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:{mode:'global'}}})}/>{t('Utiliser la période globale')}</label>
         <label><input type="radio" name="graph-time-mode" checked={widgetTime(widgetEditor.widget).mode!=='global'} onChange={()=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:series(widgetEditor.widget)}})}/>{t('Période personnalisée')}</label>
-        {widgetTime(widgetEditor.widget).mode!=='global'&&<TimeRangeSelector value={series(widgetEditor.widget)} onChange={range=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:range}})} english={english} now={clock} label={t('Période du graphique')}/>}
+        {widgetTime(widgetEditor.widget).mode!=='global'&&<TimeRangeSelector value={series(widgetEditor.widget)} aggregation={graphAggregation(widgetEditor.widget)} onChange={(range,interval)=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:range,...(interval!==graphAggregation(widgetEditor.widget)?{aggregation:interval}:{})}})} english={english} now={clock} label={t('Période du graphique')}/>}
       </fieldset>
-      <NetworkKpiView id={widgetEditor.widget.kpi} t={t} english={english} range={series(widgetEditor.widget)} now={clock} refresh={refresh} showSelector={false} onRangeChange={range=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:range}})}/>
+      <fieldset className="kpi-time-graph-settings"><legend>{t('Agrégation temporelle')}</legend><label><input type="checkbox" checked={widgetAggregation(widgetEditor.widget)==='global'} onChange={event=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,aggregation:event.target.checked?'global':graphAggregation(widgetEditor.widget)}})}/>{t('Utiliser l’agrégation globale')}</label>{widgetAggregation(widgetEditor.widget)!=='global'&&<AggregationControl value={graphAggregation(widgetEditor.widget)} english={english} onChange={interval=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,aggregation:interval}})}/>}</fieldset>
+      <NetworkKpiView id={widgetEditor.widget.kpi} aggregation={graphAggregation(widgetEditor.widget)} t={t} english={english} range={series(widgetEditor.widget)} now={clock} refresh={refresh} showSelector={false} onRangeChange={range=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:range}})}/>
 
       <div className="flex justify-end gap-2"><Button variant="ghost" type="button" className={control} onClick={()=>setWidgetEditor(undefined)}>{t('Annuler')}</Button><Button variant="ghost" className={control+' dashboard-primary'}>{t(widgetEditor.index<0?'Ajouter':'Appliquer')}</Button></div>
     </form></div>}

@@ -33,6 +33,7 @@ use the editor.
 - Dashboard and widget actions use the shared ActionMenu with a portaled design-system dropdown; opening actions never changes table or graph dimensions.
 - Analyzer query libraries reuse KPI workspace tokens, TreeBranch and ActionMenu with scoped query styling; visual alignment does not alter query criteria or execution.
 - KPI time ranges use shared pure UTC conversion/validation rules and an anchored Shadcn calendar selector; dashboard serialization rejects unsupported advanced time fields rather than silently losing them.
+- Temporal aggregation is independent of time ranges; calendar buckets call the existing lab formula with exact UTC bounds and bounded concurrency, and unsupported dashboard aggregation metadata is rejected before saving to avoid false calculations or lost inheritance.
 - Catalogue-only chart state and unit compatibility live in pure catalogue-charts rules; each panel reads existing lab series independently and shares global time without changing Dashboard limits or formulas.
 - Reference catalogue metadata is separate from lab-backed definitions and marked source=reference; query guards never fetch its measurements or fabricate values, even after refresh.
 - LiveModule owns the trace stream independently of right-panel tabs; LiveKpiPanel consumes only trace-scoped samples and live-procedures contains tested, conservative observed-state rules to prevent cross-UE data or invented outcomes.

@@ -65,7 +65,7 @@ export function relativeLabel(minutes:number,english=false):string {
   return english?`Last ${value} ${unit}${value===1?'':'s'}`:`${value===1?(minutes>=1440?'Dernier':'Dernière'):(minutes>=1440?'Derniers':'Dernières')} ${value} ${unit}${value===1?'':'s'}`;
 }
 export function rangeLabel(range:TimeRange,english=false):string {
-  return range.mode==='relative'?`${relativeLabel(range.minutes,english)} · ${zoneLabel(range.zone)}`:`${formatTimestamp(Date.parse(range.from),range.zone,english)} → ${formatTimestamp(Date.parse(range.to),range.zone,english)} · ${zoneLabel(range.zone)}`;
+  return range.mode==='relative'?relativeLabel(range.minutes,english):`${formatTimestamp(Date.parse(range.from),range.zone,english)} → ${formatTimestamp(Date.parse(range.to),range.zone,english)}`;
 }
 export function retentionFrom(value:unknown):Retention|undefined {
   if(!value||typeof value!=='object')return undefined;

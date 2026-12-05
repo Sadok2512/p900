@@ -5,11 +5,11 @@
 .kpi-time-quick { padding: 8px; border-right: 1px solid var(--kpi-guide); }
 .kpi-time-quick > button { width: 100%; justify-content: flex-start; height: 32px; padding: 0 8px; font-size: 12px; font-weight: 400; }
 .kpi-time-quick > button[aria-pressed="true"] { background: var(--kpi-selected); color: var(--kpi-accent); font-weight: 500; }
-.kpi-time-custom { padding: 12px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.kpi-time-custom { padding: 12px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .kpi-time-modes { display: flex; gap: 4px; border-bottom: 1px solid var(--kpi-guide); }
 .kpi-time-modes > button { flex: 1; height: 30px; padding: 0 6px; border-radius: 0; border-bottom: 2px solid transparent; font-size: 12px; }
 .kpi-time-modes > button[aria-pressed="true"] { color: var(--kpi-accent); border-bottom-color: var(--kpi-accent); }
-.kpi-time-fields { display: grid; gap: 12px; }
+.kpi-time-fields { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); gap: 8px; }
 .kpi-time-fields label { display: grid; gap: 5px; font-size: 12px; }
 .kpi-time-date-line { display: flex; align-items: center; min-width: 0; gap: 6px; }
 .kpi-time-input { width: 100%; min-width: 0; height: 32px; padding: 0 7px; border: 1px solid var(--kpi-guide); border-radius: 5px; background: var(--card); color: var(--foreground); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -37,3 +37,9 @@
   .kpi-time-quick { max-height: 145px; overflow: auto; border-right: 0; border-bottom: 1px solid var(--kpi-guide); display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
   .kpi-time-quick > button { padding-inline: 6px; font-size: 11px; }
 }
+.kpi-time-aggregation { display: grid; gap: 6px; font-size: 12px; }
+.kpi-aggregation-options { display: flex; border: 1px solid var(--kpi-guide); border-radius: 5px; overflow: hidden; }
+.kpi-aggregation-options > button { flex: 1; min-width: 0; height: 30px; padding: 0 5px; border-radius: 0; font-size: 11px; }
+.kpi-aggregation-options > button + button { border-left: 1px solid var(--kpi-guide); }
+.kpi-aggregation-options > button[aria-pressed="true"] { color: var(--kpi-accent); background: var(--kpi-selected); font-weight: 600; }
+@media (max-width: 540px) { .kpi-time-fields { grid-template-columns: minmax(0,1fr) minmax(0,1fr); } }

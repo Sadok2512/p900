@@ -2,15 +2,19 @@ import React, { useEffect, useRef, useState } from 'react';
 import { RefreshCw, Table2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useQuery } from '@tanstack/react-query';
-import { PolarisApiError, request } from '@/lib/polaris-api/client';
+import { PolarisApiError } from '@/lib/polaris-api/client';
 import { NETWORK_KPIS, type NetworkSeries } from './network-kpis';
+import { aggregatedSeries, aggregationLabel, DEFAULT_AGGREGATION, type TemporalAggregation } from './temporal-aggregation';
 import TimeRangeSelector, { TimeNavigation } from './TimeRangeSelector';
 import { DEFAULT_TIME_RANGE, canAutoRefresh, formatTimestamp, rangeValidation, retentionFrom, timeBounds, timeRequest, zoomRange, zoneLabel, type TimeRange } from './time-range';
 
-type Props = {id:string;t:(text:string)=>string;english:boolean;range?:TimeRange;now?:number;refresh?:number;onRangeChange?:(range:TimeRange)=>void;showSelector?:boolean;step?:number};
+type Props = {id:string;t:(text:string)=>string;english:boolean;range?:TimeRange;now?:number;refresh?:number;onRangeChange?:(range:TimeRange)=>void;showSelector?:boolean;step?:number;aggregation?:TemporalAggregation;onAggregationChange?:(value:TemporalAggregation)=>void};
 const finite=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
 
-export default function NetworkKpiView({id,t,english,range:controlled,now,refresh=0,onRangeChange,showSelector=true,step}:Props) {
+export default function NetworkKpiView({id,t,english,range:controlled,now,refresh=0,onRangeChange,showSelector=true,step,aggregation:controlledAggregation,onAggregationChange}:Props) {
+  const [localAggregation,setLocalAggregation]=useState<TemporalAggregation>(DEFAULT_AGGREGATION);
+  const aggregation=controlledAggregation??localAggregation;
+  const changeAggregation=(value:TemporalAggregation)=>onAggregationChange?onAggregationChange(value):setLocalAggregation(value);
   const [local,setLocal]=useState<TimeRange>(DEFAULT_TIME_RANGE);
   const [clock,setClock]=useState(()=>Date.now());
   const [table,setTable]=useState(false);
@@ -24,8 +28,8 @@ export default function NetworkKpiView({id,t,english,range:controlled,now,refres
   const bounds=timeBounds(range,currentTime);
   const change=(value:TimeRange)=>{if(onRangeChange)onRangeChange(value);else setLocal(value);};
   const query=useQuery({
-    queryKey:['polaris','kpi-series',id,params,refresh],
-    queryFn:({signal})=>request<NetworkSeries>('/kpi/series',{params:{kpi:id,...params},signal}),
+    queryKey:['polaris','kpi-series',id,params,aggregation,refresh],
+    queryFn:({signal})=>aggregatedSeries(id,range,currentTime,aggregation,signal),
     retry:false,staleTime:60_000,refetchOnWindowFocus:false,
   });
   const retention=retentionFrom(query.data?.data?.retention??query.data?.meta['retention']);
@@ -61,18 +65,18 @@ export default function NetworkKpiView({id,t,english,range:controlled,now,refres
   const pointerX=(event:React.PointerEvent<SVGSVGElement>)=>{const rect=event.currentTarget.getBoundingClientRect();return Math.max(51,Math.min(656,(event.clientX-rect.left)/rect.width*684));};
   return <section className="min-w-0 px-4 py-3" aria-label={t('Série KPI')}>
     <div className="mb-2 flex flex-wrap items-center gap-2">
-      {showSelector&&<><TimeRangeSelector value={range} onChange={apply} english={english} now={currentTime} {...(retention?{retention}:{})}/>
+      {showSelector&&<><TimeRangeSelector value={range} aggregation={aggregation} onChange={(value,interval)=>{apply(value);changeAggregation(interval);}} english={english} now={currentTime} {...(retention?{retention}:{})}/>
         <Button variant="ghost" type="button" className="kpi-control" onClick={()=>{if(canAutoRefresh(range)&&now==null)setClock(Date.now());void query.refetch();}}><RefreshCw/>{t('Actualiser')}</Button>
         {now==null&&<label className="flex items-center gap-1.5 text-xs text-muted-foreground"><input type="checkbox" checked={auto&&canAutoRefresh(range)} disabled={!canAutoRefresh(range)} onChange={event=>setAuto(event.target.checked)}/>{t('Auto · 60 s')}</label>}</>}
       <TimeNavigation range={range} now={currentTime} onChange={historical} onReset={resetZoom} english={english}/>
       {points.length>0&&<Button variant="ghost" type="button" aria-pressed={table} className="kpi-control" onClick={()=>setTable(value=>!value)}><Table2/>{t('Tableau')}</Button>}
     </div>
-    <p className="kpi-time-bounds mb-3"><time dateTime={new Date(bounds.from).toISOString()}>{formatTimestamp(bounds.from,range.zone,english)}</time> → <time dateTime={new Date(bounds.to).toISOString()}>{formatTimestamp(bounds.to,range.zone,english)}</time> · {zoneLabel(range.zone)}</p>
+    <p className="kpi-time-bounds mb-3"><time dateTime={new Date(bounds.from).toISOString()}>{formatTimestamp(bounds.from,range.zone,english)}</time> → <time dateTime={new Date(bounds.to).toISOString()}>{formatTimestamp(bounds.to,range.zone,english)}</time> · {aggregationLabel(aggregation)}</p>
     {validation==='retention'?<p role="alert" className="text-sm text-warning">{t('Période hors de l’historique disponible')}</p>
       :query.isPending?<p role="status" className="text-sm text-muted-foreground">{t('Chargement du KPI…')}</p>
       :query.isError?<p role="alert" className="text-sm text-danger">{error}</p>
       :!runs.length&&!causes.length?<p role="status" className="text-sm text-muted-foreground">{t('Aucune donnée pour cette période')}</p>
-      :causes.length>0||table?<div className="max-h-96 overflow-auto scroll-thin"><table className="w-full text-[13px]"><thead className="sticky top-0 bg-surface-2"><tr><th scope="col" className="p-2 text-left">{causes.length?t('Cause'):zoneLabel(range.zone)}</th><th scope="col" className="p-2 text-right">{causes.length?t('Sessions'):t('Valeur')}</th></tr></thead><tbody>
+      :causes.length>0||table?<div className="max-h-96 overflow-auto scroll-thin"><table className="w-full text-[13px]"><thead className="sticky top-0 bg-surface-2"><tr><th scope="col" className="p-2 text-left">{causes.length?t('Cause'):t('Date et heure')}</th><th scope="col" className="p-2 text-right">{causes.length?t('Sessions'):t('Valeur')}</th></tr></thead><tbody>
         {causes.length?causes.map(cause=><tr key={JSON.stringify([cause.domain,cause.value])} className="border-b border-border-subtle"><td className="p-2">{cause.domain} · {cause.value}</td><td className="p-2 text-right tabular-nums">{format(cause.sessions)}</td></tr>):points.map(point=><tr key={point.t_ns} className="border-b border-border-subtle"><td className="p-2">{time(point.t_ns)}</td><td className="p-2 text-right tabular-nums">{format(point.value)}</td></tr>)}
       </tbody></table></div>:<>
         <p className="text-[23px] font-semibold tabular-nums kpi-technical">{format(points.at(-1)?.value)} <span className="text-xs font-normal text-muted-foreground">{t('Dernière tranche')}</span></p>

@@ -3,17 +3,18 @@ import {useQueries} from '@tanstack/react-query';
 import {Maximize2,Minimize2,Settings2,Table2,Trash2,X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {DropdownMenuItem} from '@/components/ui/dropdown-menu';
-import {PolarisApiError,request} from '@/lib/polaris-api/client';
+import {PolarisApiError} from '@/lib/polaris-api/client';
 import {healthKpi,useResource} from '@/lib/polaris-api';
 import type {Metrics,Safety} from '@/lib/polaris-api/types';
 import ActionMenu from './ActionMenu';
-import TimeRangeSelector,{TimeNavigation} from './TimeRangeSelector';
+import TimeRangeSelector,{AggregationControl,TimeNavigation} from './TimeRangeSelector';
 import {catalogueRange,measuredValue,setSeriesAxis,type CatalogueGraph,type CatalogueKpi} from './catalogue-charts';
 import {formatTimestamp,rangeValidation,retentionFrom,timeBounds,timeRequest,zoomRange,zoneLabel,type TimeRange} from './time-range';
+import {aggregatedSeries,aggregationLabel,effectiveAggregation,type TemporalAggregation} from './temporal-aggregation';
 import type {NetworkSeries} from './network-kpis';
 import {canQueryCatalogueKpi} from './reference-catalogue';
 
-type Props={graph:CatalogueGraph;global:TimeRange;now:number;refresh:number;definitions:readonly CatalogueKpi[];active:boolean;english:boolean;onSelect:()=>void;onKpi:(id:string)=>void;onChange:(graph:CatalogueGraph)=>void;onClose:()=>void;onTime:(range:TimeRange)=>void;onReset:()=>void;onDrop:(id:string)=>void};
+type Props={graph:CatalogueGraph;global:TimeRange;aggregation?:TemporalAggregation;now:number;refresh:number;definitions:readonly CatalogueKpi[];active:boolean;english:boolean;onSelect:()=>void;onKpi:(id:string)=>void;onChange:(graph:CatalogueGraph)=>void;onClose:()=>void;onTime:(range:TimeRange)=>void;onReset:()=>void;onDrop:(id:string)=>void};
 const colors=['var(--kpi-accent)','var(--chart-3)','var(--chart-4)','var(--chart-5)'];
 export default function CatalogueChartPanel(p:Props) {
   const {graph,global,now,refresh,definitions,english}=p;
@@ -21,7 +22,8 @@ export default function CatalogueChartPanel(p:Props) {
   const [table,setTable]=useState(false),[settings,setSettings]=useState(false),[fullscreen,setFullscreen]=useState(false);
   const panel=useRef<HTMLElement>(null);
   const range=catalogueRange(graph,global),params=timeRequest(range,now),bounds=timeBounds(range,now);
-  const queries=useQueries({queries:graph.series.map(series=>({queryKey:['polaris','kpi-series',series.id,params,refresh],queryFn:({signal}:{signal:AbortSignal})=>request<NetworkSeries>('/kpi/series',{params:{kpi:series.id,...params},signal}),enabled:canQueryCatalogueKpi(definitions.find(d=>d.id===series.id)),retry:false,staleTime:60000,refetchOnWindowFocus:false}))});
+  const aggregation=effectiveAggregation(p.aggregation??'15m',graph.aggregation);
+  const queries=useQueries({queries:graph.series.map(series=>({queryKey:['polaris','kpi-series',series.id,params,aggregation,refresh],queryFn:({signal}:{signal:AbortSignal})=>aggregatedSeries(series.id,range,now,aggregation,signal),enabled:canQueryCatalogueKpi(definitions.find(d=>d.id===series.id)),retry:false,staleTime:60000,refetchOnWindowFocus:false}))});
   const entries=graph.series.map((series,index)=>({series,definition:definitions.find(d=>d.id===series.id),query:queries[index]}));
   const name=(id:string)=>{const k=definitions.find(d=>d.id===id);return (english?k?.en:undefined)??k?.name??id;};
   const title=graph.series.length===1?name(graph.series[0]?.id??''):L('Graphique','Graph')+' '+graph.id;
@@ -49,10 +51,12 @@ export default function CatalogueChartPanel(p:Props) {
         <select aria-label={L('Axe','Axis')+' '+name(series.id)} value={series.axis} onChange={event=>p.onChange(setSeriesAxis(graph,series.id,event.target.value==='right'?'right':'left',definitions))}>{(['left','right'] as const).map(axis=><option key={axis} value={axis} disabled={graph.series.some(s=>s.id!==series.id&&s.axis===axis&&definitions.find(d=>d.id===s.id)?.unit!==definitions.find(d=>d.id===series.id)?.unit)}>{axis==='left'?L('Axe gauche','Left axis'):L('Axe droit','Right axis')}</option>)}</select>
         <Button variant="ghost" size="icon" aria-label={L('Retirer','Remove')+' '+name(series.id)} onClick={()=>p.onChange({...graph,series:graph.series.filter(s=>s.id!==series.id)})}><Trash2/></Button></div>)}
       <label className="catalogue-settings-row"><input type="checkbox" checked={graph.time.mode==='global'} onChange={event=>p.onChange({...graph,time:event.target.checked?{mode:'global'}:range})}/>{L('Utiliser la période globale','Use global time range')}</label>
-      {graph.time.mode!=='global'&&<TimeRangeSelector value={range} now={now} english={english} onChange={time=>p.onChange({...graph,time})} {...(retained?{retention}:{})}/>}
+      {graph.time.mode!=='global'&&<TimeRangeSelector value={range} now={now} english={english} aggregation={aggregation} onChange={(time,interval)=>p.onChange({...graph,time,aggregation:interval})} {...(retained?{retention}:{})}/>}
+      <label className="catalogue-settings-row"><input type="checkbox" checked={!graph.aggregation||graph.aggregation==='global'} onChange={event=>p.onChange({...graph,aggregation:event.target.checked?'global':aggregation})}/>{L('Utiliser l’agrégation globale','Use global aggregation')}</label>
+      {graph.aggregation&&graph.aggregation!=='global'&&<AggregationControl value={aggregation} english={english} onChange={interval=>p.onChange({...graph,aggregation:interval})}/>}
       <TimeNavigation range={range} now={now} english={english} onChange={p.onTime} onReset={p.onReset}/>
     </div>:<div className="catalogue-plot-body">
-      <p className="catalogue-plot-bounds">{formatTimestamp(bounds.from,range.zone,english)} → {formatTimestamp(bounds.to,range.zone,english)} · {zoneLabel(range.zone)}{graph.time.mode!=='global'&&' · '+L('Personnalisée','Custom')}</p>
+      <p className="catalogue-plot-bounds">{formatTimestamp(bounds.from,range.zone,english)} → {formatTimestamp(bounds.to,range.zone,english)} · {aggregationLabel(aggregation)}{graph.time.mode!=='global'&&' · '+L('Personnalisée','Custom')}</p>
       {errors.map(e=>{const error=e.query?.error;const service=error instanceof PolarisApiError&&(error.status===0||error.status===404||error.status>=500);return <p key={e.series.id} role="alert" className="text-xs text-danger">{name(e.series.id)} · {service?L('Service indisponible','Service unavailable'):L('Erreur de requête','Query error')}{error instanceof PolarisApiError?' · '+error.code:''}</p>;})}
       {entries.some(e=>e.definition?.source==='reference')&&<p className="text-xs text-muted-foreground">{entries.filter(e=>e.definition?.source==='reference').map(e=>name(e.series.id)).join(' · ')} · {L('Non raccordé au serveur','Not connected to the server')}</p>}
       {!graph.series.length?<p className="catalogue-chart-status">{L('Aucune série','No series')}</p>
@@ -60,7 +64,7 @@ export default function CatalogueChartPanel(p:Props) {
         :graph.series[0]?.id.startsWith('kpi.probe.')?<ProbeValue id={graph.series[0].id} unit={definitions.find(d=>d.id===graph.series[0]?.id)?.unit??''} english={english}/>
         :rangeValidation(range,now,retained?retention:undefined)==='retention'?<p role="alert" className="catalogue-chart-status text-warning">{L('Période hors de l’historique disponible','Range outside available history')}</p>
         :causes?.length?<div className="flex-1 overflow-auto"><table className="catalogue-table"><thead><tr><th>{L('Cause','Cause')}</th><th>{L('Sessions','Sessions')}</th></tr></thead><tbody>{causes.map(c=><tr key={c.domain+':'+c.value}><td>{c.domain} · {c.value}</td><td>{numeric(c.sessions,'sessions')}</td></tr>)}</tbody></table></div>
-        :table&&anyPoints?<div className="flex-1 overflow-auto"><table className="catalogue-table"><thead><tr><th>{zoneLabel(range.zone)}</th>{seriesData.map(s=><th key={s.id}>{name(s.id)} · {s.unit}</th>)}</tr></thead><tbody>{stamps.map(stamp=><tr key={stamp}><td>{formatTimestamp(Number(stamp)/1e6,range.zone,english)}</td>{seriesData.map(s=><td key={s.id}>{numeric(s.points.find(point=>point.t_ns===stamp)?.value,s.unit)}</td>)}</tr>)}</tbody></table></div>
+        :table&&anyPoints?<div className="flex-1 overflow-auto"><table className="catalogue-table"><thead><tr><th>{L('Date et heure','Date and time')}</th>{seriesData.map(s=><th key={s.id}>{name(s.id)} · {s.unit}</th>)}</tr></thead><tbody>{stamps.map(stamp=><tr key={stamp}><td>{formatTimestamp(Number(stamp)/1e6,range.zone,english)}</td>{seriesData.map(s=><td key={s.id}>{numeric(s.points.find(point=>point.t_ns===stamp)?.value,s.unit)}</td>)}</tr>)}</tbody></table></div>
         :anyValue?<CataloguePlot data={seriesData} bounds={bounds} zone={range.zone} english={english} onZoom={p.onTime}/>
         :<p role="status" className="catalogue-chart-status">{entries.some(e=>canQueryCatalogueKpi(e.definition)&&e.query?.isPending)?L('Chargement du KPI…','Loading KPI…'):errors.length?L('Mesures indisponibles','Measurements unavailable'):anyPoints?L('Mesures manquantes','Missing measurements'):L('Aucune observation pour cette période','No observations for this period')}</p>}
       <div className="catalogue-legend">{graph.series.map((s,i)=><Button key={s.id} variant="ghost" onClick={()=>p.onKpi(s.id)} title={name(s.id)}><svg viewBox="0 0 20 8" aria-hidden="true"><line x1="0" x2="20" y1="4" y2="4" stroke={colors[i%colors.length]} strokeWidth="2"/></svg>{name(s.id)} · {definitions.find(d=>d.id===s.id)?.unit}{s.axis==='right'?' · '+L('axe droit','right axis'):''}</Button>)}</div>
