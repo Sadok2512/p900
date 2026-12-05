@@ -1072,6 +1072,9 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.click((await screen.findAllByRole('button',{name:'Synthèse réseau'}))[0]!);
     expect(await screen.findByRole('heading',{level:2,name:'Synthèse réseau'})).toBeInTheDocument();
     expect(screen.queryByRole('button',{name:'Modifier'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Ajouter un widget'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary',{name:'Graph Settings'})).not.toBeInTheDocument();
+    expect(screen.queryByText('Glisser un KPI ici')).not.toBeInTheDocument();
     expect(fetcher.mock.calls.some(([url])=>String(url).includes('/dashboards/system'))).toBe(false);
     expect(fetcher.mock.calls.some(([url,options])=>String(url).includes('/dashboards')&&(options as RequestInit|undefined)?.method!=null&&(options as RequestInit).method!=='GET')).toBe(false);
   });
