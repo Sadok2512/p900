@@ -38,7 +38,8 @@
 - [x] Vérifier modification, filtres, repli et affichage ordinateur/téléphone (76 tests ; lab connecté, rôle Opérateur ; 1188 × 724 et 390 × 844, aucun débordement).
 
 # Périodes avancées KPI et Dashboards
-- [ ] Ajouter le sélecteur partagé relatif/absolu, calendrier, saisie manuelle et fuseau explicite.
-- [ ] Préserver période globale, réglages individuels, zoom/navigation et actualisation relative.
-- [ ] Vérifier sauvegarde compatible avec le lab et validation de l’historique disponible sans inventer de données.
-- [ ] Tester les règles temporelles et les parcours réels sur ordinateur/téléphone.
+- [x] Ajouter le sélecteur partagé relatif/absolu, calendrier, saisie manuelle et fuseau explicite.
+- [x] Préserver période globale, réglages individuels, zoom/navigation et actualisation relative.
+- [x] Vérifier sauvegarde compatible avec le lab et validation explicite sans inventer de données ; granularité compatible préservée.
+- [x] Tester les règles temporelles et les parcours réels (95 tests ; 1188 × 724 et 390 × 844, thèmes clair/sombre, sauvegarde relue et duplication).
+- [ ] Sauvegarder les périodes globales/absolues/héritées et valider la rétention réelle : bloqué par le refus serveur de time_range et l’absence de bornes de rétention, voir docs/KPI_TIME_RANGE_CONTRACT.md.

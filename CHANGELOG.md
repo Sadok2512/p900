@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.28 — 2026-12-05
+
+- KPI et Dashboards : sélecteur partagé ancré, onze périodes relatives, dates/heures exactes avec calendriers et saisie HH:mm:ss, UTC et affichage local. Période conservée entre KPI, réglages individuels indépendants, zoom par sélection, navigation et actualisation des périodes relatives uniquement.
+- Sauvegarde des périodes relatives UTC individuelles via les champs serveur existants, granularité préservée lorsqu’elle reste compatible et duplication fidèle. Sauvegarde des périodes globales, absolues et héritées bloquée explicitement tant que le serveur refuse ces champs ; aucune perte silencieuse ni donnée inventée. Rétention validée uniquement lorsqu’elle est fournie.
+
 ## 2.10.27 — 2026-12-04
 
 - Live Trace : deux panneaux pleine hauteur, séparation 60/40 redimensionnable et mémorisée, panneau UE repliable, onglets UE Info / Procédures / KPI Live sans interruption d’acquisition. Débits DL/UL déplacés dans KPI Live ; sélection inline, séries compatibles, vues Ligne/Aire/Barres/Points/Valeur/Tableau, duplication et ordre mémorisés dans le navigateur.

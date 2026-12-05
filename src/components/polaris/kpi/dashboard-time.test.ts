@@ -25,4 +25,10 @@ describe('dashboard temporal compatibility',()=>{
     expect(requiresAdvancedTime({widgets:[widget]})).toBe(false);
     expect(requiresAdvancedTime({widgets:[{...widget,time_range:{mode:'global'}}]})).toBe(true);
   });
+  it('preserves existing graph granularity when the chosen period remains compatible',()=>{
+    expect(legacyWidgetTime({...widget,step_s:300,time_range:{mode:'relative',minutes:30,zone:'UTC'}})).toEqual({window_s:1800,step_s:300});
+  });
+  it('adapts granularity for thirty days without changing the requested period',()=>{
+    expect(legacyWidgetTime({...widget,time_range:{mode:'relative',minutes:43200,zone:'UTC'}})).toEqual({window_s:2592000,step_s:7200});
+  });
 });
