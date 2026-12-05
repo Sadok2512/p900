@@ -18,6 +18,7 @@ import { decodedViewState } from '@/lib/polaris-ui/decoded';
 import { cellFromTree } from '@/lib/polaris-ui/ie-tree';
 import DecodeTree from './ui/DecodeTree';
 import WatermarkedWorkspace from './ui/WatermarkedWorkspace';
+import { CallFlowArrow, CallFlowEntity, CallFlowLifeline } from './ui/CallFlowPrimitives';
 import { ladderLabel, ladderLabelSpace } from '@/lib/polaris-ui/ladder-label';
 import { LAYOUT_DEFAULTS, LAYOUT_KEY, loadLayout } from '@/lib/polaris-ui/layout';
 import { loadSavedQueries, saveSavedQueries, saveSavedMeta, savedListWithMeta, SAVED_META_KEY } from '@/lib/saved-queries';
@@ -683,14 +684,14 @@ function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,al
   const lensCause = lens && d.msgs.some(m=>m[5]===lens && isCause(m));
   return (
     <svg width={W} height={H} className="block select-none" aria-label="Call Flow">
-      {d.nodes.map((nd,k) => <g key={nd} data-flow-node={nd}><line x1={x(k)} x2={x(k)} y1="34" y2={H} stroke="var(--border)" strokeDasharray="0"/><rect x={x(k)-48} y="8" width="96" height="24" rx="6" fill="var(--surface-2)" stroke="var(--border)"/><text x={x(k)} y="24" textAnchor="middle" fontSize="11.5" fontWeight="600" fill="var(--foreground)">{nd}</text></g>)}
+      {d.nodes.map((nd,k) => <g key={nd} data-flow-node={nd}><CallFlowLifeline x={x(k)} top={34} bottom={H}/><CallFlowEntity x={x(k)} name={nd}/></g>)}
       {vis.length===0 && <text x={W/2} y={TOP+20} textAnchor="middle" fontSize="12" fill="var(--muted-foreground)">Aucun message visible — réaffiche une interface ou déplie une procédure.</text>}
       {vis.map((k,row) => {
         const m = d.msgs[k];
         const [a,b] = m[2].split(' → ').map(s=>nodeIdx(d.nodes,s));
         const { full, lines } = labels[row];
         const rowH = lines.length > 1 ? ROW2 : ROW;
-        const y = tops[row] + rowH - 12, x1 = x(a), x2 = x(b), dir = x2>x1?1:-1, c = interfaceInk(m[0]);
+        const y = tops[row] + rowH - 12, x1 = x(a), x2 = x(b), c = interfaceInk(m[0]);
         const on = sel===k, lit = lens && m[5]===lens, cause = isCause(m);
         const pstart = d.procs.find(p=>p[1]===k);
         return (
@@ -720,8 +721,7 @@ function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,al
               );
             })()}
             {timers && row>0 && (()=>{const a=timeOf(d.evidence?.[vis[row-1]]), b=timeOf(d.evidence?.[k]); return a!=null&&b!=null ? <text x={W-8} y={y+4} textAnchor="end" fontSize="10" fill="var(--subtle)" fontFamily="Geist Mono">+{fmtDuration(b-a)}</text> : null;})()}
-            <line x1={x1} x2={x2 - dir*7} y1={y} y2={y} stroke={c} strokeWidth={on?2.5:1.2}/>
-            <path d={`M${x2},${y} l${-dir*7},-3.5 l0,7 z`} fill={c}/>
+            <CallFlowArrow x1={x1} x2={x2} y={y} color={c} selected={on}/>
             <text x={Math.min(x1,x2)+7} y={y-5-(lines.length-1)*13} fontSize="11.5" fill="var(--foreground)" fontWeight={on?600:450}>{lines.map((line,i)=><tspan key={i} x={Math.min(x1,x2)+7} dy={i===0?0:13}>{line}</tspan>)}</text>
             {cause && <g><rect x={Math.max(x1,x2)+8} y={y-9} width={(m[5].length+7)*6.4} height="17" rx="4" fill="var(--danger-soft)" stroke="var(--danger-line)"/><text x={Math.max(x1,x2)+14} y={y+3} fontSize="10.5" fill="var(--danger)" fontWeight="600">{m[4].replace(/^cause /,'')} {m[5]}</text></g>}
           </g>

@@ -1017,13 +1017,38 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.click(screen.getByRole('button',{name:'Lignes'}));
     fireEvent.click(screen.getByRole('cell',{name:'Identity guard sample'}));
     const detail = screen.getByRole('complementary',{name:'Détail du message'});
-    fireEvent.click(within(detail).getByRole('button',{name:'Déplier session_identifiers'}));
+    expect(within(detail).getByRole('button',{name:'Replier session_identifiers'})).toHaveAttribute('aria-expanded','true');
     expect(within(detail).getByText('psn-approved')).toBeInTheDocument();
-    fireEvent.click(within(detail).getByRole('button',{name:'Déplier Equipment'}));
+    expect(within(detail).getByRole('button',{name:'Replier Equipment'})).toBeInTheDocument();
     expect(detail).not.toHaveTextContent(/raw-unflagged-field|raw-string-flag|raw-unflagged-flat|raw-session-field|raw-equipment-field|raw-equipment-label|raw-top-level-field/);
+    fireEvent.click(screen.getByRole('tab',{name:'UE Info'}));
     expect(screen.getByText(clearSubscriber,{exact:true})).toBeInTheDocument();
     expect(screen.queryByText(clearTemporary,{exact:true})).not.toBeInTheDocument();
     expect(screen.queryByText('raw-device-identifier',{exact:true})).not.toBeInTheDocument();
+  });
+  it('relocates the expanded Payload and preserves the split and message when panels are toggled',async()=>{
+    const send=await openLiveDesignTrace();
+    send({interface:'N2',protocol:'NGAP',message_name:'Decoded event',decoded_ie_tree:[
+      {name:'Parameters',fields:[{name:'ObservedCause',value:'received'},{name:'OtherField',value:'available'}]},
+    ]});
+    expect(screen.getByRole('separator',{name:'Largeur du détail'})).toHaveAttribute('aria-valuenow','35');
+    fireEvent.click(screen.getByRole('button',{name:/^Decoded event · N2/}));
+    const payload=screen.getByRole('tabpanel',{name:'Payload'});
+    const tree=within(payload);
+    expect(tree.getByText('received')).toBeInTheDocument();
+    fireEvent.change(tree.getByRole('textbox',{name:'Rechercher un champ'}),{target:{value:'ObservedCause'}});
+    expect(tree.queryByText('OtherField')).not.toBeInTheDocument();
+    fireEvent.change(tree.getByRole('textbox',{name:'Rechercher un champ'}),{target:{value:''}});
+    fireEvent.click(tree.getByRole('button',{name:'Tout replier'}));
+    expect(tree.queryByText('received')).not.toBeInTheDocument();
+    fireEvent.click(tree.getByRole('button',{name:'Tout déplier'}));
+    expect(tree.getByText('received')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('separator',{name:'Largeur du détail'}),{key:'ArrowLeft'});
+    fireEvent.click(screen.getByRole('button',{name:'Masquer le panneau UE'}));
+    expect(screen.queryByRole('tabpanel',{name:'Payload'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Afficher le panneau UE'}));
+    expect(screen.getByRole('separator',{name:'Largeur du détail'})).toHaveAttribute('aria-valuenow','37');
+    expect(screen.getByRole('complementary',{name:'Détail du message'})).toHaveTextContent('Decoded event');
   });
   it('Live pause retains selected message and delivers buffered events on resume', async()=>{
     const send = await openLiveDesignTrace();
@@ -1045,9 +1070,11 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.click(screen.getByRole('cell',{name:'Persistent selected message'}));
     fireEvent.click(screen.getByRole('tab',{name:'KPI Live'}));
     send({interface:'N4',protocol:'PFCP',message_name:'Message received in KPI tab',packet_number:2,event_id:'live-tab-2'});
+    expect(screen.getByRole('tab',{name:'KPI Live'})).toHaveAttribute('aria-selected','true');
     fireEvent.click(screen.getByRole('tab',{name:'Procédures'}));
     fireEvent.click(screen.getByRole('tab',{name:'UE Info'}));
     expect(screen.getByRole('cell',{name:'Message received in KPI tab'})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab',{name:'Payload'}));
     expect(screen.getByRole('complementary',{name:'Détail du message'})).toHaveTextContent('Persistent selected message');
     expect(fetcher.mock.calls.filter(([url,options])=>url==='/api/v1/live/traces'&&options?.method==='POST')).toHaveLength(1);
   });
@@ -1072,7 +1099,9 @@ describe('main screens with simulated REST responses',()=>{
     open('live');
     fireEvent.change(screen.getByPlaceholderText('UE-…'),{target:{value:'001010000000201'}});
     fireEvent.click(screen.getByRole('button',{name:'Rechercher'}));
-    fireEvent.click(await screen.findByRole('button',{name:'Call flow de la trace →'}));
+    await waitFor(()=>expect(fetcher.mock.calls.some(([url,options])=>url==='/api/v1/live/traces'&&options?.method==='POST')).toBe(true));
+    fireEvent.keyDown(screen.getByRole('button',{name:'Actions Live Trace'}),{key:'Enter'});
+    fireEvent.click(await screen.findByRole('menuitem',{name:'Call flow de la trace'}));
     expect(await screen.findByText('Call flow provisoire — issu de la trace')).toBeInTheDocument();
     expect(await screen.findByRole('alert')).toHaveTextContent('Call flow incomplet, 2 événements écartés');
     expect(await screen.findAllByText('INVITE IMS')).not.toHaveLength(0);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.40
+
+- Give Live Trace a full-height shared Call Flow and a resizable Payload, UE, Procedures, and KPI workspace with temporary per-UE chart editing.
+
 ## 2.10.38
 
 - Create and duplicate dashboard widgets and series on HTTP, and allow saving a graph after removing its last series.

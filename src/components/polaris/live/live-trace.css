@@ -164,3 +164,66 @@
 .live-trace .live-control:not(.live-primary) { color: var(--foreground); background: var(--card); }
 @container (min-width: 740px) { .live-kpi-widgets:not([data-expanded="true"]) { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 .live-info-row > :nth-child(2):not(.text-subtle) { color: var(--app-accent-ink); }
+.live-trace { line-height:1.35; }
+.live-workspace-shell { gap:5px; padding:6px; }
+.live-toolbar-main { gap:6px; padding:5px 8px; }
+.live-toolbar-actions { gap:4px; }
+.live-flow-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:5px; padding:4px 7px; border-bottom:1px solid var(--border-subtle); flex-shrink:0; }
+.live-flow-toolbar > button,.live-flow-toolbar button,.live-toolbar-actions > button { height:30px; box-shadow:none; }
+.live-seed-indicator { display:inline-flex; align-items:center; gap:4px; min-height:21px; padding:1px 5px; border-radius:4px; color:var(--app-accent-ink); background:var(--brand-soft); }
+.live-trace-detail[hidden] { display:none; }
+.live-detail-tabs { padding-inline:4px; }
+.live-detail-tabs [role=tab],.live-detail-tabs > button:last-child { height:34px; }
+.live-detail-tabs [role=tab] { font-size:12px; gap:4px; }
+.live-detail-tabs [role=tab] svg { width:14px; }
+.live-callflow [aria-label="Légende des interfaces"] { min-height:30px; }
+.live-callflow [aria-label="Légende des interfaces"] button { height:24px; padding-inline:4px; }
+.live-trace-scroll,.live-tab-content { scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; }
+.live-trace-scroll::-webkit-scrollbar,.live-tab-content::-webkit-scrollbar { width:6px; height:6px; }
+.live-trace-scroll::-webkit-scrollbar-thumb,.live-tab-content::-webkit-scrollbar-thumb { background:var(--border-strong); border-radius:5px; }
+.live-ladder-heading,.live-ladder-row { display:flex; width:100%; align-items:stretch; }
+.live-ladder-heading { position:sticky; top:0; z-index:3; border-bottom:1px solid var(--border); background:var(--surface-2); color:var(--muted-foreground); }
+.live-ladder-row { text-align:start; border-bottom:1px solid var(--border-subtle); background:var(--card); cursor:pointer; }
+.live-ladder-row[data-marked=true] { background:var(--warning-soft); }
+.live-ladder-row:hover,.live-ladder-row[data-selected=true] { background:var(--brand-soft); }
+.live-ladder-row[data-selected=true] > .live-ladder-meta { box-shadow:inset 2px 0 var(--app-accent); }
+.live-ladder-heading > svg,.live-ladder-row > svg { flex:none; }
+.live-ladder-meta { position:sticky; left:0; z-index:1; display:grid; grid-template-columns:78px minmax(0,1fr); align-items:center; gap:4px; flex:0 0 224px; box-sizing:border-box; padding:1px 6px; border-right:1px solid var(--border); background:inherit; font-size:10.5px; }
+.live-ladder-meta time { font-family:var(--font-mono); color:var(--muted-foreground); overflow:hidden; }
+.live-ladder-meta > span { min-width:0; overflow:hidden; white-space:nowrap; }
+.live-ladder-meta small { margin-left:3px; color:var(--muted-foreground); }
+.live-trace-table .live-trace-utc { min-width:160px; max-width:160px; width:160px; }
+.live-trace-table .live-trace-ifc { position:sticky; inset-inline-start:160px; z-index:1; background:var(--live-row-bg,var(--surface-2)); border-inline-end:1px solid var(--border); }
+.live-trace-table tbody > tr { height:30px; }
+.live-trace-table tbody td:nth-child(3),.live-trace-table tbody td:nth-child(9),.live-trace-table tbody td:nth-child(11) { max-width:190px; text-overflow:ellipsis; overflow:hidden; }
+.live-payload-tree { min-width:0; }
+.live-payload-tree .polaris-decode-row > .polaris-payload-value { white-space:normal; overflow-wrap:anywhere; }
+.live-info-section { padding:7px 10px; }
+.live-info-section > summary { padding:2px 0 4px; }
+.live-info-row { padding-block:4px; }
+.live-info-row .polaris-payload-value { display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.live-copy { color:var(--muted-foreground); width:21px; height:20px; display:grid; place-items:center; }
+.live-copy:hover,.live-copy:focus-visible { color:var(--app-accent-ink); }
+.live-procedure-counts { padding:7px 9px; }
+.live-procedure-counts strong { color:var(--app-accent-ink); font-size:15px; }
+.live-procedure-row { gap:3px; padding:7px 9px; }
+.live-kpi-widgets[data-expanded=true] .live-kpi-widget { min-height:420px; }
+.live-kpi-widget { height:230px; background:var(--card); }
+.live-kpi-widget .live-kpi-chart { min-height:100px; height:auto; flex:1 1 165px; }
+.live-kpi-chart .recharts-wrapper { font-family:var(--font-kpi); font-variant-numeric:tabular-nums; }
+.live-kpi-editor[role=dialog] { --kpi-accent:var(--polaris-turquoise); display:flex; flex-direction:column; width:min(940px,96vw); max-width:none; max-height:90dvh; overflow:hidden; gap:8px; padding:12px 16px; }
+.live-kpi-editor > h2 { font-size:15px; }
+.live-kpi-editor-preview { min-height:135px; height:min(34dvh,300px); border:1px solid var(--border); border-radius:6px; display:flex; }
+.live-kpi-editor-preview .live-kpi-chart { flex:1; height:auto; }
+.live-kpi-editor-tabs { display:flex; gap:4px; border-bottom:1px solid var(--border); }
+.live-kpi-editor-tabs [aria-pressed=true] { color:var(--kpi-accent); border-radius:0; border-bottom:2px solid var(--kpi-accent); }
+.live-kpi-editor-body { overflow:auto; min-height:0; font-size:12px; }
+.live-kpi-editor-body label { display:inline-flex; gap:5px; align-items:center; margin:4px; }
+.live-kpi-editor-body input:not([type=checkbox]),.live-kpi-editor-body select { width:auto; min-width:0; border:1px solid var(--border); border-radius:4px; background:var(--card); padding:3px 4px; }
+.live-kpi-editor-series { display:flex; align-items:center; gap:5px; flex-wrap:wrap; padding:4px 0; border-top:1px solid var(--border); }
+.live-kpi-editor-series strong { min-width:105px; font-size:12px; font-weight:500; }
+.live-kpi-editor-series button { width:28px; height:28px; }
+.live-kpi-editor-series input[type=color] { width:26px; padding:0; }
+.live-kpi-swatch { width:10px; height:10px; border-radius:2px; }
+.live-kpi-editor footer { display:flex; justify-content:flex-end; align-items:center; gap:6px; padding-top:6px; border-top:1px solid var(--border); }
+@media (max-width:1100px) { .live-detail-tabs [role=tab] svg { display:none; } }
