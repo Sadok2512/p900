@@ -4,13 +4,12 @@ import { Button } from '@/components/ui/button';
 import { TreeBranch } from './WorkspaceTree';
 import CatalogueWorkspace from './CatalogueWorkspace';
 import { addCatalogueSeries, initialGraph, type CatalogueGraph } from './catalogue-charts';
-import { NETWORK_KPIS } from './network-kpis';
+import { NETWORK_KPIS, NETWORK_KPI_FAVORITES_KEY as favoriteKey } from './network-kpis';
 import {REFERENCE_GROUPS,REFERENCE_KPIS} from './reference-catalogue';
 
 type Definition = { id: string; name: string; group: string; unit: string; definition?: string; definitionEn?: string; en?: string; num?: string; den?: string; dedup?: string; inv?: string; ver?: string; src?: string; dims?: string; source?:'reference';catalogueId?:string;code?:string;status?:'not_connected'|'not_decoded';refs?:string };
 type Props = { t: (text:string) => string; english: boolean; admin: boolean; definitions: Definition[]; sidebarTabs: ReactNode };
 const systemGroups = ['Réseau', 'LTE', '5G NSA', '5G SA', 'User Plane'];
-const favoriteKey = 'polaris-kpi-real-favorites';
 
 function resize(event: PointerEvent<HTMLDivElement>, width: number, direction: number, setWidth: (value: number) => void) {
   event.preventDefault();

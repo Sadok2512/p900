@@ -1,18 +1,23 @@
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Archive, Copy, Folder, FolderOpen, Layers, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Pencil, Plus, Search, Settings2, Share2, Star, Trash2, Users } from 'lucide-react';
+import { Archive, ChartNoAxesCombined, Copy, Folder, FolderOpen, Layers, Maximize2, PanelRightClose, PanelRightOpen, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Pencil, Plus, Search, Settings2, Share2, Star, Trash2, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import ActionMenu from './ActionMenu';
 import { TreeBranch } from './WorkspaceTree';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthMe } from '@/lib/polaris-api';
+import { accentOf } from '@/lib/polaris-ui/appThemes';
 import { PolarisApiError } from '@/lib/polaris-api/client';
 import { isSystemDashboard, systemDashboard, systemSummaries, SYSTEM_OWNER } from './system-dashboards';
 import { dashboardGet, dashboardList, dashboardWrite, fits, nextLayout, type Dashboard, type Metadata, type Summary, type Widget, type Layout } from './dashboard-api';
 import { NETWORK_KPIS } from './network-kpis';
-import TimeRangeSelector, { AggregationControl, TimeNavigation } from './TimeRangeSelector';
+import TimeRangeSelector, { TimeNavigation } from './TimeRangeSelector';
 import { DEFAULT_TIME_RANGE, canAutoRefresh, rangeStep, timeBounds, type GraphTimeRange, type TimeRange } from './time-range';
 import { dashboardGraphTime, requiresAdvancedTime, widgetTime, widgetAggregation, dashboardGraphAggregation } from './dashboard-time';
+import WorkspaceTabs from './WorkspaceTabs';
+import GraphSettings, { GraphResources } from './GraphSettings';
+import VisualGraphView from './VisualGraphView';
+import { accepts, cloneGraph, createGraph, graphKinds, graphSeries, KPI_DRAG, type Graph } from './visual-graph';
 import NetworkKpiView from './NetworkKpiView';
 import { DEFAULT_AGGREGATION, fixedAggregationStep, type GraphAggregation, type TemporalAggregation } from './temporal-aggregation';
 import './dashboard-library.css';
@@ -29,6 +34,7 @@ const getError=(error:unknown)=>{
   if(error instanceof PolarisApiError) {
     if(error.code==='DASHBOARD_AGGREGATION_UNSUPPORTED') return 'Agrégation globale ou calendaire non enregistrable par ce serveur. Vos réglages restent ouverts.';
     if(error.code==='DASHBOARD_TIME_RANGE_UNSUPPORTED') return 'Périodes avancées non enregistrables par ce serveur. Vos réglages restent ouverts, sans modifier le dashboard enregistré.';
+    if(error.code==='DASHBOARD_FIELD_UNKNOWN')return 'Le serveur doit être mis à jour pour enregistrer les graphiques visuels. Le brouillon reste ouvert.';
     if(error.code==='DASHBOARD_STORE_WRITE_FAILED') return 'Stockage des tableaux de bord en lecture seule ou indisponible';
     if(error.status===401||error.status===403) return 'Accès aux tableaux de bord refusé';
     if(error.code==='DASHBOARD_REVISION_CONFLICT') return 'Le tableau a été modifié. Rechargez-le avant de réessayer.';
@@ -68,7 +74,14 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
   };
   const detail=useQuery({queryKey:['polaris','dashboard',scope,id],queryFn:({signal})=>{const builtIn=id&&isSystemDashboard(id)?systemDashboard(id):undefined;return builtIn?Promise.resolve(builtIn):id&&!isSystemDashboard(id)?dashboardGet(id,signal):Promise.reject(new Error('No dashboard selected'));},enabled:!!id,retry:false,refetchOnWindowFocus:false});
   const current=draft?.id===id?draft??detail.data:detail.data;
-  const [widgetEditor,setWidgetEditor]=useState<{index:number;widget:Widget}>();
+  const [selectedGraph,setSelectedGraph]=useState<string>();
+  const [resources,setResources]=useState('dash');
+  const [rightOpen,setRightOpen]=useState(true);
+  const [rightWidth,setRightWidth]=useState(310);
+  const [fullGraph,setFullGraph]=useState<string>();
+  const [dropTarget,setDropTarget]=useState<string>();
+  const isEditing=!!draft&&!preview;
+  const resetSelection=()=>{setSelectedGraph(undefined);setResources('dash');setFullGraph(undefined);};
   const [globalTime,setGlobalTime]=useState<TimeRange>(DEFAULT_TIME_RANGE);
   const [globalAggregation,setGlobalAggregation]=useState<TemporalAggregation>(DEFAULT_AGGREGATION);
   const [viewAggregations,setViewAggregations]=useState<Record<number,GraphAggregation>>({});
@@ -79,7 +92,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
   const [refresh,setRefresh]=useState(0);
   const [auto,setAuto]=useState(false);
   const activeGlobal=current?.time_range??globalTime;
-  const relativeActive=canAutoRefresh(activeGlobal)||!!current?.widgets.some((widget,index)=>canAutoRefresh(dashboardGraphTime({...widget,...(viewTimes[index]?{time_range:viewTimes[index]}:{})},activeGlobal)));
+  const relativeActive=canAutoRefresh(activeGlobal)||!!current?.widgets.some((widget,index)=>canAutoRefresh(dashboardGraphTime({...widget,...(widget.graph?{time_range:widget.graph.time}:viewTimes[index]?{time_range:viewTimes[index]}:{})},activeGlobal)));
   const changeGlobal=(range:TimeRange)=>{setGlobalTime(range);if(draft)setDraft({...draft,time_range:range});setClock(Date.now());};
   const navigateGlobal=(range:TimeRange)=>{if(!globalBase)setGlobalBase(activeGlobal);changeGlobal(range);};
   const changeGraphTime=(index:number,range:TimeRange)=>{
@@ -93,9 +106,9 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
     if(draft)setDraft(value=>value?{...value,widgets:value.widgets.map((widget,i)=>i===index?{...widget,aggregation}:widget)}:value);
     else setViewAggregations(value=>({...value,[index]:aggregation}));
   };
-  const advancedAggregation=!!draft&&(!!draft.aggregation||draft.widgets.some(widget=>widget.aggregation&&(widget.aggregation==='global'||fixedAggregationStep(widget.aggregation)==null)));
+  const advancedAggregation=!!draft&&!draft.widgets.some(widget=>widget.graph)&&(!!draft.aggregation||draft.widgets.some(widget=>widget.aggregation&&(widget.aggregation==='global'||fixedAggregationStep(widget.aggregation)==null)));
   const graphAggregation=(widget:Widget,index?:number)=>dashboardGraphAggregation({...widget,...(index!=null&&viewAggregations[index]?{aggregation:viewAggregations[index]}:{})},activeAggregation);
-  const advancedTime=!!draft&&requiresAdvancedTime(draft);
+  const advancedTime=!!draft&&!draft.widgets.some(widget=>widget.graph)&&requiresAdvancedTime(draft);
   const refreshWidgets=()=>{setClock(Date.now());setRefresh(value=>value+1);};
   useEffect(()=>{
     if(!auto||!id||!relativeActive) return;
@@ -110,7 +123,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
   const [dragging,setDragging]=useState<{index:number;original:Layout;mode:'move'|'resize';left:number;top:number;pointer:number}>();
   const select=(next?:string)=>{
     if(draft&&!window.confirm(t('Abandonner les modifications non enregistrées ?')))return;
-    setId(next);setDraft(undefined);setPreview(false);setGlobalTime(DEFAULT_TIME_RANGE);setGlobalAggregation(DEFAULT_AGGREGATION);setViewAggregations({});setGlobalBase(undefined);setViewTimes({});setWidgetEditor(undefined);setError('');setClock(Date.now());
+    setId(next);setDraft(undefined);setPreview(false);setGlobalTime(DEFAULT_TIME_RANGE);setGlobalAggregation(DEFAULT_AGGREGATION);setViewAggregations({});setGlobalBase(undefined);setViewTimes({});resetSelection();setError('');setClock(Date.now());
   };
   const commit=async(work:()=>Promise<Dashboard>,open:'edit'|'view'|'list')=>{
     if(pending)return;
@@ -119,7 +132,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
       const out=await work();
       queryClient.setQueryData(['polaris','dashboard',scope,out.id],out);
       await queryClient.invalidateQueries({queryKey:listKey});
-      setDialog(undefined);setWidgetEditor(undefined);setPreview(false);setGlobalTime(DEFAULT_TIME_RANGE);setGlobalAggregation(DEFAULT_AGGREGATION);setViewAggregations({});setViewTimes({});
+      setDialog(undefined);resetSelection();setPreview(false);setGlobalTime(DEFAULT_TIME_RANGE);setGlobalAggregation(DEFAULT_AGGREGATION);setViewAggregations({});setViewTimes({});
       setId(open==='list'?undefined:out.id);setDraft(open==='edit'?out:undefined);
       if(open==='edit')setCategory(3);
     } catch (problem){setError(getError(problem));}
@@ -134,27 +147,83 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
     if(!draft||!fits(layout,draft.widgets.filter((_,i)=>i!==index)))return;
     updateWidgets(draft.widgets.map((item,i)=>i===index?{...item,layout}:item));
   };
-  const addWidget=()=>{
-    if(!draft||draft.widgets.length>=24)return;
-    try{setWidgetEditor({index:-1,widget:{kpi:NETWORK_KPIS[0].id,title:'',window_s:activeGlobal.mode==='relative'?activeGlobal.minutes*60:900,step_s:rangeStep(timeBounds(activeGlobal,clock)),time_range:{mode:'global'},aggregation:'global',layout:nextLayout(draft.widgets)}});}
-    catch{setError('Grille pleine');}
+  const graphOf=(widget:Widget):Graph=>widget.graph??{
+    ...createGraph(widget.kpi_available===false?[]:[graphSeries(widget.kpi,0)]),
+    time:widgetTime(widget),aggregation:widgetAggregation(widget),
+    legacyStep:widget.step_s,
+    kind:widget.visualization==='pie'?'pie':widget.visualization==='card'?'card':widget.kpi==='kpi.causes.top'?'pie':'cartesian',
+    ...(widget.visualization==='bar'?{series:[{...graphSeries(widget.kpi,0),kind:'bar' as const}]}:{}),
+  };
+  const focusGraph=(graph:Graph)=>{setSelectedGraph(graph.id);setRightOpen(true);};
+  const configure=(index:number)=>{
+    const widget=draft?.widgets[index];if(!widget||!draft)return;
+    const graph=graphOf(widget);
+    if(!widget.graph)updateWidgets(draft.widgets.map((item,i)=>i===index?{...item,graph}:item));
+    focusGraph(graph);
+  };
+  const addWidget=(kpi?:string)=>{
+    if(!isEditing||!draft||draft.widgets.length>=24)return;
+    try{
+      const graph=createGraph(kpi?[graphSeries(kpi,0)]:[]);
+      const widget:Widget={kpi:kpi??'',title:'',window_s:activeGlobal.mode==='relative'?activeGlobal.minutes*60:900,step_s:rangeStep(timeBounds(activeGlobal,clock)),graph,layout:nextLayout(draft.widgets)};
+      updateWidgets([...draft.widgets,widget]);focusGraph(graph);setResources('catalog');setCollapsed(false);
+    }catch{setError('Grille pleine');}
+  };
+  const addKpi=(kpi:string,index?:number)=>{
+    if(!isEditing||!draft||!NETWORK_KPIS.some(definition=>definition.id===kpi))return;
+    const target=index??draft.widgets.findIndex(widget=>widget.graph?.id===selectedGraph);
+    const widget=draft.widgets[target];
+    if(!widget){addWidget(kpi);return;}
+    const graph=graphOf(widget);
+    if(graph.series.length>=12){setError('Limite de douze séries par graphique atteinte.');return;}
+    const axis=accepts(graph,kpi,'left')?'left':accepts(graph,kpi,'right')?'right':undefined;
+    if(!axis){setError('Unités incompatibles avec les axes de ce graphique.');return;}
+    const updated={...graph,series:[...graph.series,graphSeries(kpi,graph.series.length,axis)]};
+    if(!graphKinds(updated).includes(updated.kind))updated.kind=graphKinds(updated)[0]!;
+    updateWidgets(draft.widgets.map((item,i)=>i===target?{...item,graph:updated}:item));
+    setError('');focusGraph(updated);
   };
   const duplicateWidget=(widget:Widget)=>{
     if(!draft||draft.widgets.length>=24)return;
-    try{updateWidgets([...draft.widgets,{...widget,layout:nextLayout(draft.widgets)}]);}
-    catch{setError('Grille pleine');}
+    try{
+      const graph=cloneGraph(graphOf(widget));
+      updateWidgets([...draft.widgets,{...widget,graph,layout:nextLayout(draft.widgets,widget.layout.w,widget.layout.h)}]);focusGraph(graph);
+    }catch{setError('Grille pleine');}
+  };
+  const selectDrop=(event:React.DragEvent,target:string)=>{
+    if(!isEditing||!event.dataTransfer.types.includes(KPI_DRAG))return;
+    event.preventDefault();event.stopPropagation();event.dataTransfer.dropEffect='copy';setDropTarget(target);
+  };
+  const dropKpi=(event:React.DragEvent,index?:number)=>{
+    if(!isEditing)return;
+    const kpi=event.dataTransfer.getData(KPI_DRAG);if(!kpi)return;
+    event.preventDefault();event.stopPropagation();setDropTarget(undefined);addKpi(kpi,index??-1);
+  };
+  useEffect(()=>{
+    if(!fullGraph)return;
+    const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setFullGraph(undefined);};
+    window.addEventListener('keydown',close);
+    return ()=>window.removeEventListener('keydown',close);
+  },[fullGraph]);
+  const selectedWidget=current?.widgets.find(widget=>widget.graph?.id===selectedGraph);
+  const resizeRight=(event:React.PointerEvent<HTMLDivElement>)=>{
+    const target=event.currentTarget,x=event.clientX;
+    target.setPointerCapture(event.pointerId);
+    const move=(next:PointerEvent)=>setRightWidth(Math.max(240,Math.min(520,rightWidth+x-next.clientX)));
+    target.addEventListener('pointermove',move);target.addEventListener('lostpointercapture',()=>target.removeEventListener('pointermove',move),{once:true});
   };
   const choose=(index:number)=>{select();setCategory(index);};
   const timestamp=(value:string)=>new Date(Number(value)/1e6).toLocaleString(english?'en-GB':'fr-FR');
   const series=(widget:Widget,index?:number)=>dashboardGraphTime({...widget,...(index!=null&&viewTimes[index]?{time_range:viewTimes[index]}:{})},activeGlobal);
-  return <section className="kpi-workspace dashboard-workspace">
+  return <section className="kpi-workspace dashboard-workspace" style={{'--dashboard-visual-teal':accentOf('cyan')} as React.CSSProperties}>
     <nav className={collapsed?'kpi-rail':'kpi-panel kpi-library dashboard-sidebar'} style={{width:collapsed?undefined:sideWidth}} aria-label={t('Bibliothèque de dashboards')}>
-      {sidebarTabs}
+      {isEditing?<WorkspaceTabs value={resources} onChange={setResources} t={t}/>:sidebarTabs}
       <header className="kpi-sidebar-heading">{!collapsed&&<h2>{t('Dashboards')}</h2>}<Button variant="ghost" size="icon" title={t(collapsed?'Afficher la bibliothèque':'Masquer la bibliothèque')} aria-expanded={!collapsed} aria-label={t(collapsed?'Afficher la bibliothèque':'Masquer la bibliothèque')} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</Button></header>
-      {!collapsed&&<div className="kpi-sidebar-filters"><label className="kpi-search"><Search size={16} aria-hidden="true"/><input aria-label={t('Rechercher un tableau de bord')} placeholder={t('Rechercher un tableau de bord')} value={search} onChange={event=>setSearch(event.target.value)}/></label>
+      {!collapsed&&isEditing&&resources==='catalog'&&<GraphResources t={t} english={english} onKpi={addKpi}/> }
+      {!collapsed&&(!isEditing||resources==='dash')&&<div className="kpi-sidebar-filters"><label className="kpi-search"><Search size={16} aria-hidden="true"/><input aria-label={t('Rechercher un tableau de bord')} placeholder={t('Rechercher un tableau de bord')} value={search} onChange={event=>setSearch(event.target.value)}/></label>
         <Button variant="ghost" className="kpi-control" disabled={!write||pending||list.isError} onClick={()=>ask('create')}><Plus/>{t('Nouveau tableau de bord')}</Button>
       </div>}
-      {!collapsed&&<div className="kpi-tree-scroll">{categories.map((label,index)=><TreeBranch key={label} label={t(label)} count={list.data?byCategory(index).length:'—'} icon={[PanelsTopLeft,Star,Layers,Folder,Users][index]??Folder} initialOpen={index===category} forceOpen={!!search} active={index===category} onSelect={()=>choose(index)}>
+      {!collapsed&&(!isEditing||resources==='dash')&&<div className="kpi-tree-scroll">{categories.map((label,index)=><TreeBranch key={label} label={t(label)} count={list.data?byCategory(index).length:'—'} icon={[PanelsTopLeft,Star,Layers,Folder,Users][index]??Folder} initialOpen={index===category} forceOpen={!!search} active={index===category} onSelect={()=>choose(index)}>
         {filtered(byCategory(index)).map(item=><Button variant="ghost" className="kpi-row kpi-leaf" key={item.id} title={item.name} aria-label={item.name} aria-current={item.id===id?'true':undefined} onClick={()=>select(item.id)}><PanelsTopLeft className="kpi-tree-icon" strokeWidth={1.6}/><span className="kpi-tree-name">{item.name}</span><span className="kpi-tree-count">{item.widget_count}</span></Button>)}
       </TreeBranch>)}</div>}
     </nav>
@@ -166,9 +235,9 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
         <h2>{current?.name??t(categories[category]??categories[0])}</h2>
         {current&&<span className="text-xs text-muted-foreground">{t(draft?(preview?'Aperçu':'Édition'):'Lecture')}</span>}
         {current&&!draft&&canEdit(current)&&<Button variant="ghost" className={control} onClick={()=>setDraft(current)}>{t('Modifier')}</Button>}
-        {draft&&<><Button variant="ghost" className={control} disabled={pending||preview||draft.widgets.length>=24} onClick={addWidget}>{t('Ajouter un widget')}</Button>
+        {draft&&<>{!preview&&<Button variant="ghost" className={control} disabled={pending||draft.widgets.length>=24} onClick={()=>addWidget()}>{t('Ajouter un widget')}</Button>}
           <Button variant="ghost" className={control} onClick={()=>setPreview(!preview)}>{t(preview?'Reprendre l’édition':'Aperçu')}</Button>
-          <Button variant="ghost" className={control} disabled={pending} onClick={()=>{setDraft(undefined);setPreview(false);setWidgetEditor(undefined);}}>{t('Annuler')}</Button>
+          <Button variant="ghost" className={control} disabled={pending} onClick={()=>{setDraft(undefined);setPreview(false);resetSelection();}}>{t('Annuler')}</Button>
           <Button variant="ghost" className={control+' dashboard-primary'} disabled={pending||!canEdit(draft)} onClick={()=>void commit(()=>dashboardWrite(draft,draft),'view')}>{t('Enregistrer')}</Button></>}
         <Button variant="ghost" className={control+' dashboard-primary ml-auto'} disabled={!write||pending||list.isError} onClick={()=>ask('create')}>+ {t('Nouveau tableau de bord')}</Button>
       </header>
@@ -182,14 +251,15 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
         </div>
         {advancedAggregation&&<p role="status" className="px-4 py-2 text-xs text-warning">{t('Agrégation globale ou calendaire non enregistrable par ce serveur. Vos réglages restent ouverts.')}</p>}
         {advancedTime&&<p role="status" className="px-4 py-2 text-xs text-warning">{t('Périodes avancées non enregistrables par ce serveur. Vos réglages restent ouverts, sans modifier le dashboard enregistré.')}</p>}
-        <div className="dashboard-widget-grid" ref={grid} style={{gridAutoRows:layoutRow+'px'}}>
+        <div className="dashboard-widget-grid visual-canvas" data-drop={dropTarget==='canvas'} onDragOver={event=>selectDrop(event,'canvas')} onDrop={event=>dropKpi(event)} ref={grid} style={{gridAutoRows:layoutRow+'px'}}>
           {current.widgets.map((widget,index)=>{
             const definition=NETWORK_KPIS.find(k=>k.id===widget.kpi);
-            const title=widget.title||(english?definition?.en:definition?.name)||widget.kpi;
+            const title=widget.title||(widget.graph?t('Graphique'):(english?definition?.en:definition?.name)||widget.kpi);
+            const graphId=widget.graph?.id??String(index);
             const editable=!!draft&&!preview;
             const start=(event:React.PointerEvent<HTMLElement>,mode:'move'|'resize')=>{
               if(!editable||event.button!==0)return;
-              event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);
+              event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);configure(index);
               setDragging({index,original:widget.layout,mode,left:event.clientX,top:event.clientY,pointer:event.pointerId});
             };
             const move=(event:React.PointerEvent<HTMLElement>)=>{
@@ -207,20 +277,23 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
               const [dx,dy]=direction, position=widget.layout;
               place(index,mode==='move'?{...position,x:position.x+dx,y:position.y+dy}:{...position,w:position.w+dx,h:position.h+dy});
             };
-            return <article className="dashboard-widget" key={index} style={{gridColumn:(widget.layout.x+1)+' / span '+widget.layout.w,gridRow:(widget.layout.y+1)+' / span '+widget.layout.h}}>
-              <header className="kpi-heading"><h3 title={title}>{title}</h3>
+            return <article className={`dashboard-widget ${fullGraph===graphId?'visual-fullscreen':''}`} key={index} data-selected={editable&&!!widget.graph&&selectedGraph===graphId} data-drop={dropTarget===graphId} onDragOver={event=>selectDrop(event,graphId)}
+              onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setDropTarget(undefined);}} onDrop={event=>dropKpi(event,index)} onClick={()=>{if(editable&&widget.graph?.id!==selectedGraph)configure(index);}} style={{gridColumn:(widget.layout.x+1)+' / span '+widget.layout.w,gridRow:(widget.layout.y+1)+' / span '+widget.layout.h}}>
+              <header className="kpi-heading">{(editable||widget.graph?.showTitle!==false)&&<h3 title={title}>{title}</h3>}
+                {!editable&&<Button variant="ghost" size="icon" className="ml-auto" aria-label={t(fullGraph===graphId?'Fermer':'Plein écran')} onClick={()=>setFullGraph(fullGraph===graphId?undefined:graphId)}><Maximize2 size={14}/></Button>}
                 {editable&&<div className="ml-auto flex gap-1">
                   <Button variant="ghost" className={control+' dashboard-drag'} aria-label={t('Déplacer')+' '+title} onKeyDown={e=>keyboard(e,'move')} onPointerDown={e=>start(e,'move')} onPointerMove={move} onLostPointerCapture={()=>setDragging(undefined)}>↔</Button>
                   <Button variant="ghost" className={control+' dashboard-drag'} aria-label={t('Redimensionner')+' '+title} onKeyDown={e=>keyboard(e,'resize')} onPointerDown={e=>start(e,'resize')} onPointerMove={move} onLostPointerCapture={()=>setDragging(undefined)}>⤢</Button>
                   <ActionMenu label={t('Actions')+' '+title}>
-                    <DropdownMenuItem onSelect={()=>setWidgetEditor({index,widget})}><Settings2/>{t('Configurer')}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={()=>configure(index)}><Settings2/>{t('Configurer')}</DropdownMenuItem>
                     <DropdownMenuItem disabled={draft.widgets.length>=24} onSelect={()=>duplicateWidget(widget)}><Copy/>{t('Dupliquer')}</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={()=>setFullGraph(fullGraph===graphId?undefined:graphId)}><Maximize2/>{t(fullGraph===graphId?'Fermer':'Plein écran')}</DropdownMenuItem>
                     <DropdownMenuSeparator/>
-                    <DropdownMenuItem className="dashboard-action-danger" onSelect={()=>updateWidgets(draft.widgets.filter((_,i)=>i!==index))}><Trash2/>{t('Retirer')}</DropdownMenuItem>
+                    <DropdownMenuItem className="dashboard-action-danger" onSelect={()=>{updateWidgets(draft.widgets.filter((_,i)=>i!==index));if(selectedGraph===graphId)setSelectedGraph(undefined);}}><Trash2/>{t('Retirer')}</DropdownMenuItem>
                   </ActionMenu>
                 </div>}
               </header>
-              {widget.kpi_available===false||!definition?<p className="p-3 text-xs text-muted-foreground">{t('KPI indisponible')}</p>:<NetworkKpiView compact {...(widget.visualization?{visualization:widget.visualization}:{})} id={widget.kpi} t={t} english={english} range={series(widget,index)} aggregation={graphAggregation(widget,index)} onAggregationChange={interval=>changeGraphAggregation(index,interval)} now={clock} refresh={refresh} {...(widget.time_range||viewTimes[index]?{}:{step:widget.step_s})} onRangeChange={range=>changeGraphTime(index,range)}/>}
+              {widget.graph?widget.graph.series.length?<VisualGraphView graph={widget.graph} range={dashboardGraphTime({...widget,time_range:widget.graph.time},activeGlobal)} aggregation={dashboardGraphAggregation({...widget,aggregation:widget.graph.aggregation},activeAggregation)} now={clock} refresh={refresh} t={t} english={english}/>:<div className="visual-empty-graph"><ChartNoAxesCombined size={25}/><b>{t('Glisser un KPI ici')}</b><span>{t('Ou sélectionner un KPI dans le catalogue')}</span></div>:widget.kpi_available===false||!definition?<p className="p-3 text-xs text-muted-foreground">{t('KPI indisponible')}</p>:<NetworkKpiView compact {...(widget.visualization?{visualization:widget.visualization}:{})} id={widget.kpi} t={t} english={english} range={series(widget,index)} aggregation={graphAggregation(widget,index)} onAggregationChange={interval=>changeGraphAggregation(index,interval)} now={clock} refresh={refresh} {...(widget.time_range||viewTimes[index]?{}:{step:widget.step_s})} onRangeChange={range=>changeGraphTime(index,range)}/>}
             </article>;
           })}
         </div>
@@ -248,6 +321,17 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
         </table>
       </div>}
     </div>
+    {isEditing&&<>
+      {rightOpen&&<div role="separator" aria-label={t('Largeur des réglages')} aria-orientation="vertical" aria-valuenow={rightWidth} tabIndex={0} className="kpi-resize" onPointerDown={resizeRight} onKeyDown={event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();setRightWidth(Math.max(240,Math.min(520,rightWidth+(event.key==='ArrowLeft'?16:-16))));}}}/>}
+      <aside className={rightOpen?'kpi-panel visual-settings':'kpi-rail'} style={rightOpen?{width:rightWidth}:undefined} aria-label={t('Graph Settings')}>
+        <header className="kpi-sidebar-heading">{rightOpen&&<h2>{t('Graph Settings')}</h2>}<Button variant="ghost" size="icon" aria-label={t(rightOpen?'Masquer les réglages':'Afficher les réglages')} onClick={()=>setRightOpen(!rightOpen)}>{rightOpen?<PanelRightClose/>:<PanelRightOpen/>}</Button></header>
+        {rightOpen&&(selectedWidget?.graph&&draft?<GraphSettings key={selectedWidget.graph.id} graph={selectedWidget.graph} title={selectedWidget.title}
+          range={dashboardGraphTime({...selectedWidget,time_range:selectedWidget.graph.time},activeGlobal)} aggregation={dashboardGraphAggregation({...selectedWidget,aggregation:selectedWidget.graph.aggregation},activeAggregation)}
+          now={clock} english={english} t={t} onCatalogue={()=>{setResources('catalog');setCollapsed(false);}}
+          onGraph={graph=>updateWidgets(draft.widgets.map(widget=>widget.graph?.id===graph.id?{...widget,graph}:widget))}
+          onTitle={title=>updateWidgets(draft.widgets.map(widget=>widget.graph?.id===selectedGraph?{...widget,title}:widget))}/>:<p className="p-3 text-xs text-muted-foreground">{t('Sélectionner un graphique')}</p>)}
+      </aside>
+    </>}
     {dialog&&<div className="dashboard-overlay" onMouseDown={event=>{if(event.target===event.currentTarget&&!pending){setDialog(undefined);setError('');}}}><form className="dashboard-dialog dashboard-create" role="dialog" aria-modal="true" aria-label={t(actions[dialog.action])} onSubmit={event=>{
       event.preventDefault(); const {action,target,fields}=dialog;
       void commit(async()=>{
@@ -278,28 +362,6 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
       {dialog.action==='duplicate'&&isSystemDashboard(dialog.target?.id)&&<p className="text-xs text-muted-foreground">{t('La copie reprend les KPI et la disposition. Le type de graphique n’est pas encore enregistrable : la copie s’ouvrira en courbes.')}</p>}
       {error&&<p role="alert" className="text-sm text-danger">{t(error)}</p>}
       <footer className="dashboard-create-foot"><Button variant="ghost" type="button" className="dashboard-btn" disabled={pending} onClick={()=>{setDialog(undefined);setError('');}}>{t('Annuler')}</Button><Button variant="ghost" className="dashboard-btn dashboard-btn-primary" disabled={pending}>{t(dialog.action==='create'?'Créer le dashboard':dialog.action==='archive'?'Archiver':'Confirmer')}</Button></footer>
-    </form></div>}
-    {widgetEditor&&draft&&<div className="dashboard-overlay"><form className="kpi-panel dashboard-dialog" role="dialog" aria-modal="true" aria-label={t('Configurer le widget')} onSubmit={event=>{
-      event.preventDefault();
-      const {index,widget}=widgetEditor;
-      if(index<0)updateWidgets([...draft.widgets,widget]);
-      else updateWidgets(draft.widgets.map((item,i)=>i===index?widget:item));
-      setWidgetEditor(undefined);
-    }}>
-      <h3 className="font-semibold">{t('Configurer le widget')}</h3>
-      <label>{t('KPI')}<select aria-label={t('KPI')} className={control} value={widgetEditor.widget.kpi} onChange={e=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,kpi:e.target.value,kpi_available:true}})}>
-        {NETWORK_KPIS.map(k=><option key={k.id} value={k.id}>{english?k.en:k.name}</option>)}
-      </select></label>
-      <label>{t('Nom')}<input className={control} maxLength={80} value={widgetEditor.widget.title} onChange={e=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,title:e.target.value}})}/></label>
-      <fieldset className="kpi-time-graph-settings"><legend>{t('Temps')}</legend>
-        <label><input type="radio" name="graph-time-mode" checked={widgetTime(widgetEditor.widget).mode==='global'} onChange={()=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:{mode:'global'}}})}/>{t('Utiliser la période globale')}</label>
-        <label><input type="radio" name="graph-time-mode" checked={widgetTime(widgetEditor.widget).mode!=='global'} onChange={()=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:series(widgetEditor.widget)}})}/>{t('Période personnalisée')}</label>
-        {widgetTime(widgetEditor.widget).mode!=='global'&&<TimeRangeSelector value={series(widgetEditor.widget)} aggregation={graphAggregation(widgetEditor.widget)} onChange={(range,interval)=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:range,...(interval!==graphAggregation(widgetEditor.widget)?{aggregation:interval}:{})}})} english={english} now={clock} label={t('Période du graphique')}/>}
-      </fieldset>
-      <fieldset className="kpi-time-graph-settings"><legend>{t('Agrégation temporelle')}</legend><label><input type="checkbox" checked={widgetAggregation(widgetEditor.widget)==='global'} onChange={event=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,aggregation:event.target.checked?'global':graphAggregation(widgetEditor.widget)}})}/>{t('Utiliser l’agrégation globale')}</label>{widgetAggregation(widgetEditor.widget)!=='global'&&<AggregationControl value={graphAggregation(widgetEditor.widget)} english={english} onChange={interval=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,aggregation:interval}})}/>}</fieldset>
-      <NetworkKpiView id={widgetEditor.widget.kpi} aggregation={graphAggregation(widgetEditor.widget)} t={t} english={english} range={series(widgetEditor.widget)} now={clock} refresh={refresh} showSelector={false} onRangeChange={range=>setWidgetEditor({...widgetEditor,widget:{...widgetEditor.widget,time_range:range}})}/>
-
-      <div className="flex justify-end gap-2"><Button variant="ghost" type="button" className={control} onClick={()=>setWidgetEditor(undefined)}>{t('Annuler')}</Button><Button variant="ghost" className={control+' dashboard-primary'}>{t(widgetEditor.index<0?'Ajouter':'Appliquer')}</Button></div>
     </form></div>}
   </section>;
 }

@@ -1,3 +1,5 @@
+export const NETWORK_KPI_FAVORITES_KEY = 'polaris-kpi-real-favorites';
+
 export const NETWORK_KPIS = [
   { id:'kpi.sessions.total', name:'Sessions observées', en:'Observed sessions', group:'Réseau', unit:'sessions', definition:'Sessions dont le premier horodatage appartient à la tranche.', definitionEn:'Sessions whose first timestamp falls within the bucket.' },
   { id:'kpi.sessions.failed', name:'Sessions en échec', en:'Failed sessions', group:'Réseau', unit:'sessions', definition:'Sessions en échec dont le premier horodatage appartient à la tranche.', definitionEn:'Failed sessions whose first timestamp falls within the bucket.' },

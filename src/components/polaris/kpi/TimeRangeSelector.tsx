@@ -8,7 +8,7 @@ import { DEFAULT_TIME_RANGE, QUICK_RANGES, formatTimestamp, rangeLabel, rangeVal
 import { AGGREGATIONS, DEFAULT_AGGREGATION, aggregationLabel, type TemporalAggregation } from './temporal-aggregation';
 import './time-range.css';
 
-type Props={value:TimeRange;onChange:(range:TimeRange,aggregation:TemporalAggregation)=>void;aggregation?:TemporalAggregation;english?:boolean;now:number;retention?:Retention;label?:string};
+type Props={inline?:boolean;value:TimeRange;onChange:(range:TimeRange,aggregation:TemporalAggregation)=>void;aggregation?:TemporalAggregation;english?:boolean;now:number;retention?:Retention;label?:string};
 type Fields={date:string;time:string};
 
 function DateField({label,value,onChange,english}:{label:string;value:string;onChange:(value:string)=>void;english:boolean}) {
@@ -22,7 +22,7 @@ function DateField({label,value,onChange,english}:{label:string;value:string;onC
   </div>;
 }
 
-export default function TimeRangeSelector({value,onChange,english=false,now,retention,label,aggregation=DEFAULT_AGGREGATION}:Props) {
+export default function TimeRangeSelector({value,onChange,english=false,now,retention,label,aggregation=DEFAULT_AGGREGATION,inline=false}:Props) {
   const L=(fr:string,en:string)=>english?en:fr;
   const [open,setOpen]=useState(false);
   const [draft,setDraft]=useState<TimeRange>(value);
@@ -40,10 +40,7 @@ export default function TimeRangeSelector({value,onChange,english=false,now,rete
   const validation=candidate?rangeValidation(candidate,now,retention):'invalid';
   const message=validation==='order'?L('Le début doit précéder la fin.','Start must precede end.'):validation==='retention'?L('Période hors de l’historique disponible.','Range outside available history.'):validation==='invalid'?L('Date ou heure invalide (HH:mm:ss).','Invalid date or time (HH:mm:ss).'):'';
   const selectedLabel=rangeLabel(value,english);
-  return <Popover open={open} onOpenChange={next=>{if(next){snapshot(value);setDraftAggregation(aggregation);}setOpen(next);}}>
-    <PopoverTrigger asChild><Button variant="ghost" type="button" className="kpi-control kpi-time-trigger" aria-label={label??L('Période','Time range')} title={selectedLabel}>{value.mode==='absolute'?<CalendarDays/>:<Clock3/>}<span>{selectedLabel} · {aggregationLabel(aggregation)}</span><ChevronDown className="size-3.5"/></Button></PopoverTrigger>
-    <PopoverContent align="start" side="bottom" collisionPadding={12} className="kpi-module kpi-time-popover pointer-events-auto" aria-label={L('Sélection de période','Time range selection')}>
-      <div className="kpi-time-body">
+  const fields=<>      <div className="kpi-time-body">
         <div className="kpi-time-quick" aria-label={L('Périodes rapides','Quick ranges')}>{QUICK_RANGES.map(minutes=><Button variant="ghost" type="button" key={minutes} aria-pressed={!custom&&draft.mode==='relative'&&draft.minutes===minutes} onClick={()=>snapshot({mode:'relative',minutes,zone})}>{relativeLabel(minutes,english)}</Button>)}</div>
         <div className="kpi-time-custom">
           <div className="kpi-time-modes" role="group" aria-label={L('Mode de période','Time range mode')}><Button variant="ghost" type="button" aria-pressed={!custom} onClick={()=>{setCustom(false);if(draft.mode==='absolute')setDraft({...DEFAULT_TIME_RANGE,zone});}}><Clock3/>{L('Relative','Relative')}</Button><Button variant="ghost" type="button" aria-pressed={custom} onClick={()=>setCustom(true)}><CalendarDays/>{L('Absolue','Absolute')}</Button></div>
@@ -57,7 +54,13 @@ export default function TimeRangeSelector({value,onChange,english=false,now,rete
           {message&&<p role="alert" className="text-xs text-danger">{message}</p>}
         </div>
       </div>
-      <footer className="kpi-time-footer"><Button variant="ghost" type="button" className="kpi-control" onClick={()=>{snapshot({...DEFAULT_TIME_RANGE,zone});setDraftAggregation(DEFAULT_AGGREGATION);}}><RotateCcw/>{L('Réinitialiser','Reset')}</Button><Button variant="ghost" type="button" className="kpi-control" onClick={()=>setOpen(false)}>{L('Annuler','Cancel')}</Button><Button variant="ghost" type="button" className="kpi-control kpi-time-apply" disabled={!!validation} onClick={()=>{if(candidate&&!validation){onChange(candidate,draftAggregation);setOpen(false);}}}>{L('Appliquer','Apply')}</Button></footer>
+      <footer className="kpi-time-footer"><Button variant="ghost" type="button" className="kpi-control" onClick={()=>{snapshot({...DEFAULT_TIME_RANGE,zone});setDraftAggregation(DEFAULT_AGGREGATION);}}><RotateCcw/>{L('Réinitialiser','Reset')}</Button>{!inline&&<Button variant="ghost" type="button" className="kpi-control" onClick={()=>setOpen(false)}>{L('Annuler','Cancel')}</Button>}<Button variant="ghost" type="button" className="kpi-control kpi-time-apply" disabled={!!validation} onClick={()=>{if(candidate&&!validation){onChange(candidate,draftAggregation);setOpen(false);}}}>{L('Appliquer','Apply')}</Button></footer>
+  </>;
+  if(inline)return <div className="visual-time-fields">{fields}</div>;
+  return <Popover open={open} onOpenChange={next=>{if(next){snapshot(value);setDraftAggregation(aggregation);}setOpen(next);}}>
+    <PopoverTrigger asChild><Button variant="ghost" type="button" className="kpi-control kpi-time-trigger" aria-label={label??L('Période','Time range')} title={selectedLabel}>{value.mode==='absolute'?<CalendarDays/>:<Clock3/>}<span>{selectedLabel} · {aggregationLabel(aggregation)}</span><ChevronDown className="size-3.5"/></Button></PopoverTrigger>
+    <PopoverContent align="start" side="bottom" collisionPadding={12} className="kpi-module kpi-time-popover pointer-events-auto" aria-label={L('Sélection de période','Time range selection')}>
+      {fields}
     </PopoverContent>
   </Popover>;
 }

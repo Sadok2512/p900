@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.34 — 2026-12-05
+
+- Dashboards : création directe de graphiques, dépôt de KPI, séries multiples et réglages latéraux avec persistance du modèle visuel.
+
 ## 2.10.33 — 2026-12-05
 
 - Dashboards : widgets compacts. Les réglages propres à chaque widget (période, actualisation, navigation, visualisation, tableau) sont repliés derrière un bouton « Réglages » dans le widget ; rien n’est supprimé. La période affichée reste visible, et les widgets ne défilent plus à l’intérieur de leur cadre. Cela vaut pour tous les tableaux de bord, système et personnels.
