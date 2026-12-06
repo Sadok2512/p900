@@ -11,6 +11,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { safeErrorMessage } from "../lib/safe-error-message";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
@@ -36,11 +37,11 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
-  console.error(error);
+  const diagnostic = safeErrorMessage(error);
   const router = useRouter();
   useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+    reportLovableError(diagnostic, { boundary: "tanstack_root_error_component" });
+  }, [diagnostic]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -51,6 +52,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         <p className="mt-2 text-sm text-muted-foreground">
           Une requête ou un composant a échoué. Réessayez sans perdre votre navigation, ou revenez à l’accueil.
         </p>
+        <p className="mt-3 break-words rounded-md border border-border px-3 py-2 text-xs font-mono" aria-label="Message de diagnostic">{diagnostic}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
