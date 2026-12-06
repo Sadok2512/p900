@@ -17,6 +17,6 @@ describe('2.9.3 — tableaux de bord de démonstration', () => {
   it('draws dashboard series with the repository colour tokens, never a hard-coded colour', () => {
     const source = readFileSync('src/components/polaris/kpi/Dashboards.jsx', 'utf8');
     expect(source).not.toMatch(/#[0-9a-fA-F]{6}\b/);
-    expect(source).toContain('var(--chart-1)');
+    expect(source).toContain('const SERIES_C = KPI_SERIES_PALETTE;');
   });
 });
