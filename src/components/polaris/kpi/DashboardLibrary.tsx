@@ -1,3 +1,4 @@
+import { useWorkspaceFullscreen } from '../ui/useWorkspaceFullscreen';
 import { useAnalyzerKpis } from './user-kpi-api';
 import React, { useEffect, useRef, useState } from 'react';
 import { ChartNoAxesCombined, Copy, Download, Folder, FolderOpen, Maximize2, Minimize2, PanelLeftOpen, PanelsTopLeft, Eye, FileJson, Server, UserRound, UsersRound, Settings2, GripVertical, Pencil, Plus, Share2, Star, Trash2 } from 'lucide-react';
@@ -147,18 +148,10 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
   const pendingTechnology=candidates.some(item=>item.widget_count>0)&&(sources.some(source=>source.isPending)||api.catalog.isPending);
   const failedTechnology=sources.some(source=>source.isError)||candidates.some(item=>item.widget_count>0)&&api.catalog.isError;
   const grid=useRef<HTMLDivElement>(null);
-  const workspace=useRef<HTMLElement>(null);
-  const [fullscreen,setFullscreen]=useState(false);
-  useEffect(()=>{
-    const sync=()=>setFullscreen(document.fullscreenElement===workspace.current);
-    document.addEventListener('fullscreenchange',sync);
-    return ()=>document.removeEventListener('fullscreenchange',sync);
-  },[]);
+  const [fullscreen,toggleWorkspaceFullscreen]=useWorkspaceFullscreen();
   const toggleFullscreen=async()=>{
-    try {
-      if(document.fullscreenElement===workspace.current)await document.exitFullscreen();
-      else await workspace.current?.requestFullscreen();
-    } catch {setError('Plein écran indisponible');}
+    try { await toggleWorkspaceFullscreen(); }
+    catch { setError('Plein écran indisponible'); }
   };
   const exportDashboard=async (item:Pick<Summary,'id'>)=>{
     try{
@@ -276,7 +269,7 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
       range={dashboardGraphTime(widget,dashboard.time_range)} aggregation={dashboardGraphAggregation(widget,dashboard.aggregation)} now={clock} refresh={0}
       {...(widget.time_range?{}:{step:widget.step_s})}/>;
   };
-  return <section ref={workspace} className="kpi-workspace dashboard-workspace query-library">
+  return <section className="kpi-workspace dashboard-workspace query-library">
     {!collapsed&&<nav className="query-sidebar kpi-panel kpi-library dashboard-sidebar" style={{width:sideWidth}} aria-label={t('Bibliothèque de dashboards')}>
       <LibrarySidebarHeading title={t(id&&resources==='catalog'?'Catalogue KPI':'Dashboards')} hide={t('Masquer la bibliothèque')} onHide={()=>setCollapsed(true)}/>
       {id&&isEditing&&<div className="query-filter-toolbar"><div className="query-technology" role="group" aria-label={t('Ressources')}>

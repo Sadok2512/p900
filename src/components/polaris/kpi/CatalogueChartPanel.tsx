@@ -1,7 +1,8 @@
+import { useWorkspaceFullscreen } from '../ui/useWorkspaceFullscreen';
 import { KPI_SERIES_PALETTE } from './visual-graph';
 import {ChartLegend} from './PolarisChart';
 import PolarisCartesian from './PolarisCartesian';
-import {useEffect,useRef,useState} from 'react';
+import {useState} from 'react';
 import {useQueries} from '@tanstack/react-query';
 import {Maximize2,Minimize2,Settings2,Table2,Trash2,X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
@@ -22,8 +23,8 @@ export default function CatalogueChartPanel(p:Props) {
   const {graph,global,now,refresh,definitions,english}=p;
   const L=(fr:string,en:string)=>english?en:fr;
   const [hidden,setHidden]=useState<string[]>([]);
-  const [table,setTable]=useState(false),[settings,setSettings]=useState(false),[fullscreen,setFullscreen]=useState(false);
-  const panel=useRef<HTMLElement>(null);
+  const [table,setTable]=useState(false),[settings,setSettings]=useState(false);
+  const [fullscreen,toggleFullscreen]=useWorkspaceFullscreen();
   const range=catalogueRange(graph,global),params=timeRequest(range,now),bounds=timeBounds(range,now);
   const aggregation=effectiveAggregation(p.aggregation??'15m',graph.aggregation);
   const requestedStep=fixedAggregationStep(aggregation);
@@ -32,8 +33,6 @@ export default function CatalogueChartPanel(p:Props) {
   const entries=graph.series.map((series,index)=>({series,definition:definitions.find(d=>d.id===series.id),query:queries[index]}));
   const name=(id:string)=>{const [key,label]=id.split('\0');const k=definitions.find(d=>d.id===key);return [(english?k?.en:undefined)??k?.name??key,label].filter(Boolean).join(' · ');};
   const title=graph.series.length===1?name(graph.series[0]?.id??''):L('Graphique','Graph')+' '+graph.id;
-  useEffect(()=>{const changed=()=>setFullscreen(document.fullscreenElement===panel.current);document.addEventListener('fullscreenchange',changed);return()=>document.removeEventListener('fullscreenchange',changed);},[]);
-  const toggleFullscreen=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await panel.current?.requestFullscreen();}catch{setFullscreen(false);}};
   const retention=entries.map(e=>retentionFrom(e.query?.data?.data.retention??e.query?.data?.meta['retention'])).filter(r=>r!=null).reduce<{from?:number;to?:number}>((out,r)=>({...out,...(r.from==null?{}:{from:Math.max(out.from??r.from,r.from)}),...(r.to==null?{}:{to:Math.min(out.to??r.to,r.to)})}),{});
   const retained=retention.from!=null||retention.to!=null;
   const errors=entries.filter(e=>e.query?.isError);
@@ -47,10 +46,11 @@ export default function CatalogueChartPanel(p:Props) {
   const causes=entries[0]?.query?.data?.data.causes;
   const stamps=[...new Set(seriesData.flatMap(s=>s.points.map(point=>point.t_ns)))].sort((a,b)=>Number(a)-Number(b));
   const numeric=(value:unknown,unit:string)=>{const n=measuredValue(value,unit);return n==null?'—':new Intl.NumberFormat(english?'en-GB':'fr-FR',{maximumFractionDigits:2}).format(n);};
-  return <article ref={panel} className="catalogue-chart-panel" data-active={p.active} aria-label={L('Graphique','Graph')+' '+graph.id} tabIndex={0} onClick={p.onSelect} onFocus={p.onSelect} onDragOver={event=>{event.preventDefault();event.dataTransfer.dropEffect='copy';}} onDrop={event=>{event.preventDefault();p.onDrop(event.dataTransfer.getData('application/polaris-kpi'));}}>
+  return <article className="catalogue-chart-panel" data-active={p.active} data-fullscreen={fullscreen||undefined} aria-label={L('Graphique','Graph')+' '+graph.id} tabIndex={0} onClick={p.onSelect} onFocus={p.onSelect} onDragOver={event=>{event.preventDefault();event.dataTransfer.dropEffect='copy';}} onDrop={event=>{event.preventDefault();p.onDrop(event.dataTransfer.getData('application/polaris-kpi'));}}>
     <header className="catalogue-chart-header"><h3 title={title}>{title}</h3>
       <Button variant="ghost" size="icon" title={L('Tableau','Table')} aria-label={L('Tableau','Table')} aria-pressed={table} onClick={()=>setTable(!table)}><Table2/></Button>
-      <Button variant="ghost" size="icon" title={L('Plein écran','Full screen')} aria-label={L('Plein écran','Full screen')} onClick={()=>void toggleFullscreen()}>{fullscreen?<Minimize2/>:<Maximize2/>}</Button>
+      <Button variant="ghost" size="icon" title={fullscreen?L('Quitter le plein écran','Exit full screen'):L('Plein écran','Full screen')}
+        aria-label={fullscreen?L('Quitter le plein écran','Exit full screen'):L('Plein écran','Full screen')} onClick={()=>void toggleFullscreen().catch(()=>{})}>{fullscreen?<Minimize2/>:<Maximize2/>}</Button>
       <ActionMenu label={L('Actions du graphique','Graph actions')+' '+graph.id}><DropdownMenuItem onSelect={()=>setSettings(true)}><Settings2/>{L('Configurer les séries, axes et temps','Configure series, axes and time')}</DropdownMenuItem></ActionMenu>
       <Button variant="ghost" size="icon" title={L('Fermer le graphique','Close graph')} aria-label={L('Fermer le graphique','Close graph')+' '+graph.id} onClick={event=>{event.stopPropagation();p.onClose();}}><X/></Button>
     </header>
