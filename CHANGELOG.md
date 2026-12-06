@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.61 — 2026-12-06
+
+- Fixe la hauteur de la barre d’état à 24 px et préserve l’espace de travail au redimensionnement.
+
 ## 2.10.60 — 2026-12-06
 
 - Conserve les axes, les grilles et la légende des graphiques lorsque les mesures manquent, avec un état explicite.
