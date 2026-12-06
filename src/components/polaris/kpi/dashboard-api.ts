@@ -37,6 +37,7 @@ export function fits(layout:Layout,widgets:Widget[],maxY=1000) {
     widgets.every(({layout:b})=>x+w<=b.x||b.x+b.w<=x||y+h<=b.y||b.y+b.h<=y);
 }
 export function nextLayout(widgets:Widget[], w=6, h=5,maxY=1000):Layout {
+  if(!fits({x:0,y:0,w,h},[],maxY))throw new Error('Dimensions de graphique invalides');
   for(let y=0;y<=maxY;y++) for(let x=0;x<=12-w;x++){
     const layout={x,y,w,h};
     if(fits(layout,widgets,maxY)) return layout;
