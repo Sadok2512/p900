@@ -23,8 +23,8 @@ it('tests an observed grouped KPI without writing, invalidates a changed draft a
   vi.stubGlobal('fetch',fetcher);
   render(provider(<UserKpiEditor users={[]} role="operator" t={text=>text} close={vi.fn()} add={add}/>));
   const select=async(label:string,option:string)=>{
-    fireEvent.click(screen.getByRole('button',{name:label,exact:true}));
-    fireEvent.click(await screen.findByRole('option',{name:option,exact:true}));
+    fireEvent.click(screen.getByRole('button',{name:label}));
+    fireEvent.click(await screen.findByRole('option',{name:option}));
   };
   fireEvent.change(screen.getByLabelText('Nom du KPI'),{target:{value:'Release request par cause'}});
   await select('Interface','N2: NGAP');
