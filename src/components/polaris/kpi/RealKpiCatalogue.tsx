@@ -36,6 +36,7 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, openE
   const [selected, setSelected] = useState(NETWORK_KPIS[0].id as string);
   const [leftOpen, setLeftOpen] = useLibraryPreference<boolean>('polaris-kpi-library-open',true);
   const [rightOpen, setRightOpen] = useState(true);
+  const [chartSettings,setChartSettings]=useState(false);
   const [storedLeftWidth, setLeftWidth] = useLibraryPreference('polaris-kpi-library-width',libraryWidth.initial);
   const leftWidth=Math.max(libraryWidth.min,Math.min(libraryWidth.max,storedLeftWidth));
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -132,9 +133,9 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, openE
         </select></div>}
         <LibraryDensity compact={density!=='comfortable'} onChange={setDensity} label={t('Densité')} comfortable={t('Confortable')} compactLabel={t('Compact')}/>
       </div>
-    <CatalogueWorkspace graphs={graphs} active={activeGraph} definitions={all} english={english} onGraphs={setGraphs} onActive={id=>{if(id===activeGraph)return;setActiveGraph(id);const series=graphs.find(g=>g.id===id)?.series[0];if(series)setSelected(series.id);}} onKpi={setSelected} onDrop={addKpi} error={chartError} sheet={<Button variant="ghost" className="kpi-control" aria-expanded={rightOpen} onClick={()=>setRightOpen(!rightOpen)}>{t('Fiche KPI')}</Button>}/>
+    <CatalogueWorkspace onSettings={setChartSettings} graphs={graphs} active={activeGraph} definitions={all} english={english} onGraphs={setGraphs} onActive={id=>{if(id===activeGraph)return;setActiveGraph(id);const series=graphs.find(g=>g.id===id)?.series[0];if(series)setSelected(series.id);}} onKpi={setSelected} onDrop={addKpi} error={chartError} sheet={<Button variant="ghost" className="kpi-control" aria-expanded={rightOpen} onClick={()=>setRightOpen(!rightOpen)}>{t('Fiche KPI')}</Button>}/>
     </div>
-    {rightOpen && <><div className="kpi-resize" role="separator" aria-label={english?'KPI sheet width':'Largeur de la fiche KPI'} aria-orientation="vertical" aria-valuenow={rightWidth} aria-valuemin={220} aria-valuemax={460} tabIndex={0} onKeyDown={event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();setRightWidth(Math.max(220,Math.min(460,rightWidth+(event.key==='ArrowLeft'?16:-16))));}}} onPointerDown={event => resize(event, rightWidth, -1, setRightWidth)} />
+    {rightOpen&&!chartSettings && <><div className="kpi-resize" role="separator" aria-label={english?'KPI sheet width':'Largeur de la fiche KPI'} aria-orientation="vertical" aria-valuenow={rightWidth} aria-valuemin={220} aria-valuemax={460} tabIndex={0} onKeyDown={event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();setRightWidth(Math.max(220,Math.min(460,rightWidth+(event.key==='ArrowLeft'?16:-16))));}}} onPointerDown={event => resize(event, rightWidth, -1, setRightWidth)} />
       <aside className="kpi-panel kpi-side" style={{ width: rightWidth }} aria-label={t('Fiche KPI')}>
         <div className="kpi-heading"><h3 className="font-semibold">{t('Fiche KPI')}</h3><Button variant="ghost" className="kpi-control ml-auto" aria-pressed={favorite} onClick={toggleFavorite}><Star fill={favorite?'currentColor':'none'}/>{t('Favori')}</Button></div>
         {userRecord&&<Button variant="outline" size="sm" className="m-2" onClick={()=>openEditor?.(userRecord)}>{t(userRecord.owner_role===api.role||admin?'Modifier':'Ouvrir la définition')}</Button>}

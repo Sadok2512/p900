@@ -110,7 +110,6 @@
 .kpi-color-swatches { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
 .kpi-color-swatches button { width:20px; height:20px; border-radius:4px; border:1px solid var(--kpi-guide); }
 .kpi-color-swatches button[aria-pressed=true] { outline:2px solid var(--kpi-accent); outline-offset:1px; }
-.catalogue-plot { position:relative; }
 .catalogue-legend button[aria-pressed=false] { opacity:.55; text-decoration:line-through; }
 .kpi-color-swatches button { display:grid; place-items:center; }
 

@@ -44,7 +44,7 @@ export function newGraphId():string {
 export const KPI_DRAG = 'application/x-polaris-kpi';
 export const unitFor = (id:string,definitions:readonly CatalogueKpi[]=[])=>(definitions.find(kpi=>kpi.id===id)??NETWORK_KPIS.find(kpi=>kpi.id===id))?.unit;
 export const graphSeries = (kpi:string,index:number,axis:AxisSide='left'):GraphSeries => ({
-  id:newGraphId(),kpi,alias:'',color:SERIES_COLORS[index%SERIES_COLORS.length]??SERIES_COLORS[0],kind:'line',axis,visible:true,dash:'solid',width:1.75,opacity:1,pointSize:3,pointShape:'circle',barWidth:0.65,
+  id:newGraphId(),kpi,alias:'',color:SERIES_COLORS[index%SERIES_COLORS.length]??SERIES_COLORS[0],kind:'line',axis,visible:true,dash:'solid',width:1.8,opacity:1,pointSize:3,pointShape:'circle',barWidth:0.65,
 });
 const axis = ():Axis=>({title:'',min:null,max:null,decimals:2,logarithmic:false});
 export function createGraph(series:GraphSeries[] = []):Graph {

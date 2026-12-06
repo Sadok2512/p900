@@ -1,0 +1,18 @@
+.polaris-cartesian { position:relative; flex:1; min-height:90px; min-width:0; width:100%; height:100%; font-family:var(--font-kpi); font-variant-numeric:tabular-nums; }
+.polaris-cartesian > svg { display:block; user-select:none; touch-action:pan-y; }
+.polaris-chart-grid { stroke:var(--kpi-grid,var(--border-subtle)); stroke-width:1; stroke-dasharray:3 3; }
+.polaris-chart-baseline { stroke:var(--kpi-guide,var(--border)); stroke-width:1; }
+.polaris-chart-crosshair line { stroke:var(--kpi-secondary,var(--muted-foreground)); stroke-dasharray:3 3; opacity:.65; }
+.polaris-chart-crosshair circle { stroke:var(--card); stroke-width:1; }
+.polaris-chart-tooltip { position:absolute; pointer-events:none; z-index:2; inset:6px auto auto 6px; max-width:calc(100% - 12px); padding:6px 8px; border:1px solid var(--border); border-radius:var(--workspace-control-radius,6px); background:var(--card); color:var(--foreground); font:12px/1.5 var(--font-kpi); }
+.polaris-chart-tooltip[data-end=false] { inset-inline: auto 6px; }
+.polaris-chart-tooltip[data-end=true] { inset-inline: 6px auto; }
+.polaris-chart-tooltip > div { display:grid; grid-template-columns:8px minmax(0,1fr) max-content; align-items:center; gap:6px; }
+.polaris-chart-tooltip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.polaris-chart-tooltip i { width:7px; height:7px; border-radius:50%; }
+.polaris-chart-tooltip b,.polaris-chart-tooltip strong { font-weight:500; }
+.polaris-chart-legend { display:flex; flex-wrap:wrap; flex:none; justify-content:center; gap:2px 8px; font:12px/1.5 var(--font-kpi); color:var(--muted-foreground); }
+.polaris-chart-legend button { display:flex; align-items:center; gap:5px; padding:2px 4px; border-radius:4px; }
+.polaris-chart-legend button:hover { background:var(--surface-2); }
+.polaris-chart-legend button[aria-pressed=false] { opacity:.55; text-decoration:line-through; }
+.polaris-chart-legend i { width:13px; height:2px; border-radius:2px; }

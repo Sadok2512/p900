@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.53 — 2026-12-06
+
+- Unifie les axes, grilles, infobulles et légendes des graphiques cartésiens KPI, Live et supervision.
+
 ## 2.10.52 — 2026-12-06
 
 - Mutualise le sélecteur protocolaire et les commandes de Nouvelle requête avec les onglets KPI et le panneau de test contextuel.

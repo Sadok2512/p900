@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, ChartNoAxesCombined, Copy, GripVertical, Maximize2, Minimize2, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChartNoAxesCombined, Copy, GripVertical, Maximize2, Minimize2, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { LibraryResizeHandle } from '../LibraryControls';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import ActionMenu from '../kpi/ActionMenu';
 import { TreeBranch } from '../kpi/WorkspaceTree';
@@ -45,6 +45,7 @@ export default function LiveKpiPanel({data,tracking,running,visible,t}:{data:Liv
   const [expanded,setExpanded]=useState<string>();
   const [selected,setSelected]=useState('throughput');
   const [editor,setEditor]=useState<LiveGraph>();
+  const [editorWidth,setEditorWidth]=useState(330);
   useEffect(()=>{try{localStorage.setItem(storageKey,JSON.stringify(widgets));}catch{}},[widgets]);
   const change=(id:string,patch:Partial<LiveGraph>)=>setWidgets(old=>old.map(widget=>widget.id===id?{...widget,...patch}:widget));
   const move=(from:number,to:number)=>setWidgets(old=>{
@@ -74,6 +75,7 @@ export default function LiveKpiPanel({data,tracking,running,visible,t}:{data:Liv
       <TreeBranch label="User Plane" count={matching.length} initialOpen forceOpen={!!search}><TreeBranch label="Throughput" count={matching.length} initialOpen forceOpen={!!search}>
         {matching.map(kpi=><Button variant="ghost" className="live-kpi-leaf" key={kpi.id} title={kpi.name} draggable onDragStart={event=>event.dataTransfer.setData(kpiDrag,kpi.id)} onClick={()=>add(kpi.id,selected)}><ChartNoAxesCombined/><span>{kpi.name}</span><small>{kpi.unit}</small><Plus/></Button>)}
       </TreeBranch></TreeBranch></div>}
+    <div className="live-kpi-chart-workspace">
     <div className="live-kpi-widgets" data-expanded={!!expanded} onDragOver={event=>{if(event.dataTransfer.types.includes(kpiDrag))event.preventDefault();}} onDrop={event=>{const id=event.dataTransfer.getData(kpiDrag);if(seriesId(id)){event.preventDefault();add(id);}}}>
       {widgets.filter(widget=>!expanded||expanded===widget.id).map(widget=>{
         const index=widgets.indexOf(widget);
@@ -92,36 +94,37 @@ export default function LiveKpiPanel({data,tracking,running,visible,t}:{data:Liv
           }}><GripVertical/></Button>
             <h3>{titleOf(widget)}</h3><span>{widget.minutes} min</span>
             <ActionMenu label={t('Actions')+' '+titleOf(widget)}>
-              <DropdownMenuItem onSelect={()=>setEditor(widget)}><Pencil/>{t('Modifier')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={()=>{setSelected(widget.id);setEditor(structuredClone(widget));}}><Pencil/>{t('Modifier')}</DropdownMenuItem>
               <DropdownMenuItem disabled={widgets.length>=12} onSelect={()=>{const copy={...structuredClone(widget),id:newGraphId()};setWidgets(old=>[...old,copy]);setSelected(copy.id);}}><Copy/>{t('Dupliquer')}</DropdownMenuItem>
               <DropdownMenuItem onSelect={()=>setExpanded(expanded?undefined:widget.id)}>{expanded?<Minimize2/>:<Maximize2/>}{t(expanded?'Réduire':'Plein écran')}</DropdownMenuItem>
               <DropdownMenuItem disabled={index===0} onSelect={()=>move(index,index-1)}><ArrowUp/>{t('Monter')}</DropdownMenuItem>
               <DropdownMenuItem disabled={index===widgets.length-1} onSelect={()=>move(index,index+1)}><ArrowDown/>{t('Descendre')}</DropdownMenuItem>
-              <DropdownMenuSeparator/><DropdownMenuItem className="text-danger" onSelect={()=>{setWidgets(old=>old.filter(item=>item.id!==widget.id));setExpanded(undefined);}}><Trash2/>{t('Supprimer')}</DropdownMenuItem>
+              <DropdownMenuSeparator/><DropdownMenuItem className="text-danger" onSelect={()=>{setWidgets(old=>old.filter(item=>item.id!==widget.id));setExpanded(undefined);if(editor?.id===widget.id)setEditor(undefined);}}><Trash2/>{t('Supprimer')}</DropdownMenuItem>
             </ActionMenu>
           </header>
-          {visible&&<LiveKpiChart graph={widget} data={data} tracking={tracking} t={t}/>}
+          {visible&&<LiveKpiChart graph={editor?.id===widget.id?editor:widget} data={data} tracking={tracking} t={t}/>}
         </article>;
       })}
     </div>
     {!widgets.length&&<p className="live-no-data">{t('Sélectionnez un KPI pour créer un graphique.')}</p>}
-    {visible&&editor&&<LiveGraphEditor key={editor.id} graph={editor} tracking={tracking} data={data} t={t} close={()=>setEditor(undefined)} apply={draft=>{change(draft.id,draft);setEditor(undefined);}}/>}
+    {visible&&editor&&<>
+      <LibraryResizeHandle label={t('Largeur des réglages')} value={editorWidth} min={240} max={490} direction={-1} onChange={setEditorWidth} className="kpi-resize"/>
+      <LiveGraphEditor key={editor.id} draft={editor} onDraft={setEditor} width={editorWidth} t={t} close={()=>setEditor(undefined)} apply={draft=>{change(draft.id,draft);setEditor(undefined);}}/>
+    </>}
+    </div>
   </div>;
 }
 
-function LiveGraphEditor({graph,tracking,data,t,close,apply}:{
-  graph:LiveGraph;tracking:boolean;data:LiveThroughputPoint[];t:Translate;close:()=>void;apply:(draft:LiveGraph)=>void;
+function LiveGraphEditor({draft,onDraft,width,t,close,apply}:{
+  draft:LiveGraph;onDraft:(draft:LiveGraph)=>void;width:number;t:Translate;close:()=>void;apply:(draft:LiveGraph)=>void;
 }) {
-  const [draft,setDraft]=useState(()=>structuredClone(graph));
-  const [tab,setTab]=useState('Séries');
+  const [tab,setTab]=useState('Données');
   const [error,setError]=useState('');
-  const update=(patch:Partial<LiveGraph>)=>setDraft(value=>({...value,...patch}));
-  return <Dialog open onOpenChange={open=>{if(!open)close();}}>
-    <DialogContent className="live-kpi-editor" aria-describedby={undefined}>
-      <DialogTitle>{titleOf(draft)}</DialogTitle>
-      <div className="live-kpi-editor-preview"><LiveKpiChart graph={draft} data={data} tracking={tracking} t={t}/></div>
-      <div className="live-kpi-editor-tabs" aria-label={t('Réglages du graphique')}>{['Séries','Axes','Temps','Style'].map(name=><Button key={name} variant="ghost" size="sm" aria-pressed={tab===name} onClick={()=>setTab(name)}>{t(name)}</Button>)}</div>
-      <div className="live-kpi-editor-body">
+  const update=(patch:Partial<LiveGraph>)=>onDraft({...draft,...patch});
+  return <aside className="dashboard-settings live-kpi-editor" style={{width}} aria-label={t('Réglages du graphique')}>
+      <header className="dashboard-settings-heading"><h3>{titleOf(draft)}</h3><Button variant="ghost" size="icon" aria-label={t('Fermer')} onClick={close}><X/></Button></header>
+      <div className="visual-settings-tabs">{['Données','Affichage','Axes','Séries'].map(name=><Button key={name} variant="ghost" size="sm" aria-pressed={tab===name} onClick={()=>setTab(name)}>{t(name)}</Button>)}</div>
+      <div className="visual-settings-scroll live-kpi-editor-body">
       {tab==='Séries'&&<><label>{t('Ajouter une série')}<select value="" onChange={event=>{const id=event.target.value;if(seriesId(id))update({series:[...draft.series,{id,type:'line',axis:'left'}]});}}><option value="" disabled>{t('Sélectionner KPI')}</option>{LIVE_KPIS.filter(kpi=>!draft.series.some(series=>series.id===kpi.id)).map(kpi=><option key={kpi.id} value={kpi.id}>{kpi.name}</option>)}</select></label>
         {draft.series.map(series=>{
           const kpi=LIVE_KPIS.find(item=>item.id===series.id)!;
@@ -139,12 +142,15 @@ function LiveGraphEditor({graph,tracking,data,t,close,apply}:{
         {([0,1] as const).map(index=><label key={index}>{t(index===0?'Minimum':'Maximum')}<input type="number" value={draft[axis]?.[index]??''} placeholder={t('Automatique')} onChange={event=>{
           const limits:[number|null,number|null]=[...(draft[axis]??[null,null])];limits[index]=event.target.value===''?null:event.target.valueAsNumber;update({[axis]:limits});
         }}/></label>)}</fieldset>)}
-      {tab==='Temps'&&<label>{t('Période KPI')}<select value={draft.minutes} onChange={event=>update({minutes:Number(event.target.value)})}>{windows.map(minutes=><option key={minutes} value={minutes}>{minutes} min</option>)}</select></label>}
-      {tab==='Style'&&<><label>{t('Visualisation')}<select value={draft.view} onChange={event=>update({view:event.target.value as LiveGraph['view']})}><option value="chart">{t('Cartésien')}</option><option value="value">{t('Valeur')}</option><option value="table">{t('Tableau')}</option></select></label>
+      {tab==='Données'&&<label>{t('Période KPI')}<select value={draft.minutes} onChange={event=>update({minutes:Number(event.target.value)})}>{windows.map(minutes=><option key={minutes} value={minutes}>{minutes} min</option>)}</select></label>}
+      {tab==='Affichage'&&<><label>{t('Visualisation')}<select value={draft.view} onChange={event=>update({view:event.target.value as LiveGraph['view']})}><option value="chart">{t('Cartésien')}</option><option value="value">{t('Valeur')}</option><option value="table">{t('Tableau')}</option></select></label>
         <label><input type="checkbox" checked={draft.legend!==false} onChange={event=>update({legend:event.target.checked})}/>{t('Légende')}</label>
-        <label><input type="checkbox" checked={draft.grid!==false} onChange={event=>update({grid:event.target.checked})}/>{t('Grille')}</label></>}
+        <label><input type="checkbox" checked={(draft.xGrid??draft.grid)!==false} onChange={event=>update({xGrid:event.target.checked})}/>{t('Grille X')}</label>
+        <label><input type="checkbox" checked={draft.grid!==false} onChange={event=>update({grid:event.target.checked})}/>{t('Grille Y')}</label>
+        <label><input type="checkbox" checked={draft.crosshair!==false} onChange={event=>update({crosshair:event.target.checked})}/>{t('Réticule')}</label>
+        <label><input type="checkbox" checked={draft.tooltip!==false} onChange={event=>update({tooltip:event.target.checked})}/>{t('Infobulle')}</label></>}
       </div>
-      <footer>{error&&<span role="alert" className="text-danger">{error}</span>}
+      <footer className="dashboard-settings-footer">{error&&<span role="alert" className="text-danger">{error}</span>}
         <Button type="button" variant="outline" size="sm" onClick={close}>{t('Annuler')}</Button>
         <Button type="button" size="sm" className="live-primary" onClick={()=>{
           const invalid=[draft.left,draft.right].some(limits=>limits&&(limits.some(value=>value!=null&&!Number.isFinite(value))||limits[0]!=null&&limits[1]!=null&&limits[0]>=limits[1]));
@@ -152,6 +158,5 @@ function LiveGraphEditor({graph,tracking,data,t,close,apply}:{
           apply(draft);
         }}>{t('Appliquer')}</Button>
       </footer>
-    </DialogContent>
-  </Dialog>;
+  </aside>;
 }

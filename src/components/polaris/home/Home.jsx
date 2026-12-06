@@ -1,4 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import PolarisCartesian from '../kpi/PolarisCartesian';
+import { ChartLegend } from '../kpi/PolarisChart';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, BarChart3, CircleAlert, HardDrive, Info, Layers, LayoutGrid, Network, Plus, Radar, Search } from 'lucide-react';
 import { useMetrics } from '@/lib/polaris-api';
 import { accentOf } from '@/lib/polaris-ui/appThemes';
@@ -42,28 +44,24 @@ const CAPTURE_STATE = {
 };
 const formatTime = (time,lang) => new Intl.DateTimeFormat(lang==='en'?'en-GB':'fr-FR',{hour:'2-digit',minute:'2-digit',timeZone:'UTC'}).format(time);
 
-function CaptureActivityChart({metrics,lang,L,number}) {
-  const days = dailyCaptureActivity(metrics);
-  const known = days.filter(day=>day.value!==null);
-  const max = Math.max(1,...known.map(day=>day.value));
-  const dateFormat = new Intl.DateTimeFormat(lang==='en'?'en-GB':'fr-FR',{day:'2-digit',month:'2-digit',timeZone:'UTC'});
-  const fullDate = new Intl.DateTimeFormat(lang==='en'?'en-GB':'fr-FR',{dateStyle:'full',timeZone:'UTC'});
+function CaptureActivityChart({metrics,lang,L}) {
+  const [hidden,setHidden]=useState(false);
+  const days=dailyCaptureActivity(metrics);
+  const measured=days.some(day=>day.value!==null);
+  const name=L('Événements UE par jour','UE events per day');
+  const times=days.map(day=>day.time);
+  const dateFormat=new Intl.DateTimeFormat(lang==='en'?'en-GB':'fr-FR',{day:'2-digit',month:'2-digit',timeZone:'UTC'});
+  const fullDate=new Intl.DateTimeFormat(lang==='en'?'en-GB':'fr-FR',{dateStyle:'full',timeZone:'UTC'});
+  const label=L('Événements UE quotidiens sur sept jours','Daily UE events over seven days');
   return <div className="px-3 pb-3 pt-2">
-    <p className="mb-2 text-[11px] text-muted-foreground">{L('Événements UE par jour','UE events per day')} · UTC</p>
-    <svg viewBox="0 0 560 160" className="block w-full text-muted-foreground tabular-nums" role="img" aria-label={L('Événements UE quotidiens sur sept jours','Daily UE events over seven days')}>
-      {[30,70,110].map(y=><line key={y} x1="12" x2="548" y1={y} y2={y} stroke="var(--border-subtle)" strokeDasharray="3 4"/>)}
-      <line x1="12" x2="548" y1="126" y2="126" stroke="var(--border)"/>
-      {days.map((day,index)=>{
-        const x=50+index*76;
-        const height=day.value===null?0:day.value/max*92;
-        return <g key={day.date}>
-          <title>{fullDate.format(day.time)} : {day.value===null?L('donnée indisponible','data unavailable'):`${number.format(day.value)} ${L('événements UE','UE events')}`}</title>
-          {day.value===null ? <><rect x={x-18} y="32" width="36" height="94" rx="3" fill="none" stroke="var(--border)" strokeDasharray="3 4"/><text x={x} y="82" textAnchor="middle" fill="currentColor" fontSize="14">—</text></> : <><rect x={x-18} y={126-height} width="36" height={height} rx="3" fill="var(--polaris-teal)"/><text x={x} y={118-height} textAnchor="middle" fill="currentColor" fontSize="11">{number.format(day.value)}</text></>}
-          <text x={x} y="148" textAnchor="middle" fill="currentColor" fontSize="11">{dateFormat.format(day.time)}</text>
-        </g>;
-      })}
-    </svg>
-    <p className="mt-1 text-[11px] text-muted-foreground">{known.length===0?L('Historique quotidien des événements UE indisponible','Daily UE event history unavailable'):L('— : donnée non servie · journée en cours incluse','—: data not provided · includes current day')}</p>
+    {measured&&!hidden&&<div className="h-40">
+      <PolarisCartesian label={label} english={lang==='en'} bounds={{from:times[0]-43_200_000,to:times.at(-1)+43_200_000}}
+        xValues={times} timeLabel={time=>dateFormat.format(time)} tooltipLabel={time=>fullDate.format(time)}
+        data={[{id:'daily-ue-events',name,axis:'left',unit:L('Événements','Events'),kind:'bar',color:'var(--polaris-turquoise)',
+          points:days.map(day=>({time:day.time,value:day.value}))}]}/>
+    </div>}
+    {measured&&<ChartLegend items={[{id:'daily-ue-events',name,color:'var(--polaris-turquoise)',visible:!hidden}]} onToggle={()=>setHidden(value=>!value)}/>}
+    <p className="mt-1 text-[11px] text-muted-foreground" role={measured?undefined:'status'}>{!measured?L('Historique quotidien des événements UE indisponible','Daily UE event history unavailable'):L('— : donnée non servie · journée en cours incluse','—: data not provided · includes current day')}</p>
   </div>;
 }
 

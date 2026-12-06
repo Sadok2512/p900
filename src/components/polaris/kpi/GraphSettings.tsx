@@ -140,7 +140,7 @@ export default function GraphSettings({definitions=NETWORK_KPIS,userKpis=[],grap
         {choice(t('Date format'),graph.xFormat??'date-time',[{value:'date-time',label:t('Automatique')},{value:'time',label:t('Heure')}],xFormat=>set({xFormat:xFormat as 'date-time'|'time'}))}
         <label>{t('Tick count')}<input type="number" min={2} max={10} value={graph.xTicks??3} onChange={event=>{const n=event.target.valueAsNumber;if(Number.isInteger(n)&&n>=2&&n<=10)set({xTicks:n});}}/></label>
         <KpiCheck checked={graph.xLabels!==false} onChange={xLabels=>set({xLabels})}>{t('Labels')}</KpiCheck>
-        <KpiCheck checked={graph.xGrid===true} onChange={xGrid=>set({xGrid})}>{t('Grille verticale')}</KpiCheck>
+        <KpiCheck checked={graph.xGrid!==false} onChange={xGrid=>set({xGrid})}>{t('Grille verticale')}</KpiCheck>
       </KpiSection>
       {(['left','right'] as const).map(side=>{const a=graph.axes[side];const unit=unitFor(graph.series.find(s=>s.axis===side)?.kpi??'',definitions);const patch=(p:Partial<typeof a>)=>set({axes:{...graph.axes,[side]:{...a,...p}}});return <KpiSection key={side} title={t(side==='left'?'Y Left':'Y Right')+(unit?' · '+unit:'')}>
         <KpiCheck checked={a.enabled??(side==='left'||!!unit)} onChange={enabled=>patch({enabled})}>{t('Afficher l’axe')}</KpiCheck>
@@ -177,7 +177,7 @@ export default function GraphSettings({definitions=NETWORK_KPIS,userKpis=[],grap
         <Button variant="ghost" onClick={()=>set({thresholds:graph.thresholds.filter((_,i)=>i!==index)})}>{t('Retirer')}</Button>
       </fieldset>;})}</KpiSection>
       </>}
-      {([['showTitle','Title'],['legend','Legend'],['grid','Grid'],['tooltip','Tooltip'],['showThresholds','Seuils'],['seriesLabels','Libellés des séries'],['showCurrent','Dernière valeur']] as const).map(([key,label])=><KpiCheck key={key} checked={graph[key]??key==='showThresholds'} onChange={checked=>set({[key]:checked})}>{t(label)}</KpiCheck>)}
+      {([['showTitle','Title'],['legend','Legend'],['grid','Grille horizontale'],['xGrid','Grille verticale'],['tooltip','Tooltip'],['showThresholds','Seuils'],['seriesLabels','Libellés des séries'],['showCurrent','Dernière valeur']] as const).map(([key,label])=><KpiCheck key={key} checked={graph[key]??(key==='showThresholds'||key==='xGrid')} onChange={checked=>set({[key]:checked})}>{t(label)}</KpiCheck>)}
     </>}
     </div></>;
 }

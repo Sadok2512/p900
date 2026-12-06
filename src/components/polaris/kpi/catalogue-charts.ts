@@ -3,7 +3,7 @@ import { effectiveRange, type GraphTimeRange, type TimeRange } from './time-rang
 
 export type CatalogueKpi={id:string;name:string;en?:string;unit:string;group:string;source?:'reference';status?:string;definition?:string;code?:string;catalogueId?:string;refs?:string;num?:string;den?:string};
 export type CatalogueSeries={id:string;axis:'left'|'right';style:'line'|'bar'|'points'};
-export type CatalogueGraph={id:number;series:CatalogueSeries[];time:GraphTimeRange;aggregation?:GraphAggregation};
+export type CatalogueGraph={id:number;series:CatalogueSeries[];time:GraphTimeRange;aggregation?:GraphAggregation;refreshSeconds?:number;grid?:boolean;xGrid?:boolean;tooltip?:boolean;crosshair?:boolean};
 export const initialGraph=():CatalogueGraph=>({id:1,series:[{id:'kpi.sessions.total',axis:'left',style:'line'}],time:{mode:'global'}});
 export function addCatalogueGraph(graphs:CatalogueGraph[],id:number):CatalogueGraph[] {
   return graphs.length>=2?graphs:[...graphs,{id,series:[],time:{mode:'global'}}];

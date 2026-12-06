@@ -210,13 +210,6 @@
 .live-kpi-widgets[data-expanded=true] .live-kpi-widget { min-height:420px; }
 .live-kpi-widget { height:230px; background:var(--card); }
 .live-kpi-widget .live-kpi-chart { min-height:100px; height:auto; flex:1 1 165px; }
-.live-kpi-chart .recharts-wrapper { font-family:var(--font-kpi); font-variant-numeric:tabular-nums; }
-.live-kpi-editor[role=dialog] { --kpi-accent:var(--polaris-turquoise); display:flex; flex-direction:column; width:min(940px,96vw); max-width:none; max-height:90dvh; overflow:hidden; gap:8px; padding:12px 16px; }
-.live-kpi-editor > h2 { font-size:15px; }
-.live-kpi-editor-preview { min-height:135px; height:min(34dvh,300px); border:1px solid var(--border); border-radius:6px; display:flex; }
-.live-kpi-editor-preview .live-kpi-chart { flex:1; height:auto; }
-.live-kpi-editor-tabs { display:flex; gap:4px; border-bottom:1px solid var(--border); }
-.live-kpi-editor-tabs [aria-pressed=true] { color:var(--kpi-accent); border-radius:0; border-bottom:2px solid var(--kpi-accent); }
 .live-kpi-editor-body { overflow:auto; min-height:0; font-size:12px; }
 .live-kpi-editor-body label { display:inline-flex; gap:5px; align-items:center; margin:4px; }
 .live-kpi-editor-body input:not([type=checkbox]),.live-kpi-editor-body select { width:auto; min-width:0; border:1px solid var(--border); border-radius:4px; background:var(--card); padding:3px 4px; }
@@ -225,5 +218,8 @@
 .live-kpi-editor-series button { width:28px; height:28px; }
 .live-kpi-editor-series input[type=color] { width:26px; padding:0; }
 .live-kpi-swatch { width:10px; height:10px; border-radius:2px; }
-.live-kpi-editor footer { display:flex; justify-content:flex-end; align-items:center; gap:6px; padding-top:6px; border-top:1px solid var(--border); }
 @media (max-width:1100px) { .live-detail-tabs [role=tab] svg { display:none; } }
+
+.live-kpi-chart-workspace { display:flex; min-width:0; align-items:stretch; }
+.live-kpi-chart-workspace > .live-kpi-widgets { flex:1; min-width:0; }
+.live-kpi-editor { max-height:calc(100dvh - 13rem); max-width:48%; border-inline-start:1px solid var(--border); }

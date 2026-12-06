@@ -290,7 +290,9 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
               ? {...savedWidget,graph:editor.graph,title:editor.title}
               : savedWidget;
             const definition=NETWORK_KPIS.find(k=>k.id===widget.kpi);
-            const title=widget.title||(widget.graph?t('Graphique'):(english?definition?.en:definition?.name)||widget.kpi);
+            const first=widget.graph?.series[0];
+            const base=first?definitions.find(item=>item.id===first.kpi.split('\0')[0]):definition;
+            const title=widget.title||first?.alias||(english?base?.en??base?.name:base?.name)||first?.kpi||widget.kpi||t('Graphique');
             const graphId=widget.graph?.id??String(index);
             const editable=!!draft&&!preview;
             const start=(event:React.PointerEvent<HTMLElement>,mode:DragMode)=>{
