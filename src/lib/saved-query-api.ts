@@ -68,9 +68,12 @@ function withUneditableFields(draft: Draft, original?: Filter): Filter {
   const extras=Object.fromEntries(Object.entries(original??{}).filter(([key])=>!editableKeys.has(key)));
   const technologies=asStrings(original?.['technologies']);
   if(technologies.length>1&&draft.rat===technologies[0]) query['technologies']=technologies;
-  if(original?.['time_window'] && draft.period==='personnalisée') {
+  if(original) {
     const originalDraft=serverQueryDraft(original);
-    if(draft.from===originalDraft.from&&draft.to===originalDraft.to)query['time_window']=original['time_window'];
+    const originalProjection=filterBody(originalDraft);
+    for(const key of ['criteria','causes','time_window']) {
+      if(key in original&&equalSavedFilter(query[key],originalProjection[key]))query[key]=original[key];
+    }
   }
   return {...extras,...query};
 }
