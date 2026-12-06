@@ -114,7 +114,7 @@ export function UserKpiEditor({initial,users,role,t,close,add,onTabState,english
           <Card title={t('Source du KPI')}>
             {dimensions.isError?<p role="alert" className="text-xs text-danger">{dimensions.error.message}</p>:dimensions.isPending?<p role="status" className="text-xs">{t('Chargement du catalogue…')}</p>:
               <ProtocolExplorer d={{rat:'',conds:criterion.length?[criterion]:[]}} up={()=>{}} messages={messages} reserveHeight={170} appliedCriteria={appliedNow&&criterion.length?[criterion]:[]}
-                source={{...(initial?.message?{initial:{interface:initial.interface,protocol,message:initial.message}}:{}),
+                source={{maxValues:50,...(initial?.message?{initial:{interface:initial.interface,protocol,message:initial.message}}:{}),
                   onMessage:setSource,
                   valuesOf:(item,path)=>draft.message===item.name&&draft.interface===item.interface&&draft.attribute===path?draft.values??[]:[],
                   onValues:(item,path,values)=>patch({interface:item.interface,message:item.name,attribute:path,values:values.length?values:null,group_by:draft.attribute===path?draft.group_by:'none'}),
@@ -185,6 +185,6 @@ function KpiAttributeValues({item,path,role,selected,onSelect,t,render}:{
   return <>
     <KpiCheck checked={selected} onChange={onSelect}>{t('Utiliser cet attribut')}</KpiCheck>
     {query.isError?<p role="alert" className="text-xs text-danger">{query.error.message}</p>:
-      render((query.data?.data??[]).map(({value})=>({value})),query.isFetching,(query.data?.data?.length??0)>50)}
+      render((query.data?.data??[]).map(({value})=>({value})),query.isFetching,query.data?.meta?.['index_truncated']===true)}
   </>;
 }

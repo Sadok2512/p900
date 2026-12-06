@@ -5,7 +5,7 @@ import { UserKpiEditor } from './UserKpiEditor';
 import CatalogueChartPanel from './CatalogueChartPanel';
 import { DEFAULT_TIME_RANGE } from './time-range';
 
-const response = (data:unknown) => new Response(JSON.stringify({data,meta:{}}),{headers:{'Content-Type':'application/json'}});
+const response = (data:unknown,meta={}) => new Response(JSON.stringify({data,meta}),{headers:{'Content-Type':'application/json'}});
 const provider = (node:React.ReactNode) => <QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>;
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 
@@ -16,7 +16,7 @@ it('tests an observed grouped KPI without writing, invalidates a changed draft a
   const fetcher=vi.fn(async (url: string,options?: RequestInit) => {
     if(url.endsWith('/sessions/catalog'))return response({protocol_tree:[],network_elements:[]});
     if(url.endsWith('/kpi/dimensions'))return response({interfaces:[{name:'N2',messages:[{name:'UEContextReleaseRequest',attributes:[{name:'cause',count:3}]}]}]});
-    if(url.includes('/kpi/dimensions/values'))return response([{value:'radio-connection-with-ue-lost',count:3}]);
+    if(url.includes('/kpi/dimensions/values'))return response([{value:'radio-connection-with-ue-lost',count:3}],{index_truncated:true});
     if(url.endsWith('/kpi/user')&&options?.method==='POST')return response({...JSON.parse(String(options.body)),id:'saved-kpi',revision:1,owner_role:'operator'});
     if(url.includes('/kpi/user/preview?')&&options?.method==='POST')return response({series:[{value:'radio-connection-with-ue-lost',points:[{t_ns:String(BigInt(Date.now())*1_000_000n),value:3}]}]});
     throw new Error('unexpected route '+url);
@@ -27,6 +27,7 @@ it('tests an observed grouped KPI without writing, invalidates a changed draft a
   await screen.findByRole('button',{name:'UEContextReleaseRequest'}).then(fireEvent.click);
   fireEvent.click(screen.getByRole('button',{name:/cause/}));
   expect(await screen.findByRole('checkbox',{name:'cause = radio-connection-with-ue-lost'})).toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Tout cocher'})).toBeDisabled();
   fireEvent.click(screen.getByRole('checkbox',{name:'Utiliser cet attribut'}));
   fireEvent.click(screen.getByText('Groupement par attribut'));
   fireEvent.click(screen.getByRole('checkbox',{name:'Grouper par valeur'}));
