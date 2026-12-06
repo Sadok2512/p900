@@ -38,7 +38,7 @@ function loadGraphs():LiveGraph[] {
   } catch { return [defaultGraph]; }
 }
 
-export default function LiveKpiPanel({data,tracking,running,visible,t}:{data:LiveThroughputPoint[];tracking:boolean;running:boolean;visible:boolean;t:Translate}) {
+export default function LiveKpiPanel({data,tracking,running,visible,t,english=false}:{english?:boolean;data:LiveThroughputPoint[];tracking:boolean;running:boolean;visible:boolean;t:Translate}) {
   const [widgets,setWidgets]=useState(loadGraphs);
   const [selector,setSelector]=useState(false);
   const [search,setSearch]=useState('');
@@ -100,17 +100,17 @@ export default function LiveKpiPanel({data,tracking,running,visible,t}:{data:Liv
               <DropdownMenuSeparator/><DropdownMenuItem className="text-danger" onSelect={()=>{setWidgets(old=>old.filter(item=>item.id!==widget.id));setExpanded(undefined);}}><Trash2/>{t('Supprimer')}</DropdownMenuItem>
             </ActionMenu>
           </header>
-          {visible&&<LiveKpiChart graph={widget} data={data} tracking={tracking} t={t}/>}
+          {visible&&<LiveKpiChart english={english} graph={widget} data={data} tracking={tracking} t={t}/>}
         </article>;
       })}
     </div>
     {!widgets.length&&<p className="live-no-data">{t('Sélectionnez un KPI pour créer un graphique.')}</p>}
-    {visible&&editor&&<LiveGraphEditor key={editor.id} graph={editor} tracking={tracking} data={data} t={t} close={()=>setEditor(undefined)} apply={draft=>{change(draft.id,draft);setEditor(undefined);}}/>}
+    {visible&&editor&&<LiveGraphEditor english={english} key={editor.id} graph={editor} tracking={tracking} data={data} t={t} close={()=>setEditor(undefined)} apply={draft=>{change(draft.id,draft);setEditor(undefined);}}/>}
   </div>;
 }
 
-function LiveGraphEditor({graph,tracking,data,t,close,apply}:{
-  graph:LiveGraph;tracking:boolean;data:LiveThroughputPoint[];t:Translate;close:()=>void;apply:(draft:LiveGraph)=>void;
+function LiveGraphEditor({graph,tracking,data,t,close,apply,english}:{
+  graph:LiveGraph;tracking:boolean;data:LiveThroughputPoint[];t:Translate;english:boolean;close:()=>void;apply:(draft:LiveGraph)=>void;
 }) {
   const [draft,setDraft]=useState(()=>structuredClone(graph));
   const [tab,setTab]=useState('Séries');
@@ -119,7 +119,7 @@ function LiveGraphEditor({graph,tracking,data,t,close,apply}:{
   return <Dialog open onOpenChange={open=>{if(!open)close();}}>
     <DialogContent className="live-kpi-editor" aria-describedby={undefined}>
       <DialogTitle>{titleOf(draft)}</DialogTitle>
-      <div className="live-kpi-editor-preview"><LiveKpiChart graph={draft} data={data} tracking={tracking} t={t}/></div>
+      <div className="live-kpi-editor-preview"><LiveKpiChart english={english} graph={draft} data={data} tracking={tracking} t={t}/></div>
       <div className="live-kpi-editor-tabs" aria-label={t('Réglages du graphique')}>{['Séries','Axes','Temps','Style'].map(name=><Button key={name} variant="ghost" size="sm" aria-pressed={tab===name} onClick={()=>setTab(name)}>{t(name)}</Button>)}</div>
       <div className="live-kpi-editor-body">
       {tab==='Séries'&&<><label>{t('Ajouter une série')}<select value="" onChange={event=>{const id=event.target.value;if(seriesId(id))update({series:[...draft.series,{id,type:'line',axis:'left'}]});}}><option value="" disabled>{t('Sélectionner KPI')}</option>{LIVE_KPIS.filter(kpi=>!draft.series.some(series=>series.id===kpi.id)).map(kpi=><option key={kpi.id} value={kpi.id}>{kpi.name}</option>)}</select></label>

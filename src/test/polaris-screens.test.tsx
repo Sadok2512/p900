@@ -1335,7 +1335,7 @@ describe('main screens with simulated REST responses',()=>{
     expect(update).toBeUndefined();
 
     async function openDisplay() {
-      fireEvent.keyDown(screen.getByRole('button',{name:'Actions Graphique'}),{key:'Enter'});
+      fireEvent.keyDown(screen.getByRole('button',{name:'Actions Sessions observées'}),{key:'Enter'});
       fireEvent.click(await screen.findByRole('menuitem',{name:'Modifier'}));
       const panel=screen.getByRole('complementary',{name:settingsName});
       fireEvent.click(within(panel).getByRole('button',{name:'Affichage'}));
