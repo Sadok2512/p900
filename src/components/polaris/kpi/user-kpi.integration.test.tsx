@@ -14,6 +14,7 @@ it('tests an observed grouped KPI without writing, invalidates a changed draft a
   Element.prototype.scrollIntoView ??= vi.fn();
   const add=vi.fn();
   const fetcher=vi.fn(async (url: string,options?: RequestInit) => {
+    if(url.endsWith('/sessions/catalog'))return response({protocol_tree:[],network_elements:[]});
     if(url.endsWith('/kpi/dimensions'))return response({interfaces:[{name:'N2',messages:[{name:'UEContextReleaseRequest',attributes:[{name:'cause',count:3}]}]}]});
     if(url.includes('/kpi/dimensions/values'))return response([{value:'radio-connection-with-ue-lost',count:3}]);
     if(url.endsWith('/kpi/user')&&options?.method==='POST')return response({...JSON.parse(String(options.body)),id:'saved-kpi',revision:1,owner_role:'operator'});
@@ -22,21 +23,23 @@ it('tests an observed grouped KPI without writing, invalidates a changed draft a
   });
   vi.stubGlobal('fetch',fetcher);
   render(provider(<UserKpiEditor users={[]} role="operator" t={text=>text} close={vi.fn()} add={add}/>));
-  const select=async(label:string,option:string)=>{
-    fireEvent.click(screen.getByRole('button',{name:label}));
-    fireEvent.click(await screen.findByRole('option',{name:option}));
-  };
   fireEvent.change(screen.getByLabelText('Nom du KPI'),{target:{value:'Release request par cause'}});
-  await select('Interface','N2: NGAP');
-  await select('Message','UEContextReleaseRequest');
-  await select('Attribut','cause');
-  fireEvent.click(screen.getByText('Dimensions et filtres'));
+  await screen.findByRole('button',{name:'UEContextReleaseRequest'}).then(fireEvent.click);
+  fireEvent.click(screen.getByRole('button',{name:/cause/}));
+  expect(await screen.findByRole('checkbox',{name:'cause = radio-connection-with-ue-lost'})).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('checkbox',{name:'Utiliser cet attribut'}));
+  fireEvent.click(screen.getByText('Groupement par attribut'));
   fireEvent.click(screen.getByRole('checkbox',{name:'Grouper par valeur'}));
   const saveButton=screen.getByRole('button',{name:'Enregistrer'});
   const previewButton=screen.getByRole('button',{name:'Tester le KPI'});
   expect(saveButton).toBeDisabled();
+  expect(previewButton).toBeDisabled();
+  expect(screen.queryByRole('complementary',{name:'Test du KPI'})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Appliquer'}));
   fireEvent.click(previewButton);
-  const scope=within(screen.getByRole('region',{name:'Aperçu Analyzer'}));
+  const scope=within(screen.getByRole('complementary',{name:'Test du KPI'}));
+  expect(fetcher.mock.calls.some(([url])=>url.includes('/kpi/user/preview'))).toBe(false);
+  fireEvent.click(scope.getByRole('button',{name:'Exécuter le test'}));
   await scope.findByRole('img',{name:'Graphique multi-KPI'});
   fireEvent.click(scope.getByRole('button',{name:'Tableau'}));
   expect(await scope.findByText('radio-connection-with-ue-lost')).toBeInTheDocument();
@@ -44,7 +47,8 @@ it('tests an observed grouped KPI without writing, invalidates a changed draft a
   expect(saveButton).toBeEnabled();
   fireEvent.change(screen.getByLabelText('Nom du KPI'),{target:{value:'Release request par cause vérifiée'}});
   expect(saveButton).toBeDisabled();
-  fireEvent.click(previewButton);
+  fireEvent.click(screen.getByRole('button',{name:'Appliquer'}));
+  fireEvent.click(scope.getByRole('button',{name:'Exécuter le test'}));
   await scope.findByText('radio-connection-with-ue-lost');
   fireEvent.click(saveButton);
   const save=fetcher.mock.calls.find(([url,options])=>url.endsWith('/kpi/user')&&options?.method==='POST');

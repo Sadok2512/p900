@@ -146,15 +146,43 @@ const protocolOf = (name, messages) => {
   return protocols.length===1 ? protocols[0] : INTERFACE_PROTOCOL[name];
 };
 
-const catalogMessages = catalog => records(catalog?.protocol_tree).flatMap(iface=>records(iface.protocols).flatMap(protocol=>records(protocol.messages).map(message=>({interface:iface.interface,protocol:protocol.protocol,name:message.message,params:records(message.detail?.params)}))));
+export const catalogMessages = catalog => records(catalog?.protocol_tree).flatMap(iface=>records(iface.protocols).flatMap(protocol=>records(protocol.messages).map(message=>({interface:iface.interface,protocol:protocol.protocol,name:message.message,params:records(message.detail?.params)}))));
 // Démo : les messages réellement présents dans les sessions fictives, comptés par interface.
 // Une interface peut porter plusieurs protocoles : NAS dans N2 et S1-MME, un service par API sur SBI.
 const NAS_PROTOCOL = { N2:'NAS-5GS', 'S1-MME':'NAS-EPS' };
 const demoMessages = (rows) => { const map=new Map(); const add=(iface,protocol,name)=>{ const key=`${iface}|${protocol}|${name}`; const cur=map.get(key)??{interface:iface,protocol,name}; map.set(key,cur); };
   rows.forEach(row=>records(row.d?.msgs).forEach(m=>{ const iface=String(m[0]); const name=String(m[1]).replace(/ ×[\d  ]+ \((UL|DL)\)$/,''); add(iface, iface==='SBI' ? name.split(' ')[0] : (INTERFACE_PROTOCOL[iface]??'—'), name); if (NAS_PROTOCOL[iface] && m[3]) add(iface, NAS_PROTOCOL[iface], String(m[3])); })); return [...map.values()]; };
 
-const Card = ({title,children}) => <section className="query-builder-panel"><h2 className="mb-2 text-sm font-semibold text-foreground">{title}</h2>{children}</section>;
+export const Card = ({title,children}) => <section className="query-builder-panel"><h2 className="mb-2 text-sm font-semibold text-foreground">{title}</h2>{children}</section>;
 const Cap = ({children}) => <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-2">{children}</div>;
+export function NetworkScope({rat,nodes,observedNodes,onRat,onNode,disabled,note}) {
+  return <Card title="Périmètre réseau">
+        <div className="space-y-2">
+          <div><Cap>Technologie (RAT)</Cap><div className="flex gap-2">{['','LTE','5G NSA','5G SA'].map(value=><Button key={value} active={rat===value} disabled={disabled} onClick={()=>onRat(value)}>{value||'Toutes'}</Button>)}</div></div>
+          <div><Cap>Éléments de réseau <span className="normal-case font-normal tracking-normal">· aucun choix = tous</span></Cap><div className="flex flex-wrap gap-2">{observedNodes.map(node=><Button key={node} active={nodes.includes(node)} disabled={disabled} onClick={()=>onNode(node)}>{node}</Button>)}{!observedNodes.length&&<span className="text-[12.5px] text-muted-foreground">Aucun élément remonté par les sessions observées.</span>}</div></div>
+          {note&&<p className="text-xs text-muted-foreground">{note}</p>}
+        </div>
+      </Card>;
+}
+export function BuilderName({label,placeholder,value,onChange}) {
+  return <label className="min-w-0 flex-1 max-w-[540px]"><span className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-1">{label}</span><input aria-label={label} value={value} onChange={event=>onChange(event.target.value)} placeholder={placeholder} className="h-8 w-full rounded-lg border border-border bg-card px-3 text-[14px] font-semibold tracking-[-0.01em] outline-none focus:border-[var(--app-accent)]"/></label>;
+}
+export function BuilderFooter({label,summary,children}) {
+  return <footer className="query-builder-actions" aria-label={label}>
+    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">{summary}</div>
+    {children}
+  </footer>;
+}
+export function CriteriaBar({label,count,children,actions}) {
+  return <section aria-label={label} className="query-builder-criteria">
+    <strong>{count}</strong>
+    <div className="query-builder-chips">{children}</div>
+    {actions}
+  </section>;
+}
+export function ApplyCriteria({disabled,onClick,label='Appliquer'}) {
+  return <ActionButton type="button" disabled={disabled} onClick={onClick} className="ml-auto query-builder-primary"><Check size={14}/> {label}</ActionButton>;
+}
 const Column = ({title,unit,children}) => <div className="query-builder-column"><div className="query-builder-column-head">{title}{unit&&<span className="ml-auto font-normal text-muted-foreground">{unit}</span>}</div><div className="min-h-0 flex-1 overflow-auto scroll-thin p-1.5">{children}</div></div>;
 const Pick = ({active,children,right,...props}) => <button type="button" {...props} className={`w-full min-h-8 px-2.5 py-1 rounded-md flex items-center gap-2 text-left text-[12.5px] ${active?'bg-brand-soft text-brand font-semibold':'text-ink-2 hover:bg-surface-2'}`}><span className="min-w-0 flex-1 truncate">{children}</span>{right}</button>;
 
@@ -229,11 +257,11 @@ function AttributeTree({attributes,render,depth=0}) {
     </details>);
 }
 
-function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria}) {
+export function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria,source,reserveHeight=0}) {
   const interfaces = useMemo(()=>unique(messages.map(m=>m.interface)).sort(),[messages]);
-  const [iface,setIface] = useState(null);
-  const [proto,setProto] = useState(null);
-  const [message,setMessage] = useState(null);
+  const [iface,setIface] = useState(source?.initial?.interface??null);
+  const [proto,setProto] = useState(source?.initial?.protocol??null);
+  const [message,setMessage] = useState(source?.initial?.message??null);
   const [filter,setFilter] = useState('');
   const [attrFilter,setAttrFilter] = useState('');
   const [openAttr,setOpenAttr] = useState(null);
@@ -253,14 +281,14 @@ function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria}) 
     const scroller=columns?.closest('.query-builder-workspace');
     if(!columns||!scroller)return;
     const fit=()=>{
-      const available=scroller.getBoundingClientRect().bottom-columns.getBoundingClientRect().top-scroller.scrollTop-20;
+      const available=scroller.getBoundingClientRect().bottom-columns.getBoundingClientRect().top-scroller.scrollTop-20-reserveHeight;
       if(available>0)columns.style.height=`${Math.max(270,Math.floor(available))}px`;
     };
     fit();
     const observer=new ResizeObserver(fit);
     observer.observe(scroller);
     return ()=>observer.disconnect();
-  },[]);
+  },[reserveHeight]);
 
   const setColumnWidth=(width,index,delta)=>{
     const minimum=[10,11,15,20];
@@ -275,13 +303,13 @@ function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria}) 
     onPointerMove={event=>{if(resize.current&&grid.current)setColumnWidth(resize.current.widths,index,(event.clientX-resize.current.x)/grid.current.clientWidth*100);}}
     onLostPointerCapture={()=>{resize.current=null;}}/>;
   const current = interfaces.includes(iface) ? iface : interfaces[0] ?? null;
-  const jumping = useRef(false);
+  const jumping = useRef(!!source?.initial?.message);
   const [query,setQuery] = useState('');
   const [pending,setPending] = useState(null);
   const controlMessages = useMemo(()=>messages.filter(m=>interfaces.includes(m.interface)),[messages,interfaces]);
   const q = query.trim().toLowerCase();
   const hits = useMemo(()=>{ if(!q) return []; const out=[]; controlMessages.forEach(m=>{ if(`${m.name} ${interfaceProtocolLabel(m.interface,m.protocol)} ${m.protocol}`.toLowerCase().includes(q)) out.push({m,attr:null}); (demo?demoAttributes(m.name):records(m.params).map(x=>({path:x.param_path}))).forEach(a=>{ if(String(a.path).toLowerCase().includes(q)) out.push({m,attr:a.path}); }); }); return out.sort((a,b)=>(a.attr?1:0)-(b.attr?1:0)||a.m.name.localeCompare(b.m.name)||String(a.attr??'').localeCompare(String(b.attr??''))); },[q,controlMessages,demo]);
-  const jump = (m,attr=null) => { jumping.current=true; setIface(m.interface); setPending({protocol:m.protocol,name:m.name,attr}); setQuery(''); };
+  const jump = (m,attr=null) => { jumping.current=true; setIface(m.interface); setPending({protocol:m.protocol,name:m.name,attr}); setQuery(''); source?.onMessage(m); };
   const protocols = useMemo(()=>{ const names=unique(messages.filter(m=>m.interface===current).map(m=>m.protocol)); const main=INTERFACE_PROTOCOL[current]; return names.sort((a,b)=>(a===main?-1:b===main?1:a.localeCompare(b))); },[messages,current]);
   const protocol = current ? (protocols.includes(proto) ? proto : protocols[0] ?? null) : null;
   // Saut depuis la recherche ou un raccourci : les trois niveaux sont posés ensemble,
@@ -290,21 +318,23 @@ function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria}) 
   useEffect(()=>{ if(jumping.current) return; setMessage(null); setOpenAttr(null); setFilter(''); },[current,protocol]);
   useEffect(()=>{ if(jumping.current) return; setOpenAttr(null); setAttrFilter(''); },[message]);
   useEffect(()=>{ if(!pending) return; jumping.current=true; setProto(pending.protocol); setMessage(pending.name); setFilter(''); setAttrFilter(''); setOpenAttr(pending.attr); setPending(null); const timer=setTimeout(()=>{ jumping.current=false; document.querySelector('[data-picked-message="true"]')?.scrollIntoView?.({block:'nearest'}); },60); return ()=>clearTimeout(timer); },[pending]);
+  useEffect(()=>{jumping.current=false;},[]);
   const list = messages.filter(m=>m.interface===current&&m.protocol===protocol).filter(m=>!filter.trim()||m.name.toLowerCase().includes(filter.trim().toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name));
   const picked = message ? messages.find(m=>m.interface===current&&m.protocol===protocol&&m.name===message) : null;
   const attributes = useMemo(()=>{ if(!picked) return []; if(demo) return demoAttributes(picked.name); return records(picked.params).map(param=>({ path:param.param_path, type:param.type??'', values:null })); },[picked,demo]);
   const shownAttributes = attributes.filter(a=>!attrFilter.trim()||a.path.toLowerCase().includes(attrFilter.trim().toLowerCase()));
   const isWhole = picked && d.conds.some(c=>c[0]==='Message'&&c[1]===picked.name&&c[3]===current&&(!c[6]||c[6]===protocol));
   const condOf = path => d.conds.find(c=>c[0]==='Paramètre'&&c[1]===picked?.name&&c[3]===current&&(!c[6]||c[6]===protocol)&&c[5]===path);
-  const valuesOf = path => { const c=condOf(path); return c?String(c[7]).split(' | '):[]; };
+  const valuesOf = path => { if(source&&picked)return source.valuesOf(picked,path); const c=condOf(path); return c?String(c[7]).split(' | '):[]; };
   const anyValue = picked && d.conds.some(c=>c[0]==='Paramètre'&&c[1]===picked.name&&c[3]===current&&(!c[6]||c[6]===protocol));
-  const toggleWhole = () => up({conds:isWhole?d.conds.filter(c=>!(c[0]==='Message'&&c[1]===picked.name&&c[3]===current&&(!c[6]||c[6]===protocol))):[...d.conds,['Message',picked.name,'=',current,'Message','',protocol,'']]});
+  const toggleWhole = () => source ? source.onMessage(picked,true) : up({conds:isWhole?d.conds.filter(c=>!(c[0]==='Message'&&c[1]===picked.name&&c[3]===current&&(!c[6]||c[6]===protocol))):[...d.conds,['Message',picked.name,'=',current,'Message','',protocol,'']]});
   const toggleValue = (path,value) => {
     const existing=condOf(path); const values=valuesOf(path); const next=values.includes(value)?values.filter(v=>v!==value):[...values,value];
+    if(source){source.onValues(picked,path,next);return;}
     const rest=d.conds.filter(c=>c!==existing&&!(c[0]==='Message'&&c[1]===picked.name&&c[3]===current&&(!c[6]||c[6]===protocol)));
     up({conds:next.length?[...rest,['Paramètre',picked.name,next.length>1?'dans':'=',current,'Paramètre',path,protocol,next.join(' | ')]]:rest});
   };
-  const setAll = (path,values) => { const existing=condOf(path); const rest=d.conds.filter(c=>c!==existing&&(!values.length||!(c[0]==='Message'&&c[1]===picked.name&&c[3]===current&&(!c[6]||c[6]===protocol)))); up({conds:values.length?[...rest,['Paramètre',picked.name,values.length>1?'dans':'=',current,'Paramètre',path,protocol,values.join(' | ')]]:rest}); };
+  const setAll = (path,values) => { if(source){source.onValues(picked,path,values);return;} const existing=condOf(path); const rest=d.conds.filter(c=>c!==existing&&(!values.length||!(c[0]==='Message'&&c[1]===picked.name&&c[3]===current&&(!c[6]||c[6]===protocol)))); up({conds:values.length?[...rest,['Paramètre',picked.name,values.length>1?'dans':'=',current,'Paramètre',path,protocol,values.join(' | ')]]:rest}); };
   const valueList = (attribute,values,loading,truncated=false) => loading ? <div className="px-2 py-1.5 text-[11.5px] text-muted-foreground">Chargement des valeurs observées…</div> : values.length===0 ? <div className="px-2 py-1.5 text-[11.5px] text-muted-foreground">Aucune valeur observée pour cet attribut.</div> : <div>
     {truncated&&<p className="px-2 py-1 text-xs text-warning">Liste partielle fournie par le serveur.</p>}
     <div className="flex items-center gap-3 px-2 pb-1 text-[11px]"><button type="button" disabled={truncated} onClick={()=>setAll(attribute.path,values.map(v=>v.value))} className="text-brand">Tout cocher</button><button type="button" onClick={()=>setAll(attribute.path,[])} className="text-brand">Tout décocher</button></div>
@@ -336,7 +366,7 @@ function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria}) 
             const matches=c=>(c[0]==='Message'||c[0]==='Paramètre')&&c[1]===m.name&&c[3]===m.interface&&(!c[6]||c[6]===m.protocol);
             const selected=d.conds.some(matches), included=appliedCriteria.some(matches);
             const name=m.name.startsWith(protocol+' ')?m.name.slice(protocol.length+1):m.name;
-            return <Pick key={m.name} title={name} data-picked-message={message===m.name} active={message===m.name} onClick={()=>setMessage(m.name)} right={<>
+            return <Pick key={m.name} title={name} data-picked-message={message===m.name} active={message===m.name} onClick={()=>{setMessage(m.name);source?.onMessage(m);}} right={<>
               {selected&&<span className="text-brand" title="Sélectionné" aria-label="Sélectionné">●</span>}
               {included&&<Check size={13} className="shrink-0 text-success" aria-label="Appliqué"/>}
             </>}>{name}</Pick>;
@@ -346,17 +376,17 @@ function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria}) 
       {separator(2)}
       <Column title="Attributs et valeurs">
         {!picked ? <p className="p-2 text-xs text-muted-foreground">Sélectionnez un message</p> : <>
-          <label className={`flex items-center gap-2 min-h-8 px-2 rounded-md cursor-pointer text-[12.5px] ${isWhole?'border-[var(--app-accent)] bg-brand-soft':'border-border hover:bg-surface-2'}`}><input type="checkbox" checked={!!isWhole||!!anyValue} disabled={!!anyValue} onChange={toggleWhole} aria-label="Message entier"/><span><b className="font-semibold">Message présent</b> <span className="text-muted-foreground">{anyValue?'— déjà exigé par les valeurs cochées':'— quelles que soient ses valeurs'}</span></span></label>
+          <label className={`flex items-center gap-2 min-h-8 px-2 rounded-md cursor-pointer text-[12.5px] ${isWhole?'border-[var(--app-accent)] bg-brand-soft':'border-border hover:bg-surface-2'}`}><input type="checkbox" checked={!!isWhole||!!anyValue} disabled={!!anyValue||!!source&&!!isWhole} onChange={toggleWhole} aria-label="Message entier"/><span><b className="font-semibold">Message présent</b> <span className="text-muted-foreground">{anyValue?'— déjà exigé par les valeurs cochées':'— quelles que soient ses valeurs'}</span></span></label>
           <input aria-label="Filtrer les attributs" value={attrFilter} onChange={e=>setAttrFilter(e.target.value)} placeholder="Filtrer les attributs…" className="my-1.5 h-8 w-full rounded-md border border-border px-2.5 text-[12px] outline-none focus:border-[var(--app-accent)]"/>
-          <AttributeTree attributes={shownAttributes} render={attribute=>{ const open=openAttr===attribute.path; const chosen=valuesOf(attribute.path); const condition=condOf(attribute.path); return <div key={attribute.path} className={`query-builder-field ${chosen.length?'bg-brand-soft':''}`}>
+          <AttributeTree attributes={shownAttributes} render={attribute=>{ const open=openAttr===attribute.path; const chosen=source?source.valuesOf(picked,attribute.path):valuesOf(attribute.path); const condition=condOf(attribute.path); return <div key={attribute.path} className={`query-builder-field ${chosen.length?'bg-brand-soft':''}`}>
             <button type="button" aria-expanded={open} onClick={()=>setOpenAttr(open?null:attribute.path)} className="w-full min-h-8 px-2.5 py-1 flex items-center gap-2 text-left text-[12px]"><span className="text-subtle w-3">{open?'▾':'▸'}</span><span className="min-w-0 flex-1 truncate font-mono" title={attribute.path}>{attribute.path}</span>{attribute.type&&<span className="text-[10.5px] text-subtle">{attribute.type}</span>}{chosen.length>0&&<span className="rounded bg-[var(--app-accent)] px-1.5 text-[10.5px] font-semibold text-white">{chosen.length}</span>}</button>
             {open&&<div className="border-t border-border-subtle p-1.5">
-              {condition&&chosen.length===1&&<label className="mx-2 flex items-center gap-2 text-xs text-muted-foreground">Comparaison
+              {!source&&condition&&chosen.length===1&&<label className="mx-2 flex items-center gap-2 text-xs text-muted-foreground">Comparaison
                 <select aria-label={`Comparaison · ${attribute.path}`} value={condition[2]} onChange={event=>up({conds:d.conds.map(item=>item===condition?[...item.slice(0,2),event.target.value,...item.slice(3)]:item)})}>
                   {['=','≠',...(/^[-+]?\d+$/.test(chosen[0])||['>','<'].includes(condition[2])?['>','<']:[]),'contient'].map(operator=><option key={operator}>{operator}</option>)}
                 </select>
               </label>}
-              {attribute.values ? valueList(attribute,attribute.values,false) : <ObservedValues selected={{interface:current,protocol,message:picked.name,param_path:attribute.path}} enabled={queryApiEnabled} render={(values,loading,truncated)=>valueList(attribute,values,loading,truncated)}/>}</div>}
+              {source ? source.renderAttribute(picked,attribute.path,(values,loading,truncated)=>valueList(attribute,values,loading,truncated)) : attribute.values ? valueList(attribute,attribute.values,false) : <ObservedValues selected={{interface:current,protocol,message:picked.name,param_path:attribute.path}} enabled={queryApiEnabled} render={(values,loading,truncated)=>valueList(attribute,values,loading,truncated)}/>}</div>}
           </div>; }}/>
           {!shownAttributes.length&&<div className="p-2 text-[12px] text-muted-foreground">Aucun attribut ne correspond.</div>}
         </>}
@@ -448,17 +478,13 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
   return <div className="query-builder kpi-module flex-1 min-h-0 flex flex-col bg-surface-2">
    <div className="query-builder-workspace flex-1 min-h-0 overflow-auto scroll-thin"><div className="w-full px-3 py-2 space-y-2">
     <header className="flex flex-wrap items-end gap-x-4 gap-y-2">
-      <label className="min-w-0 flex-1 max-w-[540px]"><span className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-1">Nom de la requête</span><input aria-label="Nom de la requête" value={d.name||''} onChange={e=>up({name:e.target.value})} placeholder="Nouvelle requête" className="h-8 w-full rounded-lg border border-border bg-card px-3 text-[14px] font-semibold tracking-[-0.01em] outline-none focus:border-[var(--app-accent)]"/></label>
+      <BuilderName label="Nom de la requête" value={d.name||''} onChange={name=>up({name})} placeholder="Nouvelle requête"/>
       {dirty&&<span className="ml-auto pb-2.5 text-[11.5px] text-warning">● Modifications non enregistrées</span>}
     </header>
 
     <div className="grid gap-2 lg:grid-cols-2">
-      <Card title="Périmètre réseau">
-        <div className="space-y-2">
-          <div><Cap>Technologie (RAT)</Cap><div className="flex gap-2">{['','LTE','5G NSA','5G SA'].map(rat=><Button key={rat} active={d.rat===rat} onClick={()=>{if(rat===d.rat)return;const conds=d.conds.filter(c=>IDENTITY_KEYS.includes(c[0]));const next=initBlocks(conds);setBlocks(next);setActiveB(next[0].id);up({rat,nodes:[],conds});}}>{rat||'Toutes'}</Button>)}</div></div>
-          <div><Cap>Éléments de réseau <span className="normal-case font-normal tracking-normal">· aucun choix = tous</span></Cap><div className="flex flex-wrap gap-2">{observedNodes.map(node=><Button key={node} active={d.nodes.includes(node)} onClick={()=>toggle('nodes',node)}>{node}</Button>)}{!observedNodes.length&&<span className="text-[12.5px] text-muted-foreground">Aucun élément remonté par les sessions observées.</span>}</div></div>
-        </div>
-      </Card>
+      <NetworkScope rat={d.rat} nodes={d.nodes} observedNodes={observedNodes} onNode={node=>toggle('nodes',node)}
+        onRat={rat=>{if(rat===d.rat)return;const conds=d.conds.filter(c=>IDENTITY_KEYS.includes(c[0]));const next=initBlocks(conds);setBlocks(next);setActiveB(next[0].id);up({rat,nodes:[],conds});}}/>
       <Card title="Période">
         <div className="space-y-2">
           <div className="inline-flex rounded-lg border border-border p-1">{[['period','Plage horaire'],['run','Run de scénario']].map(([value,label])=><button type="button" key={value} onClick={()=>up({periodMode:value,scope:value==='run'?d.scope:''})} className={`h-8 px-3 rounded-md text-[12.5px] ${d.periodMode===value?'bg-[var(--app-accent)] text-white font-semibold':'text-muted-foreground'}`}>{label}</button>)}</div>
@@ -492,30 +518,27 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
       </React.Fragment>; })}
     {blocks[blocks.length-1].conds.length>0&&<div className="flex flex-wrap items-center gap-2 pl-5 text-[12.5px]"><span className="font-semibold text-foreground">Ajouter un critère</span>{[['ET','et aussi'],['OU','ou bien']].map(([value,hint])=><button key={value} type="button" onClick={()=>addBlock(value)} title={blocks.length>1&&d.join!==value?`Passe toute la requête en ${value} : un seul opérateur par requête`:undefined} className="h-8 pl-2.5 pr-3 rounded-md border border-border bg-card inline-flex items-center gap-1.5 font-semibold text-ink-2 hover:border-[var(--app-accent)] hover:text-brand"><span className="text-[15px] leading-none">+</span>{value}<span className="font-normal text-muted-foreground">{hint}</span></button>)}<span className="text-muted-foreground">ouvre un nouveau choix : identité abonné ou interface · protocole · message</span></div>}
    </div></div>
-   <section aria-label="Critères sélectionnés" className="query-builder-criteria">
-     <strong>{criteria.length} critère{criteria.length!==1?'s':''}</strong>
-     <div className="query-builder-chips">{criteria.map((criterion,index)=><React.Fragment key={index}>
+   <CriteriaBar label="Critères sélectionnés" count={`${criteria.length} critère${criteria.length!==1?'s':''}`} actions={<>
+     {criteria.length>0&&<ActionButton variant="ghost" type="button" onClick={()=>{const next=initBlocks([]);setActiveB(null);commit(next);}}>Tout effacer</ActionButton>}
+     <ApplyCriteria disabled={!!applied||executing} onClick={apply}/>
+   </>}>
+     {criteria.map((criterion,index)=><React.Fragment key={index}>
        {index>0&&<span className="text-muted-foreground">{d.join}</span>}
        <span className="query-builder-chip" title={criterionLabel(criterion)}>
          {criterion[3]&&(criterion[0]==='Message'||criterion[0]==='Paramètre')&&<InterfaceBadge name={criterion[3]} protocol={criterion[6]}/>}
          <span className="truncate">{criterionLabel(criterion)}</span>
          <button type="button" aria-label="Retirer ce critère" onClick={()=>commit(blocks.map(block=>({...block,conds:block.conds.filter(item=>item!==criterion)})))}>×</button>
        </span>
-     </React.Fragment>)}</div>
-     {criteria.length>0&&<ActionButton variant="ghost" type="button" onClick={()=>{const next=initBlocks([]);setActiveB(null);commit(next);}}>Tout effacer</ActionButton>}
-     <ActionButton type="button" disabled={!!applied||executing} onClick={apply} className="ml-auto query-builder-primary">
-       <Check size={14}/> Appliquer
-     </ActionButton>
-   </section>
+     </React.Fragment>)}
+   </CriteriaBar>
    {applyError&&<p role="alert" className="border-t border-border bg-card px-3 py-1 text-xs text-danger">{applyError}</p>}
-   <footer className="query-builder-actions" aria-label="Résumé de la requête">
-     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+   <BuilderFooter label="Résumé de la requête" summary={<>
        <span role="status" className={applied?'inline-flex items-center gap-1 text-success':applyError?'text-danger':application?'text-warning':'text-muted-foreground'}>{applied&&!executing&&<Check size={14}/>} {status}</span>
        {summaryDraft&&<><span>{summaryDraft.rat}{summaryDraft.nodes.length?' · '+summaryDraft.nodes.join(' · '):''}</span><span>{summaryPeriod}</span><span>{criteria.length} critère{criteria.length!==1?'s':''} appliqué{criteria.length!==1?'s':''}</span></>}
-     </div>
+     </>}>
      <ActionButton type="button" variant="outline" disabled={executing} onClick={cancel}>Annuler</ActionButton>
      <ActionButton type="button" variant="outline" disabled={!canAct} onClick={()=>save({...applied.snapshot,name:d.name})}>Enregistrer</ActionButton>
      <ActionButton type="button" disabled={!canAct} onClick={()=>run({...applied.snapshot,name:d.name})} className="query-builder-primary"><Play size={14}/> Exécuter</ActionButton>
-   </footer>
+   </BuilderFooter>
   </div>;
 }

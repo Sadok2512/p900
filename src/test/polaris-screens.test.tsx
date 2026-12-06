@@ -1180,6 +1180,31 @@ describe('main screens with simulated REST responses',()=>{
     expect(copy.widgets.slice(5).map(widget=>widget.graph.series[0]?.kind)).toEqual(['bar','bar','line']);
     expect(new Set(copy.widgets.map(widget=>widget.graph.id)).size).toBe(8);
   });
+  it('keeps new KPI drafts in independent internal tabs across workspace changes',async()=>{
+    const fallback=fetcher.getMockImplementation() as (url:string,options?:RequestInit)=>Promise<Response>;
+    const respond=(data:unknown)=>new Response(JSON.stringify({data}),{status:200,headers:{'Content-Type':'application/json'}});
+    fetcher.mockImplementation((url,options)=>{
+      if(url==='/api/v1/auth/me')return Promise.resolve(respond({authenticated:true,role:'operator'}));
+      if(url==='/api/v1/kpi/user')return Promise.resolve(respond([]));
+      if(url==='/api/v1/kpi/dimensions')return Promise.resolve(respond({interfaces:[]}));
+      return fallback(url,options);
+    });
+    open('kpi');
+    const plus=await screen.findByRole('button',{name:'Nouvel onglet KPI'});
+    fireEvent.click(await screen.findByRole('button',{name:'Nouveau KPI'}));
+    fireEvent.change(screen.getByRole('textbox',{name:'Nom du KPI'}),{target:{value:'Premier brouillon'}});
+    fireEvent.click(plus);
+    expect(screen.getByRole('textbox',{name:'Nom du KPI'})).toHaveValue('');
+    fireEvent.change(screen.getByRole('textbox',{name:'Nom du KPI'}),{target:{value:'Second brouillon'}});
+    fireEvent.click(screen.getByRole('button',{name:'Catalogue KPI'}));
+    expect(screen.queryByRole('textbox',{name:'Nom du KPI'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Premier brouillon'}));
+    expect(screen.getByRole('textbox',{name:'Nom du KPI'})).toHaveValue('Premier brouillon');
+    expect(screen.queryByRole('button',{name:'Plage horaire'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Second brouillon'}));
+    expect(screen.getByRole('textbox',{name:'Nom du KPI'})).toHaveValue('Second brouillon');
+    expect(fetcher.mock.calls.some(([url])=>url.includes('/kpi/user/preview'))).toBe(false);
+  });
   it('Dashboard edits open an inline panel and Apply remains separate from Save', async()=>{
     const fallback=fetcher.getMockImplementation() as (url:string,options?:RequestInit)=>Promise<Response>;
     const respond=(data:unknown)=>new Response(JSON.stringify({data}),{status:200,headers:{'Content-Type':'application/json'}});

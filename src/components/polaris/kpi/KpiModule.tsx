@@ -1,4 +1,8 @@
 // @ts-nocheck
+import { Plus as NewTabIcon, X as CloseTabIcon } from 'lucide-react';
+import { workspaceTabClass } from '../LibraryControls';
+import { UserKpiEditor } from './UserKpiEditor';
+import { useAnalyzerKpis } from './user-kpi-api';
 import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import { usePolarisMode, useKpiDemo } from '@/lib/polaris-api';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -197,12 +201,51 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
   const all = useMemo(() => [...KPIS.filter(k => demo || k.id.startsWith('kpi.probe.')).map(k => ({ ...k, lib: 'SYSTEM', owner: 'system', tech: TECH(k.id) })), ...(demo ? custom : [])], [KPIS, custom, demo]);
   const byId = (id) => all.find(k => k.id === id);
   const ctx = { t, demo, all, byId, custom, setCustom, favs, setFavs, dashes, setDashes, log, audit, mockSeries, MockChart, fmtV, setPage, setTab, setEditKpi, setOpenDash };
+  const userKpis=useAnalyzerKpis();
+  const [kpiEditors,setKpiEditors]=useState([]);
+  const editorCount=useRef(0);
+  const openKpiEditor=(record)=>{
+    const existing=record&&kpiEditors.find(item=>item.record?.id===record.id);
+    if(existing){setTab(existing.key);return;}
+    const key='kpi-edit-'+(++editorCount.current);
+    setKpiEditors(items=>[...items,{key,record,name:record?.name??'',dirty:false}]);
+    setTab(key);
+  };
+  const removeKpiEditor=(key)=>{
+    setKpiEditors(items=>items.filter(item=>item.key!==key));
+    setTab(value=>value===key?'catalog':value);
+  };
+  const userRecords=Array.isArray(userKpis.users.data?.data)?userKpis.users.data.data:[];
   const workspaceText = label => lang === 'en' ? (WORKSPACE_EN[label] ?? t(label)) : t(label);
-  useEffect(() => { if (!demo && tab !== 'catalog' && tab !== 'dash') setTab('catalog'); }, [demo, tab]);
+  useEffect(() => { if (!demo && tab !== 'catalog' && tab !== 'dash' && !kpiEditors.some(item=>item.key===tab)) setTab('catalog'); }, [demo, tab, kpiEditors]);
   return (
     <div className="kpi-module flex-1 min-h-0 flex flex-col">
-      <WorkspaceTabs value={tab} onChange={value=>{setTab(value);setOpenDash(null);}} t={workspaceText} demo={demo}/>
-      {!demo ? (tab === 'dash' ? <DashboardLibrary pendingKpi={dashboardKpi} clearPendingKpi={()=>setDashboardKpi(undefined)} t={workspaceText} english={lang === "en"} /> : <RealKpiCatalogue addToDashboard={id=>{setDashboardKpi(id);setTab('dash');}} t={workspaceText} english={lang === 'en'} admin={admin} definitions={KPIS} />) : tab === 'dash' ? <Dashboards t={t} demo={demo} all={all} byId={byId} mockSeries={mockSeries} fmtV={fmtV} setPage={setPage} user={user} userName={userName} openKpi={id => { try { localStorage.setItem('polaris-kpi-sel', JSON.stringify(id)); } catch {} setTab('catalog'); }} /> :
+      <WorkspaceTabs value={tab} onChange={value=>{setTab(value);setOpenDash(null);}} t={workspaceText} demo={demo}>
+        {!demo&&kpiEditors.map(editor=><div key={editor.key} className={workspaceTabClass(tab===editor.key)}>
+          <button type="button" className="max-w-52 truncate" aria-current={tab===editor.key?'page':undefined} onClick={()=>setTab(editor.key)}>{editor.name||workspaceText('Nouveau KPI')}</button>
+          <span className="text-[11px] text-muted-foreground">{workspaceText('Édition')}</span>
+          {editor.dirty&&<span className="size-1.5 rounded-full bg-warning" title={workspaceText('Modifications non enregistrées')}/>}
+          <button type="button" className="w-5 h-5 grid place-items-center rounded hover:bg-muted hover:text-danger" aria-label={workspaceText('Fermer l’onglet KPI')} onClick={()=>{
+            if(!editor.dirty||window.confirm(workspaceText('Abandonner les modifications non enregistrées ?')))removeKpiEditor(editor.key);
+          }}><CloseTabIcon size={12}/></button>
+        </div>)}
+        {!demo&&userKpis.enabled&&userKpis.users.isSuccess&&<button type="button" className="h-8 w-8 shrink-0 grid place-items-center text-muted-foreground hover:text-foreground" aria-label={workspaceText('Nouvel onglet KPI')} onClick={()=>openKpiEditor()}><NewTabIcon size={16}/></button>}
+      </WorkspaceTabs>
+      {!demo ? <>
+        {tab==='dash'&&<DashboardLibrary pendingKpi={dashboardKpi} clearPendingKpi={()=>setDashboardKpi(undefined)} t={workspaceText} english={lang === 'en'}/>}
+        <div className={tab==='catalog'?'flex flex-col flex-1 min-h-0':'hidden'}>
+          <RealKpiCatalogue openEditor={openKpiEditor} t={workspaceText} english={lang === 'en'} admin={admin} definitions={KPIS}/>
+        </div>
+        {userKpis.enabled&&kpiEditors.map(editor=><div key={editor.key} className={tab===editor.key?'flex flex-1 min-h-0':'hidden'}>
+          <UserKpiEditor initial={editor.record} users={userRecords} role={userKpis.role} t={workspaceText} english={lang==='en'}
+            onTabState={(name,dirty)=>setKpiEditors(items=>{
+              const current=items.find(item=>item.key===editor.key);
+              if(!current||current.name===name&&current.dirty===dirty)return items;
+              return items.map(item=>item===current?{...item,name,dirty}:item);
+            })}
+            close={()=>removeKpiEditor(editor.key)} add={id=>{setDashboardKpi(id);setTab('dash');}}/>
+        </div>)}
+      </> : tab === 'dash' ? <Dashboards t={t} demo={demo} all={all} byId={byId} mockSeries={mockSeries} fmtV={fmtV} setPage={setPage} user={user} userName={userName} openKpi={id => { try { localStorage.setItem('polaris-kpi-sel', JSON.stringify(id)); } catch {} setTab('catalog'); }} /> :
       <div className="flex-1 min-h-0 overflow-auto scroll-thin p-2">
         {tab === 'catalog' && <Catalog {...ctx} />}
         {demo && tab === 'builder' && <Builder key={(editKpi?.id || 'new') + bk} {...ctx} initial={editKpi} onNew={() => { setEditKpi(null); setBk(b => b + 1); }} />}

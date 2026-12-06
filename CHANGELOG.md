@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.52 — 2026-12-06
+
+- Mutualise le sélecteur protocolaire et les commandes de Nouvelle requête avec les onglets KPI et le panneau de test contextuel.
+
 ## 2.10.51 — 2026-12-06
 
 - Harmonise les bibliothèques Dashboards et KPI avec Analyzer → Requêtes et étend les styles de référence aux espaces opérationnels.
