@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.58-dash.1 — 2026-12-06
+
+- Aligne la bibliothèque Dashboards sur Requêtes avec filtres RAT et colonnes redimensionnables.
+
 ## 2.10.57 — 2026-12-06
 
 - Harmonise les arbres des bibliothèques et du sélecteur KPI.
