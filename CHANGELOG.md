@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.55 — 2026-12-06
+
+- Partage le rendu P0 des graphiques et conserve la navigation des espaces POLARIS.
+- Ajuste à la lecture le pas des graphiques et aperçus KPI aux limites de l’Analyzer et affiche le code d’échec.
+
 ## 2.10.54 — 2026-12-06
 
 - Restaure les brouillons des anciennes requêtes sauvegardées et protège les détails des erreurs de chargement.
