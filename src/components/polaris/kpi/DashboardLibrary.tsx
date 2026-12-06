@@ -1,7 +1,7 @@
 import { useWorkspaceFullscreen } from '../ui/useWorkspaceFullscreen';
 import { useAnalyzerKpis } from './user-kpi-api';
-import React, { useEffect, useRef, useState } from 'react';
-import { Copy, Download, Folder, FolderOpen, Maximize2, Minimize2, PanelLeftOpen, PanelsTopLeft, Eye, FileJson, Server, UserRound, UsersRound, Settings2, GripVertical, Pencil, Plus, Share2, Star, Trash2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Copy, Download, Folder, FolderOpen, Maximize2, Minimize2, PanelLeftOpen, PanelsTopLeft, Eye, FileJson, Server, UserRound, UsersRound, Settings2, Pencil, Plus, Share2, Star, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import ActionMenu from './ActionMenu';
@@ -15,13 +15,11 @@ import { PolarisApiError } from '@/lib/polaris-api/client';
 import { isSystemDashboard, systemDashboard, systemSummaries, SYSTEM_OWNER } from './system-dashboards';
 import { dashboardDelete, dashboardGet, dashboardList, dashboardWrite, fits, nextLayout, type Dashboard, type Metadata, type Summary, type Widget, type Layout } from './dashboard-api';
 import { NETWORK_KPIS } from './network-kpis';
-import { dashboardGraphTime, dashboardGraphAggregation } from './dashboard-time';
 import { DEFAULT_DASHBOARD_GRAPH_RANGE, prepareDashboardEdit } from './dashboard-graphs';
 import DashboardGraphEditor, { DashboardDetailsEditor } from './DashboardGraphEditor';
 import { GraphResources } from './GraphSettings';
-import VisualGraphView from './VisualGraphView';
-import { accepts, cloneGraph, createGraph, graphKinds, graphSeries, KPI_DRAG, type Graph } from './visual-graph';
-import NetworkKpiView from './NetworkKpiView';
+import DashboardGrid from './DashboardGrid';
+import { accepts, cloneGraph, createGraph, graphKinds, graphSeries, type Graph } from './visual-graph';
 import { DEFAULT_AGGREGATION } from './temporal-aggregation';
 import './dashboard-library.css';
 
@@ -38,11 +36,9 @@ const columns=[
 ];
 const blank:Metadata={name:'',description:'',visibility:'private'};
 const control='kpi-control';
-type DragMode='move'|'resize'|'width'|'height';
 type Translate=(text:string)=>string;
 type Action='create'|'rename'|'duplicate'|'share'|'delete';
 const actions:Record<Action,string>={create:'Nouveau dashboard',rename:'Renommer',duplicate:'Dupliquer',share:'Partager',delete:'Supprimer'};
-const layoutRow=48;
 const getError=(error:unknown)=>{
   if(error instanceof PolarisApiError) {
     if(error.code==='DASHBOARD_AGGREGATION_UNSUPPORTED') return 'Agrégation globale ou calendaire non enregistrable par ce serveur. Vos réglages restent ouverts.';
@@ -113,7 +109,6 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
   const closeSettings=()=>setSettings(undefined);
   const [editOnOpen,setEditOnOpen]=useState(false);
   const [fullGraph,setFullGraph]=useState<string>();
-  const [dropTarget,setDropTarget]=useState<string>();
   const isEditing=!!draft&&!preview;
   const resetSelection=()=>{setSelectedGraph(undefined);setResources('dash');setFullGraph(undefined);closeSettings();};
   const [clock,setClock]=useState(()=>Math.floor(Date.now()/60_000)*60_000);
@@ -147,7 +142,6 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
   const rows=filtered(candidates);
   const pendingTechnology=candidates.some(item=>item.widget_count>0)&&(sources.some(source=>source.isPending)||api.catalog.isPending);
   const failedTechnology=sources.some(source=>source.isError)||candidates.some(item=>item.widget_count>0)&&api.catalog.isError;
-  const grid=useRef<HTMLDivElement>(null);
   const [fullscreen,toggleWorkspaceFullscreen]=useWorkspaceFullscreen();
   const toggleFullscreen=async()=>{
     try { await toggleWorkspaceFullscreen(); }
@@ -166,7 +160,6 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
       window.setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch(problem){setError(getError(problem));}
   };
-  const [dragging,setDragging]=useState<{index:number;original:Layout;mode:DragMode;left:number;top:number;pointer:number}>();
   const select=(next?:string,edit=false)=>{
     if(draft&&!window.confirm(t('Abandonner les modifications non enregistrées ?')))return false;
     setId(next);setDraft(undefined);setPreview(false);setEditOnOpen(edit);resetSelection();setError('');
@@ -238,36 +231,9 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
       updateWidgets([...draft.widgets,{...widget,graph,layout:nextLayout(draft.widgets,widget.layout.w,widget.layout.h)}]);focusGraph(graph);
     }catch{setError('Grille pleine');}
   };
-  const selectDrop=(event:React.DragEvent,target:string)=>{
-    if(!isEditing||!event.dataTransfer.types.includes(KPI_DRAG))return;
-    event.preventDefault();event.stopPropagation();event.dataTransfer.dropEffect='copy';setDropTarget(target);
-  };
-  const dropKpi=(event:React.DragEvent,index?:number)=>{
-    if(!isEditing)return;
-    const kpi=event.dataTransfer.getData(KPI_DRAG);if(!kpi)return;
-    event.preventDefault();event.stopPropagation();setDropTarget(undefined);addKpi(kpi,index??-1);
-  };
-  useEffect(()=>{
-    if(!fullGraph)return;
-    const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setFullGraph(undefined);};
-    window.addEventListener('keydown',close);
-    return ()=>window.removeEventListener('keydown',close);
-  },[fullGraph]);
   const choose=(index:number)=>{if(select())setCategory(index);};
   const dateFormat=new Intl.DateTimeFormat(english?'en-GB':'fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'UTC'});
   const timestamp=(value:string)=>{const date=new Date(Number(value)/1e6);return value&&Number.isFinite(date.getTime())?dateFormat.format(date)+' UTC':'—';};
-  const renderGraph=(widget:Widget,dashboard:Dashboard,editable:boolean)=>{
-    if(widget.graph){
-      const range=dashboardGraphTime({...widget,time_range:widget.graph.time},dashboard.time_range);
-      const aggregation=dashboardGraphAggregation({...widget,aggregation:widget.graph.aggregation},dashboard.aggregation);
-      return <VisualGraphView definitions={definitions} graph={widget.graph} range={range} aggregation={aggregation} now={clock} refresh={0} t={t} english={english}
-        emptyLabel={t(editable?'Glisser un KPI ici':'Aucun KPI associé')}/>;
-    }
-
-    return <NetworkKpiView compact available={widget.kpi_available!==false&&NETWORK_KPIS.some(kpi=>kpi.id===widget.kpi)} showSelector={false} {...(widget.visualization?{visualization:widget.visualization}:{})} id={widget.kpi} t={t} english={english}
-      range={dashboardGraphTime(widget,dashboard.time_range)} aggregation={dashboardGraphAggregation(widget,dashboard.aggregation)} now={clock} refresh={0}
-      {...(widget.time_range?{}:{step:widget.step_s})}/>;
-  };
   return <section className="kpi-workspace dashboard-workspace query-library">
     {!collapsed&&<nav className="query-sidebar kpi-panel kpi-library dashboard-sidebar" style={{width:sideWidth}} aria-label={t('Bibliothèque de dashboards')}>
       <LibrarySidebarHeading title={t(id&&resources==='catalog'?'Catalogue KPI':'Dashboards')} hide={t('Masquer la bibliothèque')} onHide={()=>setCollapsed(true)}/>
@@ -324,64 +290,21 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
       </div>}
       {error&&<p role="alert" className="px-3 py-2 text-sm text-danger">{t(error)}</p>}
       {id ? detail.isError ? <p role="alert" className="p-3 text-sm text-danger">{t(getError(detail.error))}</p>:!current?<p role="status" className="p-3 text-sm">{t('Chargement du tableau de bord…')}</p>:<>
-        <div className="dashboard-widget-grid visual-canvas" data-drop={dropTarget==='canvas'} onDragOver={event=>selectDrop(event,'canvas')} onDrop={event=>dropKpi(event)} ref={grid} style={{gridAutoRows:layoutRow+'px'}}>
-          {current.widgets.map((savedWidget,index)=>{
-            const widget=editor&&savedWidget.graph?.id===editor.graph.id
-              ? {...savedWidget,graph:editor.graph,title:editor.title}
-              : savedWidget;
-            const definition=NETWORK_KPIS.find(k=>k.id===widget.kpi);
-            const firstSeries=widget.graph?.series[0];
-            const assigned=definitions.find(kpi=>kpi.id===firstSeries?.kpi.split('\0')[0]);
-            const defaultTitle=firstSeries?.alias||(english?assigned?.en:undefined)||assigned?.name||firstSeries?.kpi||t('Graphique');
-            const title=widget.graph
-              ? widget.title&&!/^(?:Graphique|Graph)(?: \d+)?$/i.test(widget.title.trim())?widget.title:defaultTitle
-              : widget.title||(english?definition?.en:definition?.name)||widget.kpi;
-            const graphId=widget.graph?.id??String(index);
-            const editable=!!draft&&!preview;
-            const start=(event:React.PointerEvent<HTMLElement>,mode:DragMode)=>{
-              if(!editable||event.button!==0)return;
-              event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);if(widget.graph)focusGraph(widget.graph);
-              setDragging({index,original:widget.layout,mode,left:event.clientX,top:event.clientY,pointer:event.pointerId});
-            };
-            const move=(event:React.PointerEvent<HTMLElement>)=>{
-              if(!dragging||dragging.index!==index||dragging.pointer!==event.pointerId||!grid.current)return;
-              const dx=Math.round((event.clientX-dragging.left)/(grid.current.clientWidth/12));
-              const dy=Math.round((event.clientY-dragging.top)/layoutRow);
-              const o=dragging.original;
-              place(index,dragging.mode==='move'?{...o,x:o.x+dx,y:o.y+dy}:{...o,w:o.w+(dragging.mode==='height'?0:dx),h:o.h+(dragging.mode==='width'?0:dy)});
-            };
-            const keyboard=(event:React.KeyboardEvent,mode:DragMode)=>{
-              const delta:Record<string,[number,number]>={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
-              const direction=delta[event.key];
-              if(!direction)return;
-              event.preventDefault();
-              const [dx,dy]=direction, position=widget.layout;
-              place(index,mode==='move'?{...position,x:position.x+dx,y:position.y+dy}:{...position,w:position.w+(mode==='height'?0:dx),h:position.h+(mode==='width'?0:dy)});
-            };
-            return <article className={`dashboard-widget ${fullGraph===graphId?'visual-fullscreen':''}`} key={graphId} data-selected={editable&&!!widget.graph&&(editor?.graph.id??selectedGraph)===graphId} data-drop={dropTarget===graphId} onDragOver={event=>selectDrop(event,graphId)}
-              onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setDropTarget(undefined);}} onDrop={event=>dropKpi(event,index)} onClick={()=>{if(editable&&widget.graph)focusGraph(widget.graph);}} style={{gridColumn:(widget.layout.x+1)+' / span '+widget.layout.w,gridRow:(widget.layout.y+1)+' / span '+widget.layout.h}}>
-              <header className="kpi-heading">{(editable||widget.graph?.showTitle!==false)&&<h3 title={title}>{title}</h3>}
-                {!editable&&<div className="ml-auto"><ActionMenu label={t('Actions')+' '+title}>
-                  <DropdownMenuItem onSelect={()=>setFullGraph(fullGraph===graphId?undefined:graphId)}><Maximize2/>{t(fullGraph===graphId?'Fermer':'Plein écran')}</DropdownMenuItem>
-                </ActionMenu></div>}
-                {editable&&<div className="ml-auto flex gap-1">
-                  <Button variant="ghost" className={control+' dashboard-drag'} aria-label={t('Déplacer')+' '+title} onKeyDown={e=>keyboard(e,'move')} onPointerDown={e=>start(e,'move')} onPointerMove={move} onLostPointerCapture={()=>setDragging(undefined)}><GripVertical size={14}/></Button>
-
-                  <ActionMenu label={t('Actions')+' '+title}>
-                    <DropdownMenuItem disabled={!widget.graph} onSelect={()=>configure(index)}><Pencil/>{t('Modifier')}</DropdownMenuItem>
-                    <DropdownMenuItem disabled={draft.widgets.length>=24} onSelect={()=>duplicateWidget(savedWidget)}><Copy/>{t('Dupliquer')}</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={()=>setFullGraph(fullGraph===graphId?undefined:graphId)}><Maximize2/>{t(fullGraph===graphId?'Fermer':'Plein écran')}</DropdownMenuItem>
-                    <DropdownMenuSeparator/>
-                    <DropdownMenuItem className="dashboard-action-danger" onSelect={()=>{updateWidgets(draft.widgets.filter((_,i)=>i!==index));if(selectedGraph===graphId)setSelectedGraph(undefined);if(editor?.graph.id===graphId)closeSettings();}}><Trash2/>{t('Supprimer')}</DropdownMenuItem>
-                  </ActionMenu>
-                </div>}
-              </header>
-              {renderGraph(widget,current,editable)}
-              {editable&&(['width','height','resize'] as const).map(mode=><button key={mode} type="button" className={'dashboard-resize-'+mode} aria-label={t(mode==='width'?'Redimensionner la largeur':mode==='height'?'Redimensionner la hauteur':'Redimensionner')+' '+title}
-                onKeyDown={e=>keyboard(e,mode)} onPointerDown={e=>start(e,mode)} onPointerMove={move} onLostPointerCapture={()=>setDragging(undefined)}/>) }
-            </article>;
-          })}
-        </div>
+        <DashboardGrid widgets={current.widgets.map(widget=>editor&&widget.graph?.id===editor.graph.id
+          ? {...widget,graph:editor.graph,title:editor.title}:widget)}
+          editable={isEditing} selected={editor?.graph.id??selectedGraph} fullscreen={fullGraph}
+          onFocus={setSelectedGraph} onFullscreen={setFullGraph} onPlace={place} onKpi={addKpi} onEdit={configure}
+          onDuplicate={index=>{const widget=draft?.widgets[index];if(widget)duplicateWidget(widget);}}
+          onRemove={index=>{
+            if(!draft)return;
+            const graphId=draft.widgets[index]?.graph?.id;
+            updateWidgets(draft.widgets.filter((_,i)=>i!==index));
+            if(selectedGraph===graphId)setSelectedGraph(undefined);
+            if(fullGraph===graphId)setFullGraph(undefined);
+            if(editor?.graph.id===graphId)closeSettings();
+          }}
+          canDuplicate={!!draft&&draft.widgets.length<24} definitions={definitions} time={current.time_range} aggregation={current.aggregation}
+          now={clock} english={english} t={t}/>
         {!current.widgets.length&&<p className="p-3 text-sm text-muted-foreground">{t('Aucun widget')}</p>}
       </>:<LibraryDataTable columns={columns} compact english={english} label={t(categories[category]??categories[0])} widths={widths}
         onWidth={(key,width)=>saveWidths({...widths,[key]:width})}>

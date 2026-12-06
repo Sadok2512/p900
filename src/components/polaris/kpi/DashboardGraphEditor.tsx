@@ -16,40 +16,45 @@ type PanelProps = {
   onClose:()=>void;
 };
 
-function SettingsPanel({width,resize,t,title,onClose,onApply,error,children}:PanelProps & {
-  title:string;
-  onApply:()=>void;
-  error:string;
-  children:ReactNode;
+export function GraphContextPanel({width,resize,t,title,label,onClose,children,footer,min=320}:PanelProps & {
+  title:string;label:string;children:ReactNode;footer?:ReactNode;min?:number;
 }) {
   const panel=useRef<HTMLElement>(null);
   useEffect(()=>{panel.current?.focus({preventScroll:true});},[]);
   return <>
-    <LibraryResizeHandle label={t('Largeur des réglages')} value={width} min={320} max={520} onChange={resize}
+    <LibraryResizeHandle label={t('Largeur des réglages')} value={width} min={min} max={520} onChange={resize}
       direction={-1} step={16} className="kpi-resize dashboard-settings-divider"/>
-    <aside ref={panel} tabIndex={-1} aria-label={t('Réglages du tableau de bord')} className="dashboard-settings"
+    <aside ref={panel} tabIndex={-1} aria-label={label} className="dashboard-settings"
       style={{width}} onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();onClose();}}}>
       <header className="dashboard-settings-heading">
         <h3 title={title}>{title}</h3>
         <Button type="button" size="icon" variant="ghost" onClick={onClose} aria-label={t('Fermer')}><X/></Button>
       </header>
       {children}
-      <footer className="dashboard-settings-footer">
-        {error&&<p role="alert" className="mr-auto text-xs text-danger">{t(error)}</p>}
-        <Button type="button" size="sm" variant="outline" onClick={onClose}>{t('Annuler')}</Button>
-        <Button type="button" size="sm" className="dashboard-primary" onClick={onApply}>{t('Appliquer')}</Button>
-      </footer>
+      {footer&&<footer className="dashboard-settings-footer">{footer}</footer>}
     </aside>
   </>;
 }
 
-export default function DashboardGraphEditor({ definitions, userKpis, graph, title, now, english, onGraph, onTitle, onApply, ...panel }:PanelProps & {
+function SettingsPanel({onApply,error,children,localWorkspace=false,...panel}:PanelProps & {
+  title:string;onApply:()=>void;error:string;children:ReactNode;localWorkspace?:boolean;
+}) {
+  const {t,onClose}=panel;
+  return <GraphContextPanel {...panel} label={t(localWorkspace?'Réglages du graphique':'Réglages du tableau de bord')} footer={<>
+    {error&&<p role="alert" className="mr-auto text-xs text-danger">{t(error)}</p>}
+    <Button type="button" size="sm" variant="outline" onClick={onClose}>{t('Annuler')}</Button>
+    <Button type="button" size="sm" className="dashboard-primary" onClick={onApply}>{t('Appliquer')}</Button>
+  </>}>{children}</GraphContextPanel>;
+}
+
+export default function DashboardGraphEditor({ definitions, userKpis, graph, title, now, english, onGraph, onTitle, onApply, localWorkspace=false, ...panel }:PanelProps & {
   definitions:readonly CatalogueKpi[];
   userKpis:readonly UserKpi[];
   graph:Graph;
   title:string;
   now:number;
   english:boolean;
+  localWorkspace?:boolean;
   onGraph:(graph:Graph)=>void;
   onTitle:(title:string)=>void;
   onApply:(graph:Graph,title:string)=>void;
@@ -58,13 +63,13 @@ export default function DashboardGraphEditor({ definitions, userKpis, graph, tit
   const [error,setError]=useState('');
   if(graph.time.mode==='global'||graph.aggregation==='global')return null;
 
-  return <SettingsPanel {...panel} title={title||panel.t('Graphique')} error={error} onApply={()=>{
+  return <SettingsPanel {...panel} localWorkspace={localWorkspace} title={title||panel.t('Graphique')} error={error} onApply={()=>{
     const message=timeValid?validateGraphDraft(graph,now,definitions):'La période du graphique est invalide.';
     if(message){setError(message);return;}
     onApply(graph,title.trim());
   }}>
     <GraphSettings definitions={definitions} userKpis={userKpis} graph={graph} title={title} range={graph.time}
-      aggregation={graph.aggregation} now={now} english={english} t={panel.t}
+      aggregation={graph.aggregation} localWorkspace={localWorkspace} now={now} english={english} t={panel.t}
       onGraph={next=>{setError('');onGraph(next);}} onTitle={onTitle}
       onTimeValidity={valid=>{setTimeValid(valid);if(valid)setError('');}}/>
   </SettingsPanel>;

@@ -922,9 +922,10 @@ describe('main screens with simulated REST responses',()=>{
       ]}}),{status:200}));
     });
     open('kpi');
-    await screen.findByRole('img',{name:'Série chronologique du KPI'});
-    fireEvent.click(screen.getByRole('button',{name:'Tableau'}));
-    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    await screen.findByRole('img',{name:'Graphique multi-KPI'});
+    fireEvent.keyDown(screen.getByRole('button',{name:'Actions Sessions observées'}),{key:'Enter'});
+    fireEvent.click(await screen.findByRole('menuitem',{name:'Tableau'}));
+    const rows = within(await screen.findByRole('table')).getAllByRole('row');
     const zero=rows[1],missing=rows[2];
     if(!zero||!missing)throw new Error('Expected two observed buckets');
     expect(within(zero).getAllByRole('cell')[1]).toHaveTextContent(/^0$/);

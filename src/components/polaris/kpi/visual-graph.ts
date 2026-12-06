@@ -26,10 +26,10 @@ export type GraphSeries = {
   aggregation?:TemporalAggregation; dash:'solid'|'dashed'|'dotted'; width:number; opacity:number; pointSize:number; pointShape:'circle'|'square'; barWidth:number;
 };
 export type Graph = {
-  id:string; legacyStep?:number; series:GraphSeries[]; kind:GraphKind; axes:Record<AxisSide,Axis>;
+  id:string; legacyStep?:number; refreshSeconds?:number; series:GraphSeries[]; kind:GraphKind; axes:Record<AxisSide,Axis>;
   time:GraphTimeRange; aggregation:GraphAggregation; showTitle:boolean; legend:boolean; grid:boolean; tooltip:boolean;
   xLabels?:boolean; xTicks?:number; xFormat?:'date-time'|'time'; background?:'panel'|'workspace';
-  xGrid?:boolean; showThresholds?:boolean; seriesLabels?:boolean; showCurrent?:boolean;
+  xGrid?:boolean; crosshair?:boolean; showThresholds?:boolean; seriesLabels?:boolean; showCurrent?:boolean;
   thresholds:{value:number;label:string;color:string;axis:AxisSide;dash:GraphSeries['dash']}[];
 };
 // getRandomValues is available on the lab's plain HTTP origin.
@@ -54,7 +54,8 @@ export function accepts(graph:Graph,kpi:string,side:AxisSide,except?:string,defi
   const unit=unitFor(kpi,definitions);
   if(!unit)return false;
   const others=graph.series.filter(s=>s.id!==except);
-  if(kpi==='kpi.causes.top'||others.some(s=>s.kpi==='kpi.causes.top'))return others.length===0;
+  const discrete=(id:string)=>id==='kpi.causes.top'||id.startsWith('kpi.probe.');
+  if(discrete(kpi)||others.some(s=>discrete(s.kpi)))return others.length===0;
   return others.every(s=>s.axis!==side||unitFor(s.kpi,definitions)===unit);
 }
 export function graphKinds(graph:Graph,definitions:readonly CatalogueKpi[]=[]):GraphKind[] {

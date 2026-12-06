@@ -72,7 +72,7 @@ const settingsFrench:Record<string,string>={
   Cartesian:'Cartésien',Pie:'Secteurs',Donut:'Anneau','Single Value':'Valeur unique',Gauge:'Jauge',Histogram:'Histogramme',Table:'Tableau',
   Line:'Courbe',Bar:'Barres',Area:'Aire','Line + Points':'Courbe et points',
 };
-export default function GraphSettings({definitions=NETWORK_KPIS,userKpis=[],graph,title,range,aggregation,now,english,t:translate,onGraph,onTitle,onTimeValidity}:{definitions?:readonly CatalogueKpi[] | undefined;userKpis?:readonly UserKpi[];graph:Graph;title:string;range:TimeRange;aggregation:TemporalAggregation;now:number;english:boolean;t:T;onGraph:(g:Graph)=>void;onTitle:(s:string)=>void;onTimeValidity:(valid:boolean)=>void}) {
+export default function GraphSettings({definitions=NETWORK_KPIS,userKpis=[],graph,title,range,aggregation,now,english,localWorkspace=false,t:translate,onGraph,onTitle,onTimeValidity}:{definitions?:readonly CatalogueKpi[] | undefined;userKpis?:readonly UserKpi[];graph:Graph;title:string;range:TimeRange;aggregation:TemporalAggregation;now:number;english:boolean;localWorkspace?:boolean;t:T;onGraph:(g:Graph)=>void;onTitle:(s:string)=>void;onTimeValidity:(valid:boolean)=>void}) {
   const t=(value:string)=>english?translate(value):settingsFrench[value]??translate(value);
   const choice=(label:string,value:string,items:readonly {value:string;label:string;disabled?:boolean}[],onChange:(value:string)=>void)=>
     <div className="kpi-form-row"><span>{label}</span><SearchChoice label={label} value={value} options={items} onChange={onChange} english={english}/></div>;
@@ -104,6 +104,9 @@ export default function GraphSettings({definitions=NETWORK_KPIS,userKpis=[],grap
       }}/>
       <TimeRangeSelector inline value={range} aggregation={aggregation} onDraftValidity={onTimeValidity}
         onChange={(time,interval)=>set({time,aggregation:interval})} now={now} english={english}/>
+      {localWorkspace&&choice(english?'Automatic refresh':'Actualisation automatique',String(graph.refreshSeconds??0),[
+        {value:'0',label:english?'Off':'Désactivée'},{value:'60',label:'60 s'},{value:'300',label:'5 min'},
+      ],value=>set({refreshSeconds:Number(value)}))}
       {userKpis.filter(kpi=>graph.series.some(item=>item.kpi==='user:'+kpi.id)).map(kpi=><KpiSection key={kpi.id} title={kpi.name}>
         <dl className="dashboard-kpi-source">
           <dt>{t('Dimensions')}</dt><dd>{[kpi.interface,kpi.message,kpi.attribute].filter(Boolean).join(' · ')}</dd>
@@ -184,6 +187,7 @@ export default function GraphSettings({definitions=NETWORK_KPIS,userKpis=[],grap
       </fieldset>;})}</KpiSection>
       </>}
       {([['showTitle','Title'],['legend','Legend'],['grid','Grille horizontale'],['xGrid','Grille verticale'],['tooltip','Tooltip'],['showThresholds','Seuils'],['seriesLabels','Libellés des séries'],['showCurrent','Dernière valeur']] as const).map(([key,label])=><KpiCheck key={key} checked={graph[key]??(key==='showThresholds'||key==='xGrid')} onChange={checked=>set({[key]:checked})}>{t(label)}</KpiCheck>)}
+      {localWorkspace&&<KpiCheck checked={graph.crosshair??graph.tooltip} onChange={crosshair=>set({crosshair})}>{english?'Crosshair':'Réticule'}</KpiCheck>}
     </>}
     </div></>;
 }

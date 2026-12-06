@@ -31,15 +31,15 @@ function decodeDashboard(value: Dashboard & {visual?:DashboardVisual}): Dashboar
   const {visual,...data}=value;
   return {...data,...(visual?{visual}:{}),...(visual?.time?{time_range:visual.time}:{}),...(visual?.aggregation?{aggregation:visual.aggregation}:{})};
 }
-export function fits(layout:Layout,widgets:Widget[]) {
+export function fits(layout:Layout,widgets:Widget[],maxY=1000) {
   const {x,y,w,h}=layout;
-  return x>=0 && y>=0 && y<=1000 && w>=1 && h>=1 && h<=100 && x+w<=12 &&
+  return x>=0 && y>=0 && y<=maxY && w>=1 && h>=1 && h<=100 && x+w<=12 &&
     widgets.every(({layout:b})=>x+w<=b.x||b.x+b.w<=x||y+h<=b.y||b.y+b.h<=y);
 }
-export function nextLayout(widgets:Widget[], w=6, h=5):Layout {
-  for(let y=0;y<=1000;y++) for(let x=0;x<=12-w;x++){
+export function nextLayout(widgets:Widget[], w=6, h=5,maxY=1000):Layout {
+  for(let y=0;y<=maxY;y++) for(let x=0;x<=12-w;x++){
     const layout={x,y,w,h};
-    if(fits(layout,widgets)) return layout;
+    if(fits(layout,widgets,maxY)) return layout;
   }
   throw new Error('Grille pleine');
 }

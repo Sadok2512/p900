@@ -1,3 +1,4 @@
+import { canQueryCatalogueKpi } from './reference-catalogue';
 import { ChartLegend, ChartStatusOverlay, chartRequestError, missingMeasurements, type ChartStatus } from './PolarisChart';
 import PolarisCartesian from './PolarisCartesian';
 import type { CatalogueKpi } from './catalogue-charts';
@@ -13,7 +14,7 @@ import { unitFor, type AxisSide, type Graph, type GraphSeries } from './visual-g
 
 const number=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
 
-export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,previewStatus,emptyLabel,graph,range,aggregation,now,refresh,english,t}:{definitions?:readonly CatalogueKpi[] | undefined;previewData?:NetworkSeries|undefined;previewStatus?:ChartStatus|undefined;emptyLabel?:string;graph:Graph;range:TimeRange;aggregation:TemporalAggregation;now:number;refresh:number;english:boolean;t:(s:string)=>string}) {
+export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,previewStatus,emptyLabel,queryEnabled=true,graph,range,aggregation,now,refresh,english,t}:{definitions?:readonly CatalogueKpi[] | undefined;previewData?:NetworkSeries|undefined;previewStatus?:ChartStatus|undefined;emptyLabel?:string;queryEnabled?:boolean;graph:Graph;range:TimeRange;aggregation:TemporalAggregation;now:number;refresh:number;english:boolean;t:(s:string)=>string}) {
   const [zoom,setZoom]=useState<TimeRange>();
   const [hidden,setHidden]=useState<string[]>([]);
   useEffect(()=>{setZoom(undefined);},[range.mode,range.zone,range.mode==='relative'?range.minutes:range.from,range.mode==='absolute'?range.to:null,aggregation]);
@@ -27,19 +28,23 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,pr
   const seriesKey=(series:GraphSeries)=>series.kpi+'|'+(series.aggregation??aggregation)+'|'+(series.aggregation?'':graph.legacyStep??'');
   const configuredStep=(series:GraphSeries)=>series.aggregation?fixedAggregationStep(series.aggregation):graph.legacyStep??fixedAggregationStep(aggregation);
   const keys=[...new Map(graph.series.map(series=>[seriesKey(series),series])).values()];
+  const canMeasure=(id:string)=>{
+    const definition=definitions.find(item=>item.id===id);
+    return definition?canQueryCatalogueKpi(definition):!id.startsWith('user:')&&!id.startsWith('kpi.probe.');
+  };
   const queries=useQueries({queries:keys.map(series=>{
     const interval=series.aggregation??aggregation;
     const step=series.aggregation?undefined:graph.legacyStep;
     return {
       queryKey:['polaris','visual-kpi',series.kpi,bounds.from,bounds.to,interval,step,refresh],
       queryFn:({signal}:{signal:AbortSignal})=>step?request<NetworkSeries>('/kpi/series',{params:{kpi:series.kpi,...timeRequest(active,now,step)},signal}):aggregatedSeries(series.kpi,active,now,interval,signal),
-      enabled:!previewData&&!previewStatus&&(!series.kpi.startsWith('user:')||definitions.some(item=>item.id===series.kpi)),
+      enabled:queryEnabled&&!previewData&&!previewStatus&&canMeasure(series.kpi),
       staleTime:60_000,retry:false,refetchOnWindowFocus:false,
     };
   })});
   const visible=graph.series.filter(s=>s.visible&&!hidden.includes(s.id)).flatMap(series=>{
     const query=queries[keys.findIndex(key=>seriesKey(key)===seriesKey(series))];
-    const available=!series.kpi.startsWith('user:')||definitions.some(item=>item.id===series.kpi);
+    const available=canMeasure(series.kpi);
     const payload=previewData??(available?query?.data?.data:undefined);
     const unit=payload?.ratio?'%':unitFor(series.kpi,definitions);
     const points=(items:NonNullable<NetworkSeries['points']>)=>items.map(p=>({time:Number(p.t_ns)/1e6,value:number(p.value)?p.value*(unit==='%'?100:1):null}));
@@ -78,7 +83,7 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,pr
     :!graph.series.length?{text:emptyLabel??(english?'No KPI assigned':'Aucun KPI associé')}
     :!visible.length?{text:english?'No visible series':'Aucune série visible'}
     :!ready?{text:visible.some(s=>s.query?.isFetching)?(english?'Loading KPI…':'Chargement du KPI…')
-      :visible.every(s=>s.series.kpi.startsWith('user:')&&!definitions.some(item=>item.id===s.series.kpi))?(english?'KPI unavailable':'KPI indisponible')
+      :visible.every(s=>!canMeasure(s.series.kpi.split('\0')[0]!))?(english?'KPI unavailable':'KPI indisponible')
       :missingMeasurements(english)}:undefined);
   const axisUnits={
     left:unitFor(graph.series.find(series=>series.axis==='left')?.kpi??'',definitions)??'',
@@ -88,7 +93,7 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,pr
     {adjustedSteps.map(step=><p key={step} className="text-xs text-muted-foreground">{adjustedKpiStepLabel(step,english)}</p>)}
     <div className="visual-plot">
     {status&&graph.kind!=='cartesian'&&graph.kind!=='histogram'&&<ChartStatusOverlay status={status}/>}
-    {ready&&graph.kind==='table'&&<div className="h-full overflow-auto"><table className="w-full text-xs"><thead><tr><th>{t(pie.length?'Cause':'Date')}</th>{visible.map(s=><th key={s.series.id}>{seriesName(s.series,english)}</th>)}</tr></thead><tbody>
+    {(ready||pointTimes.length>0)&&graph.kind==='table'&&<div className="h-full overflow-auto"><table className="w-full text-xs"><thead><tr><th>{t(pie.length?'Cause':'Date')}</th>{visible.map(s=><th key={s.series.id}>{seriesName(s.series,english)}</th>)}</tr></thead><tbody>
       {pie.length?pie.map((p,i)=><tr key={i}><td>{p.domain} · {p.value}</td><td>{p.sessions}</td></tr>):pointTimes.map(time=><tr key={time}><td>{formatTimestamp(time,active.zone,english)}</td>{visible.map(s=><td key={s.series.id}>{valueText(s.points.find(p=>p.time===time)?.value,s.series.axis)}</td>)}</tr>)}
     </tbody></table></div>}
     {ready&&(graph.kind==='card'||graph.kind==='gauge')&&<div className="m-auto text-center" role="img" aria-label={t('Dernière valeur')}>
@@ -109,7 +114,7 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,pr
       data={samples.length&&first?[{id:first.series.id,name:seriesName(first.series,english),color:graphColor(first.series.color),axis:'left',kind:'bar',unit:t('tranches'),
         points:bins.map((value,i)=>({time:binMin+(i+.5)*binWidth,value}))}]:[]}/>}
     {graph.kind==='cartesian'&&<PolarisCartesian status={status} axisUnits={axisUnits} data={plotSeries} bounds={bounds} zone={active.zone} english={english} label={t('Graphique multi-KPI')}
-      axes={graph.axes} grid={graph.grid} xGrid={graph.xGrid!==false} xLabels={graph.xLabels!==false} tooltip={graph.tooltip} crosshair={graph.tooltip}
+      axes={graph.axes} grid={graph.grid} xGrid={graph.xGrid!==false} xLabels={graph.xLabels!==false} tooltip={graph.tooltip} crosshair={graph.crosshair??graph.tooltip}
       {...(graph.xTicks!=null?{xTicks:graph.xTicks}:{})} timeOnly={graph.xFormat==='time'} showNames={graph.seriesLabels===true} showCurrent={graph.showCurrent===true}
       thresholds={graph.showThresholds===false?[]:graph.thresholds.map(item=>({...item,color:graphColor(item.color)}))}
       onZoom={(from,to)=>setZoom(zoomRange(from,to,active.zone)??undefined)}/>}

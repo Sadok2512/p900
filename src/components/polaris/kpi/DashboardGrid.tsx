@@ -1,0 +1,207 @@
+import { healthKpi, useResource } from '@/lib/polaris-api';
+import type { Metrics, Safety } from '@/lib/polaris-api/types';
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import { Copy, GripVertical, Maximize2, Minimize2, Pencil, RefreshCw, Table2, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import ActionMenu from './ActionMenu';
+import type { CatalogueKpi } from './catalogue-charts';
+import type { Layout, Widget } from './dashboard-api';
+import { dashboardGraphAggregation, dashboardGraphTime } from './dashboard-time';
+import { NETWORK_KPIS } from './network-kpis';
+import NetworkKpiView from './NetworkKpiView';
+import VisualGraphView from './VisualGraphView';
+import { KPI_DRAG } from './visual-graph';
+import type { TimeRange } from './time-range';
+import type { TemporalAggregation } from './temporal-aggregation';
+
+const rowHeight=48;
+const directions:Record<string,[number,number]>={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+const resizeModes=['width','height','resize'] as const;
+type Mode='move'|typeof resizeModes[number];
+type Translate=(text:string)=>string;
+type DataProps={
+  definitions:readonly CatalogueKpi[]; time?:TimeRange|undefined; aggregation?:TemporalAggregation|undefined;
+  now:number; english:boolean; t:Translate;
+};
+
+export function widgetTitle(widget:Widget,definitions:readonly CatalogueKpi[],english:boolean,t:Translate) {
+  const {graph,title,kpi}=widget;
+  if(!graph){
+    const definition=NETWORK_KPIS.find(item=>item.id===kpi);
+    return title||(english?definition?.en:definition?.name)||kpi;
+  }
+  if(title&&!/^(?:Graphique|Graph)(?: \d+)?$/i.test(title.trim()))return title;
+  const first=graph.series[0];
+  const definition=definitions.find(item=>item.id===first?.kpi.split('\0')[0]);
+  return first?.alias||(english?definition?.en:undefined)||definition?.name||first?.kpi||t('Graphique');
+}
+
+type GridProps=DataProps & {
+  widgets:readonly Widget[]; editable:boolean; selected?:string|undefined; fullscreen?:string|undefined;
+  onFocus:(id:string)=>void; onFullscreen:(id:string|undefined)=>void;
+  onPlace:(index:number,layout:Layout)=>void; onKpi:(kpi:string,index:number)=>void;
+  onEdit:(index:number)=>void; onDuplicate:(index:number)=>void; onRemove:(index:number)=>void;
+  canDuplicate?:boolean; catalogue?:boolean; active?:boolean;
+};
+
+export default function DashboardGrid({widgets,editable,selected,fullscreen,onFocus,onFullscreen,onPlace,onKpi,onEdit,onDuplicate,onRemove,canDuplicate=true,catalogue=false,active=true,...data}:GridProps) {
+  const grid=useRef<HTMLDivElement>(null);
+  const dragging=useRef<{index:number;original:Layout;mode:Mode;left:number;top:number;pointer:number}|null>(null);
+  const [dropTarget,setDropTarget]=useState<string>();
+  const {t}=data;
+  useEffect(()=>{
+    if(!fullscreen||!active)return;
+    const close=(event:globalThis.KeyboardEvent)=>{if(event.key==='Escape')onFullscreen(undefined);};
+    window.addEventListener('keydown',close);
+    return ()=>window.removeEventListener('keydown',close);
+  },[fullscreen,active,onFullscreen]);
+  const dragOver=(event:DragEvent,target:string)=>{
+    if(!editable||!event.dataTransfer.types.includes(KPI_DRAG))return;
+    event.preventDefault();event.stopPropagation();event.dataTransfer.dropEffect='copy';setDropTarget(target);
+  };
+  const drop=(event:DragEvent,index=-1)=>{
+    if(!editable)return;
+    const kpi=event.dataTransfer.getData(KPI_DRAG);
+    if(!kpi)return;
+    event.preventDefault();event.stopPropagation();setDropTarget(undefined);onKpi(kpi,index);
+  };
+  const clearDrop=(event:DragEvent)=>{
+    if(!event.currentTarget.contains(event.relatedTarget as Node|null))setDropTarget(undefined);
+  };
+  const place=(index:number,original:Layout,mode:Mode,dx:number,dy:number)=>{
+    const next=mode==='move'?{...original,x:original.x+dx,y:original.y+dy}
+      :{...original,w:original.w+(mode==='height'?0:dx),h:original.h+(mode==='width'?0:dy)};
+    onPlace(index,next);
+  };
+  return <div ref={grid} className="dashboard-widget-grid visual-canvas" style={{gridAutoRows:rowHeight+'px'}}
+    data-drop={dropTarget==='canvas'} onDragOver={event=>dragOver(event,'canvas')} onDragLeave={clearDrop} onDrop={event=>drop(event)}>
+    {widgets.map((widget,index)=>{
+      const graphId=widget.graph?.id??String(index);
+      const full=fullscreen===graphId;
+      const title=widgetTitle(widget,data.definitions,data.english,t);
+      const start=(event:PointerEvent<HTMLElement>,mode:Mode)=>{
+        if(event.button!==0)return;
+        event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);
+        if(widget.graph)onFocus(graphId);
+        dragging.current={index,original:widget.layout,mode,left:event.clientX,top:event.clientY,pointer:event.pointerId};
+      };
+      const move=(event:PointerEvent<HTMLElement>)=>{
+        const current=dragging.current;
+        if(!current||current.index!==index||current.pointer!==event.pointerId||!grid.current)return;
+        const style=getComputedStyle(grid.current);
+        const width=grid.current.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+        if(width<=0)return;
+        place(index,current.original,current.mode,Math.round((event.clientX-current.left)/(width/12)),Math.round((event.clientY-current.top)/rowHeight));
+      };
+      const keyboard=(event:KeyboardEvent,mode:Mode)=>{
+        const delta=directions[event.key];
+        if(!delta)return;
+        event.preventDefault();place(index,widget.layout,mode,...delta);
+      };
+      const controls=(mode:Mode)=>({
+        onKeyDown:(event:KeyboardEvent)=>keyboard(event,mode),
+        onPointerDown:(event:PointerEvent<HTMLElement>)=>start(event,mode),onPointerMove:move,
+        onLostPointerCapture:()=>{dragging.current=null;},
+      });
+      return <GraphWidget key={graphId} {...data} widget={widget} title={title} editable={editable} catalogue={catalogue} active={active}
+        full={full} selected={editable&&!!widget.graph&&selected===graphId} dropTarget={dropTarget===graphId} canDuplicate={canDuplicate}
+        onFocus={()=>{if(editable&&widget.graph)onFocus(graphId);}} onFullscreen={()=>onFullscreen(full?undefined:graphId)}
+        onEdit={()=>onEdit(index)} onDuplicate={()=>onDuplicate(index)} onRemove={()=>onRemove(index)}
+        onDragOver={event=>dragOver(event,graphId)} onDragLeave={clearDrop} onDrop={event=>drop(event,index)}
+        controls={controls}/>;
+    })}
+  </div>;
+}
+
+function GraphWidget({widget,title,editable,catalogue,active,full,selected,dropTarget,canDuplicate,controls,onFocus,onFullscreen,onEdit,onDuplicate,onRemove,onDragOver,onDragLeave,onDrop,...data}:DataProps & {
+  widget:Widget;title:string;editable:boolean;catalogue:boolean;active:boolean;full:boolean;selected:boolean;dropTarget:boolean;canDuplicate:boolean;
+  controls:(mode:Mode)=>{onKeyDown:(event:KeyboardEvent)=>void;onPointerDown:(event:PointerEvent<HTMLElement>)=>void;onPointerMove:(event:PointerEvent<HTMLElement>)=>void;onLostPointerCapture:()=>void};
+  onFocus:()=>void;onFullscreen:()=>void;onEdit:()=>void;onDuplicate:()=>void;onRemove:()=>void;
+  onDragOver:(event:DragEvent)=>void;onDragLeave:(event:DragEvent)=>void;onDrop:(event:DragEvent)=>void;
+}) {
+  const {t}=data;
+  const element=useRef<HTMLElement>(null);
+  const [visible,setVisible]=useState(!catalogue||typeof IntersectionObserver==='undefined');
+  const [hasViewed,setHasViewed]=useState(visible);
+  const [table,setTable]=useState(false);
+  const [clock,setClock]=useState<number>();
+  const [refresh,setRefresh]=useState(0);
+  const interval=widget.graph?.refreshSeconds;
+  const range=widget.graph?dashboardGraphTime({...widget,time_range:widget.graph.time},data.time):dashboardGraphTime(widget,data.time);
+  useEffect(()=>{
+    if(!catalogue||!element.current||typeof IntersectionObserver==='undefined')return;
+    const observer=new IntersectionObserver(([entry])=>{
+      const onScreen=entry?.isIntersecting===true;
+      setVisible(onScreen);
+      if(onScreen)setHasViewed(true);
+    },{rootMargin:'128px'});
+    observer.observe(element.current);
+    return ()=>observer.disconnect();
+  },[catalogue]);
+  const enabled=active&&(visible||full);
+  useEffect(()=>{
+    if(!interval||!enabled)return;
+    const tick=()=>{
+      if(document.hidden)return;
+      const now=Date.now();
+      setRefresh(Math.floor(now/(interval*1000))*interval*1000);
+      setClock(Math.floor(now/60_000)*60_000);
+    };
+    const timer=setInterval(tick,interval*1000);
+    return ()=>clearInterval(timer);
+  },[enabled,interval]);
+  const refreshGraph=()=>{setClock(Math.floor(Date.now()/60_000)*60_000);setRefresh(Date.now());};
+  const {w,h,x,y}=widget.layout;
+  return <article ref={element} className={`dashboard-widget ${full?'visual-fullscreen':''}`} data-selected={selected} data-drop={dropTarget}
+    onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop} onClick={onFocus}
+    style={{gridColumn:(x+1)+' / span '+w,gridRow:(y+1)+' / span '+h}}>
+    <header className="kpi-heading">
+      {(editable||widget.graph?.showTitle!==false)&&<h3 title={title}>{title}</h3>}
+      <div className="ml-auto flex shrink-0 gap-1">
+        {editable&&<Button variant="ghost" className="kpi-control dashboard-drag" aria-label={t('Déplacer')+' '+title} {...controls('move')}><GripVertical size={14}/></Button>}
+        <Button type="button" variant="ghost" size="icon" className="query-icon-button" title={t(full?'Réduire':'Plein écran')}
+          aria-label={t(full?'Réduire':'Plein écran')+' '+title} onClick={onFullscreen}>{full?<Minimize2 size={14}/>:<Maximize2 size={14}/>}</Button>
+        <ActionMenu label={t('Actions')+' '+title}>
+          {editable&&<>
+            <DropdownMenuItem disabled={!widget.graph} onSelect={onEdit}><Pencil/>{t('Modifier')}</DropdownMenuItem>
+            <DropdownMenuItem disabled={!widget.graph||!canDuplicate} onSelect={onDuplicate}><Copy/>{t('Dupliquer')}</DropdownMenuItem>
+          </>}
+          {widget.graph&&<DropdownMenuItem onSelect={()=>setTable(value=>!value)}><Table2/>{t(table?'Graphique':'Tableau')}</DropdownMenuItem>}
+          {widget.graph&&<DropdownMenuItem onSelect={refreshGraph}><RefreshCw/>{t('Actualiser')}</DropdownMenuItem>}
+          <DropdownMenuItem onSelect={onFullscreen}><Maximize2/>{t(full?'Fermer':'Plein écran')}</DropdownMenuItem>
+          {editable&&<><DropdownMenuSeparator/><DropdownMenuItem className="dashboard-action-danger" onSelect={onRemove}><Trash2/>{t('Supprimer')}</DropdownMenuItem></>}
+        </ActionMenu>
+      </div>
+    </header>
+    {(hasViewed||full)&&<WidgetPlot {...data} widget={widget} range={range} now={clock??data.now} refresh={refresh} enabled={enabled}
+      emptyLabel={t(editable?'Glisser un KPI ici':'Aucun KPI associé')} table={table}/>}
+    {editable&&resizeModes.map(mode=><button key={mode} type="button" className={'dashboard-resize-'+mode}
+      aria-label={t(mode==='width'?'Redimensionner la largeur':mode==='height'?'Redimensionner la hauteur':'Redimensionner')+' '+title} {...controls(mode)}/>)}
+  </article>;
+}
+
+export function WidgetPlot({widget,range,definitions,aggregation,now,refresh,enabled,emptyLabel,table,english,t}:DataProps & {
+  widget:Widget;range:TimeRange;refresh:number;enabled:boolean;emptyLabel:string;table:boolean;
+}) {
+  const probe=widget.graph?.series[0]?.kpi;
+  const probeDefinition=probe?.startsWith('kpi.probe.')?definitions.find(item=>item.id===probe):undefined;
+  if(probe&&probeDefinition)return <ProbeValue id={probe} unit={probeDefinition.unit??''} enabled={enabled} english={english}/>;
+  if(widget.graph)return <VisualGraphView definitions={definitions} graph={table?{...widget.graph,kind:'table'}:widget.graph} range={range}
+    aggregation={dashboardGraphAggregation({...widget,aggregation:widget.graph.aggregation},aggregation)}
+    now={now} refresh={refresh} queryEnabled={enabled} t={t} english={english} emptyLabel={emptyLabel}/>;
+  return <NetworkKpiView compact available={widget.kpi_available!==false&&NETWORK_KPIS.some(kpi=>kpi.id===widget.kpi)}
+    showSelector={false} {...(widget.visualization?{visualization:widget.visualization}:{})} id={widget.kpi} t={t} english={english}
+    range={range} aggregation={dashboardGraphAggregation(widget,aggregation)} now={now} refresh={refresh}
+    {...(widget.time_range?{}:{step:widget.step_s})}/>;
+}
+
+function ProbeValue({id,unit,enabled,english}:{id:string;unit:string;enabled:boolean;english:boolean}) {
+  const metrics=useResource<Metrics>('/metrics',{},enabled&&id!=='kpi.probe.disk',false);
+  const storage=useResource<Safety>('/storage/safety',{},enabled&&id==='kpi.probe.disk',false);
+  const query=id==='kpi.probe.disk'?storage:metrics;
+  const value=healthKpi(id,metrics.data?.data,storage.data?.data);
+  return <p role="status" className="m-auto text-xs text-muted-foreground">{value!=null
+    ?<strong className="text-2xl kpi-technical">{Number(value).toFixed(unit==='%'?1:0)} {unit==='count'?'':unit}</strong>
+    :query.isFetching?(english?'Loading…':'Chargement…'):query.isError?(english?'Monitoring service unavailable':'Service de supervision indisponible'):'—'}</p>;
+}

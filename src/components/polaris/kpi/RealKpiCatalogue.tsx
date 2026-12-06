@@ -1,44 +1,44 @@
 import { LibraryResizeHandle, LibrarySearch, LibrarySidebarHeading, libraryWidth, useLibraryPreference } from '../LibraryControls';
-import React, { useEffect, useState, type PointerEvent } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChartNoAxesCombined, CircleDashed, Filter, Layers, PanelLeftOpen, Plus, Star } from 'lucide-react';
 import {KpiSection, SearchChoice} from './KpiControls';
 import { Button } from '@/components/ui/button';
 import { TreeBranch, TreeLeaf } from './WorkspaceTree';
-import CatalogueWorkspace from './CatalogueWorkspace';
-import { addCatalogueSeries, initialGraph, type CatalogueGraph } from './catalogue-charts';
+import DashboardGrid from './DashboardGrid';
+import DashboardGraphEditor, { GraphContextPanel } from './DashboardGraphEditor';
+import { catalogueWidget, placeCatalogueWidget, useCatalogueWorkspace } from './catalogue-workspace';
+import { nextLayout } from './dashboard-api';
+import { accepts, cloneGraph, graphKinds, graphSeries, KPI_DRAG } from './visual-graph';
+import './dashboard-library.css';
 import { NETWORK_KPIS, NETWORK_KPI_FAVORITES_KEY as favoriteKey } from './network-kpis';
 import {REFERENCE_GROUPS,REFERENCE_KPIS,canQueryCatalogueKpi} from './reference-catalogue';
 import {useAnalyzerKpis,type UserKpi} from './user-kpi-api';
 
 type Definition = { id: string; name: string; group: string; unit: string; definition?: string; definitionEn?: string; en?: string; num?: string; den?: string; dedup?: string; inv?: string; ver?: string; src?: string; dims?: string; source?:'reference';catalogueId?:string;code?:string;status?:string;refs?:string };
-type Props = { t: (text:string) => string; english: boolean; admin: boolean; definitions: Definition[]; openEditor?:(record?:UserKpi)=>void };
+type Props = { t: (text:string) => string; english: boolean; admin: boolean; definitions: Definition[]; visible?:boolean; openEditor?:(record?:UserKpi)=>void };
 const systemGroups = ['Réseau', 'LTE', '5G NSA', '5G SA', 'User Plane'];
 
-function resize(event: PointerEvent<HTMLDivElement>, width: number, direction: number, setWidth: (value: number) => void, min=220, max=460) {
-  event.preventDefault();
-  const start = event.clientX;
-  const handle = event.currentTarget;
-  handle.setPointerCapture(event.pointerId);
-  const move = (next: globalThis.PointerEvent) => setWidth(Math.min(max, Math.max(min, width + direction * (next.clientX - start))));
-  handle.addEventListener('pointermove', move);
-  handle.addEventListener('lostpointercapture', () => handle.removeEventListener('pointermove', move), { once: true });
+export default function RealKpiCatalogue(props:Props) {
+  const api=useAnalyzerKpis();
+  return <CatalogueLibrary key={api.role??'public'} {...props} api={api}/>;
 }
 
-export default function RealKpiCatalogue({ t, english, admin, definitions, openEditor }: Props) {
+function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=true}:Props & {api:ReturnType<typeof useAnalyzerKpis>}) {
   const [search, setSearch] = useState('');
-  const [graphs,setGraphs]=useState<CatalogueGraph[]>(()=>[initialGraph()]);
-  const [activeGraph,setActiveGraph]=useState(1);
+  const {workspace,patch}=useCatalogueWorkspace(api.role??'public');
+  const {widgets,selected:activeGraph,editor,sheet:rightOpen,panelWidth}=workspace;
+  const [fullGraph,setFullGraph]=useState<string>();
+  const [clock]=useState(()=>Math.floor(Date.now()/60_000)*60_000);
   const [chartError,setChartError]=useState('');
   const [technology, setTechnology] = useState('');
   const [owner, setOwner] = useState('');
   const [category, setCategory] = useState('');
-  const [selected, setSelected] = useState(NETWORK_KPIS[0].id as string);
+  const selected=workspace.kpi??NETWORK_KPIS[0].id;
+  const setSelected=(id:string)=>patch({kpi:id});
   const [leftOpen, setLeftOpen] = useLibraryPreference<boolean>('polaris-kpi-library-open',true);
-  const [rightOpen, setRightOpen] = useState(true);
   const [storedLeftWidth, setLeftWidth] = useLibraryPreference('polaris-kpi-library-width',libraryWidth.initial);
   const leftWidth=Math.max(libraryWidth.min,Math.min(libraryWidth.max,storedLeftWidth));
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [rightWidth, setRightWidth] = useState(300);
   const [favorites, setFavorites] = useState<string[]>([]);
   useEffect(() => {
     try {
@@ -46,7 +46,6 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, openE
       setFavorites(Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []);
     } catch { setFavorites([]); }
   }, []);
-  const api=useAnalyzerKpis();
   const userServiceReady=api.users.isSuccess&&Array.isArray(api.users.data?.data);
   const userServiceStatus=api.users.isPending
     ? (english?'Checking availability…':'Vérification de la disponibilité…')
@@ -58,22 +57,54 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, openE
   const userRecord=userRecords.find(item=>'user:'+item.id===selected);
   const ownerGroup=(item:Definition)=>item.group==='mine'||item.group==='shared'?item.group:'system';
   const kpi: Definition = all.find(item => item.id === selected) ?? NETWORK_KPIS[0];
-  const addKpi=(id:string,graphId=activeGraph)=>{
-    const item=all.find(k=>k.id===id),graph=graphs.find(g=>g.id===graphId);
-    if(!item)return;
-    setSelected(id);
-    if(!graph){setChartError(english?'No graph selected':'Aucun graphique sélectionné');return;}
-    const out=addCatalogueSeries(graph,item,all);
-    setChartError(out.error?(english?'Incompatible series: use a separate graph.':'Séries incompatibles : utilisez un graphique distinct.'):'');
-    setGraphs(graphs.map(g=>g.id===graphId?out.graph:g));setActiveGraph(graphId);
+  const graphError=(fr:string,en:string)=>setChartError(english?en:fr);
+  const addGraph=(id?:string)=>{
+    try{
+      const widget=catalogueWidget(nextLayout(widgets,widgets.length?6:12,6,Number.MAX_SAFE_INTEGER),id);
+      patch({widgets:[...widgets,widget],selected:widget.graph?.id});
+      setChartError('');
+    }catch{graphError('Grille pleine','Grid is full');}
   };
+  const selectGraph=(id:string)=>{
+    const first=widgets.find(widget=>widget.graph?.id===id)?.graph?.series[0];
+    if(first)setSelected(first.kpi);
+    patch({selected:id});
+  };
+  const addKpi=(id:string,index=widgets.findIndex(widget=>widget.graph?.id===(editor?.graph.id??activeGraph)))=>{
+    if(!all.some(item=>item.id===id))return;
+    setSelected(id);
+    const widget=widgets[index];
+    if(!widget?.graph){addGraph(id);return;}
+    const editing=editor?.graph.id===widget.graph.id?editor:undefined;
+    const graph=editing?.graph??widget.graph;
+    if(graph.series.some(series=>series.kpi===id)){patch({selected:graph.id});return;}
+    if(graph.series.length>=12){graphError('Limite de douze séries par graphique atteinte.','Limit of twelve series per graph reached.');return;}
+    const axis=accepts(graph,id,'left',undefined,all)?'left':accepts(graph,id,'right',undefined,all)?'right':undefined;
+    if(!axis){graphError('Unités incompatibles avec les axes de ce graphique.','Units are incompatible with this graph’s axes.');return;}
+    const updated={...graph,series:[...graph.series,graphSeries(id,graph.series.length,axis)]};
+    const compatible=graphKinds(updated,all);
+    if(!compatible.includes(updated.kind))updated.kind=compatible[0]!;
+    if(editing)patch({editor:{...editing,graph:updated},selected:graph.id});
+    else patch({widgets:widgets.map((item,i)=>i===index?{...item,graph:updated}:item),selected:graph.id});
+    setChartError('');
+  };
+  const duplicate=(index:number)=>{
+    const widget=widgets[index];
+    if(!widget?.graph)return;
+    try{
+      const graph=cloneGraph(widget.graph);
+      patch({widgets:[...widgets,{...widget,graph,layout:nextLayout(widgets,widget.layout.w,widget.layout.h,Number.MAX_SAFE_INTEGER)}],selected:graph.id});
+      setChartError('');
+    }catch{graphError('Grille pleine','Grid is full');}
+  };
+  const showSheet=rightOpen&&!editor;
   const name = (item: Definition) => english && item.en ? item.en : t(item.name);
   const favorite = favorites.includes(kpi.id);
   const filtered = all.filter(item => [name(item),item.code,item.catalogueId].join(' ').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
     && (!technology || item.group === technology) && (!owner || owner === ownerGroup(item)) && (!category || item.group === category));
   const rows = (items: readonly Definition[]) => items.map(item => <TreeLeaf key={item.id} label={name(item)}
     icon={ChartNoAxesCombined} active={item.id===kpi.id} detail={item.unit} onSelect={()=>addKpi(item.id)}
-    onDragStart={event=>{event.dataTransfer.setData('application/polaris-kpi',item.id);event.dataTransfer.effectAllowed='copy';}}
+    onDragStart={event=>{event.dataTransfer.setData(KPI_DRAG,item.id);event.dataTransfer.effectAllowed='copy';}}
     indicators={<>
       {!canQueryCatalogueKpi(item)&&<CircleDashed className="size-3 shrink-0 text-muted-foreground" aria-label={english?'Not connected':'Non raccordé'}><title>{item.status==='not_decoded'?(english?'Not decoded':'Non décodé'):(item.status??(english?'Not connected':'Non raccordé'))}</title></CircleDashed>}
       {favorites.includes(item.id)&&<Star className="kpi-tree-icon size-4" aria-hidden="true"/>}
@@ -128,15 +159,38 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, openE
     <div className="query-workspace">
       <header className="query-toolbar">
         {!leftOpen&&<Button variant="ghost" title={t('Afficher le catalogue')} aria-label={t('Afficher le catalogue')} className="query-icon-button" onClick={()=>setLeftOpen(true)}><PanelLeftOpen size={16}/></Button>}
-        <h2>{t('Bibliothèque')}</h2><span className="text-[12px] text-muted-foreground tabular-nums">{filtered.length} KPI</span>
-        {api.enabled&&<Button variant="ghost" className="kpi-control query-primary ml-auto" disabled={!userServiceReady} aria-describedby={userServiceReady?undefined:'user-kpi-availability'} onClick={()=>openEditor?.()}><Plus className="size-3.5" aria-hidden="true"/>{t('Nouveau KPI')}</Button>}
+        <span className="text-[12px] text-muted-foreground tabular-nums">{widgets.length} {t(widgets.length===1?'graphique':'graphiques')}</span>
+        <Button variant="ghost" className="kpi-control ml-auto" aria-expanded={showSheet} disabled={Boolean(editor)}
+          onClick={()=>patch({sheet:!showSheet})}>{t('Fiche KPI')}</Button>
+        <Button variant="ghost" className="kpi-control" onClick={()=>addGraph()}><Plus/>{t('Ajouter un graphique')}</Button>
+        {api.enabled&&<Button variant="ghost" className="kpi-control query-primary" disabled={!userServiceReady} aria-describedby={userServiceReady?undefined:'user-kpi-availability'} onClick={()=>openEditor?.()}><Plus className="size-3.5" aria-hidden="true"/>{t('Nouveau KPI')}</Button>}
       </header>
       {!leftOpen&&filters}
-    <CatalogueWorkspace graphs={graphs} active={activeGraph} definitions={all} english={english} onGraphs={setGraphs} onActive={id=>{if(id===activeGraph)return;setActiveGraph(id);const series=graphs.find(g=>g.id===id)?.series[0];if(series)setSelected(series.id);}} onKpi={setSelected} onDrop={addKpi} error={chartError} sheet={<Button variant="ghost" className="kpi-control" aria-expanded={rightOpen} onClick={()=>setRightOpen(!rightOpen)}>{t('Fiche KPI')}</Button>}/>
+      {chartError&&<p role="alert" className="px-3 py-1 text-xs text-warning">{chartError}</p>}
+      <DashboardGrid widgets={widgets} editable catalogue active={visible} now={clock} english={english} t={t} definitions={all}
+        selected={activeGraph} fullscreen={fullGraph} onFullscreen={setFullGraph} onFocus={selectGraph} onKpi={addKpi}
+        onPlace={(index,layout)=>{const placed=placeCatalogueWidget(widgets,index,layout);if(placed!==widgets)patch({widgets:placed});}}
+        onDuplicate={duplicate} onEdit={index=>{
+          const widget=widgets[index];if(!widget?.graph)return;
+          setFullGraph(undefined);
+          patch({editor:{graph:widget.graph,title:widget.title},sheet:false,selected:widget.graph.id});
+        }} onRemove={index=>{
+          const remaining=widgets.filter((_,i)=>i!==index);
+          const id=widgets[index]?.graph?.id;
+          if(id===fullGraph)setFullGraph(undefined);
+          patch({widgets:remaining,selected:id===activeGraph?remaining[0]?.graph?.id:activeGraph,editor:editor?.graph.id===id?undefined:editor});
+        }}/>
     </div>
-    {rightOpen && <><div className="kpi-resize" role="separator" aria-label={english?'KPI sheet width':'Largeur de la fiche KPI'} aria-orientation="vertical" aria-valuenow={rightWidth} aria-valuemin={220} aria-valuemax={460} tabIndex={0} onKeyDown={event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();setRightWidth(Math.max(220,Math.min(460,rightWidth+(event.key==='ArrowLeft'?16:-16))));}}} onPointerDown={event => resize(event, rightWidth, -1, setRightWidth)} />
-      <aside className="kpi-panel kpi-side" style={{ width: rightWidth }} aria-label={t('Fiche KPI')}>
-        <div className="kpi-heading"><h3 className="font-semibold">{t('Fiche KPI')}</h3><Button variant="ghost" className="kpi-control ml-auto" aria-pressed={favorite} onClick={toggleFavorite}><Star fill={favorite?'currentColor':'none'}/>{t('Favori')}</Button></div>
+    {editor&&<DashboardGraphEditor localWorkspace key={editor.graph.id} definitions={all} userKpis={userRecords}
+      graph={editor.graph} title={editor.title} now={clock} english={english} t={t} width={panelWidth}
+      resize={value=>patch({panelWidth:value})} onClose={()=>patch({editor:undefined})}
+      onGraph={graph=>patch({editor:{...editor,graph}})} onTitle={title=>patch({editor:{...editor,title}})}
+      onApply={(graph,title)=>patch({widgets:widgets.map(widget=>widget.graph?.id===graph.id?{...widget,graph,title}:widget),editor:undefined})}/>}
+    {showSheet&&<GraphContextPanel title={t('Fiche KPI')} label={t('Fiche KPI')} width={panelWidth} resize={value=>patch({panelWidth:value})}
+      t={t} onClose={()=>patch({sheet:false})}>
+        <div className="visual-settings-scroll">
+        <div className="flex items-center justify-between gap-2"><strong className="text-sm font-medium">{name(kpi)}</strong>
+          <Button size="sm" variant="ghost" aria-pressed={favorite} onClick={toggleFavorite}><Star fill={favorite?'currentColor':'none'}/>{t('Favori')}</Button></div>
         {userRecord&&<Button variant="outline" size="sm" className="m-2" onClick={()=>openEditor?.(userRecord)}>{t(userRecord.owner_role===api.role||admin?'Modifier':'Ouvrir la définition')}</Button>}
         <dl className="kpi-definition"><dt>{t('Nom')}</dt><dd>{name(kpi)}</dd>
           {fields.filter(([label,field])=>field!=null&&field!==''&&!['KPI ID','KPI code','Identifiant','Version','Références du document','Document references'].includes(label)).map(([label,field])=><React.Fragment key={label}><dt>{t(label)}</dt><dd>{field}</dd></React.Fragment>)}
@@ -144,6 +198,7 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, openE
         <KpiSection title={t('Métadonnées techniques')}><dl className="kpi-definition">
           {fields.filter(([label,field])=>field!=null&&field!==''&&['KPI ID','KPI code','Identifiant','Version','Références du document','Document references'].includes(label)).map(([label,field])=><React.Fragment key={label}><dt>{t(label)}</dt><dd>{field}</dd></React.Fragment>)}
         </dl></KpiSection>
-      </aside></>}
+        </div>
+    </GraphContextPanel>}
   </section>;
 }

@@ -2,7 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UserKpiEditor } from './UserKpiEditor';
-import CatalogueChartPanel from './CatalogueChartPanel';
+import VisualGraphView from './VisualGraphView';
+import { createGraph, graphSeries } from './visual-graph';
 import { DEFAULT_TIME_RANGE } from './time-range';
 
 const response = (data:unknown,meta={}) => new Response(JSON.stringify({data,meta}),{headers:{'Content-Type':'application/json'}});
@@ -99,13 +100,11 @@ it('requests the computed catalogue code and leaves non-computed series absent',
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   const fetcher=vi.fn(async (_url: string)=>response({points:[{t_ns:'1796428800000000000',value:2}]}));
   vi.stubGlobal('fetch',fetcher);
-  render(provider(<CatalogueChartPanel
-    graph={{id:1,series:[{id:'GLB_TOTAL_SESSIONS',axis:'left',style:'line'},{id:'APP_WEB',axis:'left',style:'line'}],time:{mode:'global'}}}
-    global={DEFAULT_TIME_RANGE} now={1796429700000} refresh={0}
+  render(provider(<VisualGraphView graph={createGraph([graphSeries('GLB_TOTAL_SESSIONS',0),graphSeries('APP_WEB',1)])}
+    range={DEFAULT_TIME_RANGE} aggregation="15m" now={1796429700000} refresh={0}
     definitions={[{id:'GLB_TOTAL_SESSIONS',name:'Sessions',group:'Réseau',unit:'sessions',status:'computed'},{id:'APP_WEB',name:'Web',group:'APP',unit:'sessions',status:'not_decoded'}]}
-    active english={false} onSelect={vi.fn()} onKpi={vi.fn()} onChange={vi.fn()} onClose={vi.fn()} onTime={vi.fn()} onReset={vi.fn()} onDrop={vi.fn()}/>));
-  await screen.findByRole('img',{name:'Série chronologique du KPI'});
-  expect(fetcher).toHaveBeenCalledTimes(1);
+    english={false} t={text=>text}/>));
+  await waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(1));
   expect(String(fetcher.mock.calls[0]?.[0])).toContain('kpi=GLB_TOTAL_SESSIONS');
 });
 
