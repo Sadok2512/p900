@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.63 — 2026-12-06
+
+- Applique le même ordre de nœuds observés au Ladder de l’Analyzer et aux flèches Live Trace.
+
 ## 2.10.62 — 2026-12-06
 
 - Rétablit le fond OpenStreetMap standard et propose un repère navigateur local, sous autorisation, pour une cellule sans coordonnées.
