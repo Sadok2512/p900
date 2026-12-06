@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.54 — 2026-12-06
+
+- Restaure les brouillons des anciennes requêtes sauvegardées et protège les détails des erreurs de chargement.
+- Conserve les bornes calendaires des KPI en envoyant un pas entier accepté par l’Analyzer.
+
 ## 2.10.53-geoloc.1 — 2026-12-06
 
 - Agrandit l’espace Geolocating de l’Analyzer avec Map Focus, plein écran et préférences cartographiques mémorisées.
