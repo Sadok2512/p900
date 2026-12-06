@@ -76,7 +76,7 @@ it('explains unavailable user KPI creation without suppressing the system catalo
     return response({points:[]});
   });
   vi.stubGlobal('fetch',fetcher);
-  render(provider(<RealKpiCatalogue t={text=>text} english={false} admin={false} definitions={[]} sidebarTabs={null}/>));
+  render(provider(<RealKpiCatalogue t={text=>text} english={false} admin={false} definitions={[]}/>));
   const notice=await screen.findByText('La création de KPI utilisateur nécessite une API disponible sur l’Analyzer en service.');
   const action=screen.getByRole('button',{name:'Nouveau KPI'});
   expect(action).toBeDisabled();

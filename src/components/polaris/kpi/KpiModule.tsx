@@ -10,6 +10,22 @@ import './workspace.css';
 
 const WORKSPACE_EN = {
   'Navigation KPI': 'KPI navigation',
+  'Bibliothèque': 'Library',
+  'Vous': 'You',
+  'Tous': 'All',
+  'Privés': 'Private',
+  'Partagés': 'Shared',
+  'tableau de bord': 'dashboard',
+  'tableaux de bord': 'dashboards',
+  'Densité': 'Density',
+  'Confortable': 'Comfortable',
+  'Effacer la recherche': 'Clear search',
+  'Ressources': 'Resources',
+  'Ajouter aux favoris': 'Add to favorites',
+  'Retirer des favoris': 'Remove from favorites',
+  'Exporter (JSON)': 'Export (JSON)',
+  'Quitter le plein écran': 'Exit full screen',
+  'Plein écran indisponible': 'Full screen unavailable',
   'Catalogue KPI': 'KPI Catalogue',
   'Bibliothèque de dashboards': 'Dashboard library',
   'Afficher la bibliothèque': 'Show dashboard library',
@@ -182,15 +198,11 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
   const byId = (id) => all.find(k => k.id === id);
   const ctx = { t, demo, all, byId, custom, setCustom, favs, setFavs, dashes, setDashes, log, audit, mockSeries, MockChart, fmtV, setPage, setTab, setEditKpi, setOpenDash };
   const workspaceText = label => lang === 'en' ? (WORKSPACE_EN[label] ?? t(label)) : t(label);
-  const TABS = demo ? [['catalog', 'Catalogue KPI'], ['dash', 'Dashboards'], ['anom', 'Anomalies'], ['builder', 'KPI Builder']] : [['catalog', 'Catalogue KPI'], ['dash', 'Dashboards']];
-  const sidebarTabs = <WorkspaceTabs value={tab} onChange={value=>{setTab(value);setOpenDash(null);}} t={workspaceText}/>;
   useEffect(() => { if (!demo && tab !== 'catalog' && tab !== 'dash') setTab('catalog'); }, [demo, tab]);
   return (
     <div className="kpi-module flex-1 min-h-0 flex flex-col">
-      {demo&&<nav aria-label={workspaceText('Navigation KPI')} className="h-9 shrink-0 bg-card border-b border-border flex items-stretch px-3 gap-5">
-        {TABS.map(([k, n]) => <button key={k} onClick={() => { setTab(k); setOpenDash(null); }} aria-current={tab === k ? 'page' : undefined} className={`text-[13px] border-b-2 -mb-px outline-none focus-visible:bg-surface-2 ${tab === k ? 'border-[var(--kpi-accent)] font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{workspaceText(n)}</button>)}
-      </nav>}
-      {!demo ? (tab === 'dash' ? <DashboardLibrary pendingKpi={dashboardKpi} clearPendingKpi={()=>setDashboardKpi(undefined)} sidebarTabs={sidebarTabs} t={workspaceText} english={lang === "en"} /> : <RealKpiCatalogue addToDashboard={id=>{setDashboardKpi(id);setTab('dash');}} sidebarTabs={sidebarTabs} t={workspaceText} english={lang === 'en'} admin={admin} definitions={KPIS} />) : tab === 'dash' ? <Dashboards t={t} demo={demo} all={all} byId={byId} mockSeries={mockSeries} fmtV={fmtV} setPage={setPage} user={user} userName={userName} openKpi={id => { try { localStorage.setItem('polaris-kpi-sel', JSON.stringify(id)); } catch {} setTab('catalog'); }} /> :
+      <WorkspaceTabs value={tab} onChange={value=>{setTab(value);setOpenDash(null);}} t={workspaceText} demo={demo}/>
+      {!demo ? (tab === 'dash' ? <DashboardLibrary pendingKpi={dashboardKpi} clearPendingKpi={()=>setDashboardKpi(undefined)} t={workspaceText} english={lang === "en"} /> : <RealKpiCatalogue addToDashboard={id=>{setDashboardKpi(id);setTab('dash');}} t={workspaceText} english={lang === 'en'} admin={admin} definitions={KPIS} />) : tab === 'dash' ? <Dashboards t={t} demo={demo} all={all} byId={byId} mockSeries={mockSeries} fmtV={fmtV} setPage={setPage} user={user} userName={userName} openKpi={id => { try { localStorage.setItem('polaris-kpi-sel', JSON.stringify(id)); } catch {} setTab('catalog'); }} /> :
       <div className="flex-1 min-h-0 overflow-auto scroll-thin p-2">
         {tab === 'catalog' && <Catalog {...ctx} />}
         {demo && tab === 'builder' && <Builder key={(editKpi?.id || 'new') + bk} {...ctx} initial={editKpi} onNew={() => { setEditKpi(null); setBk(b => b + 1); }} />}

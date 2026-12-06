@@ -1,11 +1,13 @@
-import { ChartNoAxesCombined, PanelsTopLeft } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ChartNoAxesCombined, PanelsTopLeft, Activity, Plus } from 'lucide-react';
+import { workspaceTabClass, workspaceTabsClass } from '../LibraryControls';
 
-export default function WorkspaceTabs({value,onChange,t}:{value:string;onChange:(value:string)=>void;t:(label:string)=>string}) {
-  return <nav className="kpi-workspace-tabs" aria-label={t('Navigation KPI')}>
-    {([['dash','Dashboards',PanelsTopLeft],['catalog','Catalogue KPI',ChartNoAxesCombined]] as const).map(([key,label,Icon])=>
-      <Button key={key} type="button" variant="ghost" size="sm" aria-label={t(label)} title={t(label)} aria-current={value===key?'page':undefined} onClick={()=>onChange(key)}>
-        <Icon size={16} strokeWidth={1.6} aria-hidden="true"/><span>{t(label)}</span>
-      </Button>)}
+export default function WorkspaceTabs({value,onChange,t,demo=false}:{value:string;onChange:(value:string)=>void;t:(label:string)=>string;demo?:boolean}) {
+  const tabs=[['dash','Dashboards',PanelsTopLeft],['catalog','Catalogue KPI',ChartNoAxesCombined]] as const;
+  const demoTabs=[['anom','Anomalies',Activity],['builder','KPI Builder',Plus]] as const;
+  return <nav className={workspaceTabsClass} aria-label={t('Navigation KPI')}>
+    {(demo?[...tabs,...demoTabs]:tabs).map(([key,label,Icon])=>
+      <button key={key} type="button" className={workspaceTabClass(value===key)} aria-current={value===key?'page':undefined} onClick={()=>onChange(key)}>
+        <Icon className="size-3.5" strokeWidth={1.6} aria-hidden="true"/>{t(label)}
+      </button>)}
   </nav>;
 }

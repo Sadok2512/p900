@@ -1,3 +1,4 @@
+import { LibrarySearch, workspaceTabClass, workspaceTabsClass } from '../LibraryControls';
 import React, { useState } from 'react';
 import { useAuditLog, useHealth, useVersion, useStorageSafety, available } from '@/lib/polaris-api';
 import { Fail } from '../analyzer/SubscriberJourney';
@@ -34,7 +35,7 @@ function Audit({Card}) {
   const audit = useAuditLog(); const [q,setQ] = useState(''); const [open,setOpen] = useState(null);
   const list = recs(audit.data?.data,'events').filter(e=>!q || JSON.stringify(e).toLowerCase().includes(q.toLowerCase()));
   return <Card title="Audit Live Trace">
-    <div className="px-4 py-3 border-b border-border-subtle"><input aria-label="Filtrer le journal" value={q} onChange={e=>setQ(e.target.value)} placeholder="Filtrer…" className="h-8 px-3 border border-border rounded-md text-[12.5px] w-64"/></div>
+    <div className="query-library query-filter-toolbar"><LibrarySearch label="Filtrer le journal" value={q} onChange={setQ} placeholder="Filtrer…" clear="Effacer la recherche"/></div>
     {audit.isError ? <div className="p-4"><Fail q={audit} path="/audit"/></div> : <table className="w-full text-[12.5px]"><thead><tr>{['Horodatage','Utilisateur','Action','Résultat'].map(h=><th key={h} className={th}>{h}</th>)}</tr></thead>
       <tbody>{list.map((e,i)=><React.Fragment key={e.id??i}><tr onClick={()=>setOpen(open===i?null:i)} className="cursor-pointer hover:bg-surface-2"><td className={`${td} font-mono`}>{available(e.timestamp)}</td><td className={td}>{available(e.user)}</td><td className={td}>{available(e.action)}</td><td className={td}>{available(e.result)}</td></tr>
         {open===i && <tr><td colSpan="4" className="bg-surface-2 px-4 py-3"><pre className="text-[11.5px] whitespace-pre-wrap">{JSON.stringify(e,null,2)}</pre></td></tr>}</React.Fragment>)}
@@ -50,9 +51,9 @@ export default function Administration({Card, nodeManager, hidden, onToggle, onS
   return <main className="flex min-h-0 flex-1 flex-col gap-2 bg-surface-2 p-2 text-[13px]">
     <header className="flex shrink-0 items-center gap-2 rounded-md border border-border bg-card px-2">
       <h1 className="shrink-0 pr-2 font-semibold">Administration</h1>
-      <div role="tablist" aria-label="Administration" className="flex min-w-0 flex-1 gap-1 overflow-x-auto scroll-thin">
+      <div role="tablist" aria-label="Administration" className={workspaceTabsClass+' flex-1 min-w-0'}>
         {TABS.map((name,index)=><button type="button" key={name} id={'admin-tab-'+index} role="tab" aria-selected={tab===name} aria-controls="admin-panel" onClick={()=>pick(name)}
-          className="h-9 shrink-0 border-b-2 border-transparent px-2 text-muted-foreground hover:bg-surface-2 hover:text-foreground aria-selected:border-brand aria-selected:font-medium aria-selected:text-foreground">{name}</button>)}
+          className={workspaceTabClass(tab===name)}>{name}</button>)}
       </div>
     </header>
     <div id="admin-panel" role="tabpanel" aria-labelledby={'admin-tab-'+TABS.indexOf(tab)} className="min-h-0 flex-1 overflow-auto scroll-thin">

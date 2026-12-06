@@ -459,7 +459,16 @@
   box-shadow: inset 3px 0 var(--app-accent-ink);
 }
 
-/* Query library surfaces and interaction states. */
+/* Shared library surfaces and interaction states. */
+:root {
+  --workspace-toolbar-height: 40px;
+  --workspace-toolbar-padding: 4px 12px;
+  --workspace-toolbar-title-size: 16px;
+  --workspace-control-height: 32px;
+  --workspace-control-radius: 6px;
+  --workspace-control-text: 12px;
+  --library-comfortable-row: 44px;
+}
 .query-sidebar {
   display: flex;
   flex: 0 0 auto;
@@ -609,7 +618,7 @@
 .query-header-button:hover { color: var(--app-accent-ink); }
 
 .query-table td {
-  height: 44px;
+  height: var(--library-comfortable-row, 44px);
   padding: 4px 10px;
   border-bottom: 1px solid var(--border-subtle);
   vertical-align: middle;
@@ -697,8 +706,8 @@
   display: grid;
   width: 100%;
   min-width: 0;
-  gap: clamp(18px, 2.4vh, 30px);
-  padding: clamp(18px, 2.15vw, 48px);
+  gap: 12px;
+  padding: 12px;
 }
 .home-heading, .home-actions, .home-panel-heading {
   display: flex;
@@ -708,23 +717,22 @@
   gap: 10px;
 }
 .home-heading h1 {
-  font-size: clamp(22px, 1.65vw, 30px);
-  font-weight: 650;
-  letter-spacing: -.025em;
+  font-size: var(--workspace-toolbar-title-size);
+  font-weight: 600;
 }
 .home-actions { justify-content: flex-start; }
 .home-action {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 36px;
-  padding-inline: 12px;
+  min-height: var(--workspace-control-height);
+  padding-inline: 8px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--workspace-control-radius);
   background: var(--card);
   color: var(--ink-2);
-  font-size: 13px;
-  font-weight: 550;
+  font-size: var(--workspace-control-text);
+  font-weight: 500;
   transition: background-color 150ms, border-color 150ms;
 }
 .home-action svg, .home-module-open svg { width: 15px; height: 15px; }
@@ -925,3 +933,7 @@ button.topbar-status-item:hover { background: var(--surface-2); }
 .query-table.query-compact .polaris-cond { height: 20px; font-size: 11px; }
 .query-table.query-compact .query-run { height: 24px; }
 .query-table td, .query-table th { font-variant-numeric: tabular-nums; }
+
+/* Inter is the workspace face already used by the reference Query Library. */
+.polaris-engineering-workspace { font-family: var(--font-kpi); }
+.polaris-engineering-workspace > :is(.polaris-topbar,.polaris-statusbar) { font-family: var(--font-sans); }

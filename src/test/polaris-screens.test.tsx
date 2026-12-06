@@ -1200,6 +1200,15 @@ describe('main screens with simulated REST responses',()=>{
       return fallback(url,options);
     });
     open('kpi');fireEvent.click(screen.getByRole('button',{name:'Dashboards'}));
+    const secondaryNav=screen.getByRole('navigation',{name:'Navigation KPI'});
+    const library=screen.getByRole('navigation',{name:'Bibliothèque de dashboards'});
+    expect(secondaryNav).not.toContainElement(library);
+    expect(within(library).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox',{name:'Rechercher un tableau de bord'})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Confortable'}));
+    expect(screen.getByRole('table')).not.toHaveClass('query-compact');
+    fireEvent.click(screen.getByRole('button',{name:'Compact'}));
+    expect(screen.getByRole('table')).toHaveClass('query-compact');
     const create=await screen.findByRole('button',{name:/^\+ Nouveau tableau de bord$/});
     await waitFor(()=>expect(create).toBeEnabled());
     fireEvent.click(create);

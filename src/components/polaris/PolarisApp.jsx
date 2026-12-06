@@ -1,8 +1,9 @@
+import { LibraryDensity, LibraryResizeHandle, LibrarySearch, LibrarySidebarHeading, libraryWidth, workspaceTabClass, workspaceTabsClass } from './LibraryControls';
 import Home from './home/Home';
 import { visibleHomeAlerts, captureTraffic } from './home/telemetry';
 import OverflowNavigation from './ui/OverflowNavigation';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronRight, EllipsisVertical, Layers, LoaderCircle, Moon, Sun, PanelLeftClose, PanelLeftOpen, Play, Plus, Search, Server, Star, UserRound, UsersRound, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, EllipsisVertical, Layers, LoaderCircle, Moon, Sun, PanelLeftOpen, Play, Plus, Search, Server, Star, UserRound, UsersRound, X } from 'lucide-react';
 import KpiModule from './kpi/KpiModule';
 import { TreeBranch } from './kpi/WorkspaceTree';
 import ActionMenu from './kpi/ActionMenu';
@@ -195,8 +196,8 @@ function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,health,versio
 
 function Tabs({tabs,active,home,onPick,onClose,onHome,onNew}) {
   return (
-    <div className="query-tabs h-9 shrink-0 bg-card border-b border-border flex items-end px-3 gap-px overflow-x-auto scroll-thin">
-      <button onClick={onHome} title={t("Requêtes")} className={`shrink-0 h-8 px-3 flex items-center gap-1.5 text-[12.5px] rounded-t-md border border-b-0 ${home?'bg-card border-border text-foreground font-medium shadow-[inset_0_2px_0_var(--polaris-turquoise)]':'border-transparent text-muted-foreground hover:text-foreground hover:bg-white/60'}`}><I d={ic.cols} c="w-3.5 h-3.5"/>{t("Requêtes")}</button>
+    <div className={workspaceTabsClass}>
+      <button onClick={onHome} title={t("Requêtes")} className={workspaceTabClass(home)}><I d={ic.cols} c="w-3.5 h-3.5"/>{t("Requêtes")}</button>
       <span className="w-px h-4 bg-muted mb-2 mx-1 shrink-0"/>
       {tabs.map(tb => (
         <div key={tb.id} onClick={()=>onPick(tb.id)} className={`group shrink-0 h-8 pl-3 pr-1.5 flex items-center gap-2 text-[12.5px] rounded-t-md border border-b-0 cursor-pointer max-w-[300px] ${tb.id===active?'bg-card border-border text-foreground shadow-[inset_0_2px_0_var(--polaris-turquoise)]':'border-transparent text-muted-foreground hover:bg-white/60'}`}>
@@ -1165,7 +1166,7 @@ const savedConditionSummary = condition => {
   return `${field} ${op} ${field==='Interface'?interfaceProtocolLabel(value):value}`;
 };
 
-const QUERY_SIDEBAR_WIDTH = 320;
+const QUERY_SIDEBAR_WIDTH = libraryWidth.initial;
 const QUERY_FILTERS = [
   ['all','Bibliothèque','Library',Layers],
   ['fav','Favoris','Favorites',Star],
@@ -1197,26 +1198,6 @@ function queryResultCount(value) {
 }
 const queryKey = query => `${query.sys?'system':'saved'}:${query.n}`;
 
-function QueryResizeHandle({label,value,min,max,onChange,onReset,className=''}) {
-  const pointer = useRef(null);
-  const resize = next => onChange(Math.min(max,Math.max(min,next)));
-  return <div role="separator" aria-orientation="vertical" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={min} aria-valuemax={max}
-    tabIndex={0} className={`query-resize-handle ${className}`}
-    onPointerDown={event=>{
-      if(event.button!==0) return;
-      event.preventDefault();
-      pointer.current = {x:event.clientX,width:value};
-      event.currentTarget.setPointerCapture(event.pointerId);
-    }}
-    onPointerMove={event=>{if(pointer.current) resize(pointer.current.width+event.clientX-pointer.current.x);}}
-    onLostPointerCapture={()=>{pointer.current=null;}}
-    onDoubleClick={onReset}
-    onKeyDown={event=>{
-      if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight') return;
-      event.preventDefault();
-      resize(value+(event.key==='ArrowRight'?12:-12));
-    }}/>
-}
 
 function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onDelete,onTogglePub,onDuplicate,onRename,user,flt:fltProp,setFlt:setFltProp,onDisplayAll,executing=null,lang}) {
   const L = (fr,en) => lang==='en'?en:fr;
@@ -1266,12 +1247,8 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
       own&&onDelete&&[L('Supprimer','Delete'),()=>setModal({k:'delete',x}),true],
     ];
   };
-  const search = <div className="query-library-search kpi-search">
-    <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true"/>
-    <input value={q} onChange={event=>setQ(event.target.value)} placeholder={L('Rechercher une requête…','Search queries…')}
-      aria-label={L('Rechercher une requête','Search queries')} className="w-full min-w-0 bg-transparent outline-none"/>
-    {q&&<Button variant="ghost" type="button" onClick={()=>setQ('')} aria-label={L('Effacer la recherche','Clear search')} className="query-icon-button"><X className="size-3.5"/></Button>}
-  </div>;
+  const search = <LibrarySearch value={q} onChange={setQ} label={L('Rechercher une requête','Search queries')}
+    placeholder={L('Rechercher une requête…','Search queries…')} clear={L('Effacer la recherche','Clear search')}/>;
   const empty = technology&&!needle ? L('Aucune requête pour cette technologie.','No queries for this technology.') : needle ? L(`Aucune requête ne correspond à « ${q.trim()} ».`,`No queries match “${q.trim()}”.`) : ({
     my:L('Aucune requête personnelle.','No personal queries.'),
     shared:L('Aucune requête partagée avec vous.','No queries shared with you.'),
@@ -1287,9 +1264,7 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
   return <div className="kpi-module query-library flex flex-1 min-h-0 min-w-0">
     {side&&<>
       <aside aria-label={L('Bibliothèque de requêtes','Query library')} style={{width:sideW}} className="query-sidebar kpi-panel kpi-library">
-        <header className="kpi-sidebar-heading"><h2>{L('Requêtes','Queries')}</h2>
-          <Button variant="ghost" size="icon" onClick={()=>setSide(false)} title={L('Masquer la bibliothèque','Hide query library')} aria-label={L('Masquer la bibliothèque','Hide query library')}><PanelLeftClose className="size-4"/></Button>
-        </header>
+        <LibrarySidebarHeading title={L('Requêtes','Queries')} hide={L('Masquer la bibliothèque','Hide query library')} onHide={()=>setSide(false)}/>
         <nav aria-label={L('Catégories de requêtes','Query categories')} className="kpi-tree-scroll scroll-thin">
           {QUERY_FILTERS.map(([key,fr,en,Icon])=>{
             const items=cats[key];
@@ -1299,7 +1274,7 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
           })}
         </nav>
       </aside>
-      <QueryResizeHandle label={L('Largeur de la bibliothèque','Query library width')} value={sideW} min={200} max={420}
+      <LibraryResizeHandle label={L('Largeur de la bibliothèque','Query library width')} value={sideW} min={200} max={420}
         onChange={setSideW} onReset={()=>setSideW(QUERY_SIDEBAR_WIDTH)} className="query-sidebar-resize"/>
     </>}
     <section aria-label={title} className="query-workspace">
@@ -1318,9 +1293,8 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
           {['',...technologies].map(value=><Button variant="ghost" key={value} type="button" aria-pressed={technology===value} onClick={()=>setTechnology(value)}>{value||L('Toutes','All')}</Button>)}
         </div>
         {(q||technology)&&<Button variant="ghost" type="button" onClick={()=>{setQ('');setTechnology('');}}>{L('Réinitialiser','Reset')}</Button>}
-          <div role="group" aria-label={L('Densité','Density')} className="query-density">
-            {[['comfortable',L('Confortable','Comfortable')],['compact',L('Compact','Compact')]].map(([value,label])=><Button variant="ghost" key={value} type="button" aria-pressed={(value==='compact')===compact} onClick={()=>setDensity(value)}>{label}</Button>)}
-          </div>
+        <LibraryDensity compact={compact} onChange={setDensity} label={L('Densité','Density')}
+          comfortable={L('Confortable','Comfortable')} compactLabel={L('Compact','Compact')}/>
       </div>
       <div className="query-table-scroll scroll-thin">
         <table className={`query-table ${compact?'query-compact':''}`} style={{minWidth:tableMinWidth}}>
@@ -1332,7 +1306,7 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
               className={column.key==='r'||column.key==='fail'?'text-right':column.key==='fav'?'text-center':''}>
               {column.key==='fav'?<><Star className="mx-auto size-3.5 text-muted-foreground" aria-hidden="true"/><span className="sr-only">{label}</span></>:
                 column.sort?<Button variant="ghost" type="button" className="query-header-button" onClick={()=>setSort(current=>[column.key,current[0]===column.key?-current[1]:1])}>{label}{sorted&&(sort[1]>0?' ↑':' ↓')}</Button>:label}
-              {column.min&&<QueryResizeHandle label={L(`Largeur de la colonne ${label}`,`${label} column width`)} value={widthOf(column)} min={column.min} max={640}
+              {column.min&&<LibraryResizeHandle label={L(`Largeur de la colonne ${label}`,`${label} column width`)} value={widthOf(column)} min={column.min} max={640}
                 onChange={value=>setWidths(current=>({...current,[column.key]:value}))} onReset={()=>setWidths(current=>({...current,[column.key]:column.width}))} className="query-column-resize"/>}
             </th>;
           })}</tr></thead>
@@ -1493,7 +1467,7 @@ function Settings({theme,setTheme,displayMode,setDisplayMode,lang,setLang,onClos
             className="block h-8 w-full truncate rounded-sm border-l-2 border-transparent px-2 text-left text-muted-foreground hover:bg-surface-2 aria-[current=page]:border-brand aria-[current=page]:bg-brand-soft aria-[current=page]:font-medium aria-[current=page]:text-foreground">{name}</button>)}
         </nav>
         <div className="min-w-0 flex-1 overflow-auto scroll-thin">
-          <section aria-labelledby="settings-section" className="max-w-3xl rounded-md border border-border bg-card">
+          <section aria-labelledby="settings-section" className="rounded-md border border-border bg-card">
             <h2 id="settings-section" className="border-b border-border px-3 py-2 font-semibold">{sections.find(([key])=>key===section)?.[1]}</h2>
             {section==='appearance'&&<div className="space-y-3 p-3">
               <label className="flex items-center justify-between gap-3">
@@ -1821,12 +1795,12 @@ function App() {
   const ui = {full,setFull,gridHidden,setGridHidden};
   useEffect(()=>{ setMsg(0); setLens(null); },[s?.id]);
   return (
-    <div style={{"--app-accent":accent}} className={`h-screen flex flex-col bg-surface-2 text-foreground text-base ${page==='sessions'?'overflow-hidden':''}`}>
+    <div style={{"--app-accent":accent}} className={`${['home','live','nodes','settings'].includes(page)?'polaris-engineering-workspace':''} h-screen flex flex-col bg-surface-2 text-foreground text-base ${page==='sessions'?'overflow-hidden':''}`}>
       <TopBar page={page} setPage={setPage} onAnalyzer={()=>setAview('queries')} accent={accent} onSettings={()=>setPage('settings')} metrics={metrics} health={health} version={version} demo={demo} hidden={navHidden} user={user} onSwitchUser={setUser} displayMode={displayMode} onToggleDisplayMode={()=>setDisplayMode(mode=>mode==='dark'?'light':'dark')} alertCount={homeAlerts.length} onOpenAlerts={()=>{setPage('home');setAlertFocus(value=>value+1);}} onMine={()=>{ setPage('sessions'); setAview('queries'); setLibFilter('my'); }}/>
       {sessionFilter.publicationRetrySeconds != null ? <div role="status" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div> : requestError && <div role="alert" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">{requestError}</div>}
       {page==='settings' ? <Settings theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} admin={admin} demo={demo} metrics={metrics} health={health} safety={storageSafety} alerts={homeAlerts} lang={lang} alertFocus={alertFocus} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} admin={admin} lang={lang} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
       {!full && <Tabs tabs={tabs} active={view==='library'?null:tabId} home={view==='library'} onPick={pickTab} onClose={closeTab} onHome={()=>setAview('queries')} onNew={()=>newTab()}/>}
-      {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} storedApplication={active.queryApplication} onApplication={queryApplication=>patch(active.id,{queryApplication})} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="flex-1 flex min-h-0 p-2 bg-surface-2">
+      {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} storedApplication={active.queryApplication} onApplication={queryApplication=>patch(active.id,{queryApplication})} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="polaris-engineering-workspace flex-1 flex min-h-0 p-2 bg-surface-2">
         <main ref={mainRef} className={`flex-1 min-h-0 min-w-0 overflow-hidden flex-col ${geoMax && selected && !geoHidden && !full ? 'hidden' : 'flex'}`}>
           {!full && !gridHidden && <>
             <Grid key={active?.id} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})}/>
@@ -1852,7 +1826,7 @@ function App() {
           {[['Geolocating',geoHidden,v=>{setGeoHidden(v); if(v) setGeoMax(false);},'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5'],['Parcours abonné',jouHidden,setJouHidden,'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-3.3 3.6-6 8-6s8 2.7 8 6'],['Décodage',insHidden,setInsHidden,'M8 6l-6 6 6 6M16 6l6 6-6 6'],['Analyse sessions',anaHidden,setAnaHidden,'M4 20V10M10 20V4M16 20v-7M22 20H2']].map(([l,h,set,d])=><button key={l} type="button" onClick={()=>set(!h)} aria-pressed={!h} title={`${h?'Afficher':'Masquer'} ${l}`} className={`w-8 rounded-lg flex flex-col items-center gap-2 py-2.5 transition ${!h?'bg-brand-soft text-brand':'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><I d={d} c="w-4 h-4"/><span className="[writing-mode:vertical-rl] text-[11.5px] font-medium">{l}</span></button>)}
         </nav>}
       </div>}</>}
-      <footer className="min-h-7 py-1 shrink-0 bg-card border-t border-border flex flex-wrap items-center gap-x-5 gap-y-0.5 px-4 text-[11.5px] leading-[18px] text-muted-foreground tabular-nums">
+      <footer className="polaris-statusbar min-h-7 py-1 shrink-0 bg-card border-t border-border flex flex-wrap items-center gap-x-5 gap-y-0.5 px-4 text-[11.5px] leading-[18px] text-muted-foreground tabular-nums">
         <span className="whitespace-nowrap">Capture : {available(metrics.data?.data?.capture_state)}</span><span className="whitespace-nowrap">Segments ingérés : {available(metrics.data?.data?.segments_ingested)}</span>
         <span className="ml-auto font-mono whitespace-nowrap">POLARIS {UI_VERSION}{demo ? ' · Données de démo' : ''}</span>
       </footer>

@@ -1,3 +1,4 @@
+import { LibraryResizeHandle } from '../LibraryControls';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -23,23 +24,9 @@ function SettingsPanel({width,resize,t,title,onClose,onApply,error,children}:Pan
 }) {
   const panel=useRef<HTMLElement>(null);
   useEffect(()=>{panel.current?.focus({preventScroll:true});},[]);
-  const setWidth=(candidate:number)=>resize(Math.max(320,Math.min(520,candidate)));
   return <>
-    <div className="kpi-resize dashboard-settings-divider" role="separator" aria-label={t('Largeur des réglages')} tabIndex={0}
-      aria-orientation="vertical" aria-valuemin={320} aria-valuemax={520} aria-valuenow={width}
-      onKeyDown={event=>{
-        if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
-        event.preventDefault();
-        setWidth(width+(event.key==='ArrowLeft'?16:-16));
-      }}
-      onPointerDown={event=>{
-        if(event.button!==0)return;
-        const handle=event.currentTarget,start=event.clientX;
-        handle.setPointerCapture(event.pointerId);
-        const move=(pointer:PointerEvent)=>setWidth(width+start-pointer.clientX);
-        handle.addEventListener('pointermove',move);
-        handle.addEventListener('lostpointercapture',()=>handle.removeEventListener('pointermove',move),{once:true});
-      }}/>
+    <LibraryResizeHandle label={t('Largeur des réglages')} value={width} min={320} max={520} onChange={resize}
+      direction={-1} step={16} className="kpi-resize dashboard-settings-divider"/>
     <aside ref={panel} tabIndex={-1} aria-label={t('Réglages du tableau de bord')} className="dashboard-settings"
       style={{width}} onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();onClose();}}}>
       <header className="dashboard-settings-heading">

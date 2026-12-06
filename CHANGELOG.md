@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.51 — 2026-12-06
+
+- Harmonise les bibliothèques Dashboards et KPI avec Analyzer → Requêtes et étend les styles de référence aux espaces opérationnels.
+
 
 ## 2.10.50 — 2026-12-06
 

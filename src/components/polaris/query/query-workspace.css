@@ -1,4 +1,4 @@
-/* Reuse the KPI workspace language only within the Analyzer query library. */
+/* Shared library presentation taken from Analyzer → Requêtes. */
 .query-library.kpi-module { background: var(--kpi-workspace-bg); }
 .query-library .query-sidebar { background: var(--card); max-width: 34vw; }
 .query-library .query-sidebar .kpi-sidebar-heading { min-height: 48px; }
@@ -6,7 +6,7 @@
 .query-library .query-library-search:focus-within { border-color: var(--kpi-accent); }
 .query-library .query-workspace { margin: 0; border: 0; border-radius: 0; }
 .query-library .query-toolbar { min-height: 48px; padding: 10px 16px; gap: 8px; }
-.query-library .query-toolbar h2 { font-size: 16px; font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+.query-library .query-toolbar h2 { font-size: var(--workspace-toolbar-title-size); font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
 .query-library .query-toolbar-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .query-library .query-primary { background: var(--kpi-accent); color: var(--primary-foreground); font-weight: 500; }
 .query-library .query-primary:hover:enabled { background: var(--kpi-accent); opacity: .9; filter: none; }
@@ -37,10 +37,10 @@
   .query-library .query-toolbar { padding: 10px 12px; }
   .query-library .query-toolbar-actions { margin-left: 0; width: 100%; }
 }
-.query-library .query-toolbar { min-height:40px; padding:4px 12px; }
+.query-library .query-toolbar { min-height:var(--workspace-toolbar-height); padding:var(--workspace-toolbar-padding); }
 .query-library .query-sidebar .kpi-sidebar-heading { min-height:34px; }
 .query-filter-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:5px 12px; border-bottom:1px solid var(--kpi-guide); }
-.query-filter-toolbar .query-library-search { width:clamp(170px,24vw,310px); height:32px; min-height:32px; font-size:12px; }
+.query-filter-toolbar .query-library-search { width:clamp(170px,24vw,310px); height:var(--workspace-control-height); min-height:var(--workspace-control-height); font-size:var(--workspace-control-text); }
 .query-technology,.query-density { display:inline-flex; align-items:center; gap:3px; }
 .query-technology button { border:1px solid var(--kpi-guide); height:28px; padding:0 8px; border-radius:5px; font-size:12px; }
 .query-technology button[aria-pressed=true] { border-color:var(--polaris-turquoise); background:var(--kpi-selected); color:var(--polaris-turquoise); }
