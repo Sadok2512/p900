@@ -19,3 +19,15 @@ describe('KPI time range rules',()=>{
   it('preserves manual date and HH:mm:ss entry and rejects invalid dates',()=>{expect(wallTimestamp('2026-12-04','10:00:03','UTC')).toBe(absolute.from);expect(wallTimestamp('2026-02-30','10:00:00','UTC')).toBeNull();expect(wallTimestamp('2026-12-04','24:00:00','UTC')).toBeNull();});
   it('uses compatible buckets for 30 days without truncating the interval',()=>{const range:TimeRange={mode:'relative',minutes:43200,zone:'UTC'};const bounds=timeBounds(range,now);expect(bounds.to-bounds.from).toBe(30*86400_000);expect(rangeStep(bounds)).toBe(7200);expect(timeRequest(range,now).step).toBe(7200);});
 });
+it.each([
+  [24,60,300],
+  [7*24,900,3600],
+  [30*24,900,7200],
+  [1,30,60],
+  [1,900,900],
+])('keeps the original %s h window while adjusting a %s s step to %s s',(hours,requested,expected)=>{
+  const from=Date.parse('2026-11-06T00:00:00Z');
+  const to=from+hours*3_600_000;
+  const range={mode:'absolute',zone:'UTC',from:new Date(from).toISOString(),to:new Date(to).toISOString()} as const;
+  expect(timeRequest(range,0,requested)).toEqual({from:String(BigInt(from)*1_000_000n),to:String(BigInt(to)*1_000_000n),step:expected});
+});

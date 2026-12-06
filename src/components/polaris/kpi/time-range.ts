@@ -20,6 +20,21 @@ export function rangeValidation(range:TimeRange,now:number,retention?:Retention)
   if(retention&&(retention.from!=null&&from<retention.from||retention.to!=null&&to>retention.to))return 'retention';
   return null;
 }
+/** Keep explicit series requests within the Analyzer's fixed-step limits. */
+export function boundedKpiStep(bounds:TimeBounds,requested:number):number {
+  const minimum=Math.max(60,Math.ceil((bounds.to-bounds.from)/500_000));
+  const step=Math.max(60,Math.ceil(requested));
+  if(step>=minimum)return step;
+  return [60,300,900,1800,3600,7200,21600,86400].find(candidate=>candidate>=minimum)
+    ??Math.ceil(minimum/86400)*86400;
+}
+
+export function adjustedKpiStepLabel(step:number,english=false):string {
+  const unit=step%3600===0?'h':step%60===0?'min':'s';
+  const value=step/(unit==='h'?3600:unit==='min'?60:1);
+  return english?`Step adjusted to ${value} ${unit}`:`Pas ajusté à ${value} ${unit}`;
+}
+
 /** Stay below the lab's bucket ceiling without changing the requested interval. */
 export function rangeStep(bounds:TimeBounds):number {
   const seconds=(bounds.to-bounds.from)/1000;
@@ -28,7 +43,7 @@ export function rangeStep(bounds:TimeBounds):number {
 export function timeRequest(range:TimeRange,now:number,step?:number) {
   const bounds=timeBounds(range,now);
   if(rangeValidation(range,now))throw new Error('Invalid KPI time range');
-  return {from:String(BigInt(Math.round(bounds.from))*1_000_000n),to:String(BigInt(Math.round(bounds.to))*1_000_000n),step:step??rangeStep(bounds)};
+  return {from:String(BigInt(Math.round(bounds.from))*1_000_000n),to:String(BigInt(Math.round(bounds.to))*1_000_000n),step:step===undefined?rangeStep(bounds):boundedKpiStep(bounds,step)};
 }
 export function effectiveRange(global:TimeRange,individual?:GraphTimeRange):TimeRange {
   return individual&&individual.mode!=='global'?individual:global;

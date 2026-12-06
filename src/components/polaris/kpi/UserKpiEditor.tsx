@@ -5,13 +5,13 @@ import { useQueryCatalog } from '@/lib/polaris-api';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { request } from '@/lib/polaris-api/client';
+import { PolarisApiError, request } from '@/lib/polaris-api/client';
 import { INTERFACE_PROTOCOL } from '@/lib/polaris-ui/interfaceProtocol';
 import { deleteUserKpi, saveUserKpi, userKey, type Dimensions, type UserKpi, type UserKpiDraft } from './user-kpi-api';
 import { type NetworkSeries } from './network-kpis';
 import { KpiSection, KpiCheck, SearchChoice } from './KpiControls';
 import TimeRangeSelector from './TimeRangeSelector';
-import { DEFAULT_TIME_RANGE, timeBounds, timeRequest, type TimeRange } from './time-range';
+import { adjustedKpiStepLabel, boundedKpiStep, DEFAULT_TIME_RANGE, timeBounds, timeRequest, type TimeRange } from './time-range';
 import { fixedAggregationStep, type TemporalAggregation } from './temporal-aggregation';
 import { ChartNoAxesCombined, FlaskConical, Table2, X } from 'lucide-react';
 import VisualGraphView from './VisualGraphView';
@@ -75,6 +75,9 @@ export function UserKpiEditor({initial,users,role,t,close,add,onTabState,english
     },
     enabled:!!tested,retry:false,
   });
+  const requestedTestStep=tested&&fixedAggregationStep(tested.aggregation);
+  const appliedTestStep=tested&&requestedTestStep!==undefined
+    ?boundedKpiStep(timeBounds(tested.range,tested.now),requestedTestStep):undefined;
   const patch=(fields:Partial<UserKpiDraft>)=>{setTested(undefined);setApplied(undefined);setError('');setDraft(old=>({...old,...fields}));};
   const chart=useMemo(()=>createGraph([graphSeries('user:preview',0)]),[]);
   const run=async(action:()=>Promise<void>)=>{
@@ -161,8 +164,9 @@ export function UserKpiEditor({initial,users,role,t,close,add,onTabState,english
         <div className="visual-settings-scroll">
           <TimeRangeSelector value={range} aggregation={aggregation} now={Date.now()} english={english} onChange={(value,interval)=>{setTested(undefined);setRange(value);setAggregation(interval);}}/>
           <p className="my-2">{formula}</p>
+          {appliedTestStep!==undefined&&appliedTestStep!==requestedTestStep&&<p className="text-xs text-muted-foreground">{adjustedKpiStepLabel(appliedTestStep,english)}</p>}
           <Button size="sm" variant="outline" disabled={!appliedNow||preview.isFetching} onClick={()=>{if(applied)setTested({definition:applied,now:Date.now(),range,aggregation});}}><FlaskConical/>{t('Exécuter le test')}</Button>
-        {preview.isFetching?<p role="status" className="kpi-chart-empty">{t('Calcul en cours…')}</p>:preview.isError?<p role="alert" className="kpi-chart-empty text-danger">{preview.error.message}</p>:!tested?<p className="kpi-chart-empty">{t('Testez la définition pour afficher les résultats.')}</p>:
+        {preview.isFetching?<p role="status" className="kpi-chart-empty">{t('Calcul en cours…')}</p>:preview.isError?<p role="alert" className="kpi-chart-empty text-danger">{preview.error instanceof PolarisApiError?preview.error.code:preview.error.message}</p>:!tested?<p className="kpi-chart-empty">{t('Testez la définition pour afficher les résultats.')}</p>:
           <><div className="kpi-segment kpi-preview-modes"><Button size="sm" variant="ghost" aria-pressed={previewMode==='chart'} onClick={()=>setPreviewMode('chart')}><ChartNoAxesCombined/>{t('Graphique')}</Button><Button size="sm" variant="ghost" aria-pressed={previewMode==='table'} onClick={()=>setPreviewMode('table')}><Table2/>{t('Tableau')}</Button></div>
           {previewMode==='chart'&&preview.data?<VisualGraphView graph={chart} range={tested.range} aggregation={tested.aggregation} now={tested.now} refresh={0} t={t} english={english}
             definitions={[{id:'user:preview',name:draft.name,group:'',unit:draft.divided_by?'%':draft.count==='sessions'?'sessions':'messages'}]} previewData={preview.data.data}/>

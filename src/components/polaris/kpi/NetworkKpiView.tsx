@@ -93,7 +93,7 @@ export default function NetworkKpiView({compact=false,visualization,id,t,english
     <p className={compact?'kpi-time-bounds mb-2 flex items-center gap-2':'kpi-time-bounds mb-3'}>{compact&&<Button variant="ghost" type="button" size="icon" className="h-6 w-6 shrink-0" aria-label={t('Réglages du widget')} title={t('Réglages du widget')} aria-expanded={settings} aria-pressed={settings} onClick={()=>setSettings(open=>!open)}><Settings2/></Button>}<span><time dateTime={new Date(bounds.from).toISOString()}>{formatTimestamp(bounds.from,range.zone,english)}</time> → <time dateTime={new Date(bounds.to).toISOString()}>{formatTimestamp(bounds.to,range.zone,english)}</time> · {aggregationLabel(aggregation)}</span></p>
     {validation==='retention'?<p role="alert" className="text-sm text-warning">{t('Période hors de l’historique disponible')}</p>
       :query.isPending?<p role="status" className="text-sm text-muted-foreground">{t('Chargement du KPI…')}</p>
-      :query.isError?<p role="alert" className="text-sm text-danger">{error}</p>
+      :query.isError?<p role="alert" className="text-sm text-danger">{error}{apiError?.code?' · '+apiError.code:''}</p>
       :!measured.length&&!causes.length?<p role="status" className="text-sm text-muted-foreground">{t('Aucune donnée pour cette période')}</p>
       :pie?<div className="flex flex-col items-center gap-2">
         <svg viewBox="0 0 42 42" role="img" aria-label={t('Répartition des sessions par cause')} className="h-44 w-44 shrink-0 -rotate-90">

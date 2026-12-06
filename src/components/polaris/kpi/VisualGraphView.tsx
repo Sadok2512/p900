@@ -4,10 +4,10 @@ import type { CatalogueKpi } from './catalogue-charts';
 import { graphColor, KPI_SERIES_PALETTE } from './visual-graph';
 import { useEffect, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { request } from '@/lib/polaris-api/client';
+import { PolarisApiError, request } from '@/lib/polaris-api/client';
 import type { NetworkSeries } from './network-kpis';
 import { aggregatedSeries, fixedAggregationStep, type TemporalAggregation } from './temporal-aggregation';
-import { formatTimestamp, timeBounds, timeRequest, zoomRange, type TimeRange } from './time-range';
+import { adjustedKpiStepLabel, boundedKpiStep, formatTimestamp, timeBounds, timeRequest, zoomRange, type TimeRange } from './time-range';
 import { NETWORK_KPIS } from './network-kpis';
 import { unitFor, type AxisSide, type Graph, type GraphSeries } from './visual-graph';
 
@@ -25,6 +25,7 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,gr
   };
   const bounds=timeBounds(active,now);
   const seriesKey=(series:GraphSeries)=>series.kpi+'|'+(series.aggregation??aggregation)+'|'+(series.aggregation?'':graph.legacyStep??'');
+  const configuredStep=(series:GraphSeries)=>series.aggregation?fixedAggregationStep(series.aggregation):graph.legacyStep??fixedAggregationStep(aggregation);
   const keys=[...new Map(graph.series.map(series=>[seriesKey(series),series])).values()];
   const queries=useQueries({queries:keys.map(series=>{
     const interval=series.aggregation??aggregation;
@@ -48,9 +49,16 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,gr
   const pointTimes=[...new Set(visible.flatMap(s=>s.points.map(p=>p.time)))].sort((a,b)=>a-b);
   const valueText=(value:number|null|undefined,side:AxisSide)=>value==null?'—':new Intl.NumberFormat(english?'en-GB':'fr-FR',{maximumFractionDigits:graph.axes[side].decimals}).format(value);
   const plotSeries=visible.map(({series,unit,points})=>{
-    const step=series.aggregation?fixedAggregationStep(series.aggregation):graph.legacyStep??fixedAggregationStep(aggregation);
+    const requested=configuredStep(series);
+    const step=requested===undefined?undefined:boundedKpiStep(bounds,requested);
     return {...series,unit:unit??'',points,name:seriesName(series,english),color:graphColor(series.color),...(step?{intervalMs:step*1000}:{})};
   });
+  const adjustedSteps=[...new Set(visible.flatMap(({series})=>{
+    const requested=configuredStep(series);
+    if(requested===undefined||previewData)return [];
+    const step=boundedKpiStep(bounds,requested);
+    return step===requested?[]:[step];
+  }))];
   const first=visible[0], newest=first?.points.at(-1)?.value;
   const pie=first?.causes??[], total=pie.reduce((sum,cause)=>sum+cause.sessions,0);
   const samples=first?.points.flatMap(p=>p.value==null?[]:[p.value])??[];
@@ -65,8 +73,9 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,gr
   let angle=-Math.PI/2;
   const ready=graph.kind==='pie'||graph.kind==='donut'?total>0:graph.kind==='histogram'?samples.length>0:visible.some(s=>s.points.some(p=>p.value!=null)||s.causes.length>0);
   return <div className="visual-graph-view" data-background={graph.background??'panel'}>
-    {visible.filter(s=>s.query?.isError).map(s=><p className="text-xs text-danger" role="alert" key={s.series.id}>{seriesName(s.series,english)} · {t('Échec de la requête KPI')}</p>)}
+    {visible.filter(s=>s.query?.isError).map(s=><p className="text-xs text-danger" role="alert" key={s.series.id}>{seriesName(s.series,english)} · {s.query?.error instanceof PolarisApiError?s.query.error.code:t('Échec de la requête KPI')}</p>)}
     {!ready&&<p className="text-xs text-muted-foreground" role="status">{t(!visible.length?'Aucune série visible':visible.some(s=>s.query?.isFetching)?'Chargement du KPI…':visible.some(s=>s.query?.isError)?'Erreur de calcul':visible.some(s=>s.points.length>0)?'Mesures manquantes':visible.some(s=>s.series.kpi.startsWith('user:')&&!definitions.some(item=>item.id===s.series.kpi))?'KPI indisponible':'Aucune donnée sur la période sélectionnée.')}</p>}
+    {adjustedSteps.map(step=><p key={step} className="text-xs text-muted-foreground">{adjustedKpiStepLabel(step,english)}</p>)}
     <div className="visual-plot">
     {ready&&graph.kind==='table'&&<div className="h-full overflow-auto"><table className="w-full text-xs"><thead><tr><th>{t(pie.length?'Cause':'Date')}</th>{visible.map(s=><th key={s.series.id}>{seriesName(s.series,english)}</th>)}</tr></thead><tbody>
       {pie.length?pie.map((p,i)=><tr key={i}><td>{p.domain} · {p.value}</td><td>{p.sessions}</td></tr>):pointTimes.map(time=><tr key={time}><td>{formatTimestamp(time,active.zone,english)}</td>{visible.map(s=><td key={s.series.id}>{valueText(s.points.find(p=>p.time===time)?.value,s.series.axis)}</td>)}</tr>)}

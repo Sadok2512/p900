@@ -12,7 +12,7 @@ import type {Metrics,Safety} from '@/lib/polaris-api/types';
 import ActionMenu from './ActionMenu';
 import TimeRangeSelector,{AggregationControl,TimeNavigation} from './TimeRangeSelector';
 import {catalogueRange,measuredValue,setSeriesAxis,type CatalogueGraph,type CatalogueKpi} from './catalogue-charts';
-import {formatTimestamp,rangeValidation,retentionFrom,timeBounds,timeRequest,zoomRange,type TimeRange} from './time-range';
+import {adjustedKpiStepLabel,boundedKpiStep,formatTimestamp,rangeValidation,retentionFrom,timeBounds,timeRequest,zoomRange,type TimeRange} from './time-range';
 import {aggregatedSeries,aggregationLabel,effectiveAggregation,fixedAggregationStep,type TemporalAggregation} from './temporal-aggregation';
 import {canQueryCatalogueKpi} from './reference-catalogue';
 
@@ -26,7 +26,8 @@ export default function CatalogueChartPanel(p:Props) {
   const panel=useRef<HTMLElement>(null);
   const range=catalogueRange(graph,global),params=timeRequest(range,now),bounds=timeBounds(range,now);
   const aggregation=effectiveAggregation(p.aggregation??'15m',graph.aggregation);
-  const step=fixedAggregationStep(aggregation);
+  const requestedStep=fixedAggregationStep(aggregation);
+  const step=requestedStep===undefined?undefined:boundedKpiStep(bounds,requestedStep);
   const queries=useQueries({queries:graph.series.map(series=>({queryKey:['polaris','kpi-series',series.id,params,aggregation,refresh],queryFn:({signal}:{signal:AbortSignal})=>aggregatedSeries(series.id,range,now,aggregation,signal),enabled:canQueryCatalogueKpi(definitions.find(d=>d.id===series.id)),retry:false,staleTime:60000,refetchOnWindowFocus:false}))});
   const entries=graph.series.map((series,index)=>({series,definition:definitions.find(d=>d.id===series.id),query:queries[index]}));
   const name=(id:string)=>{const [key,label]=id.split('\0');const k=definitions.find(d=>d.id===key);return [(english?k?.en:undefined)??k?.name??key,label].filter(Boolean).join(' · ');};
@@ -66,6 +67,7 @@ export default function CatalogueChartPanel(p:Props) {
       <TimeNavigation range={range} now={now} english={english} onChange={p.onTime} onReset={p.onReset}/>
     </div>:<div className="catalogue-plot-body">
       {graph.time.mode!=='global'&&<p className="catalogue-plot-bounds" title={formatTimestamp(bounds.from,range.zone,english)+' → '+formatTimestamp(bounds.to,range.zone,english)}>{L('Période personnalisée','Custom range')} · {aggregationLabel(aggregation)}</p>}
+      {step!==undefined&&step!==requestedStep&&<p className="text-xs text-muted-foreground">{adjustedKpiStepLabel(step,english)}</p>}
       {errors.map(e=>{const error=e.query?.error;const service=error instanceof PolarisApiError&&(error.status===0||error.status===404||error.status>=500);return <p key={e.series.id} role="alert" className="text-xs text-danger">{name(e.series.id)} · {service?L('Service indisponible','Service unavailable'):L('Erreur de requête','Query error')}{error instanceof PolarisApiError?' · '+error.code:''}</p>;})}
       {entries.some(e=>e.definition&&!canQueryCatalogueKpi(e.definition)&&!e.definition.id.startsWith('kpi.probe.'))&&<p className="text-xs text-muted-foreground">{entries.filter(e=>e.definition&&!canQueryCatalogueKpi(e.definition)&&!e.definition.id.startsWith('kpi.probe.')).map(e=>name(e.series.id)).join(' · ')} · {entries.some(e=>e.definition?.source==='reference')?L('Non raccordé au serveur','Not connected to the server'):L('Série indisponible','Series unavailable')}</p>}
       {!graph.series.length?<p className="catalogue-chart-status">{L('Aucune série','No series')}</p>
