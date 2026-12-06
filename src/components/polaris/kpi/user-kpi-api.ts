@@ -53,5 +53,5 @@ export function useAnalyzerKpis() {
       ...(row.formula?.numerator?{num:row.formula.numerator}:{}), ...(row.formula?.denominator?{den:row.formula.denominator}:{}),status:row.status,
     }];
   })) : [];
-  return {role,enabled,users,catalog,definitions,personal:(Array.isArray(users.data?.data)?users.data.data:[]).map(kpi=>userDefinition(kpi,role))};
+  return {role,enabled,authPending:auth.isPending,users,catalog,definitions,personal:(Array.isArray(users.data?.data)?users.data.data:[]).map(kpi=>userDefinition(kpi,role))};
 }

@@ -20,6 +20,7 @@ const systemGroups = ['Réseau', 'LTE', '5G NSA', '5G SA', 'User Plane'];
 
 export default function RealKpiCatalogue(props:Props) {
   const api=useAnalyzerKpis();
+  if(api.authPending)return <p role="status" className="p-3 text-xs text-muted-foreground">{props.english?'Loading…':'Chargement…'}</p>;
   return <CatalogueLibrary key={api.role??'public'} {...props} api={api}/>;
 }
 
