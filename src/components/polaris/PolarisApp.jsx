@@ -33,6 +33,7 @@ import ProbeRegistration from './admin/ProbeRegistration';
 import ProbeManagement from './admin/ProbeManagement';
 import { loadHidden, saveHidden, toggleHidden, isVisible, sanitizeHidden } from './admin/modules';
 import SubscriberJourney, { OtherSessions } from './analyzer/SubscriberJourney';
+import './analyzer/workspace.css';
 import GeoPanel from './analyzer/GeoPanel';
 import SessionQueryEditor, { SESSION_QUERY_BASE_COLUMN_KEYS, SESSION_QUERY_INTERFACE_COLUMNS, defaultQueryColumns } from './query/SessionQueryEditor';
 import { COLUMN_CATALOG, CATALOG_DEFAULT_KEYS, XDR_COLUMNS, catalogStatusLabel, interfaceEventsOf, orderXdrFirst } from '@/lib/polaris-ui/column-catalog';
@@ -71,6 +72,83 @@ Object.assign(EN,{
   'En pause':'Paused', 'En direct':'Live', 'EN DIRECT':'LIVE', 'BLOQUÉ':'BLOCKED', 'RETARD':'DELAYED', 'HORS LIGNE':'OFFLINE', 'Sondes':'Probes', 'Retard d’import':'Import delay', 'Segments en attente d’import':'Segments awaiting import', 'Bibliothèque':'Library', 'Toutes interfaces':'All interfaces', 'Tous protocoles':'All protocols',
   'Protocole':'Protocol', 'Détail du message':'Message detail', 'Fermer le détail':'Close message detail',
   'Largeur du détail':'Detail width', 'Arbre de décodage indisponible':'Decoded tree unavailable',
+});
+Object.assign(EN, {
+  'Début UTC':'Start UTC', Abonné:'Subscriber', Résultat:'Result', Durée:'Duration', Succès:'Success',
+  Échecs:'Failures', 'En cours':'In progress', Partiels:'Partial', Inconnus:'Unknown',
+  'Gérer les colonnes':'Columns', 'Ordre et colonnes figées':'Column order and pinning', Restaurer:'Restore',
+  Monter:'Move up', Descendre:'Move down', Figer:'Pin', 'Toutes interfaces':'All interfaces', 'Passe par':'Includes', Sans:'Excludes',
+  'Rechercher dans les sessions':'Search sessions', 'Rechercher dans les sessions…':'Search sessions…', 'Modifier la requête':'Edit query',
+  'Lignes par page':'Rows per page', 'Première page':'First page', 'Page précédente':'Previous page', 'Page suivante':'Next page', 'Dernière page':'Last page',
+  Procédure:'Procedure', 'non observé':'not observed', sur:'of', édition:'editing',
+  'Modifications non enregistrées':'Unsaved changes', Redimensionner:'Resize', 'Pagination des sessions':'Session pagination', 'Plus d’actions':'More actions', 'Retour aux actions':'Back to actions',
+  'Nœuds du Ladder':'Ladder nodes', 'Heure UTC':'UTC time', 'messages affichés':'messages shown', 'événement':'event', 'événements':'events',
+  Corrélation:'Correlation', Comparer:'Compare', 'Plein écran':'Full screen', Quitter:'Exit', Afficher:'Show', Masquer:'Hide',
+  'Arbre du message':'Message tree', 'Preuves':'Evidence', 'Champs du paquet':'Packet fields', 'Masquer le panneau':'Hide panel',
+  'Parcours abonné':'Subscriber journey', 'Analyse sessions':'Session analysis', Panneaux:'Panels',
+  'Rechercher un champ':'Find a field', 'Rechercher un champ…':'Find a field…', 'Tout déplier':'Expand all', 'Tout replier':'Collapse all',
+  'Champ':'Field', Valeur:'Value', 'Largeur de la colonne des champs':'Field column width',
+  'Correspondance précédente':'Previous match', 'Correspondance suivante':'Next match', 'Aucun champ correspondant.':'No matching field.',
+  'Arbre de décodage vide.':'Empty decoding tree.', 'Copier nom et valeur':'Copy name and value', 'Copié':'Copied', 'Copie indisponible':'Copy unavailable',
+  'Hauteur du tableau des sessions':'Session table height', 'Largeur du panneau de décodage':'Inspector width',
+});
+Object.assign(EN, {
+  "Filtrer": "Filter",
+  "Filtres actifs": "Active filters",
+  "Filtres du Ladder": "Ladder filters",
+  "Procédures": "Procedures",
+  "Rechercher une procédure": "Search procedures",
+  "Tout sélectionner": "Select all",
+  "Tout désélectionner": "Deselect all",
+  "Aucune procédure.": "No procedures.",
+  "Nom de message": "Message name",
+  "Nom de message…": "Message name…",
+  "Type de message": "Message type",
+  "Tous les types": "All types",
+  "Sens": "Direction",
+  "UL et DL": "UL and DL",
+  "Résultats": "Results",
+  "Réinitialiser": "Reset",
+  "Appliquer": "Apply",
+  "Exporter": "Export",
+  "Zoom arrière": "Zoom out",
+  "Zoom avant": "Zoom in",
+  "Ajuster à la largeur": "Fit width",
+  "Ajusté": "Fit",
+  "NAS rattaché": "Nested NAS",
+  "Délais": "Timers",
+  "Afficher le tableau": "Show session table",
+  "Masquer le tableau": "Hide session table",
+  "Message précédent (↑)": "Previous message (↑)",
+  "Message suivant (↓)": "Next message (↓)",
+  "Plein écran (F)": "Full screen (F)",
+  "chargement…": "Loading…",
+  "Chargement du déroulé de la session…": "Loading the session call flow…",
+  "Légende des interfaces": "Interface legend",
+  "Aucun message visible": "No visible messages",
+  "Champs décodés autorisés du paquet": "Authorized packet fields",
+  "Informations UE": "UE information",
+  "Identifiant UE": "UE identifier",
+  "Technologie": "Technology",
+  "Chargement du décodage…": "Loading decoding…",
+  "Aucune session": "No sessions",
+  "Aucune session ne correspond à la recherche": "No sessions match the search",
+  "POLARIS non connecté": "POLARIS disconnected",
+  "Filtrer par interface": "Filter by interface",
+  "Mode du filtre d'interface": "Interface filter mode",
+  "Plus d'actions": "More actions",
+  "Tout afficher": "Show all",
+  "Ajuster les colonnes": "Fit columns",
+  "Réinitialiser les colonnes": "Reset columns",
+  "Grouper par abonné": "Group by subscriber",
+  "Ne plus grouper": "Ungroup",
+  "Total": "Total",
+  "Interfaces": "Interfaces",
+  "Métadonnées techniques": "Technical metadata",
+  "Plusieurs sondes : messages regroupés par sonde, sans tri par heure entre sondes.": "Multiple probes: messages grouped by probe, without time ordering between probes.",
+  "Heures incomplètes : ordre canonique (capture, séquence).": "Incomplete timestamps: canonical order (capture, sequence).",
+  "Détail indisponible": "Details unavailable",
+  "Télécharger cet extrait pcap ?": "Download this PCAP extract?"
 });
 const t = s => LANG==='en' ? (EN[s] ?? s) : s;
 const I = ({d,c='w-4 h-4'}) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={c}><path d={d}/></svg>;
@@ -203,7 +281,7 @@ function Tabs({tabs,active,home,onPick,onClose,onHome,onNew}) {
         <div key={tb.id} onClick={()=>onPick(tb.id)} className={`group shrink-0 h-8 pl-3 pr-1.5 flex items-center gap-2 text-[12.5px] rounded-t-md border border-b-0 cursor-pointer max-w-[300px] ${tb.id===active?'bg-card border-border text-foreground shadow-[inset_0_2px_0_var(--polaris-turquoise)]':'border-transparent text-muted-foreground hover:bg-white/60'}`}>
           {tb.live && <span className="w-[6px] h-[6px] rounded-full bg-success shrink-0"/>}
           <span className="text-[11px] text-subtle shrink-0">{t(tb.k)}</span>
-          <span className={`${tb.id===active?'font-medium':''} truncate`}>{tb.n}</span>{tb.dirty && <span title="Modifications non enregistrées" className="w-[7px] h-[7px] rounded-full bg-warning shrink-0"/>}{tb.mode==='edit' && <span className="text-[11px] text-subtle shrink-0">édition</span>}
+          <span className={`${tb.id===active?'font-medium':''} truncate`}>{tb.draft?.legacyColumns&&tb.n==='Toutes les sessions'?t(tb.n):tb.n}</span>{tb.dirty && <span title={t('Modifications non enregistrées')} className="w-[7px] h-[7px] rounded-full bg-warning shrink-0"/>}{tb.mode==='edit' && <span className="text-[11px] text-subtle shrink-0">{t('édition')}</span>}
           <button onClick={e=>{e.stopPropagation(); onClose(tb.id);}} title={t("Fermer l'onglet")} aria-label={t("Fermer l'onglet")} className="w-5 h-5 shrink-0 grid place-items-center rounded text-subtle hover:text-danger hover:bg-muted"><I d={ic.x} c="w-3 h-3"/></button>
         </div>
       ))}
@@ -224,7 +302,7 @@ function QueryPanel({conds,setConds}) {
       <div className="p-4 space-y-5 overflow-auto scroll-thin flex-1">
         <div><Lbl>Gabarit</Lbl>
           <div className="grid grid-cols-4 rounded-md border border-border p-[2px] bg-surface-2">
-            {['Trace','Parcourir','Inspecter','Capture'].map(t => <button key={t} onClick={()=>setTpl(t)} className={`h-6 rounded-[4px] text-[11.5px] ${tpl===t?'bg-card text-foreground shadow-sm font-medium':'text-muted-foreground'}`}>{t}</button>)}
+            {['Trace','Parcourir','Inspecter','Capture'].map(t => <button key={t} onClick={()=>setTpl(t)} className={`h-6 rounded-[4px] text-[11.5px] ${tpl===t?'bg-card text-foreground shadow-sm font-medium':'text-muted-foreground'}`}>{EN[t] && LANG==='en'?EN[t]:t}</button>)}
           </div>
         </div>
         <div><Lbl>Portée</Lbl>
@@ -293,7 +371,7 @@ const compactProcedure = value => procedureDisplayName(value)
 
 function CopyValue({ value, label }) {
   const [status,setStatus] = useState('');
-  return <button type="button" aria-label={label} title={status||label} className="shrink-0 rounded px-0.5 text-subtle hover:text-brand focus-visible:text-brand"
+  return <button type="button" data-copy-value aria-label={label} title={status||label} className="shrink-0 rounded px-0.5 text-subtle hover:text-brand focus-visible:text-brand"
     onClick={async event=>{
       event.stopPropagation();
       try {
@@ -309,6 +387,14 @@ function CopyValue({ value, label }) {
 }
 
 const PINNED_SESSION_COLUMNS = ['start','sub'];
+const SESSION_COLUMN_LAYOUT_KEY = 'polaris-session-column-layout';
+const readSessionColumns = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SESSION_COLUMN_LAYOUT_KEY));
+    if (Array.isArray(saved?.order) && Array.isArray(saved?.pinned)) return saved;
+  } catch {}
+  return {order:[], pinned:PINNED_SESSION_COLUMNS};
+};
 const isGridPseudonym = value => /^psn-[0-9a-f]{32}$/i.test(String(value ?? ''));
 const gridIdentity = (identities,kind) => {
   const value = observedIdentity(identities,kind);
@@ -400,10 +486,14 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   const [txt,setTxt] = useState('');
   const [sort,setSort] = useState(null);
   const tableRef = useRef(null);
+  const [gridViewport,gridWidth] = useWidth();
   const stopResize = useRef(null);
   const [dragWidth,setDragWidth] = useState(null);
+  const [storedWidths,setStoredWidths] = useState(()=>{
+    try { return JSON.parse(localStorage.getItem('polaris-session-column-widths'))??{}; } catch { return {}; }
+  });
   useEffect(()=>()=>stopResize.current?.(),[]);
-  const widths = queryDraft?.columnWidths ?? {};
+  const widths = {...storedWidths,...queryDraft?.columnWidths};
   const [hiddenCols,setHiddenCols] = useState(()=>{ try { const value=JSON.parse(localStorage.getItem('polaris-grid-hidden-cols'))||[]; return Array.isArray(value)?value.filter(k=>GRID_COLS.some(c=>c.k===k&&!c.required)):[]; } catch(e) { return []; } });
   useEffect(()=>{ try { localStorage.setItem('polaris-grid-hidden-cols',JSON.stringify(hiddenCols)); } catch(e) {} },[hiddenCols]);
   const queryMode=!!queryDraft&&!queryDraft.legacyColumns;
@@ -425,20 +515,52 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   const customGridCols=useMemo(()=>customColumns.map(column=>({k:`protocol:${column.id}`,l:protocolColumnHeader(column),g:'protocol',w:200,protocolColumn:column,v:r=>{const field=protocolValues[String(r.session_id??r.id)]?.[fieldKey(column)];if(!field)return protocolColumns.isPending?'calcul…':'—';return protocolFieldDisplay(field).text;}})),[customKey,protocolValues,protocolColumns.isPending]);
   const addCustomColumn = item => { const id=`${item.interface}|${item.protocol}|${item.message}|${item.param_path}|${protocolMode}`; const next={id,label:protocolColumnHeader(item),interface:item.interface,protocol:item.protocol,message:item.message,param_path:item.param_path,mode:protocolMode}; onDraftChange?.({...queryDraft,customColumns:[...(queryDraft.customColumns||[]).filter(column=>column.id!==id),next]}); closeMore(); };
   const removeCustomColumn = id => onDraftChange?.({...queryDraft,customColumns:(queryDraft.customColumns||[]).filter(column=>column.id!==id)});
+  const [columnLayout,setColumnLayout] = useState(readSessionColumns);
+  useEffect(()=>{ try { localStorage.setItem(SESSION_COLUMN_LAYOUT_KEY,JSON.stringify(columnLayout)); } catch {} },[columnLayout]);
   const visibleCols = useMemo(()=>{
     const columns = queryMode
       ? [...queryColumnKeys.map(key=>GRID_COLS.find(c=>c.k===key)).filter(Boolean),...customGridCols]
       : GRID_COLS.filter(c=>!c.queryOnly&&!hiddenCols.includes(c.k));
-    return [
-      ...PINNED_SESSION_COLUMNS.map(key=>GRID_COLS.find(c=>c.k===key)),
-      ...columns.filter(c=>!PINNED_SESSION_COLUMNS.includes(c.k)),
-    ];
-  },[hiddenCols,queryMode,queryColumnKeys,customGridCols]);
+    const ranked=new Map(columnLayout.order.map((key,index)=>[key,index]));
+    const pinned=new Set(columnLayout.pinned);
+    const hidden=new Set(columnLayout.hidden??[]);
+    return [...new Map([...PINNED_SESSION_COLUMNS.map(key=>GRID_COLS.find(c=>c.k===key)),...columns].map(column=>[column.k,column])).values()]
+      .filter(column=>!hidden.has(column.k)||column.required)
+      .sort((a,b)=>Number(pinned.has(b.k))-Number(pinned.has(a.k)) || (ranked.get(a.k)??ranked.size)-(ranked.get(b.k)??ranked.size));
+  },[columnLayout,hiddenCols,queryMode,queryColumnKeys,customGridCols]);
   const W = c => sessionColumnWidth(c,dragWidth?.key===c.k?dragWidth.width:widths[c.k]);
-  const pinnedLeft = c => c.k==='start'?0:W(visibleCols[0]);
-  const saveWidths = columnWidths => onDraftChange?.({...queryDraft,columnWidths});
+  const preferredPinnedCount=visibleCols.filter(c=>columnLayout.pinned.includes(c.k)).length;
+  const pinBudget=Math.max(140,gridWidth-140);
+  let occupied=0;
+  let pinnedCount=0;
+  for(const column of visibleCols){
+    if(!columnLayout.pinned.includes(column.k)||occupied+W(column)>pinBudget)break;
+    occupied+=W(column);
+    pinnedCount++;
+  }
+  let pinnedOffset = 0;
+  const pinnedOffsets = new Map(visibleCols.slice(0,pinnedCount).map(c=>{
+    const left=pinnedOffset;
+    pinnedOffset+=W(c);
+    return [c.k,left];
+  }));
+  const moveColumn = (index,delta) => {
+    const order=visibleCols.map(c=>c.k);
+    const target=index+delta;
+    if(target<0 || target>=order.length || (index<preferredPinnedCount)!==(target<preferredPinnedCount)) return;
+    [order[index],order[target]]=[order[target],order[index]];
+    setColumnLayout(previous=>({...previous,order}));
+  };
+  const saveWidths = columnWidths => {
+    setStoredWidths(columnWidths);
+    try { localStorage.setItem('polaris-session-column-widths',JSON.stringify(columnWidths)); } catch {}
+    onDraftChange?.({...queryDraft,columnWidths});
+  };
   const closeMore = () => { setMore(false); setManageCols(false); setAddProtocolColumn(false); };
   const resetCols = () => {
+    setColumnLayout({order:[],pinned:PINNED_SESSION_COLUMNS});
+    setStoredWidths({});
+    try { localStorage.removeItem('polaris-session-column-widths'); } catch {}
     onDraftChange?.({...queryDraft,columnWidths:{},...(queryMode?{variableColumns:defaultQueryColumns(queryDraft.interfaces||[])}:{})});
     if(!queryMode) setHiddenCols([]);
     setSort(null);
@@ -512,7 +634,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   const condKey = JSON.stringify(conds);
   useEffect(()=>{ setPage(1); },[q,condKey,size]);
   const pages = Math.max(1,Math.ceil(shown.length/size)); const cur = Math.min(page,pages);
-  const rawPageRows = pageSlice(shown,cur,size);
+  const rawPageRows = useMemo(()=>pageSlice(shown,cur,size),[shown,cur,size]);
   // 2.4.0 (ANR1 #10) — identityMap porte la version détaillée
   // (avec objets `_proof`) chargée via /sessions/:id/identities
   // pour la session ouverte. Si absente, on replie sur
@@ -521,13 +643,27 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   // N1 : les 6 cellules identity lisent cette shape compacte sans
   // nécessiter l'ouverture de la session.
   const pageRows=useMemo(()=>rawPageRows.map(row=>({...row,identities:identityMap[row.session_id] ?? row.identities})),[rawPageRows,identityMap]);
-  const ko = rows.filter(r=>sessionOutcome(r)==='FAILED').length;
-  const resultsKnown = rows.some(r=>sessionOutcome(r)!=='—');
+  const outcomes = useMemo(()=>{
+    const counts = {SUCCESS:0,FAILED:0,PARTIAL:0,ACTIVE:0,UNKNOWN:0};
+    for(const row of shown){
+      const outcome=sessionOutcome(row);
+      const active=['ACTIVE','IN_PROGRESS','ONGOING'].includes(String(row.state??'').toUpperCase());
+      counts[outcome==='—'?(active?'ACTIVE':'UNKNOWN'):outcome]++;
+    }
+    return counts;
+  },[shown]);
+  const categories = [
+    ['SUCCESS','Succès','bg-success'],['FAILED','Échecs','bg-danger'],['ACTIVE','En cours','bg-brand'],
+    ['PARTIAL','Partiels','bg-warning'],['UNKNOWN','Inconnus','bg-track'],
+  ];
+  const outcomeSummary=categories.map(([key,label])=>`${t(label)} ${outcomes[key]}`).join(' · ');
   const cell = (c,r) => {
     const v = c.v(r);
     if (c.protocolColumn) { const field=protocolValues[String(r.session_id??r.id)]?.[fieldKey(c.protocolColumn)]; const proof=records(field?.proof); const raw=protocolFieldDisplay(field).raw; return <button type="button" disabled={!proof.length} onClick={event=>{event.stopPropagation();setSel(r.key ?? r.id);}} title={[raw!=null?`valeur brute : ${raw}`:null,...proof.map(item=>`${item.capture_id}·${item.seq} · ${item.event_id}`)].filter(Boolean).join('\n')||undefined} className="block w-full truncate text-left disabled:cursor-default">{String(v)}</button>; }
     if (c.k==='start' && Array.isArray(r.matched_criteria) && r.matched_criteria.length) return <span>{String(v)}{r.matched_criteria.map((hit,index)=><button type="button" key={`${hit.criterion_index}-${hit.event_id}-${index}`} onClick={event=>{event.stopPropagation();setSel(r.key ?? r.id);}} title={`${hit.capture_id}·${hit.seq} · ${hit.event_id}`} className="ml-1 rounded bg-success-soft px-1 text-[10px] font-semibold text-success">✓ C{Number(hit.criterion_index)+1}</button>)}</span>;
-    if (c.k==='res') return v==='—' ? <span className="text-subtle" title="Aucun résultat de procédure fourni pour cette session">—</span> : <VerdictBadge v={v}/>;
+    if (c.k==='res') return v==='—'
+      ? <span className="text-muted-foreground" title={t('Aucun résultat de procédure fourni pour cette session')}>—</span>
+      : <VerdictBadge v={v}/>;
     if (c.k==='sub') {
       if(v==='—') return <span className="text-subtle" title="Identité chargée à l’ouverture de la session">—</span>;
       return <>{v}{r.subscriber_session_count!=null && <span className="ml-1 rounded bg-brand-soft text-brand px-1 text-[11px] font-sans font-semibold">{r.subscriber_session_count} sessions</span>}</>;
@@ -547,14 +683,14 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
       const values = identityProofs(r.identities,c.kind).filter(proof=>c.kind==='subscriber'||isGridPseudonym(proof.value));
       const extra = Math.max(0, values.length - 1);
       const title = values.map(x=>`${x.value} — ${x.role} — ${x.capture_id}·${x.packet_number}`).join('\n');
-      return <span className="font-mono" title={title||undefined}>{v==='—'?'non observé':v}{extra>0&&<span className="ml-1 rounded bg-brand-soft text-brand px-1 font-sans text-[10px]">+{extra}</span>}</span>;
+      return <span className="font-mono" title={title||undefined}>{v==='—'?t('non observé'):v}{extra>0&&<span className="ml-1 rounded bg-brand-soft text-brand px-1 font-sans text-[10px]">+{extra}</span>}</span>;
     }
     if (c.k==='cause') return <span className={sessionOutcome(r)==='FAILED'?'text-danger':'text-muted-foreground'}>{v}</span>;
     return v;
   };
   const queryHeaderGroups = [];
   if(queryMode) {
-    for(const column of visibleCols.slice(PINNED_SESSION_COLUMNS.length)) {
+    for(const column of visibleCols.slice(pinnedCount)) {
       const label = XDR_COLUMNS.some(item=>item.key===column.k) ? 'VUE xDR'
         : column.protocolColumn?.interface
           ?? (queryDraft.interfaces||[]).find(name=>(SESSION_QUERY_INTERFACE_COLUMNS[name]||[]).some(([key])=>key===column.k))
@@ -565,53 +701,74 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     }
   }
   return (
-    <section className="flex flex-col min-h-0 bg-card shrink-0 rounded-xl border border-border overflow-hidden" style={{height}}>
-      <div className="h-10 shrink-0 flex items-center gap-3 px-3 border-b border-border">
+    <section className="analyzer-panel flex flex-col min-h-0 bg-card shrink-0 border border-border" style={{height}}>
+      <div className="analyzer-session-toolbar shrink-0 border-b border-border">
         <span className="text-[13px] font-semibold text-foreground">Sessions</span>
         {protocolColumns.error?.code==='FIELD_NOT_EXPOSABLE'&&<span role="alert" className="text-[11.5px] text-warning">Colonne de protocole refusée : champ d'identité ou de clé (FIELD_NOT_EXPOSABLE).</span>}
-        <select aria-label="Filtrer par interface" value={ifaceFilter.name} onChange={event=>setIfaceFilter(f=>({...f,name:event.target.value}))} className="h-7 rounded-md border border-border bg-card px-1.5 text-[12px]"><option value="">Toutes interfaces</option>{ifaceNames.map(name=><option key={name} value={name}>{interfaceProtocolLabel(name)}</option>)}</select>
-        <select aria-label="Mode du filtre d'interface" value={ifaceFilter.mode} onChange={event=>setIfaceFilter(f=>({...f,mode:event.target.value}))} className="h-7 rounded-md border border-border bg-card px-1.5 text-[12px]"><option value="via">Passe par</option><option value="without">Sans</option></select>
-        <div className="flex-1 h-7 rounded-md border border-border flex items-center gap-1.5 px-2 focus-within:border-[var(--app-accent)]">
+        <select aria-label={t('Filtrer par interface')} value={ifaceFilter.name} onChange={event=>setIfaceFilter(f=>({...f,name:event.target.value}))} className="h-7 rounded-md border border-border bg-card px-1.5 text-[12px]"><option value="">{t('Toutes interfaces')}</option>{ifaceNames.map(name=><option key={name} value={name}>{interfaceProtocolLabel(name)}</option>)}</select>
+        <select aria-label={t("Mode du filtre d'interface")} value={ifaceFilter.mode} onChange={event=>setIfaceFilter(f=>({...f,mode:event.target.value}))} className="h-7 rounded-md border border-border bg-card px-1.5 text-[12px]"><option value="via">{t('Passe par')}</option><option value="without">{t('Sans')}</option></select>
+        <div className="analyzer-search flex-1 h-7 rounded-md border border-border flex items-center gap-1.5 px-2 focus-within:border-[var(--app-accent)]">
           <I d={ic.search} c="w-[14px] h-[14px] text-muted-foreground"/>
           {conds.map((c,i) => { const identity=['IMSI','TMSI','S-TMSI','M-TMSI','IMEI','MSISDN'].includes(c[0]); const param=c[0]==='Paramètre'&&c[5]; return <ConditionBadge key={i} field={param?c[5]:c[0]} value={identity?(c[1]==='masqué'?'masqué':String(c[1]).length>4?'••••'+String(c[1]).slice(-4):c[1]):param?c[7]:c[1]} op={param&&c[2]==='dans'?'∈':(c[2]||'=')} className="pr-1"><button onClick={()=>setConds(conds.filter((_,j)=>j!==i))} aria-label="Retirer" className="opacity-70 hover:opacity-100"><I d={ic.x} c="w-3 h-3"/></button></ConditionBadge>; })}
-          <input aria-label="Rechercher dans les sessions" value={txt} onChange={e=>setTxt(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter'&&txt){ const f=FIELDS.find(x=>x[1].some(v=>v.toLowerCase()===txt.toLowerCase())); if(f){ setConds([...conds,[f[0],f[1].find(v=>v.toLowerCase()===txt.toLowerCase())]]); setTxt(''); } } }}
-            placeholder="Rechercher dans les sessions…" className="flex-1 min-w-[140px] outline-none text-[12.5px] placeholder:text-subtle"/>
+          <input aria-label={t('Rechercher dans les sessions')} value={txt} onChange={e=>setTxt(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter'&&txt){ const f=FIELDS.find(x=>x[1].some(v=>v.toLowerCase()===txt.toLowerCase())); if(f){ setConds([...conds,[f[0],f[1].find(v=>v.toLowerCase()===txt.toLowerCase())]]); setTxt(''); } } }}
+            placeholder={t('Rechercher dans les sessions…')} className="flex-1 min-w-[140px] outline-none text-[12.5px] placeholder:text-subtle"/>
         </div>
-        <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
-          <span className="font-semibold text-foreground tabular-nums">{demo || sessions.data || rows.length ? shown.length : '—'}</span> sessions
-          <div className="w-14 h-1.5 rounded-full bg-muted overflow-hidden flex"><div className="bg-[#16A34A]" style={{width:`${rows.length?(rows.length-ko)/rows.length*100:0}%`}}/><div className="bg-danger" style={{width:`${rows.length?ko/rows.length*100:0}%`}}/></div>
-          <span className="tabular-nums">{demo || ((sessions.data || rows.length) && resultsKnown) ? ko : '—'} échecs</span>
-        </div>
-        <button onClick={onEdit} className="h-7 px-2.5 rounded-md border border-border text-[12px] flex items-center gap-1.5 text-ink-2 hover:bg-surface-2"><I d={ic.search} c="w-3.5 h-3.5"/>Modifier la requête</button>
+        <details className="analyzer-session-summary relative text-[12px] text-muted-foreground" title={outcomeSummary}><summary className="flex items-center gap-2 cursor-pointer">
+          <span className="text-foreground">{demo || sessions.data || rows.length ? shown.length : '—'}</span> sessions
+          <div className="analyzer-result-bar" aria-hidden="true">{categories.map(([key,,color])=><i key={key} className={color} style={{width:shown.length?100*outcomes[key]/shown.length+'%':0}}/>)}</div>
+          <span>{outcomes.FAILED} {t('échecs')}</span>
+          </summary>
+          <dl className="absolute right-0 top-full z-30 mt-1 min-w-32 rounded-md border border-border bg-card p-2">
+            {categories.map(([key,label])=><div key={key} className="flex justify-between gap-2"><dt>{t(label)}</dt><dd className="text-foreground">{outcomes[key]}</dd></div>)}
+          </dl>
+        </details>
+        <button onClick={onEdit} className="h-7 px-2.5 rounded-md border border-border text-[12px] flex items-center gap-1.5 text-ink-2 hover:bg-surface-2"><I d={ic.search} c="w-3.5 h-3.5"/>{t('Modifier la requête')}</button>
         <div className="relative">
-          <button onClick={()=>{setMore(m=>!m);setManageCols(false);}} title="Plus d'actions" aria-expanded={more} className="h-7 w-7 rounded-md border border-border grid place-items-center text-ink-2 hover:bg-surface-2">⋯</button>
-          {more && <><div className="fixed inset-0 z-30" onClick={closeMore}/>{manageCols ? <div role="dialog" aria-label="Gérer les colonnes" className="absolute right-0 top-8 z-40 w-80 bg-card border border-border rounded-lg shadow-lg text-[12.5px] overflow-hidden">
-            <div className="h-9 px-3 flex items-center border-b border-border"><button onClick={()=>setManageCols(false)} aria-label="Retour aux actions" className="mr-2 text-muted-foreground hover:text-foreground">←</button><span className="font-semibold text-foreground">Gérer les colonnes</span><button onClick={()=>queryMode?onColumnsChange?.(defaultQueryColumns(queryDraft.interfaces||[])):setHiddenCols([])} className="ml-auto text-[11.5px] text-brand">Tout afficher</button></div>
+          <button onClick={()=>{setMore(m=>!m);setManageCols(false);}} title={t("Plus d'actions")} aria-expanded={more} onKeyDown={e=>{if(e.key==='Escape')closeMore();}} className="relative z-40 h-7 w-7 rounded-md border border-border grid place-items-center text-ink-2 hover:bg-surface-2">⋯</button>
+          {more && <><div className="fixed inset-0 z-30" onClick={closeMore}/>{manageCols ? <div role="dialog" aria-label={t('Gérer les colonnes')} className="absolute right-0 top-8 z-40 w-80 bg-card border border-border rounded-lg shadow-lg text-[12.5px] overflow-hidden">
+            <div className="h-9 px-3 flex items-center border-b border-border"><button onClick={()=>setManageCols(false)} aria-label="Retour aux actions" className="mr-2 text-muted-foreground hover:text-foreground">←</button><span className="font-semibold text-foreground">{t('Gérer les colonnes')}</span><button onClick={()=>queryMode?onColumnsChange?.(defaultQueryColumns(queryDraft.interfaces||[])):setHiddenCols([])} className="ml-auto text-[11.5px] text-brand">{t("Tout afficher")}</button></div>
             <div className="max-h-[420px] overflow-auto scroll-thin p-2.5 space-y-3">
+              <section aria-label={t('Ordre et colonnes figées')}>
+                <div className="flex justify-between px-1 text-[11px] text-muted-foreground"><span>{t('Ordre et colonnes figées')}</span><button type="button" className="text-brand" onClick={()=>setColumnLayout({order:[],pinned:PINNED_SESSION_COLUMNS})}>{t('Restaurer')}</button></div>
+                {(columnLayout.hidden??[]).map(key=>{
+                  const column=GRID_COLS.find(item=>item.k===key)??customGridCols.find(item=>item.k===key);
+                  return column&&<button type="button" className="mr-2 text-brand" key={key} onClick={()=>setColumnLayout(previous=>({...previous,hidden:previous.hidden.filter(item=>item!==key)}))}>{t('Afficher')} {t(column.l)}</button>;
+                })}
+                {visibleCols.map((column,index)=><div className="flex h-7 items-center gap-1 px-1" key={column.k}>
+                  <span className="flex-1 truncate" title={t(column.l)}>{t(column.l)}</span>
+                  <button type="button" disabled={index===0||index===preferredPinnedCount} aria-label={`${t('Monter')} ${t(column.l)}`} onClick={()=>moveColumn(index,-1)} className="px-1 disabled:opacity-30">↑</button>
+                  <button type="button" disabled={index===visibleCols.length-1||index===preferredPinnedCount-1} aria-label={`${t('Descendre')} ${t(column.l)}`} onClick={()=>moveColumn(index,1)} className="px-1 disabled:opacity-30">↓</button>
+                  {!column.required&&<button type="button" className="px-1 text-muted-foreground" aria-label={`${t('Masquer')} ${t(column.l)}`} onClick={()=>setColumnLayout(previous=>({...previous,hidden:[...(previous.hidden??[]),column.k]}))}>×</button>}
+                  <input type="checkbox" className="accent-[var(--app-accent)]" aria-label={`${t('Figer')} ${t(column.l)}`} checked={columnLayout.pinned.includes(column.k)} onChange={()=>setColumnLayout(previous=>({...previous,pinned:previous.pinned.includes(column.k)?previous.pinned.filter(key=>key!==column.k):[...previous.pinned,column.k]}))}/>
+                </div>)}
+              </section>
             {queryMode?<><section aria-label="Base"><div className="px-1 mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Base</div>{SESSION_QUERY_BASE_COLUMN_KEYS.map(key=>GRID_COLS.find(c=>c.k===key)).filter(Boolean).map(c=><label key={c.k} className="h-7 px-1 flex items-center gap-2 rounded cursor-not-allowed"><input type="checkbox" aria-label={c.l} checked disabled/><span>{c.l}</span><span className="ml-auto text-[11px] text-subtle">verrouillée</span></label>)}</section><section aria-label="Vue xDR"><div className="px-1 mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Vue xDR (par défaut)</div>{XDR_COLUMNS.filter(column=>!SESSION_QUERY_BASE_COLUMN_KEYS.includes(column.key)).map(column=>{const c=GRID_COLS.find(item=>item.k===column.key);return c?<label key={column.key} className="h-7 px-1 flex items-center gap-2 rounded hover:bg-surface-2 cursor-pointer"><input type="checkbox" aria-label={`xDR · ${column.label}`} checked={(queryDraft.variableColumns||[]).includes(c.k)} onChange={()=>toggleCol(c)}/><span>{column.label}</span>{column.status!=='served'&&<span className="ml-auto text-[11px] text-subtle">{catalogStatusLabel(column.status)}</span>}</label>:null;})}</section>{COLUMN_CATALOG.map(group=><section key={group.group} aria-label={group.group}><div className="px-1 mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{group.group}</div>{group.columns.map(column=>{const c=column.gridKey?GRID_COLS.find(item=>item.k===column.gridKey):null;const reason=catalogStatusLabel(column.status);return c?<label key={column.label} className="h-7 px-1 flex items-center gap-2 rounded hover:bg-surface-2 cursor-pointer"><input type="checkbox" aria-label={column.label} checked={(queryDraft.variableColumns||[]).includes(c.k)} onChange={()=>toggleCol(c)}/><span>{column.label}</span></label>:<label key={column.label} className="h-7 px-1 flex items-center gap-2 rounded cursor-not-allowed text-subtle"><input type="checkbox" aria-label={column.label} checked={false} disabled/><span>{column.label}</span><span className="ml-auto text-[11px]">{reason}</span></label>;})}</section>)}<section aria-label="Colonnes de protocole"><div className="px-1 mb-1 flex items-center text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Colonnes de protocole<button type="button" onClick={()=>{setManageCols(false);setAddProtocolColumn(true);}} className="ml-auto normal-case tracking-normal font-semibold text-brand">+ Ajouter</button></div>{customColumns.length?customColumns.map(column=>{const header=protocolColumnHeader(column);return <div key={column.id} className="h-7 px-1 flex items-center gap-2 rounded"><span className="min-w-0 flex-1 truncate" title={column.param_path}>{header}</span><span className="text-[11px] text-subtle">{PROTOCOL_COLUMN_MODES.find(mode=>mode.value===column.mode)?.label??column.mode}</span><button type="button" aria-label={`Retirer ${header}`} onClick={()=>removeCustomColumn(column.id)} className="text-muted-foreground hover:text-foreground">×</button></div>;}):<div className="px-1 text-[11.5px] text-subtle">N'importe quel champ observé, de n'importe quel message.</div>}</section>{(queryDraft.interfaces||[]).map(name=><details key={name} open aria-label={interfaceProtocolLabel(name)}><summary className="px-1 mb-1 cursor-pointer text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{interfaceProtocolLabel(name)}</summary>{(SESSION_QUERY_INTERFACE_COLUMNS[name]||[]).map(([key,label])=>{const c=GRID_COLS.find(column=>column.k===key);return c?<label key={key} className="h-7 px-1 flex items-center gap-2 rounded hover:bg-surface-2 cursor-pointer"><input type="checkbox" aria-label={`${interfaceProtocolLabel(name)} · ${label}`} checked={(queryDraft.variableColumns||[]).includes(key)} onChange={()=>toggleCol(c)}/><span>{label}</span></label>:null;})}</details>)}</>:GRID_GROUPS.map(group=><section key={group.k} aria-label={group.l}><div className="px-1 mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{group.l}</div>{GRID_COLS.filter(c=>c.g===group.k&&!c.queryOnly).map(c=><label key={c.k} className={`h-7 px-1 flex items-center gap-2 rounded hover:bg-surface-2 ${c.required?'cursor-not-allowed':'cursor-pointer'}`}><input type="checkbox" aria-label={c.l} checked={!hiddenCols.includes(c.k)} disabled={c.required} onChange={()=>toggleCol(c)}/><span>{c.l}</span>{c.required&&<span className="ml-auto text-[11px] text-subtle">obligatoire</span>}</label>)}</section>)}
             </div>
             <div className="p-2 border-t border-border text-[11px] text-muted-foreground">{queryMode?'Les choix sont enregistrés avec la requête.':'Les choix sont enregistrés dans ce navigateur.'}</div>
           </div> : addProtocolColumn ? <div role="dialog" aria-label="Ajouter une colonne de protocole" className="absolute right-0 top-8 z-40 w-[40rem] rounded-lg border border-border bg-card p-4 shadow-lg"><div className="flex items-center"><span className="font-semibold">Ajouter une colonne de protocole</span><button type="button" onClick={()=>setAddProtocolColumn(false)} className="ml-auto text-muted-foreground">×</button></div>{queryApiEnabled?<><div className="mt-3 flex gap-2"><input aria-label="Rechercher un paramètre après affichage" value={protocolSearch} onChange={event=>setProtocolSearch(event.target.value)} placeholder="Rechercher un paramètre observé" className="h-8 min-w-64 flex-1 rounded border border-border px-2 text-[12px]"/><label className="flex items-center gap-1 text-[11.5px] text-muted-foreground"><input type="checkbox" aria-label="Toutes les interfaces" checked={protocolAllInterfaces} onChange={event=>setProtocolAllInterfaces(event.target.checked)}/>Toutes les interfaces</label><select aria-label="Agrégation après affichage" value={protocolMode} onChange={event=>setProtocolMode(event.target.value)} className="h-8 rounded border border-border bg-card px-2 text-[12px]">{PROTOCOL_COLUMN_MODES.map(mode=><option key={mode.value} value={mode.value}>{mode.label}</option>)}</select></div><div className="mt-2 max-h-64 overflow-auto rounded border border-border p-1">{!protocolSearch.trim()?<><div className="p-2 text-[12px] text-muted-foreground">Tapez un nom de paramètre (ex. amf, cause, snssai), ou parcourez les champs observés.</div><FieldColumnExplorer catalog={protocolCatalog.data?.data} loading={protocolCatalog.isFetching} error={protocolCatalog.isError&&!protocolCatalog.isFetching?protocolCatalog.error:null} onRetry={()=>protocolCatalog.refetch()} onPick={addCustomColumn}/></>:protocolSearchResults.isFetching?<div className="p-2 text-[12px] text-muted-foreground">Recherche…</div>:protocolSearchResults.isError?<div role="alert" className="p-2 text-[12px] text-warning">{protocolSearchErrorText(protocolSearchResults.error)} <button type="button" onClick={()=>protocolSearchResults.refetch()} className="underline">Réessayer</button></div>:records(protocolSearchResults.data?.data?.results).length===0?<div className="p-2 text-[12px] text-muted-foreground">Aucun paramètre observé pour « {protocolSearch.trim()} ».</div>:records(protocolSearchResults.data?.data?.results).map((item,position)=>!item.param_path?<div key={`message-${item.interface}-${item.protocol}-${item.message}-${position}`} className="px-2 pt-2 text-[11px] font-semibold text-muted-foreground">{interfaceProtocolLabel(item.interface,item.protocol)} · {item.message}</div>:<button type="button" key={`${item.interface}-${item.protocol}-${item.message}-${item.param_path}-${position}`} onClick={()=>addCustomColumn(item)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11.5px] hover:bg-surface-2"><InterfaceBadge name={item.interface} protocol={item.protocol}/><span className="font-mono">{item.message} · {item.param_path}</span><span className="ml-auto">+</span></button>)}</div><div className="mt-2 text-[11px] text-muted-foreground">Les valeurs sont chargées par POST /sessions/columns, sans relancer la requête.</div></>:<><div className="mt-3 rounded-md border border-dashed border-border bg-surface-2 p-3 text-[12px] text-muted-foreground">Arbre des paramètres, agrégation et calcul sur tout le résultat disponibles avec oiran-api 2.19.0.</div><button type="button" disabled className="mt-3 h-8 rounded-md border border-border px-3 text-[12px] opacity-50">GET /api/v1/sessions/catalog</button></>}</div> : <div className="absolute right-0 top-8 z-40 w-60 bg-card border border-border rounded-lg shadow-lg py-1 text-[12.5px]">
-            <button onClick={()=>setManageCols(true)} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>Gérer les colonnes</button>
+            <button onClick={()=>setManageCols(true)} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>{t('Gérer les colonnes')}</button>
             {queryMode&&<button onClick={()=>setAddProtocolColumn(true)} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.plus} c="w-3.5 h-3.5 text-muted-foreground"/>Ajouter une colonne de protocole</button>}
-            <button onClick={()=>{setGrouped(g=>!g);closeMore();}} aria-pressed={grouped} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>{grouped?'Ne plus grouper':'Grouper par abonné'}</button>
-            <button onClick={fitColumns} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>Ajuster les colonnes</button>
-            <button onClick={resetCols} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>Réinitialiser les colonnes</button>
-            <button onClick={closeMore} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.dl} c="w-3.5 h-3.5 text-muted-foreground"/>Exporter</button>
+            <button onClick={()=>{setGrouped(g=>!g);closeMore();}} aria-pressed={grouped} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>{t(grouped?'Ne plus grouper':'Grouper par abonné')}</button>
+            <button onClick={fitColumns} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>{t("Ajuster les colonnes")}</button>
+            <button onClick={resetCols} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>{t("Réinitialiser les colonnes")}</button>
+            <button onClick={closeMore} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.dl} c="w-3.5 h-3.5 text-muted-foreground"/>{t("Exporter")}</button>
           </div>}</>}
         </div>
       </div>
-      <div className="flex-1 min-w-0 overflow-y-auto overflow-x-auto scroll-thin">
-        <table ref={tableRef} className="text-[12px] whitespace-nowrap border-separate border-spacing-0 table-fixed" style={{width:visibleCols.reduce((total,c)=>total+W(c),0)}}>
+      <div ref={gridViewport} className="flex-1 min-w-0 overflow-y-auto overflow-x-auto scroll-thin">
+        <table ref={tableRef} className="analyzer-session-grid text-[12px] whitespace-nowrap border-separate border-spacing-0 table-fixed" style={{width:visibleCols.reduce((total,c)=>total+W(c),0)}}>
           <colgroup>{visibleCols.map(c=><col key={c.k} style={{width:W(c)}}/>)}</colgroup>
           <thead className="sticky top-0 z-20">
             {queryMode&&<tr>
-              <td colSpan={PINNED_SESSION_COLUMNS.length} className="sticky left-0 z-10 h-6 border-b border-r border-border bg-card"/>
+              {pinnedCount>0&&<td colSpan={pinnedCount} className="sticky left-0 z-10 h-6 border-b border-r border-border bg-card"/>}
               {queryHeaderGroups.map(group=><th key={group.key} colSpan={group.count} className="h-6 overflow-hidden border-b border-r border-border bg-card px-2 text-left text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{interfaceProtocolLabel(group.label)}</th>)}
             </tr>}
-            <tr>{visibleCols.map((c,k) => <th key={c.k} scope="col" title={c.l} aria-sort={sort?.[0]===c.k?(sort[1]>0?'ascending':'descending'):'none'} onClick={()=>setSort(s=>s?.[0]===c.k?(s[1]>0?[c.k,-1]:null):[c.k,1])} style={k<PINNED_SESSION_COLUMNS.length?{left:pinnedLeft(c)}:undefined} className={`h-7 px-2 text-left font-semibold text-ink-2 bg-muted border-b border-border cursor-pointer select-none hover:text-foreground ${k<PINNED_SESSION_COLUMNS.length?'sticky z-10 border-r':'relative'}`}>
-              <span className="block truncate">{c.lock && <I d={ic.lock} c="inline w-3 h-3 mr-1"/>}{c.l}{c.pending&&<span className="ml-1 text-[10px] font-normal text-subtle" title="Donnée pas encore servie par l’Analyzer">à venir</span>}{sort?.[0]===c.k && <span className="ml-1 text-foreground">{sort[1]>0?'↑':'↓'}</span>}</span>
-              <span onMouseDown={e=>resize(e,c)} onClick={e=>e.stopPropagation()} onDoubleClick={e=>{e.stopPropagation();const next={...widths};delete next[c.k];saveWidths(next);}} title="Redimensionner" className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-[var(--app-accent)]/40"/></th>)}</tr>
+            <tr>{visibleCols.map((c,k) => <th key={c.k} scope="col" title={t(c.l)} aria-label={t(c.l)} aria-sort={sort?.[0]===c.k?(sort[1]>0?'ascending':'descending'):'none'} onClick={()=>setSort(s=>s?.[0]===c.k?(s[1]>0?[c.k,-1]:null):[c.k,1])} style={k<pinnedCount?{left:pinnedOffsets.get(c.k)}:undefined} className={`h-7 px-2 font-medium text-ink-2 analyzer-session-head border-b border-border cursor-pointer select-none hover:text-foreground ${k<pinnedCount?'sticky z-10':'relative'} ${k===pinnedCount-1?'analyzer-frozen-edge':''} ${['dur','comp'].includes(c.k)?'text-right':'text-left'}`}>
+              <span className="block truncate">{c.lock && <I d={ic.lock} c="inline w-3 h-3 mr-1"/>}{t(c.l)}{c.pending&&<span className="ml-1 text-[10px] font-normal text-subtle" title="Donnée pas encore servie par l’Analyzer">à venir</span>}{sort?.[0]===c.k && <span className="ml-1 text-foreground">{sort[1]>0?'↑':'↓'}</span>}</span>
+              <span role="separator" aria-orientation="vertical" aria-label={`${t('Redimensionner')} ${t(c.l)}`} aria-valuenow={W(c)}
+                aria-valuemin={48} aria-valuemax={PINNED_SESSION_COLUMNS.includes(c.k)?280:800} tabIndex={0}
+                onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();saveWidths({...widths,[c.k]:sessionColumnWidth(c,W(c)+(e.key==='ArrowLeft'?-12:12))});}}}
+                onMouseDown={e=>resize(e,c)} onClick={e=>e.stopPropagation()} onDoubleClick={e=>{e.stopPropagation();const next={...widths};delete next[c.k];saveWidths(next);}} title="Redimensionner" className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-[var(--app-accent)]/40"/></th>)}</tr>
           </thead>
           <tbody>
             {(grouped ? groupBySubscriber(pageRows).flatMap(g=>{ const open=g.key==null||openGroups.includes(g.key); return [g.key==null?null:{__group:g.key,n:g.rows.length,open}, ...(open?g.rows:[])].filter(Boolean); }) : pageRows).map((r,rowIndex) => {
@@ -621,28 +778,28 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
               return (
                 <tr key={r.key ?? r.id ?? `missing-session-${rowIndex}`} onClick={()=>{if(clickable)setSel(r.key ?? r.id);}} aria-selected={on} aria-disabled={!clickable} data-striped={rowIndex%2===1} className={`polaris-session-row group ${clickable?'cursor-pointer':'cursor-default opacity-70'}`}>
                   {visibleCols.map((c,k)=>{
-                    const pinned = k<PINNED_SESSION_COLUMNS.length;
+                    const pinned = k<pinnedCount;
                     const value = c.t?c.t(r):c.v(r);
                     const copyable = (c.k==='num' && clickable) || (['sub','ue'].includes(c.k) && value && value!=='—' && value!=='masqué');
-                    return <td key={c.k} title={c.pending?'Donnée pas encore servie par l’Analyzer':String(value??'')} style={pinned?{left:pinnedLeft(c)}:undefined} className={`h-7 overflow-hidden px-2 border-b border-border-subtle ${c.mono?'font-mono text-[11.5px]':''} ${pinned?'sticky z-10 border-r border-r-border':''} ${c.pending?'text-subtle':'text-foreground'}`}>
+                    return <td key={c.k} title={c.pending?'Donnée pas encore servie par l’Analyzer':String(value??'')} style={pinned?{left:pinnedOffsets.get(c.k)}:undefined} className={`h-7 overflow-hidden px-2 border-b border-border-subtle ${c.mono?'font-mono text-[11.5px]':''} ${pinned?'sticky z-10':''} ${k===pinnedCount-1?'analyzer-frozen-edge':''} ${['dur','comp'].includes(c.k)?'text-right tabular-nums':''} ${c.pending?'text-subtle':'text-foreground'}`}>
                       <span className={copyable?'flex min-w-0 items-center gap-1':'block truncate'}><span className="block min-w-0 truncate">{cell(c,r)}</span>{copyable&&<CopyValue key={String(value)} value={String(value)} label={c.k==='num'?'Copier l’identifiant de session':c.k==='ue'?'Copier l’identifiant UE':'Copier l’abonné'}/>}</span>
                     </td>;
                   })}
                 </tr>
               );
             })}
-            {shown.length===0 && <tr><td colSpan={visibleCols.length} className="px-3 py-8 text-left text-muted-foreground">{q ? 'Aucune session ne correspond à la recherche' : demo || sessions.data ? 'Aucune session' : 'POLARIS non connecté'}</td></tr>}
+            {shown.length===0 && <tr><td colSpan={visibleCols.length} className="px-3 py-8 text-left text-muted-foreground">{t(q?'Aucune session ne correspond à la recherche':demo||sessions.data?'Aucune session':'POLARIS non connecté')}</td></tr>}
           </tbody>
         </table>
       </div>
-      <div className="h-9 shrink-0 flex items-center gap-3 px-3 border-t border-border bg-card text-[12px] text-ink-2 whitespace-nowrap overflow-hidden">
-        <span className="tabular-nums">{shown.length ? `${(cur-1)*size+1}–${Math.min(cur*size,shown.length)}` : '0'} sur <b>{shown.length}</b> sessions</span>
-        <label className="ml-auto flex items-center gap-1.5 text-muted-foreground">Lignes par page
-          <select aria-label="Lignes par page" value={size} onChange={e=>setSize(Number(e.target.value))} className="h-6 px-1 rounded border border-border bg-card text-foreground outline-none">{[10,25,50,100].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
-        <nav aria-label="Pagination des sessions" className="flex items-center gap-0.5">
-          {[['|<',1,'Première page'],['<',cur-1,'Page précédente']].map(([l,p,a])=><button key={a} aria-label={a} disabled={cur<=1} onClick={()=>setPage(p)} className="h-6 min-w-6 px-1 rounded text-ink-2 hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent">{l}</button>)}
+      <div className="h-8 shrink-0 flex items-center gap-3 px-3 border-t border-border bg-card text-[12px] text-ink-2 whitespace-nowrap overflow-hidden">
+        <span className="tabular-nums">{shown.length ? `${(cur-1)*size+1}–${Math.min(cur*size,shown.length)}` : '0'} {t('sur')} <b>{shown.length}</b> sessions</span>
+        <label className="ml-auto flex items-center gap-1.5 text-muted-foreground">{t('Lignes par page')}
+          <select aria-label={t('Lignes par page')} value={size} onChange={e=>setSize(Number(e.target.value))} className="h-6 px-1 rounded border border-border bg-card text-foreground outline-none">{[10,25,50,100].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
+        <nav aria-label={t('Pagination des sessions')} className="flex items-center gap-0.5">
+          {[['|<',1,'Première page'],['<',cur-1,'Page précédente']].map(([l,p,a])=><button key={a} aria-label={t(a)} disabled={cur<=1} onClick={()=>setPage(p)} className="h-6 min-w-6 px-1 rounded text-ink-2 hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent">{l}</button>)}
           {pages>1 && pageItems(cur,pages).map((p,i)=>p==='…'?<span key={'g'+i} className="px-1 text-subtle">…</span>:<button key={p} aria-current={p===cur?'page':undefined} onClick={()=>setPage(p)} className={`h-6 min-w-6 px-1.5 rounded tabular-nums ${p===cur?'bg-[var(--app-accent)] text-white font-medium':'hover:bg-muted'}`}>{p}</button>)}
-          {[['>',cur+1,'Page suivante'],['>|',pages,'Dernière page']].map(([l,p,a])=><button key={a} aria-label={a} disabled={cur>=pages} onClick={()=>setPage(p)} className="h-6 min-w-6 px-1 rounded text-ink-2 hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent">{l}</button>)}
+          {[['>',cur+1,'Page suivante'],['>|',pages,'Dernière page']].map(([l,p,a])=><button key={a} aria-label={t(a)} disabled={cur>=pages} onClick={()=>setPage(p)} className="h-6 min-w-6 px-1 rounded text-ink-2 hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent">{l}</button>)}
         </nav>
       </div>
     </section>
@@ -658,13 +815,13 @@ function useWidth() {
 }
 function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,allowed}) {
   const nodeCount = d.nodes.length;
-  const firstNode = 382;
-  const rightMargin = timers ? 130 : 70;
+  const firstNode = 284;
+  const rightMargin = timers ? 138 : 86;
   const intervals = Math.max(1,nodeCount-1);
   const W = Math.max(640,firstNode+intervals*105+rightMargin,Math.round(width*zoom));
   const spacing = Math.min((nodeCount<=2?210:260)*Math.max(1,zoom),(W-firstNode-rightMargin)/intervals);
   const x = k => firstNode + k*spacing;
-  const ROW = 28, TOP = 42;
+  const ROW = 29, TOP = 0;
   const procedureKey = p => `${p[0]}:${p[3] ?? p[1]}`;
   const inCollapsed = k => d.procs.some(p=>collapsed.includes(procedureKey(p)) && k>=p[1] && k<=p[2]);
   const vis = d.msgs.map((m,k)=>k).filter(k=>!hidden.includes(d.msgs[k][0]) && !inCollapsed(k) && (!allowed || allowed.has(k)));
@@ -681,12 +838,18 @@ function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,al
   });
   const tops = []; let acc = TOP;
   for (const label of labels) { tops.push(acc); acc += label.lines.length > 1 ? ROW2 : ROW; }
-  const H = acc + 16;
+  const H = acc + 12;
   const lensCause = lens && d.msgs.some(m=>m[5]===lens && isCause(m));
   return (
+    <div style={{width:W}}>
+    <svg width={W} height="34" className="analyzer-ladder-header select-none" aria-label={t('Nœuds du Ladder')}>
+      <text x="8" y="21" fontSize="11" fill="var(--muted-foreground)">#</text>
+      <text x="38" y="21" fontSize="11" fill="var(--muted-foreground)">{t('Heure UTC')}</text>
+      <text x="125" y="21" fontSize="11" fill="var(--muted-foreground)">Interface</text>
+      {d.nodes.map((nd,k)=><g key={nd} data-flow-node={nd}><CallFlowEntity x={x(k)} name={nd} compact/></g>)}
+    </svg>
     <svg width={W} height={H} className="block select-none" aria-label="Call Flow">
-      {d.nodes.map((nd,k) => <g key={nd} data-flow-node={nd}><CallFlowLifeline x={x(k)} top={34} bottom={H}/><CallFlowEntity x={x(k)} name={nd}/></g>)}
-      {vis.length===0 && <text x={W/2} y={TOP+20} textAnchor="middle" fontSize="12" fill="var(--muted-foreground)">Aucun message visible — réaffiche une interface ou déplie une procédure.</text>}
+      {vis.length===0 && <text x={W/2} y={TOP+20} textAnchor="middle" fontSize="12" fill="var(--muted-foreground)">{t("Aucun message visible")}</text>}
       {vis.map((k,row) => {
         const m = d.msgs[k];
         const [a,b] = m[2].split(' → ').map(s=>nodeIdx(d.nodes,s));
@@ -696,39 +859,37 @@ function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,al
         const on = sel===k, lit = lens && m[5]===lens, cause = isCause(m);
         const pstart = d.procs.find(p=>p[1]===k);
         return (
-          <g key={k} data-selected={on} onClick={()=>setSel(k)} className="cursor-pointer">
+          <g key={k} role="button" tabIndex={on?0:-1} aria-label={full} aria-pressed={on} data-selected={on} data-lens={Boolean(lit)}
+            style={{'--analyzer-lens':lensCause?'var(--danger-soft)':'var(--warning-soft)'}}
+            onClick={()=>setSel(k)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSel(k);}}} className="analyzer-flow-row cursor-pointer">
             <title>{`${k+1}. ${interfaceProtocolLabel(m[0],d.evidence?.[k]?.protocol)} · ${full} · ${m[2]}${m[4]?` · ${m[4]} ${m[5]}`:''}`}</title>
-            <rect x="0" y={y-rowH+12} width={W} height={rowH} fill={on?'var(--brand-soft)':lit?(lensCause?'var(--danger-soft)':'var(--warning-soft)'):'transparent'}/>
+            <rect className="analyzer-flow-bg" x="0" y={tops[row]} width={W} height={rowH}/>
+            {d.nodes.map((node,i)=><CallFlowLifeline key={node} x={x(i)} top={tops[row]} bottom={tops[row]+rowH}/>)}
+            <line x1="0" x2={W} y1={tops[row]+rowH-.5} y2={tops[row]+rowH-.5} stroke="var(--border-subtle)"/>
             {on && <rect x="0" y={y-rowH+12} width="3" height={rowH} fill="var(--app-accent)"/>}
-            <text x="12" y={y+4} fontSize="10.5" fill="var(--subtle)" fontFamily="Geist Mono">{String(d.evidence?.[k]?.seq ?? k+1).padStart(2,'0')}</text>
-            <text x="40" y={y+4} fontSize="10.5" fill="var(--muted-foreground)" fontFamily="Geist Mono">{fmtUtc(timeOf(d.evidence?.[k]))}</text>
-            <foreignObject x="126" y={y-11} width="142" height="22">
+            <text x="8" y={y+4} fontSize="10.5" fill="var(--subtle)" fontFamily="Geist Mono">{String(d.evidence?.[k]?.seq ?? k+1).padStart(2,'0')}</text>
+            <text x="38" y={y+4} fontSize="10.5" fill="var(--muted-foreground)" fontFamily="Geist Mono">{fmtUtc(timeOf(d.evidence?.[k]))}</text>
+            <foreignObject x="125" y={y-11} width="91" height="22">
               <InterfaceBadge name={m[0]} protocol={d.evidence?.[k]?.protocol} className="max-w-full truncate"/>
             </foreignObject>
             {pstart && (() => {
-              // 2.14.9 (ANR1 #10 17:44) : libellé procédure complet
-              // en title (tooltip SVG). Colonne élargie 7→14 chars
-              // sans redessiner la page ; au-delà on tronque + ellipse
-              // pour conserver l'alignement vertical.
               const full = procedureDisplayName(pstart[0]);
-              const compact = compactProcedure(full);
-              const limit = 14;
-              const shown = compact.length > limit ? compact.slice(0,limit-1)+'…' : compact;
-              return (
-                <g>
-                  <title>{full}</title>
-                  <text x="273" y={y+4} fontSize="10.5" fill="var(--ink-2)" fontWeight="600">{shown}</text>
-                </g>
-              );
+              const shown = compactProcedure(full);
+              return <foreignObject x="216" y={y-6} width="62" height="16"><div className="truncate text-[10px] text-muted-foreground" title={full}>{shown}</div></foreignObject>;
             })()}
             {timers && row>0 && (()=>{const a=timeOf(d.evidence?.[vis[row-1]]), b=timeOf(d.evidence?.[k]); return a!=null&&b!=null ? <text x={W-8} y={y+4} textAnchor="end" fontSize="10" fill="var(--subtle)" fontFamily="Geist Mono">+{fmtDuration(b-a)}</text> : null;})()}
-            <CallFlowArrow x1={x1} x2={x2} y={y} color={c} selected={on}/>
-            <text x={Math.min(x1,x2)+7} y={y-5-(lines.length-1)*13} fontSize="11.5" fill="var(--foreground)" fontWeight={on?600:450}>{lines.map((line,i)=><tspan key={i} x={Math.min(x1,x2)+7} dy={i===0?0:13}>{line}</tspan>)}</text>
+            <CallFlowArrow x1={x1} x2={x2} y={y} color={c} selected={on} compact/>
+            <text x={Math.min(x1,x2)+7} y={y-5-(lines.length-1)*13} fontSize="11.5" fill="var(--foreground)" fontWeight={on?600:450}>{lines.map((line,i)=>{
+              const separator=m[3]?line.indexOf('·'):-1;
+              return <tspan key={i} x={Math.min(x1,x2)+7} dy={i===0?0:13}>
+                {separator<0?line:<>{line.slice(0,separator)}<tspan fill="var(--muted-foreground)" fontWeight="400">{line.slice(separator)}</tspan></>}
+              </tspan>;
+            })}</text>
             {cause && <g><rect x={Math.max(x1,x2)+8} y={y-9} width={(m[5].length+7)*6.4} height="17" rx="4" fill="var(--danger-soft)" stroke="var(--danger-line)"/><text x={Math.max(x1,x2)+14} y={y+3} fontSize="10.5" fill="var(--danger)" fontWeight="600">{m[4].replace(/^cause /,'')} {m[5]}</text></g>}
           </g>
         );
       })}
-    </svg>
+    </svg></div>
   );
 }
 
@@ -757,29 +918,29 @@ function LadderFilter({flow,value,onApply}) {
   const sel = "h-7 w-full px-1.5 rounded border border-border bg-card text-[12px] outline-none focus:border-[var(--app-accent)]";
   return <div ref={ref} className="relative shrink-0">
     <button onClick={()=>setOpen(o=>!o)} aria-expanded={open} className={`h-7 px-2 rounded-md border text-[12px] flex items-center gap-1.5 ${active?'border-[var(--app-accent)] text-brand':'border-border text-ink-2 hover:bg-surface-2'}`}>
-      <I d="M3 5h18l-7 8v5l-4 2v-7z" c="w-3.5 h-3.5"/>Filter{active && <span aria-label="Filtres actifs" className="w-1.5 h-1.5 rounded-full bg-[var(--app-accent)]"/>}</button>
-    {open && <div role="dialog" aria-label="Filtres du Ladder" className="absolute right-0 top-8 z-40 w-[300px] bg-card border border-border rounded-lg shadow-lg flex flex-col max-h-[420px] text-[12px] text-foreground">
+      <I d="M3 5h18l-7 8v5l-4 2v-7z" c="w-3.5 h-3.5"/>{t("Filtrer")}{active && <span aria-label={t("Filtres actifs")} className="w-1.5 h-1.5 rounded-full bg-[var(--app-accent)]"/>}</button>
+    {open && <div role="dialog" aria-label={t("Filtres du Ladder")} className="absolute right-0 top-8 z-40 w-[300px] bg-card border border-border rounded-lg shadow-lg flex flex-col max-h-[420px] text-[12px] text-foreground">
       <div className="flex-1 overflow-auto scroll-thin p-3 space-y-3">
-        <section><H>Procédures</H>
-          <input aria-label="Rechercher une procédure" value={pq} onChange={e=>setPq(e.target.value)} placeholder="Rechercher…" className={sel+" mb-1.5"}/>
-          <div className="flex gap-3 mb-1 text-[11.5px]"><button onClick={()=>setDraft(d=>({...d,procs:[]}))} className="text-brand">Tout sélectionner</button><button onClick={()=>setDraft(d=>({...d,procs:opts.procs}))} className="text-brand">Tout désélectionner</button></div>
+        <section><H>{t("Procédures")}</H>
+          <input aria-label={t("Rechercher une procédure")} value={pq} onChange={e=>setPq(e.target.value)} placeholder="Rechercher…" className={sel+" mb-1.5"}/>
+          <div className="flex gap-3 mb-1 text-[11.5px]"><button onClick={()=>setDraft(d=>({...d,procs:[]}))} className="text-brand">{t("Tout sélectionner")}</button><button onClick={()=>setDraft(d=>({...d,procs:opts.procs}))} className="text-brand">{t("Tout désélectionner")}</button></div>
           {opts.procs.filter(p=>p.toLowerCase().includes(pq.toLowerCase())).map(p=><label key={p} className="flex items-center gap-2 h-6 cursor-pointer"><input type="checkbox" checked={!draft.procs.includes(p)} onChange={()=>toggle('procs',p)}/><span className="truncate">{procedureDisplayName(p)}</span></label>)}
-          {opts.procs.length===0 && <div className="text-muted-foreground">Aucune procédure.</div>}
+          {opts.procs.length===0 && <div className="text-muted-foreground">{t("Aucune procédure.")}</div>}
         </section>
         <section><H>Messages</H><div className="space-y-1.5">
-          <input aria-label="Nom de message" value={draft.text} onChange={e=>setDraft(d=>({...d,text:e.target.value}))} placeholder="Nom de message…" className={sel}/>
-          <select aria-label="Type de message" value={draft.type} onChange={e=>setDraft(d=>({...d,type:e.target.value}))} className={sel}><option value="">Tous les types</option>{opts.types.map(x=>{
+          <input aria-label={t("Nom de message")} value={draft.text} onChange={e=>setDraft(d=>({...d,text:e.target.value}))} placeholder={t("Nom de message…")} className={sel}/>
+          <select aria-label={t("Type de message")} value={draft.type} onChange={e=>setDraft(d=>({...d,type:e.target.value}))} className={sel}><option value="">{t("Tous les types")}</option>{opts.types.map(x=>{
             const labels = [...new Set(flow.msgs.flatMap((message,index)=>flow.evidence?.[index]?.protocol===x?[interfaceProtocolLabel(message[0],x)]:[]))];
             return <option key={x} value={x}>{labels.length?labels.join(' / '):x}</option>;
           })}</select>
-          {opts.dirs.length>0 && <select aria-label="Sens" value={draft.dir} onChange={e=>setDraft(d=>({...d,dir:e.target.value}))} className={sel}><option value="">UL et DL</option>{opts.dirs.map(x=><option key={x}>{x}</option>)}</select>}
-          <div className="text-[11px] text-muted-foreground">Les interfaces se filtrent dans la légende en bas du tableau.</div>
+          {opts.dirs.length>0 && <select aria-label={t("Sens")} value={draft.dir} onChange={e=>setDraft(d=>({...d,dir:e.target.value}))} className={sel}><option value="">{t("UL et DL")}</option>{opts.dirs.map(x=><option key={x}>{x}</option>)}</select>}
+
         </div></section>
-        {opts.results.length>0 && <section><H>Résultats</H>{opts.results.map(r=><label key={r} className="flex items-center gap-2 h-6 cursor-pointer"><input type="checkbox" checked={!draft.results.includes(r)} onChange={()=>toggle('results',r)}/><VerdictBadge v={r}/></label>)}</section>}
+        {opts.results.length>0 && <section><H>{t("Résultats")}</H>{opts.results.map(r=><label key={r} className="flex items-center gap-2 h-6 cursor-pointer"><input type="checkbox" checked={!draft.results.includes(r)} onChange={()=>toggle('results',r)}/><VerdictBadge v={r}/></label>)}</section>}
       </div>
       <div className="shrink-0 flex justify-end gap-2 p-2 border-t border-border">
-        <button onClick={()=>{const e=emptyFilter(); setDraft(e); onApply(e);}} className="h-7 px-2.5 rounded-md border border-border text-ink-2">Réinitialiser</button>
-        <button onClick={()=>{onApply(draft); setOpen(false);}} className="h-7 px-3 rounded-md bg-[var(--app-accent)] text-white font-medium">Appliquer</button>
+        <button onClick={()=>{const e=emptyFilter(); setDraft(e); onApply(e);}} className="h-7 px-2.5 rounded-md border border-border text-ink-2">{t("Réinitialiser")}</button>
+        <button onClick={()=>{onApply(draft); setOpen(false);}} className="h-7 px-3 rounded-md bg-[var(--app-accent)] text-white font-medium">{t("Appliquer")}</button>
       </div>
     </div>}
   </div>;
@@ -800,39 +961,46 @@ function Detail({s,sel,setSel,lens,ui,onOpenSession}) {
   const ifs = [...new Set(s.d.msgs.map(m=>m[0]))];
   const shownIdx = useMemo(()=>withoutNestedNas(s.d,visibleMessages(s.d,hidden,mf),nasAttached),[s.d,hidden,mf,nasAttached]); const shownSet = useMemo(()=>new Set(shownIdx),[shownIdx]);
   const step = dir => { const n=s.d.msgs.length; let k=sel; for(let i=0;i<n;i++){ k=(k+dir+n)%n; if(shownSet.has(k)) break; } setSel(k); };
-  useEffect(()=>{ const f=e=>{ if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return; if(e.key==='ArrowDown'||e.key==='j'){e.preventDefault();step(1);} if(e.key==='ArrowUp'||e.key==='k'){e.preventDefault();step(-1);} if(e.key==='f'&&tab==='Ladder') ui.setFull(v=>!v); if(e.key==='Escape') ui.setFull(false); }; window.addEventListener('keydown',f); return ()=>window.removeEventListener('keydown',f); });
+  useEffect(()=>{ const f=e=>{ if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)||document.activeElement?.getAttribute('role')==='separator') return; if(e.key==='ArrowDown'||e.key==='j'){e.preventDefault();step(1);} if(e.key==='ArrowUp'||e.key==='k'){e.preventDefault();step(-1);} if(e.key==='f'&&tab==='Ladder') ui.setFull(v=>!v); if(e.key==='Escape') ui.setFull(false); }; window.addEventListener('keydown',f); return ()=>window.removeEventListener('keydown',f); });
   const tb = "h-7 px-2 rounded-md text-[12px] flex items-center gap-1.5 border transition";
-  const d = s.d, ex = d.links.filter(l=>l[5]==='EXACT').length;
+  const d = s.d;
+  const loadedEvents = d.loadedEvents ?? d.msgs.length;
+  const totalEvents = d.totalEvents ?? loadedEvents;
+  const flowScroll = useRef({top:0,left:0});
+  useEffect(()=>{
+    if(tab==='Ladder' && ref.current) ref.current.scrollTo?.(flowScroll.current);
+  },[tab,ref]);
+  useEffect(()=>{flowScroll.current={top:0,left:0};},[s.id]);
   // 2.9.2 (relecture CLAUDE1 #13 7391245993) — la ligne parente porte le nom du NAS masqué.
   const ladderFlow = useMemo(()=>withNestedNasLabels(d,nasAttached),[d,nasAttached]);
   return (
-    <section className="flex-1 min-h-0 flex flex-col bg-card rounded-xl border border-border overflow-hidden">
+    <section className="analyzer-panel flex-1 min-h-0 flex flex-col bg-card border border-border overflow-hidden">
       <div className="px-3 border-b border-border">
         {s.detailErrors?.map(error => <div key={error.endpoint} role="alert" className="pt-1.5 text-[12px] text-danger">Détail indisponible · {error.endpoint} · {error.message}</div>)}
         <div className="min-h-[38px] flex flex-wrap items-center gap-x-3 min-w-0">
-          {['Ladder','Messages','Corrélation','Plan usager','Comparer'].map(t => <button key={t} onClick={()=>setTab(t)} className={`h-[38px] shrink-0 whitespace-nowrap text-[12.5px] border-b-2 ${tab===t?'border-[var(--app-accent)] text-foreground font-medium':'border-transparent text-muted-foreground hover:text-foreground'}`}>{t}</button>)}
+          {['Ladder','Messages','Corrélation','Plan usager','Comparer'].map(key => <button key={key} onClick={()=>setTab(key)} className={`h-[38px] shrink-0 whitespace-nowrap text-[12.5px] border-b-2 ${tab===key?'border-[var(--app-accent)] text-foreground font-medium':'border-transparent text-muted-foreground hover:text-foreground'}`}>{t(key)}</button>)}
           <span className="ml-auto"/>
           <LadderFilter flow={d} value={mf} onApply={setMf}/>
-          <LadderMore>{!s.provisional && <><button disabled={demo} onClick={()=>{window.location.href=apiPath(callflowExportPath(String(s.id), s.dataset_id));}} className={tb+" border-border"}>Exporter</button><button disabled={demo || s.cap==='—'} onClick={()=>{if(window.confirm('Télécharger cet extrait pcap ?')) window.location.href=apiPath(`/captures/${encodeURIComponent(s.cap)}/download`);}} className={tb+" border-border"}>PCAP</button></>}
-          <button onClick={()=>setZoom(z=>Math.max(0.6,+(z-0.2).toFixed(1)))} title="Zoom arrière" className={`${tb} border-border text-ink-2`}>−</button>
-          <button onClick={()=>setZoom(1)} title="Ajuster à la largeur" className={`${tb} border-border text-ink-2 tabular-nums`}>{zoom===1?'Ajusté':`${Math.round(zoom*100)} %`}</button>
-          <button onClick={()=>setZoom(z=>Math.min(3,+(z+0.2).toFixed(1)))} title="Zoom avant" className={`${tb} border-border text-ink-2`}>+</button>
-          <button onClick={()=>setNasAttached(v=>!v)} aria-pressed={nasAttached} title="Le NAS imbriqué se lit sous le NAS-PDU de son NGAP ; désactiver pour revoir sa ligne" className={`${tb} ${nasAttached?'border-[var(--app-accent)] text-brand':'border-border text-ink-2'}`}>NAS rattaché</button>
-          <button onClick={()=>setTimers(v=>!v)} aria-pressed={timers} title="Afficher les délais entre messages" className={`${tb} ${timers?'border-[var(--app-accent)] text-brand':'border-border text-ink-2'}`}>Timers</button>
-          {!ui.full && <button onClick={()=>ui.setGridHidden(v=>!v)} className={`${tb} border-border text-ink-2 hover:bg-surface-2`}>{ui.gridHidden?'Afficher le tableau':'Masquer le tableau'}</button>}
+          <LadderMore>{!s.provisional && <><button disabled={demo} onClick={()=>{window.location.href=apiPath(callflowExportPath(String(s.id), s.dataset_id));}} className={tb+" border-border"}>{t("Exporter")}</button><button disabled={demo || s.cap==='—'} onClick={()=>{if(window.confirm(t('Télécharger cet extrait pcap ?'))) window.location.href=apiPath(`/captures/${encodeURIComponent(s.cap)}/download`);}} className={tb+" border-border"}>PCAP</button></>}
+          <button onClick={()=>setZoom(z=>Math.max(0.6,+(z-0.2).toFixed(1)))} title={t("Zoom arrière")} className={`${tb} border-border text-ink-2`}>−</button>
+          <button onClick={()=>setZoom(1)} title={t("Ajuster à la largeur")} className={`${tb} border-border text-ink-2 tabular-nums`}>{zoom===1?t('Ajusté'):`${Math.round(zoom*100)} %`}</button>
+          <button onClick={()=>setZoom(z=>Math.min(3,+(z+0.2).toFixed(1)))} title={t("Zoom avant")} className={`${tb} border-border text-ink-2`}>+</button>
+          <button onClick={()=>setNasAttached(v=>!v)} aria-pressed={nasAttached} title="Le NAS imbriqué se lit sous le NAS-PDU de son NGAP ; désactiver pour revoir sa ligne" className={`${tb} ${nasAttached?'border-[var(--app-accent)] text-brand':'border-border text-ink-2'}`}>{t("NAS rattaché")}</button>
+          <button onClick={()=>setTimers(v=>!v)} aria-pressed={timers} title="Afficher les délais entre messages" className={`${tb} ${timers?'border-[var(--app-accent)] text-brand':'border-border text-ink-2'}`}>{t("Délais")}</button>
+          {!ui.full && <button onClick={()=>ui.setGridHidden(v=>!v)} className={`${tb} border-border text-ink-2 hover:bg-surface-2`}>{t(ui.gridHidden?'Afficher le tableau':'Masquer le tableau')}</button>}
 </LadderMore>
-          <button onClick={()=>step(-1)} title="Message précédent (↑)" className={`${tb} shrink-0 border-border text-ink-2 hover:bg-surface-2`}>↑</button>
-          <button onClick={()=>step(1)} title="Message suivant (↓)" className={`${tb} shrink-0 border-border text-ink-2 hover:bg-surface-2`}>↓</button>
-          <button onClick={()=>ui.setFull(v=>!v)} title="Plein écran (F)" className={`${tb} shrink-0 ${ui.full?'border-transparent bg-[var(--app-accent)] text-white':'border-border text-ink-2 hover:bg-surface-2'}`}><I d={ui.full?'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5':'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} c="w-3.5 h-3.5"/>{ui.full?'Quitter':'Plein écran'}</button>
+          <button onClick={()=>step(-1)} title={t("Message précédent (↑)")} className={`${tb} shrink-0 border-border text-ink-2 hover:bg-surface-2`}>↑</button>
+          <button onClick={()=>step(1)} title={t("Message suivant (↓)")} className={`${tb} shrink-0 border-border text-ink-2 hover:bg-surface-2`}>↓</button>
+          <button onClick={()=>ui.setFull(v=>!v)} title={t("Plein écran (F)")} className={`${tb} shrink-0 ${ui.full?'border-transparent bg-[var(--app-accent)] text-white':'border-border text-ink-2 hover:bg-surface-2'}`}><I d={ui.full?'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5':'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} c="w-3.5 h-3.5"/>{t(ui.full?'Quitter':'Plein écran')}</button>
           {s.detailLoading && d.msgs.length===0
-            ? <span className="shrink-0 whitespace-nowrap text-[12px] text-muted-foreground">chargement…</span>
-            : <span title={`${shownIdx.length} messages affichés ; ${d.loadedEvents ?? d.msgs.length} événements chargés sur ${d.totalEvents ?? d.msgs.length}`} className="shrink-0 whitespace-nowrap text-[12px] text-muted-foreground"><b className="text-foreground tabular-nums">{d.loadedEvents ?? d.msgs.length} / {d.totalEvents ?? d.msgs.length}</b> événements chargés</span>}
+            ? <span className="shrink-0 whitespace-nowrap text-[12px] text-muted-foreground">{t("chargement…")}</span>
+            : <span data-session-event-count title={`${shownIdx.length} ${t('messages affichés')}`} className="shrink-0 whitespace-nowrap text-[12px] text-muted-foreground"><span className="text-foreground tabular-nums">{s.detailLoading&&loadedEvents<totalEvents?`${loadedEvents} / ${totalEvents}`:loadedEvents}</span> {t(loadedEvents===1?'événement':'événements')}</span>}
         </div>
       </div>
-      <div ref={ref} className="flex-1 overflow-auto scroll-thin">
-        {s.detailLoading && d.msgs.length===0 && <div role="status" className="p-6 text-center text-[12.5px] text-muted-foreground">Chargement du déroulé de la session…</div>}
-        {tab==='Ladder' && d.displayOrder==='probe' && <p className="px-3 py-1 text-[11.5px] text-muted-foreground">Plusieurs sondes : messages regroupés par sonde, sans tri par heure entre sondes.</p>}
-        {tab==='Ladder' && d.displayOrder==='canonical' && <p className="px-3 py-1 text-[11.5px] text-muted-foreground">Heures incomplètes : ordre canonique (capture, séquence).</p>}
+      <div ref={ref} onScroll={e=>{if(tab==='Ladder')flowScroll.current={top:e.currentTarget.scrollTop,left:e.currentTarget.scrollLeft};}} className="flex-1 overflow-auto scroll-thin">
+        {s.detailLoading && d.msgs.length===0 && <div role="status" className="p-6 text-center text-[12.5px] text-muted-foreground">{t("Chargement du déroulé de la session…")}</div>}
+        {tab==='Ladder' && d.displayOrder==='probe' && <p className="px-3 py-1 text-[11.5px] text-muted-foreground">{t("Plusieurs sondes : messages regroupés par sonde, sans tri par heure entre sondes.")}</p>}
+        {tab==='Ladder' && d.displayOrder==='canonical' && <p className="px-3 py-1 text-[11.5px] text-muted-foreground">{t("Heures incomplètes : ordre canonique (capture, séquence).")}</p>}
         {tab==='Ladder' && !(s.detailLoading && d.msgs.length===0) && <Ladder d={ladderFlow} sel={sel} setSel={setSel} lens={lens} hidden={hidden} collapsed={collapsed} width={width} zoom={zoom} timers={timers} allowed={shownSet}/>}
         {tab==='Messages' && <table className="w-full text-[12.5px]"><tbody>{d.msgs.map((m,k)=>[m,k]).filter(([,k])=>shownSet.has(k)).map(([m,k])=>(
           <tr key={k} onClick={()=>setSel(k)} className={`cursor-pointer ${sel===k?'bg-brand-soft':'hover:bg-surface-2'}`}>
@@ -844,7 +1012,7 @@ function Detail({s,sel,setSel,lens,ui,onOpenSession}) {
         {(tab==='Plan usager'||tab==='Comparer') && <div className="p-8 text-[13px] text-muted-foreground">{tab==='Plan usager' ? `Volumes UL / DL par TEID, comparés aux règles et rapports d’usage ${interfaceProtocolLabel('N4')}.` : 'Choisis une session réussie de même procédure pour aligner les deux flux et voir le point de bifurcation.'}</div>}
       </div>
     
-      <div className="shrink-0 h-7 px-3 flex items-center gap-1.5 border-t border-border bg-card overflow-x-auto scroll-thin" aria-label="Légende des interfaces"><span className="text-[11px] text-muted-foreground shrink-0">Interfaces</span>{ifs.map(i=>{const off=hidden.includes(i); return <button key={i} aria-pressed={!off} onClick={()=>setHidden(off?hidden.filter(x=>x!==i):[...hidden,i])} title={off?`Afficher ${i}`:`Masquer ${i}`} className={`h-6 px-0.5 rounded-md border transition ${off?'opacity-35 border-transparent':'border-border bg-card'}`}><Tag i={i}/></button>;})}<span className="ml-auto text-[11px] text-muted-foreground shrink-0 hidden lg:inline">cliquer pour masquer ou afficher une interface</span></div>
+      <div className="analyzer-legend shrink-0 h-7 px-3 flex items-center gap-1.5 border-t border-border bg-card overflow-x-auto scroll-thin" aria-label={t("Légende des interfaces")}><span className="text-[11px] text-muted-foreground shrink-0">{t("Interfaces")}</span>{ifs.map(i=>{const off=hidden.includes(i); return <button key={i} aria-pressed={!off} onClick={()=>setHidden(off?hidden.filter(x=>x!==i):[...hidden,i])} title={`${t(off?'Afficher':'Masquer')} ${i}`} className={`h-6 px-0.5 rounded-md border transition ${off?'opacity-35 border-transparent':'border-border bg-card'}`}><Tag i={i}/></button>;})}</div>
     </section>
   );
 }
@@ -893,6 +1061,7 @@ function Inspector({s,sel,lens,setLens,width,onHide}) {
   // Les anciennes préférences renvoient à leur panneau équivalent.
   const [tab,setTab] = useState(()=>{ try { const saved=localStorage.getItem('polaris-insp-tab')||'Décodage'; return saved==='Hex'?'Décodé':saved==='Identité'?'UE Info':saved; } catch(e) { return 'Décodage'; } });
   useEffect(()=>{ try { localStorage.setItem('polaris-insp-tab',tab); } catch(e) {} },[tab]);
+  const labels = {'Décodage':'Arbre du message','Décodé':'Champs du paquet'};
   const d = s.d, m = d.msgs[Math.min(sel,d.msgs.length-1)];
   const evidence = d.evidence?.[Math.min(sel,d.msgs.length-1)];
   const identities=useSessionIdentities(s.session_id,true,s.dataset_id);
@@ -903,18 +1072,18 @@ function Inspector({s,sel,lens,setLens,width,onHide}) {
   if (!m) return <aside className="p-4 text-muted-foreground">Non disponible</aside>;
   const shared = m[5] ? d.msgs.filter(x=>x[5]===m[5]).length : 0;
   return (
-    <aside style={{width}} aria-label="Décodage" className="shrink-0 bg-card flex flex-col min-w-0 rounded-xl border border-border overflow-hidden">
-      <div className="h-10 shrink-0 flex items-end gap-3 px-3 border-b border-border overflow-x-auto scroll-thin">
-        {['Décodage','Preuves','Décodé','UE Info'].map(t => <button key={t} onClick={()=>setTab(t)} aria-pressed={tab===t} title={t==='Décodé'?'Champs décodés autorisés du paquet':undefined} className={`h-9 shrink-0 whitespace-nowrap text-[12.5px] border-b-2 ${tab===t?'border-[var(--app-accent)] text-foreground font-medium':'border-transparent text-muted-foreground hover:text-foreground'}`}>{t}</button>)}
-        <button onClick={onHide} title="Masquer le panneau" className="ml-auto mb-2 w-7 h-7 shrink-0 rounded-md grid place-items-center text-subtle hover:bg-muted hover:text-foreground"><I d="M15 4v16M4 4h16v16H4z" c="w-3.5 h-3.5"/></button>
+    <aside style={{width}} aria-label={t('Décodage')} className="analyzer-panel shrink-0 bg-card flex flex-col min-w-0 border border-border overflow-hidden">
+      <div className="h-9 shrink-0 flex items-end gap-3 px-2 border-b border-border overflow-x-auto scroll-thin">
+        {['Décodage','Preuves','Décodé','UE Info'].map(key => <button key={key} onClick={()=>setTab(key)} aria-pressed={tab===key} title={key==='Décodé'?t('Champs décodés autorisés du paquet'):undefined} className={`h-9 shrink-0 whitespace-nowrap text-[12.5px] border-b-2 ${tab===key?'border-[var(--app-accent)] text-foreground font-medium':'border-transparent text-muted-foreground hover:text-foreground'}`}>{t(labels[key]??key)}</button>)}
+        <button onClick={onHide} title={t('Masquer le panneau')} className="ml-auto mb-2 w-7 h-7 shrink-0 rounded-md grid place-items-center text-subtle hover:bg-muted hover:text-foreground"><I d="M15 4v16M4 4h16v16H4z" c="w-3.5 h-3.5"/></button>
       </div>
-      <div className="flex-1 min-h-0 overflow-auto scroll-thin p-3 text-[12px]">
+      <div className="flex-1 min-h-0 overflow-auto scroll-thin p-2 text-[12px]">
         {tab==='Décodage' && <div className="space-y-3">
           <div><div className="flex items-center gap-2"><Tag i={m[0]} protocol={eventQuery.data?.data?.protocol ?? evidence?.protocol}/><ProbeTypeBadge probeType={probeType}/><span className="font-mono text-[11.5px] text-muted-foreground">message #<PayloadValue value={available(evidence?.seq ?? Math.min(sel,d.msgs.length-1)+1)}/></span>{evidence?.decoding_status && <span className="ml-auto text-[11px] font-semibold text-muted-foreground border border-border rounded px-1">{String(evidence.decoding_status)}</span>}</div>
             <div className="mt-1 text-[13px] font-semibold text-foreground leading-snug">{m[1]}</div><div className="text-muted-foreground text-[12px]">{m[2]}</div></div>
-          {eventQuery.isPending && evidence && <div className="text-muted-foreground">Chargement du décodage…</div>}
+          {eventQuery.isPending && evidence && <div className="text-muted-foreground">{t("Chargement du décodage…")}</div>}
           {eventQuery.isError && <div role="alert" className="rounded-md border border-danger-line bg-danger-soft px-2 py-1.5 text-[11.5px] text-danger">Échec <span className="font-mono">GET {apiPath(`/events/${encodeURIComponent(String(evidence?.event_id ?? evidence?.id ?? ''))}`)}</span> → {eventQuery.error.status ? `HTTP ${eventQuery.error.status}` : 'réseau'}{eventQuery.error.code && eventQuery.error.code!=='HTTP_ERROR' ? ` · ${eventQuery.error.code}` : ''}{evidence?.decoded_ie_tree ? ' — arbre affiché depuis le callflow.' : ''}</div>}
-          {(()=>{ const t = eventQuery.data?.data?.decoded_ie_tree ?? evidence?.decoded_ie_tree; return (eventQuery.data || t) ? <DecodeTree key={`${sel}:${evidence?.event_id ?? ""}`} defaultExpanded tree={t&&typeof t==='object'?t:t==null?{}:{valeur:t}}/> : null; })()}
+          {(()=>{ const tree = eventQuery.data?.data?.decoded_ie_tree ?? evidence?.decoded_ie_tree; return (eventQuery.data || tree) ? <DecodeTree key={`${sel}:${evidence?.event_id ?? ""}`} defaultExpanded inspector translate={t} tree={tree&&typeof tree==='object'?tree:tree==null?{}:{valeur:tree}}/> : null; })()}
           {!eventQuery.data && !evidence?.decoded_ie_tree && <div className="rounded-md border border-border bg-surface-2 p-3 font-mono text-[11.5px] leading-[1.9] text-ink-2">
             <div>▾ {m[1].split(' ')[0]} PDU</div>
             <div className="pl-4">▾ {m[1].split(' ').slice(1).join(' ')}</div>
@@ -922,11 +1091,11 @@ function Inspector({s,sel,lens,setLens,width,onHide}) {
             {m[4] && <div className="pl-8">{m[4]} : <PayloadValue value={m[5]}/></div>}
           </div>}
         </div>}
-        {tab==='UE Info' && <div><Lbl>Informations UE</Lbl><dl className="grid grid-cols-[100px_1fr] gap-y-0.5 text-[11.5px]">
+        {tab==='UE Info' && <div><Lbl>{t("Informations UE")}</Lbl><dl className="grid grid-cols-[100px_1fr] gap-y-0.5 text-[11.5px]">
             {[['IMSI / SUPI',observedIdentity(ids,'subscriber')],['TMSI / GUTI',temporaryInMessage(observedIdentity(ids,'temporary'))],['S-TMSI',observedIdentity(ids,'s_tmsi')],['M-TMSI',observedIdentity(ids,'m_tmsi')],['IMEI(SV) / PEI',observedIdentity(ids,'equipment')],['MSISDN / GPSI',observedIdentity(ids,'directory')],['Identifiant UE',s.ue],['Technologie',s.rat],['Cellule',cellInMessage(cellFromTree(eventQuery.data?.data?.decoded_ie_tree ?? evidence?.decoded_ie_tree))],['PCI',s.pci],['EARFCN / ARFCN',s.arfcn ?? s.earfcn ?? s.nr_arfcn],['MME / AMF',s.core_node ?? s.serving_node],['PDU Session ID',s.pdu_session_id]].map(([k,v])=><React.Fragment key={k}><dt className="text-muted-foreground">{k}</dt><dd className="flex min-w-0 items-center gap-1"><PayloadValue className="block min-w-0 truncate" value={available(v)} title={String(available(v))}/>{['Identifiant UE','IMSI / SUPI'].includes(k) && v && !/^(?:—|non observé|masqué)$/i.test(String(v)) && <CopyValue key={String(v)} value={String(v)} label={`Copier ${k}`}/>}</dd></React.Fragment>)}
           </dl></div>}
         {tab==='Preuves' && <div className="space-y-2">
-          <details className="rounded-md border border-border"><summary className="px-2 h-7 flex items-center cursor-pointer text-[11.5px] font-medium text-ink-2">Métadonnées techniques</summary>
+          <details className="rounded-md border border-border"><summary className="px-2 h-7 flex items-center cursor-pointer text-[11.5px] font-medium text-ink-2">{t("Métadonnées techniques")}</summary>
             <dl className="grid grid-cols-[110px_1fr] gap-y-1 font-mono text-[11.5px] p-2 pt-0">
               <dt className="text-muted-foreground">capture_id</dt><dd><PayloadValue value={available(proof.capture_id)}/></dd><dt className="text-muted-foreground">seq</dt><dd><PayloadValue value={available(proof.seq)}/></dd>
               <dt className="text-muted-foreground">packet_number</dt><dd><PayloadValue value={available(proof.packet_number)}/></dd><dt className="text-muted-foreground">probe_type</dt><dd><PayloadValue value={available(probeType)}/></dd><dt className="text-muted-foreground">décodeurs</dt><dd><PayloadValue value={decoderVersions(versions.data?.data?.decoders)}/></dd>
@@ -943,7 +1112,7 @@ function Inspector({s,sel,lens,setLens,width,onHide}) {
           <div>event_id <PayloadValue value={available(proof.event_id ?? evidence?.id)}/> · seq <PayloadValue value={available(proof.seq)}/></div>{provenance.isError && <div>{provenance.error.message}</div>}{packets.data && <div>Paquets : {records(packets.data.data,'packets').length}</div>}<div>Règles : {rules.isError ? rules.error.message : JSON.stringify(rules.data?.data ?? [])}</div>{d.links.map((l,k)=>(
           <div key={k} className="rounded-md border border-border p-3"><div className="flex items-center gap-2"><Tag i={l[2]} protocol={d.evidence?.[l[0]]?.protocol}/><span className="text-subtle">→</span><Tag i={l[3]} protocol={d.evidence?.[l[1]]?.protocol}/><span className="ml-auto"><Stat s={l[5]}/></span></div>
           <div className="font-mono text-[11.5px] mt-2 text-ink-2">{l[4]}</div><div className="text-[11.5px] text-subtle mt-0.5">messages {l[0]===null?'—':l[0]+1}{l[1]!==null?` ↔ ${l[1]+1}`:` → aucun message ${interfaceProtocolLabel('N4')}`} · matched_rules : {JSON.stringify(l[6] ?? [])}</div></div>))}</div>}
-        {tab==='Décodé' && (()=>{ if(decoded.isPending && decoded.fetchStatus!=='idle') return <div className="text-muted-foreground">Chargement du décodage…</div>;
+        {tab==='Décodé' && (()=>{ if(decoded.isPending && decoded.fetchStatus!=='idle') return <div className="text-muted-foreground">{t("Chargement du décodage…")}</div>;
           if(!decoded.data && !decoded.error) return <div role="status" className="text-muted-foreground">Paquet non identifié : décodage indisponible.</div>;
           const view=decodedViewState(decoded.data?.data, decoded.error); if(view.kind!=='fields') return <div role="status" className={view.kind==='unavailable'?'text-muted-foreground':'rounded-md border border-border bg-surface-2 px-2 py-1.5 text-ink-2'}>{view.message}</div>;
           if(!view.fields.length) return <div role="status" className="text-muted-foreground">Aucun champ décodé sur la liste blanche.</div>;
@@ -1797,16 +1966,14 @@ function App() {
   useEffect(()=>{ try { localStorage.setItem(LAYOUT_KEY,JSON.stringify({gridPct,gridHidden,insPct,anaPct,insHidden,anaHidden,jouPct,jouHidden,geoPct,geoHidden})); } catch(e) {} },[gridPct,gridHidden,insPct,anaPct,insHidden,anaHidden,jouPct,jouHidden,geoPct,geoHidden]);
   const mainRef = useRef(null), lowRef = useRef(null), rowRef = useRef(null);
   const resetLayout = () => { setGridPct(DEF.gridPct); setInsPct(DEF.insPct); setAnaPct(DEF.anaPct); setJouPct(DEF.jouPct); setGeoPct(DEF.geoPct); };
-  const drag = (e,kind) => { e.preventDefault(); const r = (kind==='h'?mainRef:rowRef).current.getBoundingClientRect();
+  const drag = (e,kind) => { e.preventDefault(); const r = rowRef.current.getBoundingClientRect();
     const mv = ev => {
-      if(kind==='h') return setGridPct(Math.min(70,Math.max(12,(ev.clientY-r.top)/r.height*100)));
       const fromRight = (r.right-ev.clientX)/r.width*100;
       if(kind==='ana') setAnaPct(Math.min(40,Math.max(14,fromRight)));
       else if(kind==='jou') setJouPct(Math.min(45,Math.max(16,fromRight-(anaHidden?0:anaPct)-(insHidden?0:insPct))));
-      else setInsPct(Math.min(45,Math.max(14,fromRight-(anaHidden?0:anaPct))));
     };
     const up = () => { window.removeEventListener('mousemove',mv); window.removeEventListener('mouseup',up); document.body.style.cursor=''; };
-    document.body.style.cursor = kind==='h'?'row-resize':'col-resize'; window.addEventListener('mousemove',mv); window.addEventListener('mouseup',up); };
+    document.body.style.cursor = 'col-resize'; window.addEventListener('mousemove',mv); window.addEventListener('mouseup',up); };
   const ui = {full,setFull,gridHidden,setGridHidden};
   useEffect(()=>{ setMsg(0); setLens(null); },[s?.id]);
   return (
@@ -1815,11 +1982,11 @@ function App() {
       {sessionFilter.publicationRetrySeconds != null ? <div role="status" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div> : requestError && <div role="alert" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">{requestError}</div>}
       {page==='settings' ? <Settings theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} admin={admin} demo={demo} metrics={metrics} health={health} safety={storageSafety} alerts={homeAlerts} lang={lang} alertFocus={alertFocus} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} admin={admin} lang={lang} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
       {!full && <Tabs tabs={tabs} active={view==='library'?null:tabId} home={view==='library'} onPick={pickTab} onClose={closeTab} onHome={()=>setAview('queries')} onNew={()=>newTab()}/>}
-      {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} storedApplication={active.queryApplication} onApplication={queryApplication=>patch(active.id,{queryApplication})} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className={`polaris-engineering-workspace relative flex-1 flex min-h-0 p-2 bg-surface-2 ${geoFocus && !full ? "geo-workspace-focus" : ""}`}>
+      {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} storedApplication={active.queryApplication} onApplication={queryApplication=>patch(active.id,{queryApplication})} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className={`analyzer-workspace polaris-engineering-workspace relative flex-1 flex min-h-0 p-2 bg-surface-2 ${geoFocus && !full ? "geo-workspace-focus" : ""}`}>
         <main inert={geoActive && geoFullscreen && !full ? true : undefined} ref={mainRef} className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
           {!full && !gridHidden && <>
             <Grid key={active?.id} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})}/>
-            <div role="separator" aria-label="Hauteur du tableau des sessions" aria-orientation="horizontal" aria-valuenow={Math.round(gridPct)} aria-valuemin={12} aria-valuemax={70} tabIndex={0}
+            <div role="separator" aria-label={t('Hauteur du tableau des sessions')} aria-orientation="horizontal" aria-valuenow={Math.round(gridPct)} aria-valuemin={12} aria-valuemax={70} tabIndex={0}
               onKeyDown={event=>{
                 const delta = event.key==='ArrowDown'?2:event.key==='ArrowUp'?-2:0;
                 if(!delta) return;
@@ -1827,7 +1994,9 @@ function App() {
                 event.stopPropagation();
                 setGridPct(value=>Math.min(70,Math.max(12,value+delta)));
               }}
-              onMouseDown={e=>drag(e,'h')} onDoubleClick={resetLayout} title="Glisser pour redimensionner · double-clic pour restaurer" className="group h-2 shrink-0 cursor-row-resize relative"><div className="absolute left-1/2 -translate-x-1/2 top-[3px] h-[2px] w-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:w-full transition-all"/></div>
+              onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);}}
+              onPointerMove={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return;const r=mainRef.current.getBoundingClientRect();setGridPct(Math.min(70,Math.max(12,(e.clientY-r.top)/r.height*100)));}}
+              onDoubleClick={()=>setGridPct(DEF.gridPct)} title={t('Hauteur du tableau des sessions')} className="analyzer-splitter group h-2 shrink-0 cursor-row-resize relative"><div className="absolute left-1/2 -translate-x-1/2 top-[3px] h-[2px] w-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:w-full transition-all"/></div>
           </>}
           <div ref={lowRef} className="flex-1 min-h-0 flex">
             <div className="flex-1 min-h-0 min-w-0 flex flex-col">{selected ? <Detail s={selected} sel={msg} setSel={setMsg} lens={lens} ui={ui} onOpenSession={id=>setSel(id)}/> : <div className="p-8 text-muted-foreground polaris-card flex-1">{sessionsQuery.isError ? sessionsQuery.error.message : sessionsQuery.isPending ? "Connexion POLARIS…" : "Aucune session"}</div>}</div>
@@ -1851,15 +2020,20 @@ function App() {
         </>}
         <div className="geo-side-panels contents" inert={geoActive && geoFullscreen && !full ? true : undefined}>
         {selected && !full && (jouHidden ? null : <><div onMouseDown={e=>drag(e,'jou')} onDoubleClick={resetLayout} title="Glisser pour redimensionner · double-clic pour restaurer" className="group w-2 shrink-0 cursor-col-resize relative"><div className="absolute top-1/2 -translate-y-1/2 left-[3px] w-[2px] h-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:h-full transition-all"/></div><aside style={{width:`${jouPct}%`}} aria-label="Parcours abonné" className="shrink-0 bg-card flex flex-col min-w-0 rounded-xl border border-border overflow-hidden"><div className="h-[42px] shrink-0 px-4 flex items-center border-b border-border"><span className="text-[13px] font-semibold text-foreground">Parcours abonné</span><button onClick={()=>setJouHidden(true)} title="Masquer Parcours abonné" className="ml-auto w-7 h-7 rounded-md grid place-items-center text-muted-foreground hover:bg-muted">×</button></div><div className="flex-1 overflow-auto scroll-thin"><SubscriberJourney s={selected} onOpen={id=>{ if(id) setSel(id); }}/></div></aside></>)}
-        {selected && !full && (insHidden ? null : <><div onMouseDown={e=>drag(e,'ins')} onDoubleClick={resetLayout} title="Glisser pour redimensionner · double-clic pour restaurer" className="group w-2 shrink-0 cursor-col-resize relative"><div className="absolute top-1/2 -translate-y-1/2 left-[3px] w-[2px] h-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:h-full transition-all"/></div><Inspector key={selected.id} s={selected} sel={msg} lens={lens} setLens={setLens} width={`${insPct}%`} onHide={()=>setInsHidden(true)}/></>)}
+        {selected && !full && (insHidden ? null : <><div role="separator" aria-label={t('Largeur du panneau de décodage')} aria-orientation="vertical"
+          aria-valuemin={14} aria-valuemax={45} aria-valuenow={Math.round(insPct)} tabIndex={0}
+          onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();e.currentTarget.dataset.x=String(e.clientX);e.currentTarget.dataset.width=String(insPct);e.currentTarget.setPointerCapture(e.pointerId);}}
+          onPointerMove={e=>{if(!e.currentTarget.hasPointerCapture(e.pointerId))return;setInsPct(Math.min(45,Math.max(14,Number(e.currentTarget.dataset.width)+(Number(e.currentTarget.dataset.x)-e.clientX)*100/rowRef.current.clientWidth)));}}
+          onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();setInsPct(value=>Math.min(45,Math.max(14,value+(e.key==='ArrowLeft'?2:-2))));}}}
+          onDoubleClick={()=>setInsPct(DEF.insPct)} title={t('Largeur du panneau de décodage')} className="analyzer-splitter group w-2 shrink-0 cursor-col-resize relative"><div className="absolute top-1/2 -translate-y-1/2 left-[3px] w-[2px] h-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:h-full transition-all"/></div><Inspector key={selected.id} s={selected} sel={msg} lens={lens} setLens={setLens} width={`${insPct}%`} onHide={()=>setInsHidden(true)}/></>)}
         {selected && !full && (anaHidden ? null : <><div onMouseDown={e=>drag(e,'ana')} onDoubleClick={resetLayout} title="Glisser pour redimensionner · double-clic pour restaurer" className="group w-2 shrink-0 cursor-col-resize relative"><div className="absolute top-1/2 -translate-y-1/2 left-[3px] w-[2px] h-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:h-full transition-all"/></div><SessionAnalysis onOpenSession={id=>setSel(id)} s={selected} width={`${anaPct}%`} loading={bundle.callflow.isFetching || bundle.events.isFetching} onPick={k=>setMsg(Math.max(0,k))} onHide={()=>setAnaHidden(true)}/></>)}
         </div>
-        {selected && !full && <nav inert={geoActive && geoFullscreen ? true : undefined} aria-label="Panneaux" className="ml-2 w-10 shrink-0 self-stretch bg-card rounded-xl border border-border flex flex-col items-center py-2 gap-1">
-          {[['Geolocating',geoHidden,v=>{if(v) closeGeo(); else setGeoHidden(false);},'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5'],['Parcours abonné',jouHidden,setJouHidden,'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-3.3 3.6-6 8-6s8 2.7 8 6'],['Décodage',insHidden,setInsHidden,'M8 6l-6 6 6 6M16 6l6 6-6 6'],['Analyse sessions',anaHidden,setAnaHidden,'M4 20V10M10 20V4M16 20v-7M22 20H2']].map(([l,h,set,d])=><button key={l} type="button" onClick={()=>{ if(geoFocus && l!=='Geolocating') {setGeoMode('standard'); set(false);} else set(!h); }} aria-pressed={!h && (!geoFocus || l==='Geolocating')} title={`${h?'Afficher':'Masquer'} ${l}`} className={`w-8 rounded-lg flex flex-col items-center gap-2 py-2.5 transition ${!h?'bg-brand-soft text-brand':'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><I d={d} c="w-4 h-4"/><span className="[writing-mode:vertical-rl] text-[11.5px] font-medium">{l}</span></button>)}
+        {selected && !full && <nav inert={geoActive && geoFullscreen ? true : undefined} aria-label={t('Panneaux')} className="ml-2 w-10 shrink-0 self-stretch bg-card rounded-xl border border-border flex flex-col items-center py-2 gap-1">
+          {[['Geolocating',geoHidden,v=>{if(v) closeGeo(); else setGeoHidden(false);},'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5'],['Parcours abonné',jouHidden,setJouHidden,'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-3.3 3.6-6 8-6s8 2.7 8 6'],['Décodage',insHidden,setInsHidden,'M8 6l-6 6 6 6M16 6l6 6-6 6'],['Analyse sessions',anaHidden,setAnaHidden,'M4 20V10M10 20V4M16 20v-7M22 20H2']].map(([l,h,set,d])=><button key={l} type="button" onClick={()=>{ if(geoFocus && l!=='Geolocating') {setGeoMode('standard'); set(false);} else set(!h); }} aria-pressed={!h && (!geoFocus || l==='Geolocating')} title={`${t(h?'Afficher':'Masquer')} ${t(l)}`} className={`w-8 rounded-lg flex flex-col items-center gap-2 py-2.5 transition ${!h?'bg-brand-soft text-brand':'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><I d={d} c="w-4 h-4"/><span className="[writing-mode:vertical-rl] text-[11.5px] font-medium">{t(l)}</span></button>)}
         </nav>}
       </div>}</>}
       <footer className="polaris-statusbar min-h-7 py-1 shrink-0 bg-card border-t border-border flex flex-wrap items-center gap-x-5 gap-y-0.5 px-4 text-[11.5px] leading-[18px] text-muted-foreground tabular-nums">
-        <span className="whitespace-nowrap">Capture : {available(metrics.data?.data?.capture_state)}</span><span className="whitespace-nowrap">Segments ingérés : {available(metrics.data?.data?.segments_ingested)}</span>
+        <span className="whitespace-nowrap">{t('Capture')} : {available(metrics.data?.data?.capture_state)}</span><span className="whitespace-nowrap">{t('Segments ingérés')} : {available(metrics.data?.data?.segments_ingested)}</span>
         <span className="ml-auto font-mono whitespace-nowrap">POLARIS {UI_VERSION}{demo ? ' · Données de démo' : ''}</span>
       </footer>
     </div>

@@ -191,7 +191,7 @@ describe('main screens with simulated REST responses',()=>{
       fireEvent.click(within(panel).getByRole('button',{name:'UE Info'}));
       expect(within(panel).getByText('Identifiant UE')).toBeInTheDocument();
       expect(within(panel).queryByText('payload evidence')).not.toBeInTheDocument();
-      fireEvent.click(within(panel).getByRole('button',{name:'Décodage'}));
+      fireEvent.click(within(panel).getByRole('button',{name:'Arbre du message'}));
       expect(await within(panel).findByText('payload evidence')).toBeInTheDocument();
     } finally { payloads['/events/e1']=original; }
   });
@@ -200,7 +200,7 @@ describe('main screens with simulated REST responses',()=>{
     open('sessions'); fireEvent.click(newQueryButton());
     await executeAppliedQuery();
     const panel=await screen.findByRole('complementary',{name:'Décodage'});
-    const tab=within(panel).getByRole('button',{name:'Décodé'});
+    const tab=within(panel).getByRole('button',{name:'Champs du paquet'});
     expect(tab).toHaveAttribute('title','Champs décodés autorisés du paquet');
     expect(tab).toHaveAttribute('aria-pressed','true');
     expect(within(panel).queryByRole('button',{name:'Hex'})).not.toBeInTheDocument();
@@ -210,7 +210,7 @@ describe('main screens with simulated REST responses',()=>{
     open('sessions'); fireEvent.click(newQueryButton());
     await executeAppliedQuery();
     await screen.findAllByText('Registration Accept');
-    fireEvent.click(screen.getByRole('button',{name:'Décodé'}));
+    fireEvent.click(screen.getByRole('button',{name:'Champs du paquet'}));
     expect(await screen.findByText('ngap.procedureCode')).toBeInTheDocument();
     expect(fetcher.mock.calls.some(([url])=>String(url).endsWith('/packets/c1/45/decoded'))).toBe(true);
     expect(fetcher.mock.calls.filter(([url])=>String(url).includes('/dissect'))).toEqual([]);
@@ -224,7 +224,7 @@ describe('main screens with simulated REST responses',()=>{
     open('sessions'); fireEvent.click(newQueryButton());
     await executeAppliedQuery();
     await screen.findAllByText('Registration Accept');
-    fireEvent.click(screen.getByRole('button',{name:'Décodé'}));
+    fireEvent.click(screen.getByRole('button',{name:'Champs du paquet'}));
     expect(await screen.findByText("Payload masqué : vecteur d'authentification")).toBeInTheDocument();
     expect(screen.queryByRole('alert',{name:/decoded/i})).toBeNull();
   });
@@ -251,7 +251,7 @@ describe('main screens with simulated REST responses',()=>{
       return new Response(JSON.stringify({data:payloads[path]??[],meta:{total:1,...(operatorEnvelope?{identity_access:'operator'}:{})}}),{headers:{'Content-Type':'application/json'}});
     });
     open('sessions'); fireEvent.click(newQueryButton()); await executeAppliedQuery();
-    expect(await screen.findByText('258 / 258')).toBeInTheDocument();
+    await waitFor(()=>expect(document.querySelector('[data-session-event-count]')).toHaveTextContent('258 événements'));
     expect(fetcher.mock.calls.filter(([url])=>String(url).includes('/sessions/s1/callflow')).map(([url])=>String(url))).toHaveLength(3);
     fireEvent.click(screen.getByRole('button',{name:'Messages'}));
     expect(await screen.findAllByTitle('probe_type=vtap')).toHaveLength(58);
@@ -734,7 +734,7 @@ describe('main screens with simulated REST responses',()=>{
       // the procedure group names it renders, so it opens it from the rail
       // (ANR2 OIRAN-POLARIS #13 7391235388, CLAUDE1 7391292735).
       fireEvent.click(screen.getByRole('button',{name:'Analyse sessions'}));
-      fireEvent.click(await screen.findByRole('button',{name:/^Filter/}));
+      fireEvent.click(await screen.findByRole('button',{name:/^Filtrer/}));
       expect(screen.getByRole('dialog',{name:'Filtres du Ladder'})).toBeTruthy();
       expect(await screen.findAllByRole('checkbox',{name:'PFCP Session'})).toHaveLength(1);
       expect(screen.getByRole('complementary',{name:'Analyse sessions'})).toBeTruthy();
