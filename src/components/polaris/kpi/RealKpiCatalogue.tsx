@@ -165,7 +165,6 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
         <Button variant="ghost" className="kpi-control" onClick={()=>addGraph()}><Plus/>{t('Ajouter un graphique')}</Button>
         {api.enabled&&<Button variant="ghost" className="kpi-control query-primary" disabled={!userServiceReady} aria-describedby={userServiceReady?undefined:'user-kpi-availability'} onClick={()=>openEditor?.()}><Plus className="size-3.5" aria-hidden="true"/>{t('Nouveau KPI')}</Button>}
       </header>
-      {!leftOpen&&filters}
       {chartError&&<p role="alert" className="px-3 py-1 text-xs text-warning">{chartError}</p>}
       <DashboardGrid widgets={widgets} editable catalogue active={visible} now={clock} english={english} t={t} definitions={all}
         selected={activeGraph} fullscreen={fullGraph} onFullscreen={setFullGraph} onFocus={selectGraph} onKpi={addKpi}
