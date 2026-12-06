@@ -227,3 +227,14 @@
 .live-kpi-swatch { width:10px; height:10px; border-radius:2px; }
 .live-kpi-editor footer { display:flex; justify-content:flex-end; align-items:center; gap:6px; padding-top:6px; border-top:1px solid var(--border); }
 @media (max-width:1100px) { .live-detail-tabs [role=tab] svg { display:none; } }
+
+.live-trace-start {
+  border-block: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+}
+div.live-trace-start, .live-trace-start td { padding: .3rem .6rem; }
+[data-live-row][data-historical="true"]:not([aria-selected="true"], [data-selected="true"]) { background: var(--surface-2); }
+.live-seed-indicator[aria-pressed="true"] { box-shadow: inset 0 0 0 1px currentColor; }

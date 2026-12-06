@@ -70,6 +70,8 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
   const [realUe, setRealUe] = useState(null);
   const [journal, setJournal] = useState([]);
   const [msgs, setMsgs] = useState([]); const [buf, setBuf] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [showHistory, setShowHistory] = useState(false);
   const [running, setRunning] = useState(true);
   const [marks, setMarks] = useState([]);
   const [delay, setDelay] = useState(0);
@@ -88,6 +90,7 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
   // la reprise. La déduplication métier utilise stable_event_key/event_id.
   const lastOrderKey = useRef(null);
   const deliveredMessageRevisions = useRef(new Map());
+  const deliveredHistoryRevisions = useRef(new Map());
   // Requête de trace conservée uniquement en mémoire pour pouvoir réarmer
   // après un redémarrage API (le store de traces backend est volatil).
   // Cette valeur n'est jamais journalisée ni persistée.
@@ -127,10 +130,10 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
   const seedBanner = demo ? null : liveSeedBanner(traceStats);
   const subscriberPseudonym = demo ? null : observedSubscriberPseudonym(res?.identities?.subscriber_pseudonyms, ueKeys, traceStats);
 
-  useEffect(() => { setMsgs([]); setBuf([]); setThr([]); setMarks([]); setRealUe(null); setProcedureKeys(null); seq.current = 0; setSel(null); if(demo)setTtl(LIVE_TRACE_DURATION_S); }, [res?.ue, demo]);
+  useEffect(() => { setMsgs([]); setHistory([]); setShowHistory(false); setBuf([]); setThr([]); setMarks([]); setRealUe(null); setProcedureKeys(null); seq.current = 0; setSel(null); if(demo)setTtl(LIVE_TRACE_DURATION_S); }, [res?.ue, demo]);
   useEffect(() => { runningRef.current=running; },[running]);
   useEffect(()=>{ if(demo||!traceId)return; const timer=setInterval(()=>{setSseClock(Date.now());setTtl(v=>Math.max(0,v-1));},1000); return()=>clearInterval(timer);},[demo,traceId]);
-  useEffect(()=>{setMsgs([]);setBuf([]);setThr([]);setMarks([]);setRealUe(null);setSel(null);setRightTab('payload');setProcedureKeys(null);lastEventId.current=null;lastOrderKey.current=null;deliveredMessageRevisions.current=new Map();setLastLiveEventAt(null);setSseReconnecting(false);setStreamError(null);setTraceStats(null);},[traceId]);
+  useEffect(()=>{setMsgs([]);setHistory([]);setShowHistory(false);setBuf([]);setThr([]);setMarks([]);setRealUe(null);setSel(null);setRightTab('payload');setProcedureKeys(null);lastEventId.current=null;lastOrderKey.current=null;deliveredMessageRevisions.current=new Map();deliveredHistoryRevisions.current=new Map();setLastLiveEventAt(null);setSseReconnecting(false);setStreamError(null);setTraceStats(null);},[traceId]);
   useEffect(() => { if (!tracking || !demo) return; const script = liveData.scripts[tech]; const t0 = Date.now();
     const id = setInterval(() => {
       const s = script[seq.current % script.length]; seq.current++;
@@ -166,14 +169,20 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
       const receive=(kind)=>(event)=>{
         let data;try{data=JSON.parse(event.data)}catch{return}
         if(event?.lastEventId)lastEventId.current=event.lastEventId;
-        if(countsAsLiveTraffic(kind)){setLastLiveEventAt(Date.now());setSseClock(Date.now());}
+        const historical=kind==='history'||kind==='message'&&data?.historical===true;
+        if(kind==='message'&&(!data||typeof data!=='object'))return;
+        if(!historical&&countsAsLiveTraffic(kind)){setLastLiveEventAt(Date.now());setSseClock(Date.now());}
         if(kind==='message'||kind==='history'){
-          const decision=decideLiveMessage(deliveredMessageRevisions.current,data);
+          if(!data||typeof data!=='object')return;
+          const revisions=historical?deliveredHistoryRevisions:deliveredMessageRevisions;
+          const decision=decideLiveMessage(revisions.current,data);
           if(decision.action==='ignore')return;
-          lastOrderKey.current={captureId:data.capture_id,seq:data.packet_number};
-          if(deliveredMessageRevisions.current.size>LIVE_BUFFER_MAX*2)deliveredMessageRevisions.current=new Map(Array.from(deliveredMessageRevisions.current).slice(-LIVE_BUFFER_MAX));
+          if(!historical)lastOrderKey.current={captureId:data.capture_id,seq:data.packet_number};
+          if(revisions.current.size>LIVE_BUFFER_MAX*2)revisions.current=new Map(Array.from(revisions.current).slice(-LIVE_BUFFER_MAX));
           const utc=liveTimestampUtc(data.timestamp);
-          const m={cap:data.capture_id,seq:data.packet_number,eventId:data.event_id,liveKey:decision.key,revision:decision.revision,renderKey:decision.key||`${String(data.capture_id??'')}\u0000${String(data.packet_number??'')}\u0000${String(data.event_id??'')}\u0000${Date.now()}-${Math.random()}`,ts:utc==='—'?utc:utc.slice(11),utc,rel:'—',ifc:data.interface,proto:data.protocol,from:endpointLabel(data.source),to:endpointLabel(data.destination),name:data.message_name,proc:data.procedure,res:data.result||'—',cause:data.cause||'',kind:data.phase||'message',corr:liveMessageCorrelation(kind),decoded:liveDecodedTree(data.decoded_ie_tree)};if(runningRef.current)setMsgs(x=>upsertLiveMessage(x,m,decision.action,LIVE_BUFFER_MAX));else setBuf(x=>[...x,{m,action:decision.action}].slice(-LIVE_BUFFER_MAX));
+          const m={cap:data.capture_id,seq:data.packet_number,eventId:data.event_id,liveKey:decision.key,revision:decision.revision,renderKey:historical&&decision.key?'history:'+decision.key:decision.key||`${String(data.capture_id??'')}\u0000${String(data.packet_number??'')}\u0000${String(data.event_id??'')}\u0000${Date.now()}-${Math.random()}`,ts:utc==='—'?utc:utc.slice(11),utc,rel:'—',ifc:data.interface,proto:data.protocol,from:endpointLabel(data.source),to:endpointLabel(data.destination),name:data.message_name,proc:data.procedure,res:data.result||'—',cause:data.cause||'',kind:data.phase||'message',corr:liveMessageCorrelation(historical?'history':kind),decoded:liveDecodedTree(data.decoded_ie_tree)};
+          if(historical)setHistory(x=>upsertLiveMessage(x,m,decision.action,LIVE_BUFFER_MAX));
+          else if(runningRef.current)setMsgs(x=>upsertLiveMessage(x,m,decision.action,LIVE_BUFFER_MAX));else setBuf(x=>[...x,{m,action:decision.action}].slice(-LIVE_BUFFER_MAX));
         }else if(kind==='throughput'){const p=liveThroughputPoint(data);if(!p)return;if(runningRef.current)setThr(x=>appendLiveThroughputPoint(x,p));else setBuf(x=>[...x,{p}].slice(-LIVE_BUFFER_MAX));}else if(kind==='ue_info'){setRealUe({tech:data.technology||'5G',info:data});}else if(kind==='status'){setTtl(Math.max(0,Number(data.expires_at||0)-Math.floor(Date.now()/1000)));}else if(kind==='stats'){setTraceStats(data);}
       };
       ['message','history','throughput','ue_info','procedure','marker','status','stats'].forEach(k=>source.addEventListener(k,receive(k)));
@@ -253,23 +262,24 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
     setRes(r); };
   const addMarker=async()=>{if(!traceId)return;await request(`/live/traces/${encodeURIComponent(traceId)}/markers`,{method:'POST',body:{label:`Marqueur ${marks.length+1}`}});const key=msgs.at(-1)&&messageRowKey(msgs.at(-1));if(key!=null)setMarks(m=>[...m,key]);};
 
-  const shown = useMemo(() => msgs.filter(m => (!procedureKeys||procedureKeys.includes(messageRowKey(m))) && !hide.includes(m.ifc)
+  const visibleSource=useMemo(()=>showHistory?[...history,...msgs]:msgs,[showHistory,history,msgs]);
+  const shown = useMemo(() => visibleSource.filter(m => (!procedureKeys||procedureKeys.includes(messageRowKey(m))) && !hide.includes(m.ifc)
     && (!interfaceFilter || m.ifc === interfaceFilter)
     && (!protocolFilter || m.proto === protocolFilter)
     && (!fq.trim() || (interfaceSearchText(m.ifc,m.proto)+' '+m.name+' '+m.proc+' '+m.cause+' '+m.proto).toLowerCase().includes(fq.trim().toLowerCase()))),
-  [msgs, hide, fq, interfaceFilter, protocolFilter, procedureKeys]);
+  [visibleSource, hide, fq, interfaceFilter, protocolFilter, procedureKeys]);
   const observedInterfaces = useMemo(() => {
     const byName = new Map();
-    for (const {ifc, proto} of msgs) {
+    for (const {ifc, proto} of visibleSource) {
       if (!ifc) continue;
       if (!byName.has(ifc)) byName.set(ifc, new Set());
       if (proto) byName.get(ifc).add(proto);
     }
     return byName;
-  }, [msgs]);
+  }, [visibleSource]);
   const ifcs = [...observedInterfaces.keys()];
   const observedProtocol = name => observedInterfaces.get(name)?.size===1 ? [...observedInterfaces.get(name)][0] : undefined;
-  const protocols = [...new Set(msgs.filter(m=>!interfaceFilter || m.ifc === interfaceFilter).map(m=>m.proto).filter(Boolean))];
+  const protocols = [...new Set(visibleSource.filter(m=>!interfaceFilter || m.ifc === interfaceFilter).map(m=>m.proto).filter(Boolean))];
   useLayoutEffect(() => {
     const box = sigBox.current;
     if (!box) return;
@@ -281,7 +291,7 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
       box.scrollLeft = x;
     } else if (running && atEnd.current) box.scrollTop = box.scrollHeight;
   }, [shown, mode, running]);
-  const selM = msgs.find(m => messageRowKey(m) === sel);
+  const selM = visibleSource.find(m => messageRowKey(m) === sel);
   const detailWidth = value => Number.isFinite(value)?Math.max(24, Math.min(65, value)):35;
   const drag = e => {
     e.preventDefault();
@@ -293,7 +303,19 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
     handle.addEventListener('lostpointercapture',()=>handle.removeEventListener('pointermove',mv),{once:true});
   };
   const selectMessage = key => {setSel(key);setRightTab('payload');if(!rightOpen)setRightOpen(true);if(full)setFull(null);};
-  const exportCsv = () => { const h='capture_id,seq,t_rel,interface,protocol,message,src,dst,procedure,result,cause\n'; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([h+shown.map(m=>[m.cap,m.seq,m.rel,m.ifc,m.proto,m.name,m.from,m.to,m.proc,m.res,m.cause].map(x=>`"${x}"`).join(',')).join('\n')],{type:'text/csv'})); a.download='live-'+res.ue+'.csv'; a.click(); };
+  const toggleHistory=()=>{
+    if(showHistory){
+      if(selM?.corr==='HISTORIQUE')setSel(null);
+      if(interfaceFilter&&!msgs.some(message=>message.ifc===interfaceFilter))setInterfaceFilter('');
+      if(protocolFilter&&!msgs.some(message=>message.proto===protocolFilter&&(!interfaceFilter||message.ifc===interfaceFilter)))setProtocolFilter('');
+    }
+    atEnd.current=false;
+    setShowHistory(!showHistory);
+    if(sigBox.current)sigBox.current.scrollTop=0;
+  };
+  const showBoundary=showHistory&&history.length>0;
+  const boundaryIndex=shown.filter(message=>message.corr==='HISTORIQUE').length;
+  const exportCsv = () => { const h='capture_id,seq,t_rel,interface,protocol,message,src,dst,procedure,result,cause\n'; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([h+shown.filter(message=>message.corr!=='HISTORIQUE').map(m=>[m.cap,m.seq,m.rel,m.ifc,m.proto,m.name,m.from,m.to,m.proc,m.res,m.cause].map(x=>`"${x}"`).join(',')).join('\n')],{type:'text/csv'})); a.download='live-'+res.ue+'.csv'; a.click(); };
 
   const sig = <div className="live-callflow" aria-label={t('Call Flow')}>
     <div className="live-flow-toolbar">
@@ -302,20 +324,23 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
         <option value="">{t('Toutes interfaces')}</option>{ifcs.map(name=><option value={name} key={name}>{interfaceProtocolLabel(name,observedProtocol(name))}</option>)}
       </select>
       <select aria-label={t('Protocole')} value={protocolFilter} onChange={event=>setProtocolFilter(event.target.value)} className="h-7 max-w-40 rounded border border-border bg-card px-1 text-[12px]">
-        <option value="">{t('Tous protocoles')}</option>{protocols.map(protocol=><option key={protocol} value={protocol}>{[...new Set(msgs.filter(m=>m.proto===protocol&&(!interfaceFilter||m.ifc===interfaceFilter)).map(m=>interfaceProtocolLabel(m.ifc,protocol)))].join(' · ')}</option>)}
+        <option value="">{t('Tous protocoles')}</option>{protocols.map(protocol=><option key={protocol} value={protocol}>{[...new Set(visibleSource.filter(m=>m.proto===protocol&&(!interfaceFilter||m.ifc===interfaceFilter)).map(m=>interfaceProtocolLabel(m.ifc,protocol)))].join(' · ')}</option>)}
       </select>
       <input aria-label={t('Filtrer messages…')} value={fq} onChange={e=>setFq(e.target.value)} placeholder={t('Filtrer messages…')} className="h-7 w-44 px-2.5 rounded-md border border-border text-[12px] outline-none focus:border-[var(--app-accent)]"/>
-      <span className="ml-auto text-[11px] text-subtle tabular-nums">{shown.length}/{msgs.length}</span>
+      <span className="ml-auto text-[11px] text-subtle tabular-nums">{shown.length}/{visibleSource.length}</span>
       <Button variant="ghost" size="icon" title={t('Plein écran')} aria-label={t('Plein écran Call Flow')} onClick={()=>setFull(full==='sig'?null:'sig')}>{full==='sig'?<Minimize2/>:<Maximize2/>}</Button>
     </div>
     <div ref={sigBox} onScroll={onSigScroll} className="live-trace-scroll scroll-thin">
-      {!tracking ? <Empty t={t} demo={demo} res={res}/> : mode==='ladder' ? <LiveCallFlow t={t} msgs={shown} selected={sel} onSelect={selectMessage} keyOf={messageRowKey} marks={marks}/> :
+      {!tracking ? <Empty t={t} demo={demo} res={res}/> : mode==='ladder' ? <LiveCallFlow t={t} msgs={shown} selected={sel} onSelect={selectMessage} keyOf={messageRowKey} marks={marks} boundaryIndex={showBoundary?boundaryIndex:null}/> :
         <table className="live-trace-table w-full text-[12px]"><thead><tr className="text-left text-[11px] text-subtle">{['Début UTC','Interface : protocole','Capture','Seq','t (s)','Message','Source','Destination','Procédure','Résultat','Cause',''].map(h=><th key={h} scope="col" className={`px-2 py-1.5 font-semibold text-ink-2 border-b border-border whitespace-nowrap ${h==='Début UTC'?'live-trace-utc':h==='Interface : protocole'?'live-trace-ifc':''}`}>{t(h)}</th>)}</tr></thead>
-          <tbody>{shown.map(m=><tr key={messageRowKey(m)} data-live-row={messageRowKey(m)} aria-selected={sel===messageRowKey(m)} data-marked={marks.includes(messageRowKey(m))} tabIndex={0} onKeyDown={e=>{if(e.target===e.currentTarget && (e.key==='Enter'||e.key===' ')){e.preventDefault();selectMessage(messageRowKey(m));}}} onClick={()=>selectMessage(messageRowKey(m))} className="cursor-pointer whitespace-nowrap border-b border-border-subtle focus-visible:outline focus-visible:outline-brand">
+          <tbody>{Array.from({length:shown.length+Number(showBoundary)},(_,index)=>{
+            if(showBoundary&&index===boundaryIndex)return <tr key="trace-start" className="live-trace-start"><td colSpan={12}>{t('Début de la trace')}</td></tr>;
+            const m=shown[index-Number(showBoundary&&index>boundaryIndex)];
+            return <tr key={messageRowKey(m)} data-live-row={messageRowKey(m)} data-historical={m.corr==='HISTORIQUE'} aria-selected={sel===messageRowKey(m)} data-marked={marks.includes(messageRowKey(m))} tabIndex={0} onKeyDown={e=>{if(e.target===e.currentTarget && (e.key==='Enter'||e.key===' ')){e.preventDefault();selectMessage(messageRowKey(m));}}} onClick={()=>selectMessage(messageRowKey(m))} className="cursor-pointer whitespace-nowrap border-b border-border-subtle focus-visible:outline focus-visible:outline-brand">
             <td className="live-trace-utc px-2 py-1 font-mono tabular-nums text-ink-2">{m.utc}</td>
             <td className="live-trace-ifc px-2"><InterfaceBadge name={m.ifc} protocol={m.proto}/>{historicalMarker(m.corr)}</td>
             <td className="px-2 py-1 font-mono text-subtle">{m.cap}</td><td className="px-2.5 font-mono">{m.seq}</td><td className="px-2.5 font-mono text-subtle">{m.rel}</td><td className="px-2.5 text-foreground">{m.name}</td><td className="px-2.5">{m.from}</td><td className="px-2.5">{m.to}</td><td className="px-2.5 text-muted-foreground">{m.proc}</td><td className="px-2.5"><Tag tone={resultTone(m.res)}>{m.res}</Tag></td><td className="px-2.5 text-danger">{m.cause}</td>
-            <td className="px-2.5"><button onClick={e=>{e.stopPropagation();selectMessage(messageRowKey(m));setMode('ladder');}} className="text-[11px] text-brand">{t('→ ladder')}</button></td></tr>)}</tbody></table>}
+            <td className="px-2.5"><button onClick={e=>{e.stopPropagation();selectMessage(messageRowKey(m));setMode('ladder');}} className="text-[11px] text-brand">{t('→ ladder')}</button></td></tr>;})}</tbody></table>}
     </div>
     {<div aria-label="Légende des interfaces" className="flex shrink-0 gap-1 overflow-x-auto scroll-thin border-t border-border px-3 py-1">
       {!ifcs.length&&<span className="text-xs text-muted-foreground">{t('Interfaces')} · —</span>}
@@ -375,13 +400,16 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
             <Btn onClick={()=>{persistOpenSessionContext(buildOpenSessionContext(selM||null, correlatedSessions));setPage('sessions');}}><ArrowRight/>Session Explorer →</Btn>
             <ActionMenu label={t('Actions Live Trace')}>
               {!demo&&traceId&&<DropdownMenuItem onSelect={()=>onOpenTraceCallflow?.(traceId)}><Activity/>{t('Call flow de la trace')}</DropdownMenuItem>}
-              <DropdownMenuItem disabled={!shown.length} onSelect={exportCsv}>{t('Exporter CSV')}</DropdownMenuItem>
+              <DropdownMenuItem disabled={!shown.some(message=>message.corr!=='HISTORIQUE')} onSelect={exportCsv}>{t('Exporter CSV')}</DropdownMenuItem>
             </ActionMenu>
           </div>
         </div>
         {/* compact counters */}
         <div className="w-full px-3 min-h-7 py-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-muted-foreground border-t border-border-subtle">
           {[['Traces actives',traceCount??(demo&&tracking?1:'—')],['Expiration', tracking?`${Math.floor(ttl/60)}:${String(ttl%60).padStart(2,'0')}`:'—'],['Messages',msgs.length],['Tampon',buf.length],['Marqueurs',marks.length],['Techno',ue?.tech||msgs.length?tech:'—']].map(([n,v])=><span key={n}>{t(n)} <b className="text-brand font-medium tabular-nums">{v}</b></span>)}
+          {tracking&&history.length>0&&<button type="button" className="live-seed-indicator" aria-pressed={showHistory} onClick={toggleHistory}>
+            {t('Historique avant la trace')} ({history.length})
+          </button>}
           {tracking&&seedBanner&&<Popover><PopoverTrigger asChild>
             <button type="button" className="live-seed-indicator" data-testid="live-seed-banner" title={t(seedBanner)}><Info size={13}/>{t('UE déjà attaché avant la trace')}</button>
           </PopoverTrigger><PopoverContent className="max-w-72 p-2 text-xs">{t(seedBanner)}</PopoverContent></Popover>}

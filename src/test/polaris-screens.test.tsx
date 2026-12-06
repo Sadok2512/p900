@@ -964,11 +964,37 @@ describe('main screens with simulated REST responses',()=>{
       fireEvent.click(screen.getByRole('button',{name:'Rechercher'}));
       await waitFor(()=>expect(listeners['message']).toBeTypeOf('function'));
     } finally { payloads['/live/traces']=previous; }
-    return (event:Record<string,unknown>)=>act(()=>listeners['message']!({data:JSON.stringify({
+    return (event:Record<string,unknown>,kind='message')=>act(()=>listeners[kind]!({data:JSON.stringify({
       capture_id:'live-test',packet_number:1,event_id:'live-1',source:{network_function:'gNB'},destination:{network_function:'AMF'},
       procedure:'Test procedure',timestamp:{seconds:1796400000,nanoseconds:123400000},...event,
     })}));
   }
+  it('Live Trace keeps replay hidden and counts only current messages', async()=>{
+    const send=await openLiveDesignTrace();
+    const flow=()=>document.querySelector('.live-trace-scroll')!;
+    const counter=()=>screen.getByText('Messages',{selector:'span'}).textContent;
+    send({interface:'N2',protocol:'NGAP',message_name:'Archived message'},'history');
+    send({interface:'N2',protocol:'NGAP',message_name:'Flagged archive',historical:true,packet_number:2,event_id:'live-2'});
+    const history=screen.getByRole('button',{name:'Historique avant la trace (2)'});
+    expect(history).toHaveAttribute('aria-pressed','false');
+    expect(counter()).toBe('Messages 0');
+    expect(flow().querySelectorAll('[data-live-row]')).toHaveLength(0);
+    send({interface:'N2',protocol:'NGAP',message_name:'Current message'});
+    expect(counter()).toBe('Messages 1');
+    fireEvent.click(history);
+    expect(history).toHaveAttribute('aria-pressed','true');
+    for(const mode of ['Flèches','Lignes']){
+      fireEvent.click(screen.getByRole('button',{name:mode}));
+      const items=Array.from(flow().querySelectorAll('[data-live-row], .live-trace-start'));
+      expect(items.slice(0,2).every(row=>row.getAttribute('data-historical')==='true')).toBe(true);
+      expect(items[2]?.textContent).toBe('Début de la trace');
+      expect(items[3]?.textContent).toContain('Current message');
+      expect(counter()).toBe('Messages 1');
+    }
+    fireEvent.click(history);
+    expect(flow().querySelectorAll('[data-live-row]')).toHaveLength(1);
+    expect(flow().querySelector('.live-trace-start')).toBeNull();
+  });
   it('Live filters by the served interface and keeps nested NAS with its NGAP transport', async()=>{
     const send = await openLiveDesignTrace();
     send({interface:'N2',protocol:'NAS',message_name:'Nested NAS sample'});
