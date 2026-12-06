@@ -3,8 +3,9 @@ import { InterfaceBadge } from '../ui/InterfaceBadge';
 import { CallFlowArrow, CallFlowEntity, CallFlowLifeline } from '../ui/CallFlowPrimitives';
 import { interfaceInk } from '@/lib/polaris-ui/interfaceColors';
 import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
+import { orderLadderNodes } from '@/lib/polaris-ui/ladder-nodes';
 import { ladderLabel, ladderLabelSpace } from '@/lib/polaris-ui/ladder-label';
-import { historicalMarker, ladderNodes, showsUncertainLink } from './live-ladder';
+import { historicalMarker, showsUncertainLink } from './live-ladder';
 
 const META_WIDTH=224;
 
@@ -20,7 +21,7 @@ export default function LiveCallFlow({msgs,selected,onSelect,marks,keyOf,t,bound
     observer.observe(target.parentElement);
     return ()=>observer.disconnect();
   },[]);
-  const nodes=ladderNodes(undefined,msgs).filter(node=>node!=='—');
+  const nodes=orderLadderNodes(msgs.flatMap(({from,to})=>[from,to]).filter(node=>node&&node!=='—'));
   const steps=Math.max(1,nodes.length-1);
   const width=Math.max(360,available-META_WIDTH,120+steps*105);
   const spacing=Math.min(nodes.length<=3?170:190,(width-110)/steps);
@@ -30,7 +31,7 @@ export default function LiveCallFlow({msgs,selected,onSelect,marks,keyOf,t,bound
   return <div ref={viewport} className="live-ladder-canvas" style={{width:width+META_WIDTH}} aria-label="Call Flow">
     <div className="live-ladder-heading">
       <div className="live-ladder-meta"><span>{t('Début UTC')}</span><span>{t('Interface')}</span></div>
-      <svg width={width} height="32" aria-hidden="true">{nodes.map(name=><CallFlowEntity key={name} x={x(name)} name={name} compact/>)}</svg>
+      <svg width={width} height="32" aria-hidden="true">{nodes.map(name=><g key={name} data-flow-node={name}><CallFlowEntity x={x(name)} name={name} compact/></g>)}</svg>
     </div>
     {!msgs.length&&<p className="live-no-data">{t('Aucun message visible.')}</p>}
     {Array.from({length:msgs.length+Number(boundaryIndex!==null)},(_,index)=>{

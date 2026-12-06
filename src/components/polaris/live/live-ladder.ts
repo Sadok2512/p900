@@ -27,20 +27,6 @@ export function historicalMarker(corr?: string | null): string {
   return corr === 'HISTORIQUE' ? ' · HIST' : '';
 }
 
-/** Colonnes du Ladder : celles de la technologie, puis, à droite et dans
- * l'ordre d'apparition, toute extrémité de message qui n'y figure pas
- * (NRF, PCF, adresse sans nom…). En 2.8.18, une extrémité inconnue valait
- * `indexOf = -1` : flèche hors du cadre et nom tronqué à gauche. */
-export function ladderNodes(base: string[] | undefined, msgs: LiveRow[]): string[] {
-  const nodes = [...(base ?? [])];
-  for (const m of msgs) {
-    for (const endpoint of [m?.from, m?.to]) {
-      if (endpoint != null && endpoint !== '' && !nodes.includes(endpoint)) nodes.push(endpoint);
-    }
-  }
-  return nodes;
-}
-
 const LTE_INTERFACES = new Set(['S1-MME', 'S1-U', 'S6a', 'S11', 'S5', 'S5-C', 'S5-U', 'S8', 'Sxa', 'Sxb', 'Sxab', 'SGi', 'Gx']);
 const FIVE_G_INTERFACES = new Set(['N1', 'N2', 'N3', 'N4', 'N6', 'N9', 'SBI']);
 

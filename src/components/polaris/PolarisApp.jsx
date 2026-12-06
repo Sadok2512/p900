@@ -1,3 +1,4 @@
+import { orderLadderNodes } from '@/lib/polaris-ui/ladder-nodes';
 import StatusBar from './ui/StatusBar';
 import { LibraryDensity, LibraryResizeHandle, LibrarySearch, LibrarySidebarHeading, libraryWidth, workspaceTabClass, workspaceTabsClass } from './LibraryControls';
 import Home from './home/Home';
@@ -50,7 +51,6 @@ import { visibleMessages, withoutNestedNas, withNestedNasLabels, filterOptions, 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 
 /* Données fictives — PLMN de test 001/01. Tri canonique (capture_id, seq). */
-const nodeIdx = (nodes, n) => nodes.indexOf(n==='AUSF'||n==='UDM' ? 'AUSF/UDM' : n);
 const fmtV = (v,u) => u==='%'?v.toFixed(1)+' %':u==='ms'?Math.round(v)+' ms':u==='s'?v.toFixed(1)+' s':String(Math.round(v));
 const FIELDS = [
   ['Résultat',['Succès','Échec']],['RAT',['5G SA','LTE']],
@@ -815,7 +815,8 @@ function useWidth() {
   return [ref,w];
 }
 function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,allowed}) {
-  const nodeCount = d.nodes.length;
+  const nodes=useMemo(()=>orderLadderNodes(d.msgs.flatMap(message=>message[2].split(' → '))),[d.msgs]);
+  const nodeCount = nodes.length;
   const firstNode = 284;
   const rightMargin = timers ? 138 : 86;
   const intervals = Math.max(1,nodeCount-1);
@@ -831,7 +832,7 @@ function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,al
   const ROW2 = 40;
   const labels = vis.map(k => {
     const m = d.msgs[k];
-    const [a,b] = m[2].split(' → ').map(s=>nodeIdx(d.nodes,s));
+    const [a,b] = m[2].split(' → ').map(s=>nodes.indexOf(s));
     const full = m[1] + (m[3] ? '  ·  '+m[3] : '');
     // Timers affichés à W-8 (ancrés à droite) : 48 px réservés (relecture CLAUDE1 7390329970).
     const space = ladderLabelSpace(timers ? W-58 : W, x(a), x(b));
@@ -847,13 +848,13 @@ function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,al
       <text x="8" y="21" fontSize="11" fill="var(--muted-foreground)">#</text>
       <text x="38" y="21" fontSize="11" fill="var(--muted-foreground)">{t('Heure UTC')}</text>
       <text x="125" y="21" fontSize="11" fill="var(--muted-foreground)">Interface</text>
-      {d.nodes.map((nd,k)=><g key={nd} data-flow-node={nd}><CallFlowEntity x={x(k)} name={nd} compact/></g>)}
+      {nodes.map((nd,k)=><g key={nd} data-flow-node={nd}><CallFlowEntity x={x(k)} name={nd} compact/></g>)}
     </svg>
     <svg width={W} height={H} className="block select-none" aria-label="Call Flow">
       {vis.length===0 && <text x={W/2} y={TOP+20} textAnchor="middle" fontSize="12" fill="var(--muted-foreground)">{t("Aucun message visible")}</text>}
       {vis.map((k,row) => {
         const m = d.msgs[k];
-        const [a,b] = m[2].split(' → ').map(s=>nodeIdx(d.nodes,s));
+        const [a,b] = m[2].split(' → ').map(s=>nodes.indexOf(s));
         const { full, lines } = labels[row];
         const rowH = lines.length > 1 ? ROW2 : ROW;
         const y = tops[row] + rowH - 12, x1 = x(a), x2 = x(b), c = interfaceInk(m[0]);
@@ -865,7 +866,7 @@ function Ladder({d,sel,setSel,lens,hidden,collapsed,width,zoom=1,timers=false,al
             onClick={()=>setSel(k)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSel(k);}}} className="analyzer-flow-row cursor-pointer">
             <title>{`${k+1}. ${interfaceProtocolLabel(m[0],d.evidence?.[k]?.protocol)} · ${full} · ${m[2]}${m[4]?` · ${m[4]} ${m[5]}`:''}`}</title>
             <rect className="analyzer-flow-bg" x="0" y={tops[row]} width={W} height={rowH}/>
-            {d.nodes.map((node,i)=><CallFlowLifeline key={node} x={x(i)} top={tops[row]} bottom={tops[row]+rowH}/>)}
+            {nodes.map((node,i)=><CallFlowLifeline key={node} x={x(i)} top={tops[row]} bottom={tops[row]+rowH}/>)}
             <line x1="0" x2={W} y1={tops[row]+rowH-.5} y2={tops[row]+rowH-.5} stroke="var(--border-subtle)"/>
             {on && <rect x="0" y={y-rowH+12} width="3" height={rowH} fill="var(--app-accent)"/>}
             <text x="8" y={y+4} fontSize="10.5" fill="var(--subtle)" fontFamily="Geist Mono">{String(d.evidence?.[k]?.seq ?? k+1).padStart(2,'0')}</text>
