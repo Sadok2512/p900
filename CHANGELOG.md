@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.57 — 2026-12-06
+
+- Harmonise les arbres des bibliothèques et du sélecteur KPI.
+- Ajoute les fonds Rue et Terrain dans Geolocating et explicite la disponibilité des couches.
+
 ## 2.10.56 — 2026-12-06
 
 - Ajuste les colonnes de Sessions, les en-têtes et la légende du Ladder ainsi que la recherche dans l’inspecteur.
