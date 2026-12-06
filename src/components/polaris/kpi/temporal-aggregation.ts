@@ -43,6 +43,7 @@ export function aggregationBuckets(bounds:TimeBounds, aggregation:TemporalAggreg
 export async function aggregatedSeries(kpi:string,range:TimeRange,now:number,aggregation:TemporalAggregation,signal:AbortSignal) {
   const bounds=timeBounds(range,now),buckets=aggregationBuckets(bounds,aggregation);
   const step=fixedAggregationStep(aggregation);
+  if(!step&&(kpi.startsWith('user:')||/^[A-Z][A-Z0-9_]+$/.test(kpi)))return request<NetworkSeries>('/kpi/series',{params:{kpi,from:String(BigInt(Math.trunc(bounds.from))*1_000_000n),to:String(BigInt(Math.trunc(bounds.to))*1_000_000n),granularity:aggregation},signal});
   if(step||kpi==='kpi.causes.top')return request<NetworkSeries>('/kpi/series',{params:{kpi,...timeRequest(range,now,step??86400)},signal});
   const results:Array<Awaited<ReturnType<typeof request<NetworkSeries>>>>=[];
   let index=0;

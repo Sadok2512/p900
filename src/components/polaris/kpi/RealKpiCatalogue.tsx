@@ -5,10 +5,12 @@ import { TreeBranch } from './WorkspaceTree';
 import CatalogueWorkspace from './CatalogueWorkspace';
 import { addCatalogueSeries, initialGraph, type CatalogueGraph } from './catalogue-charts';
 import { NETWORK_KPIS, NETWORK_KPI_FAVORITES_KEY as favoriteKey } from './network-kpis';
-import {REFERENCE_GROUPS,REFERENCE_KPIS} from './reference-catalogue';
+import {REFERENCE_GROUPS,REFERENCE_KPIS,canQueryCatalogueKpi} from './reference-catalogue';
+import {useAnalyzerKpis,type UserKpi} from './user-kpi-api';
+import {UserKpiEditor} from './UserKpiEditor';
 
-type Definition = { id: string; name: string; group: string; unit: string; definition?: string; definitionEn?: string; en?: string; num?: string; den?: string; dedup?: string; inv?: string; ver?: string; src?: string; dims?: string; source?:'reference';catalogueId?:string;code?:string;status?:'not_connected'|'not_decoded';refs?:string };
-type Props = { t: (text:string) => string; english: boolean; admin: boolean; definitions: Definition[]; sidebarTabs: ReactNode };
+type Definition = { id: string; name: string; group: string; unit: string; definition?: string; definitionEn?: string; en?: string; num?: string; den?: string; dedup?: string; inv?: string; ver?: string; src?: string; dims?: string; source?:'reference';catalogueId?:string;code?:string;status?:string;refs?:string };
+type Props = { t: (text:string) => string; english: boolean; admin: boolean; definitions: Definition[]; sidebarTabs: ReactNode; addToDashboard?:(id:string)=>void };
 const systemGroups = ['Réseau', 'LTE', '5G NSA', '5G SA', 'User Plane'];
 
 function resize(event: PointerEvent<HTMLDivElement>, width: number, direction: number, setWidth: (value: number) => void) {
@@ -21,7 +23,7 @@ function resize(event: PointerEvent<HTMLDivElement>, width: number, direction: n
   handle.addEventListener('lostpointercapture', () => handle.removeEventListener('pointermove', move), { once: true });
 }
 
-export default function RealKpiCatalogue({ t, english, admin, definitions, sidebarTabs }: Props) {
+export default function RealKpiCatalogue({ t, english, admin, definitions, sidebarTabs, addToDashboard }: Props) {
   const [search, setSearch] = useState('');
   const [graphs,setGraphs]=useState<CatalogueGraph[]>(()=>[initialGraph()]);
   const [activeGraph,setActiveGraph]=useState(1);
@@ -42,9 +44,14 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
       setFavorites(Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []);
     } catch { setFavorites([]); }
   }, []);
-  const groups = [...new Set([...systemGroups,...REFERENCE_GROUPS,...(admin?['Probe Health']:[])])];
+  const api=useAnalyzerKpis();
+  const [editor,setEditor]=useState<UserKpi|'new'>();
+  const userRecords=Array.isArray(api.users.data?.data)?api.users.data.data:[];
+  const groups = [...new Set([...systemGroups,...REFERENCE_GROUPS,...api.definitions.map(kpi=>kpi.group),...(admin?['Probe Health']:[])])];
   const health = admin ? definitions.filter(item => item.id.startsWith('kpi.probe.')).map(item => ({ ...item, group: 'Probe Health' })) : [];
-  const all: readonly Definition[] = [...NETWORK_KPIS, ...REFERENCE_KPIS, ...health];
+  const all: readonly Definition[] = [...NETWORK_KPIS, ...(api.definitions.length?api.definitions:REFERENCE_KPIS), ...health, ...api.personal];
+  const userRecord=userRecords.find(item=>'user:'+item.id===selected);
+  const ownerGroup=(item:Definition)=>item.group==='mine'||item.group==='shared'?item.group:'system';
   const kpi: Definition = all.find(item => item.id === selected) ?? NETWORK_KPIS[0];
   const addKpi=(id:string,graphId=activeGraph)=>{
     const item=all.find(k=>k.id===id),graph=graphs.find(g=>g.id===graphId);
@@ -58,12 +65,12 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
   const name = (item: Definition) => english && item.en ? item.en : t(item.name);
   const favorite = favorites.includes(kpi.id);
   const filtered = all.filter(item => [name(item),item.code,item.catalogueId].join(' ').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
-    && (!technology || item.group === technology) && (!owner || owner === 'system') && (!category || item.group === category));
+    && (!technology || item.group === technology) && (!owner || owner === ownerGroup(item)) && (!category || item.group === category));
   const rows = (items: readonly Definition[]) => items.map(item => <Button variant="ghost" type="button" className="kpi-row kpi-leaf" key={item.id}
     aria-current={item.id === kpi.id ? 'true' : undefined} title={name(item)} draggable onDragStart={event=>{event.dataTransfer.setData('application/polaris-kpi',item.id);event.dataTransfer.effectAllowed='copy';}} onClick={() => addKpi(item.id)}>
     <GripVertical className="kpi-grip" aria-hidden="true"/><ChartNoAxesCombined className="kpi-tree-icon" strokeWidth={1.6} aria-hidden="true"/>
     <span className="kpi-tree-name">{name(item)}</span><span className="kpi-unit">{item.unit}</span>
-    {item.source==='reference'&&<CircleDashed className="size-3 shrink-0 text-muted-foreground" aria-label={english?'Not connected':'Non raccordé'}><title>{item.status==='not_decoded'?(english?'Not decoded · not connected':'Non décodé · non raccordé'):(english?'Not connected':'Non raccordé')}</title></CircleDashed>}
+    {!canQueryCatalogueKpi(item)&&<CircleDashed className="size-3 shrink-0 text-muted-foreground" aria-label={english?'Not connected':'Non raccordé'}><title>{item.status==='not_decoded'?(english?'Not decoded':'Non décodé'):(item.status??(english?'Not connected':'Non raccordé'))}</title></CircleDashed>}
     {favorites.includes(item.id) && <Star className="kpi-tree-icon" aria-hidden="true"/>}
   </Button>);
   const toggleFavorite = () => {
@@ -74,18 +81,19 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
   const fields: [string, string | undefined][] = [
     ['KPI ID',kpi.catalogueId],['KPI code',kpi.code],
     [english?'Connection':'Raccordement',kpi.source==='reference'?(english?'Not connected to the server':'Non raccordé au serveur'):undefined],
-    [english?'Calculation status':'État de calcul',kpi.source==='reference'?(kpi.status==='not_decoded'?(english?'Not decoded (document)':'Non décodé (document)'):(english?'Not calculated here':'Non calculé ici')):undefined],
-    [english?'Measurement':'Mesure',kpi.source==='reference'?'—':undefined],
+    [english?'Calculation status':'État de calcul',kpi.status&&kpi.source!=='reference'?kpi.status:kpi.source==='reference'?(kpi.status==='not_decoded'?(english?'Not decoded (document)':'Non décodé (document)'):(english?'Not calculated here':'Non calculé ici')):undefined],
+    [english?'Measurement':'Mesure',kpi.source==='reference'||kpi.status&&kpi.status!=='computed'?'—':undefined],
     ['Description', english ? kpi.definitionEn ?? kpi.definition : kpi.definition], ['Numérateur', kpi.num], ['Dénominateur', kpi.den],
     ['Événements sources', kpi.src], ['Technologie', ['LTE', '5G SA'].includes(kpi.group) ? kpi.group : undefined],
     ['Dimensions', kpi.dims], ['Unité', kpi.unit], ['Règle de déduplication', kpi.dedup], ['Invariant', kpi.inv],
-    ['Propriétaire', t('Système')], ['Bibliothèque', t('KPI système')], ['Identifiant', kpi.id], ['Version', kpi.ver],
+    ['Propriétaire', userRecord?.owner_role??t('Système')], ['Bibliothèque',t(userRecord?(kpi.group==='mine'?'Mes KPI':'KPI partagés'):'KPI système')], ['Identifiant', kpi.id], ['Version', kpi.ver],
     [english?'Document references':'Références du document',kpi.refs],
   ];
+  if(editor)return <UserKpiEditor key={editor==='new'?'new':editor.id} initial={editor==='new'?undefined:editor} users={userRecords} role={api.role} t={t} close={()=>setEditor(undefined)} add={id=>addToDashboard?.(id)}/>;
   return <section className="kpi-workspace">
     {leftOpen ? <aside className="kpi-panel kpi-side" style={{ width: leftWidth }} aria-label={t('Catalogue KPI')}>
       {sidebarTabs}
-      <header className="kpi-sidebar-heading"><h2>{t('Catalogue KPI')}</h2><Button variant="ghost" size="icon" title={t('Masquer le catalogue')} aria-label={t('Masquer le catalogue')} onClick={() => setLeftOpen(false)}><PanelLeftClose/></Button></header>
+      <header className="kpi-sidebar-heading"><h2>{t('Catalogue KPI')}</h2>{api.enabled&&<Button size="sm" variant="outline" disabled={!Array.isArray(api.users.data?.data)} onClick={()=>setEditor('new')}>{t('Nouveau KPI')}</Button>}<Button variant="ghost" size="icon" title={t('Masquer le catalogue')} aria-label={t('Masquer le catalogue')} onClick={() => setLeftOpen(false)}><PanelLeftClose/></Button></header>
       <div className="kpi-sidebar-filters">
         <label className="kpi-search"><Search size={16} aria-hidden="true"/><input aria-label={t('Rechercher un KPI')} placeholder={t('Rechercher un KPI…')} value={search} onChange={event => setSearch(event.target.value)} /></label>
         <div className="kpi-filter-line"><select aria-label={t('Technologie')} value={technology} onChange={event => setTechnology(event.target.value)}>
@@ -98,13 +106,14 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
         </select></div>}
       </div>
       <div className="kpi-tree-scroll">
-        <TreeBranch label={t('KPI système')} count={filtered.length} initialOpen forceOpen={!!search} icon={Layers}>
+        <TreeBranch label={t('KPI système')} count={filtered.filter(item=>ownerGroup(item)==='system').length} initialOpen forceOpen={!!search} icon={Layers}>
           {groups.filter(group=>all.some(item=>item.group===group)).map(group => {
             const items = filtered.filter(item => item.group === group);
             if(!items.length&&(search||technology||category||owner)) return null;
             return <TreeBranch key={group} label={t(group)} count={items.length} initialOpen={group==='Réseau'||group==='5G SA'} forceOpen={!!search}>{rows(items)}</TreeBranch>;
           })}
         </TreeBranch>
+        {api.enabled&&<>{(['mine','shared'] as const).map(group=>{const items=filtered.filter(item=>item.group===group);return <TreeBranch key={group} label={t(group==='mine'?'Mes KPI':'KPI partagés')} count={items.length} initialOpen forceOpen={!!search}>{rows(items)}</TreeBranch>;})}{api.users.isError&&<p role="status" className="kpi-empty">{t('Service de KPI utilisateur indisponible')}</p>}</>}
         <TreeBranch label={t('Favoris')} icon={Star} count={filtered.filter(item => favorites.includes(item.id)).length} forceOpen={!!search}>{rows(filtered.filter(item => favorites.includes(item.id)))}</TreeBranch>
         {!filtered.length&&<p className="kpi-empty">{t('Aucun résultat')}</p>}
       </div>
@@ -114,6 +123,7 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
     {rightOpen && <><div className="kpi-resize" role="separator" aria-label={english?'KPI sheet width':'Largeur de la fiche KPI'} aria-orientation="vertical" aria-valuenow={rightWidth} aria-valuemin={220} aria-valuemax={460} tabIndex={0} onKeyDown={event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();setRightWidth(Math.max(220,Math.min(460,rightWidth+(event.key==='ArrowLeft'?16:-16))));}}} onPointerDown={event => resize(event, rightWidth, -1, setRightWidth)} />
       <aside className="kpi-panel kpi-side" style={{ width: rightWidth }} aria-label={t('Fiche KPI')}>
         <div className="kpi-heading"><h3 className="font-semibold">{t('Fiche KPI')}</h3><Button variant="ghost" className="kpi-control ml-auto" aria-pressed={favorite} onClick={toggleFavorite}><Star fill={favorite?'currentColor':'none'}/>{t('Favori')}</Button></div>
+        {userRecord&&<Button variant="outline" size="sm" className="m-2" onClick={()=>setEditor(userRecord)}>{t(userRecord.owner_role===api.role||admin?'Modifier':'Ouvrir la définition')}</Button>}
         <dl className="kpi-definition"><dt>{t('Nom')}</dt><dd>{name(kpi)}</dd>
           {fields.filter(([, field]) => field != null && field !== '').map(([label, field]) => <React.Fragment key={label}><dt>{t(label)}</dt><dd>{field}</dd></React.Fragment>)}
         </dl>

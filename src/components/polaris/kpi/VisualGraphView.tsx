@@ -1,3 +1,4 @@
+import type { CatalogueKpi } from './catalogue-charts';
 import { graphColor } from './visual-graph';
 import React, { useEffect, useRef, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
@@ -10,14 +11,14 @@ import { unitFor, type AxisSide, type Graph, type GraphSeries } from './visual-g
 
 const number=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
 const dash=(value:string)=>value==='dashed'?'6 4':value==='dotted'?'2 3':undefined;
-const seriesName=(series:GraphSeries,english:boolean)=>series.alias||(english?NETWORK_KPIS.find(x=>x.id===series.kpi)?.en:NETWORK_KPIS.find(x=>x.id===series.kpi)?.name)||series.kpi;
+
 function graduation(span:number,integer:boolean) {
   const scale=10**Math.floor(Math.log10(Math.max(span/4,Number.MIN_VALUE)));
   const normalized=span/4/scale;
   const step=([1,2,2.5,5,10].find(value=>value>=normalized)??10)*scale;
   return integer?Math.max(1,step):step;
 }
-export default function VisualGraphView({graph,range,aggregation,now,refresh,english,t}:{graph:Graph;range:TimeRange;aggregation:TemporalAggregation;now:number;refresh:number;english:boolean;t:(s:string)=>string}) {
+export default function VisualGraphView({definitions=NETWORK_KPIS,graph,range,aggregation,now,refresh,english,t}:{definitions?:readonly CatalogueKpi[] | undefined;graph:Graph;range:TimeRange;aggregation:TemporalAggregation;now:number;refresh:number;english:boolean;t:(s:string)=>string}) {
   const [zoom,setZoom]=useState<TimeRange>();
   const [hidden,setHidden]=useState<string[]>([]);
   const [hover,setHover]=useState<number>();
@@ -32,6 +33,11 @@ export default function VisualGraphView({graph,range,aggregation,now,refresh,eng
   },[]);
   useEffect(()=>{setZoom(undefined);setHover(undefined);},[range.mode,range.zone,range.mode==='relative'?range.minutes:range.from,range.mode==='absolute'?range.to:null,aggregation]);
   const active=zoom??range;
+  const seriesName=(series:GraphSeries,english:boolean)=>{
+    const [key,group]=series.kpi.split('\0');
+    const kpi=definitions.find(item=>item.id===key);
+    return [series.alias||(english?kpi?.en:undefined)||kpi?.name||key,group].filter(Boolean).join(' · ');
+  };
   const bounds=timeBounds(active,now);
   const seriesKey=(series:GraphSeries)=>series.kpi+'|'+(series.aggregation??aggregation)+'|'+(series.aggregation?'':graph.legacyStep??'');
   const keys=[...new Map(graph.series.map(series=>[seriesKey(series),series])).values()];
@@ -41,13 +47,18 @@ export default function VisualGraphView({graph,range,aggregation,now,refresh,eng
     return {
       queryKey:['polaris','visual-kpi',series.kpi,bounds.from,bounds.to,interval,step,refresh],
       queryFn:({signal}:{signal:AbortSignal})=>step?request<NetworkSeries>('/kpi/series',{params:{kpi:series.kpi,...timeRequest(active,now,step)},signal}):aggregatedSeries(series.kpi,active,now,interval,signal),
+      enabled:!series.kpi.startsWith('user:')||definitions.some(item=>item.id===series.kpi),
       staleTime:60_000,retry:false,refetchOnWindowFocus:false,
     };
   })});
-  const visible=graph.series.filter(s=>s.visible&&!hidden.includes(s.id)).map(series=>{
+  const visible=graph.series.filter(s=>s.visible&&!hidden.includes(s.id)).flatMap(series=>{
     const query=queries[keys.findIndex(key=>seriesKey(key)===seriesKey(series))];
-    const unit=unitFor(series.kpi);
-    return {series,query,unit,points:(query?.data?.data.points??[]).map(p=>({time:Number(p.t_ns)/1e6,value:number(p.value)?p.value*(unit==='%'?100:1):null})),causes:query?.data?.data.causes??[]};
+    const available=!series.kpi.startsWith('user:')||definitions.some(item=>item.id===series.kpi);
+    const payload=available?query?.data?.data:undefined;
+    const unit=payload?.ratio?'%':unitFor(series.kpi,definitions);
+    const points=(items:NonNullable<NetworkSeries['points']>)=>items.map(p=>({time:Number(p.t_ns)/1e6,value:number(p.value)?p.value*(unit==='%'?100:1):null}));
+    if(payload?.series?.length)return payload.series.map((group,index)=>({series:{...series,id:series.id+'\0'+group.value,kpi:series.kpi+'\0'+group.value,color:index?('chart-'+((index-1)%5+1)):series.color},query,unit,points:points(group.points),causes:[]}));
+    return [{series,query,unit,points:points(payload?.points??[]),causes:payload?.causes??[]}];
   });
   const pointTimes=[...new Set(visible.flatMap(s=>s.points.map(p=>p.time)))].sort((a,b)=>a-b);
   const width=size.width,height=size.height,left=46,right=width-(visible.some(s=>s.series.axis==='right')?46:14),top=16,bottom=height-28;

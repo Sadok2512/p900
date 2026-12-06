@@ -1,3 +1,4 @@
+import { useAnalyzerKpis } from './user-kpi-api';
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ChartNoAxesCombined, Copy, Folder, FolderOpen, Layers, Maximize2, PanelLeftClose, PanelLeftOpen, PanelsTopLeft, Eye, GripVertical, Pencil, Plus, Search, Share2, Star, Trash2, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -44,7 +45,9 @@ const getError=(error:unknown)=>{
   return 'Échec de l’opération sur le tableau de bord';
 };
 
-export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Translate;english?:boolean;sidebarTabs:ReactNode}) {
+export default function DashboardLibrary({t,english=false,sidebarTabs,pendingKpi,clearPendingKpi}:{t:Translate;english?:boolean;sidebarTabs:ReactNode;pendingKpi?:string;clearPendingKpi?:()=>void}) {
+  const api=useAnalyzerKpis();
+  const definitions=[...NETWORK_KPIS,...api.definitions.filter(item=>item.status==='computed'&&!!item.unit),...api.personal];
   const auth=useAuthMe();
   const role=auth.data?.data?.['role'];
   const write=auth.data?.data?.['authenticated']===true&&(role==='operator'||role==='administrator');
@@ -141,16 +144,16 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
     }catch{setError('Grille pleine');}
   };
   const addKpi=(kpi:string,index?:number)=>{
-    if(!isEditing||!draft||!NETWORK_KPIS.some(definition=>definition.id===kpi))return;
+    if(!isEditing||!draft||!definitions.some(definition=>definition.id===kpi))return;
     const target=index??draft.widgets.findIndex(widget=>widget.graph?.id===selectedGraph);
     const widget=draft.widgets[target];
     if(!widget){addWidget(kpi);return;}
     const graph=widget.graph;if(!graph)return;
     if(graph.series.length>=12){setError('Limite de douze séries par graphique atteinte.');return;}
-    const axis=accepts(graph,kpi,'left')?'left':accepts(graph,kpi,'right')?'right':undefined;
+    const axis=accepts(graph,kpi,'left',undefined,definitions)?'left':accepts(graph,kpi,'right',undefined,definitions)?'right':undefined;
     if(!axis){setError('Unités incompatibles avec les axes de ce graphique.');return;}
     const updated={...graph,series:[...graph.series,graphSeries(kpi,graph.series.length,axis)]};
-    if(!graphKinds(updated).includes(updated.kind))updated.kind=graphKinds(updated)[0]!;
+    if(!graphKinds(updated,definitions).includes(updated.kind))updated.kind=graphKinds(updated,definitions)[0]!;
     updateWidgets(draft.widgets.map((item,i)=>i===target?{...item,graph:updated}:item));
     setError('');focusGraph(updated);
   };
@@ -184,7 +187,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
     if(widget.graph){
       const range=dashboardGraphTime({...widget,time_range:widget.graph.time},dashboard.time_range);
       const aggregation=dashboardGraphAggregation({...widget,aggregation:widget.graph.aggregation},dashboard.aggregation);
-      return widget.graph.series.length?<VisualGraphView graph={widget.graph} range={range} aggregation={aggregation} now={clock} refresh={0} t={t} english={english}/>
+      return widget.graph.series.length?<VisualGraphView definitions={definitions} graph={widget.graph} range={range} aggregation={aggregation} now={clock} refresh={0} t={t} english={english}/>
         :<div className="visual-empty-graph"><ChartNoAxesCombined size={25}/><b>{t(editable?'Glisser un KPI ici':'Aucune série configurée')}</b>{editable&&<span>{t('Ou sélectionner un KPI dans le catalogue')}</span>}</div>;
     }
     const definition=NETWORK_KPIS.find(kpi=>kpi.id===widget.kpi);
@@ -197,7 +200,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
     <nav className={collapsed?'kpi-rail':'kpi-panel kpi-library dashboard-sidebar'} style={{width:collapsed?undefined:sideWidth}} aria-label={t('Bibliothèque de dashboards')}>
       {id?<WorkspaceTabs value={resources} onChange={setResources} t={t}/>:sidebarTabs}
       <header className="kpi-sidebar-heading"><Button variant="ghost" size="icon" title={t(collapsed?'Afficher la bibliothèque':'Masquer la bibliothèque')} aria-expanded={!collapsed} aria-label={t(collapsed?'Afficher la bibliothèque':'Masquer la bibliothèque')} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</Button></header>
-      {!collapsed&&id&&resources==='catalog'&&<GraphResources t={t} english={english} onKpi={isEditing?addKpi:undefined}/> }
+      {!collapsed&&id&&resources==='catalog'&&<GraphResources definitions={definitions} t={t} english={english} onKpi={isEditing?addKpi:undefined}/> }
       {!collapsed&&(!id||resources==='dash')&&<div className="kpi-sidebar-filters"><label className="kpi-search"><Search size={16} aria-hidden="true"/><input aria-label={t('Rechercher un tableau de bord')} placeholder={t('Rechercher un tableau de bord')} value={search} onChange={event=>setSearch(event.target.value)}/></label>
       </div>}
       {!collapsed&&(!id||resources==='dash')&&<div className="kpi-tree-scroll">{categories.map((label,index)=><TreeBranch key={label} label={t(label)} count={list.data?byCategory(index).length:'—'} icon={[PanelsTopLeft,Star,Layers,Folder,Users][index]??Folder} initialOpen={index===category} forceOpen={!!search} active={index===category} onSelect={()=>choose(index)}>
@@ -222,6 +225,11 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
         </>}
         {!id&&<Button variant="ghost" className={control+' dashboard-primary ml-auto'} disabled={!write||pending||list.isError} onClick={()=>ask('create')}>+ {t('Nouveau tableau de bord')}</Button>}
       </header>
+      {pendingKpi&&<div className="flex items-center gap-2 border-b border-border px-3 py-1 text-xs">
+        <span>{definitions.find(item=>item.id===pendingKpi)?.name??t('KPI utilisateur')}</span>
+        {isEditing&&draft?<Button size="sm" variant="outline" disabled={!canEdit(draft)||draft.widgets.length>=24||!definitions.some(item=>item.id===pendingKpi)} onClick={()=>{addWidget(pendingKpi);clearPendingKpi?.();}}>{t('Ajouter au tableau de bord')}</Button>:<span className="text-muted-foreground">{t('Ouvrez un tableau de bord modifiable pour ajouter ce KPI.')}</span>}
+        <Button size="sm" variant="ghost" onClick={clearPendingKpi}>{t('Annuler')}</Button>
+      </div>}
       {error&&<p role="alert" className="px-3 py-2 text-sm text-danger">{t(error)}</p>}
       {id ? detail.isError ? <p role="alert" className="p-3 text-sm text-danger">{t(getError(detail.error))}</p>:!current?<p role="status" className="p-3 text-sm">{t('Chargement du tableau de bord…')}</p>:<>
         <div className="dashboard-widget-grid visual-canvas" data-drop={dropTarget==='canvas'} onDragOver={event=>selectDrop(event,'canvas')} onDrop={event=>dropKpi(event)} ref={grid} style={{gridAutoRows:layoutRow+'px'}}>
@@ -302,7 +310,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs}:{t:Transl
         </table>
       </div>}
     </div>
-    {isEditing&&draft&&editor&&<DashboardGraphEditor key={editor.graph.id} {...editor} now={clock} english={english} t={t}
+    {isEditing&&draft&&editor&&<DashboardGraphEditor definitions={definitions} key={editor.graph.id} {...editor} now={clock} english={english} t={t}
       onClose={()=>setEditor(undefined)} onApply={(graph,title)=>{
         updateWidgets(draft.widgets.map((widget,index)=>index===editor.index?{...widget,graph,title}:widget));
         setEditor(undefined);

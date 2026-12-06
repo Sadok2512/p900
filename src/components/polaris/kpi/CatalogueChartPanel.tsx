@@ -25,14 +25,18 @@ export default function CatalogueChartPanel(p:Props) {
   const aggregation=effectiveAggregation(p.aggregation??'15m',graph.aggregation);
   const queries=useQueries({queries:graph.series.map(series=>({queryKey:['polaris','kpi-series',series.id,params,aggregation,refresh],queryFn:({signal}:{signal:AbortSignal})=>aggregatedSeries(series.id,range,now,aggregation,signal),enabled:canQueryCatalogueKpi(definitions.find(d=>d.id===series.id)),retry:false,staleTime:60000,refetchOnWindowFocus:false}))});
   const entries=graph.series.map((series,index)=>({series,definition:definitions.find(d=>d.id===series.id),query:queries[index]}));
-  const name=(id:string)=>{const k=definitions.find(d=>d.id===id);return (english?k?.en:undefined)??k?.name??id;};
+  const name=(id:string)=>{const [key,label]=id.split('\0');const k=definitions.find(d=>d.id===key);return [(english?k?.en:undefined)??k?.name??key,label].filter(Boolean).join(' · ');};
   const title=graph.series.length===1?name(graph.series[0]?.id??''):L('Graphique','Graph')+' '+graph.id;
   useEffect(()=>{const changed=()=>setFullscreen(document.fullscreenElement===panel.current);document.addEventListener('fullscreenchange',changed);return()=>document.removeEventListener('fullscreenchange',changed);},[]);
   const toggleFullscreen=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await panel.current?.requestFullscreen();}catch{setFullscreen(false);}};
   const retention=entries.map(e=>retentionFrom(e.query?.data?.data.retention??e.query?.data?.meta['retention'])).filter(r=>r!=null).reduce<{from?:number;to?:number}>((out,r)=>({...out,...(r.from==null?{}:{from:Math.max(out.from??r.from,r.from)}),...(r.to==null?{}:{to:Math.min(out.to??r.to,r.to)})}),{});
   const retained=retention.from!=null||retention.to!=null;
   const errors=entries.filter(e=>e.query?.isError);
-  const seriesData=entries.map(e=>({id:e.series.id,axis:e.series.axis,style:e.series.style,unit:e.definition?.unit??'',points:e.definition?.source==='reference'?[]:e.query?.data?.data.points??[]}));
+  const seriesData=entries.flatMap(e=>{
+    const response=e.query?.data?.data;
+    const base={id:e.series.id,axis:e.series.axis,style:e.series.style,unit:e.definition?.unit??''};
+    return response?.series?response.series.map(group=>({...base,id:base.id+'\0'+group.value,points:group.points})):[{...base,points:response?.points??[]}];
+  });
   const anyPoints=seriesData.some(s=>s.points.length),anyValue=seriesData.some(s=>s.points.some(point=>measuredValue(point.value,s.unit)!=null));
   const causes=entries[0]?.query?.data?.data.causes;
   const stamps=[...new Set(seriesData.flatMap(s=>s.points.map(point=>point.t_ns)))].sort((a,b)=>Number(a)-Number(b));
@@ -58,7 +62,7 @@ export default function CatalogueChartPanel(p:Props) {
     </div>:<div className="catalogue-plot-body">
       <p className="catalogue-plot-bounds">{formatTimestamp(bounds.from,range.zone,english)} → {formatTimestamp(bounds.to,range.zone,english)} · {aggregationLabel(aggregation)}{graph.time.mode!=='global'&&' · '+L('Personnalisée','Custom')}</p>
       {errors.map(e=>{const error=e.query?.error;const service=error instanceof PolarisApiError&&(error.status===0||error.status===404||error.status>=500);return <p key={e.series.id} role="alert" className="text-xs text-danger">{name(e.series.id)} · {service?L('Service indisponible','Service unavailable'):L('Erreur de requête','Query error')}{error instanceof PolarisApiError?' · '+error.code:''}</p>;})}
-      {entries.some(e=>e.definition?.source==='reference')&&<p className="text-xs text-muted-foreground">{entries.filter(e=>e.definition?.source==='reference').map(e=>name(e.series.id)).join(' · ')} · {L('Non raccordé au serveur','Not connected to the server')}</p>}
+      {entries.some(e=>e.definition&&!canQueryCatalogueKpi(e.definition)&&!e.definition.id.startsWith('kpi.probe.'))&&<p className="text-xs text-muted-foreground">{entries.filter(e=>e.definition&&!canQueryCatalogueKpi(e.definition)&&!e.definition.id.startsWith('kpi.probe.')).map(e=>name(e.series.id)).join(' · ')} · {entries.some(e=>e.definition?.source==='reference')?L('Non raccordé au serveur','Not connected to the server'):L('Série indisponible','Series unavailable')}</p>}
       {!graph.series.length?<p className="catalogue-chart-status">{L('Aucune série','No series')}</p>
         :entries.every(e=>e.definition?.source==='reference')?<p role="status" className="catalogue-chart-status"><span className="block text-center text-2xl">—</span>{L('Mesures indisponibles','Measurements unavailable')}</p>
         :graph.series[0]?.id.startsWith('kpi.probe.')?<ProbeValue id={graph.series[0].id} unit={definitions.find(d=>d.id===graph.series[0]?.id)?.unit??''} english={english}/>

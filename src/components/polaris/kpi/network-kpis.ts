@@ -17,9 +17,11 @@ export const KPI_RANGES = [
 
 export type NetworkSeries = {
   source?: string;
+  ratio?: boolean;
   retention?: {from_ns?:string;to_ns?:string};
   points?: {t_ns:string;value:number|null;numerator?:number;denominator?:number}[];
   causes?: {domain:string;value:string;sessions:number}[];
+  series?: {value:string;points:NonNullable<NetworkSeries['points']>}[];
 };
 
 export function kpiWindow(minutes:number,step:number,now:number) {

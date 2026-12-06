@@ -25,5 +25,5 @@ export const REFERENCE_KPIS:ReferenceKpi[]=rows.flatMap(row=>{
 });
 /** Reference definitions are never used to call a lab endpoint, even after refresh. */
 export function canQueryCatalogueKpi(kpi:CatalogueKpi|undefined):boolean {
-  return !!kpi&&kpi.source!=='reference'&&!kpi.id.startsWith('kpi.probe.');
+  return !!kpi&&kpi.source!=='reference'&&(!kpi.status||kpi.status==='computed')&&!kpi.id.startsWith('kpi.probe.');
 }

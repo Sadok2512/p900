@@ -1,3 +1,4 @@
+import type { CatalogueKpi } from './catalogue-charts';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -6,7 +7,8 @@ import GraphSettings from './GraphSettings';
 import VisualGraphView from './VisualGraphView';
 import type { Graph } from './visual-graph';
 
-export default function DashboardGraphEditor({ graph, title, now, english, t, onClose, onApply }: {
+export default function DashboardGraphEditor({ definitions, graph, title, now, english, t, onClose, onApply }: {
+  definitions?:readonly CatalogueKpi[];
   graph: Graph;
   title: string;
   now: number;
@@ -25,16 +27,16 @@ export default function DashboardGraphEditor({ graph, title, now, english, t, on
     <DialogContent className="visual-editor" aria-describedby={undefined}>
       <DialogTitle>{name||t('Graphique')}</DialogTitle>
       <div className="visual-editor-preview">
-        {draft.series.length?<VisualGraphView graph={draft} range={draft.time} aggregation={draft.aggregation} now={now} refresh={0} t={t} english={english}/>
+        {draft.series.length?<VisualGraphView definitions={definitions} graph={draft} range={draft.time} aggregation={draft.aggregation} now={now} refresh={0} t={t} english={english}/>
           :<p className="m-auto text-xs text-muted-foreground">{t('Aucune série configurée')}</p>}
       </div>
-      <GraphSettings graph={draft} title={name} range={draft.time} aggregation={draft.aggregation} now={now} english={english}
+      <GraphSettings definitions={definitions} graph={draft} title={name} range={draft.time} aggregation={draft.aggregation} now={now} english={english}
         t={t} onGraph={setDraft} onTitle={setName} onTimeValidity={setTimeValid}/>
       <footer className="visual-editor-footer">
         {error&&<p role="alert" className="mr-auto text-xs text-danger">{t(error)}</p>}
         <Button type="button" variant="outline" onClick={onClose}>{t('Annuler')}</Button>
         <Button type="button" className="dashboard-primary" onClick={()=>{
-          const message=timeValid?validateGraphDraft(draft,now):'La période du graphique est invalide.';
+          const message=timeValid?validateGraphDraft(draft,now,definitions):'La période du graphique est invalide.';
           if(message){setError(message);return;}
           onApply(draft,name.trim());
         }}>{t('Appliquer')}</Button>

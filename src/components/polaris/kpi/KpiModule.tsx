@@ -160,6 +160,7 @@ const Empty = ({ title, sub }) => <div className="h-full min-h-[220px] grid plac
 
 /* ===== Main ===== */
 export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmtV, DashboardView, user, userName, admin, lang }) {
+  const [dashboardKpi,setDashboardKpi]=useState<string>();
   const [tab, setTab] = useStore('polaris-kpi-tab', 'catalog');
   const { demo } = usePolarisMode();
   const [custom, setCustom] = useStore('polaris-kpi-custom', []);
@@ -182,7 +183,7 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
       {demo&&<nav aria-label={workspaceText('Navigation KPI')} className="h-9 shrink-0 bg-card border-b border-border flex items-stretch px-3 gap-5">
         {TABS.map(([k, n]) => <button key={k} onClick={() => { setTab(k); setOpenDash(null); }} aria-current={tab === k ? 'page' : undefined} className={`text-[13px] border-b-2 -mb-px outline-none focus-visible:bg-surface-2 ${tab === k ? 'border-[var(--kpi-accent)] font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{workspaceText(n)}</button>)}
       </nav>}
-      {!demo ? (tab === 'dash' ? <DashboardLibrary sidebarTabs={sidebarTabs} t={workspaceText} english={lang === "en"} /> : <RealKpiCatalogue sidebarTabs={sidebarTabs} t={workspaceText} english={lang === 'en'} admin={admin} definitions={KPIS} />) : tab === 'dash' ? <Dashboards t={t} demo={demo} all={all} byId={byId} mockSeries={mockSeries} fmtV={fmtV} setPage={setPage} user={user} userName={userName} openKpi={id => { try { localStorage.setItem('polaris-kpi-sel', JSON.stringify(id)); } catch {} setTab('catalog'); }} /> :
+      {!demo ? (tab === 'dash' ? <DashboardLibrary pendingKpi={dashboardKpi} clearPendingKpi={()=>setDashboardKpi(undefined)} sidebarTabs={sidebarTabs} t={workspaceText} english={lang === "en"} /> : <RealKpiCatalogue addToDashboard={id=>{setDashboardKpi(id);setTab('dash');}} sidebarTabs={sidebarTabs} t={workspaceText} english={lang === 'en'} admin={admin} definitions={KPIS} />) : tab === 'dash' ? <Dashboards t={t} demo={demo} all={all} byId={byId} mockSeries={mockSeries} fmtV={fmtV} setPage={setPage} user={user} userName={userName} openKpi={id => { try { localStorage.setItem('polaris-kpi-sel', JSON.stringify(id)); } catch {} setTab('catalog'); }} /> :
       <div className="flex-1 min-h-0 overflow-auto scroll-thin p-2">
         {tab === 'catalog' && <Catalog {...ctx} />}
         {demo && tab === 'builder' && <Builder key={(editKpi?.id || 'new') + bk} {...ctx} initial={editKpi} onNew={() => { setEditKpi(null); setBk(b => b + 1); }} />}

@@ -1,3 +1,4 @@
+import type { CatalogueKpi } from './catalogue-charts';
 import { NETWORK_KPIS } from './network-kpis';
 import type { GraphAggregation, TemporalAggregation } from './temporal-aggregation';
 import type { GraphTimeRange } from './time-range';
@@ -29,7 +30,7 @@ export function newGraphId():string {
 }
 
 export const KPI_DRAG = 'application/x-polaris-kpi';
-export const unitFor = (id:string)=>NETWORK_KPIS.find(kpi=>kpi.id===id)?.unit;
+export const unitFor = (id:string,definitions:readonly CatalogueKpi[]=[])=>(definitions.find(kpi=>kpi.id===id)??NETWORK_KPIS.find(kpi=>kpi.id===id))?.unit;
 export const graphSeries = (kpi:string,index:number,axis:AxisSide='left'):GraphSeries => ({
   id:newGraphId(),kpi,alias:'',color:SERIES_COLORS[index%SERIES_COLORS.length]??SERIES_COLORS[0],kind:'line',axis,visible:true,dash:'solid',width:1.75,opacity:1,pointSize:3,pointShape:'circle',barWidth:0.65,
 });
@@ -37,17 +38,17 @@ const axis = ():Axis=>({title:'',min:null,max:null,decimals:2,logarithmic:false}
 export function createGraph(series:GraphSeries[] = []):Graph {
   return {id:newGraphId(),series,kind:series[0]?.kpi==='kpi.causes.top'?'pie':'cartesian',axes:{left:axis(),right:axis()},time:{mode:'global'},aggregation:'global',showTitle:true,legend:true,grid:true,tooltip:true,thresholds:[]};
 }
-export function accepts(graph:Graph,kpi:string,side:AxisSide,except?:string) {
-  const unit=unitFor(kpi);
+export function accepts(graph:Graph,kpi:string,side:AxisSide,except?:string,definitions:readonly CatalogueKpi[]=[]) {
+  const unit=unitFor(kpi,definitions);
   if(!unit)return false;
   const others=graph.series.filter(s=>s.id!==except);
   if(kpi==='kpi.causes.top'||others.some(s=>s.kpi==='kpi.causes.top'))return others.length===0;
-  return others.every(s=>s.axis!==side||unitFor(s.kpi)===unit);
+  return others.every(s=>s.axis!==side||unitFor(s.kpi,definitions)===unit);
 }
-export function graphKinds(graph:Graph):GraphKind[] {
+export function graphKinds(graph:Graph,definitions:readonly CatalogueKpi[]=[]):GraphKind[] {
   if(graph.series.length===0)return ['cartesian','table'];
   if(graph.series[0]?.kpi==='kpi.causes.top')return ['pie','donut','table'];
-  if(graph.series.length===1)return unitFor(graph.series[0]!.kpi)==='%'?['cartesian','card','gauge','histogram','table']:['cartesian','card','histogram','table'];
+  if(graph.series.length===1)return unitFor(graph.series[0]!.kpi,definitions)==='%'?['cartesian','card','gauge','histogram','table']:['cartesian','card','histogram','table'];
   return ['cartesian','table'];
 }
 export const cloneGraph=(g:Graph):Graph=>({...structuredClone(g),id:newGraphId(),series:g.series.map(s=>({...s,id:newGraphId()}))});

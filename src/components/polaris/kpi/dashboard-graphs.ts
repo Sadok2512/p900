@@ -1,3 +1,4 @@
+import type { CatalogueKpi } from './catalogue-charts';
 import type { Dashboard, Widget } from './dashboard-api';
 import { dashboardGraphAggregation, dashboardGraphTime, widgetAggregation, widgetTime } from './dashboard-time';
 import { NETWORK_KPIS } from './network-kpis';
@@ -34,9 +35,9 @@ export function prepareDashboardEdit(dashboard:Dashboard):Dashboard {
   })};
 }
 
-export function validateGraphDraft(graph:Graph,now:number):string|undefined {
+export function validateGraphDraft(graph:Graph,now:number,definitions:readonly CatalogueKpi[]=[]):string|undefined {
   if(graph.time.mode==='global'||graph.aggregation==='global'||rangeValidation(graph.time,now))return 'La période du graphique est invalide.';
-  if(!graphKinds(graph).includes(graph.kind)||graph.series.some(series=>!accepts(graph,series.kpi,series.axis,series.id)))return 'Les séries ou les axes sont incompatibles.';
+  if(!graphKinds(graph,definitions).includes(graph.kind)||graph.series.some(series=>!accepts(graph,series.kpi,series.axis,series.id,definitions)))return 'Les séries ou les axes sont incompatibles.';
   for(const axis of Object.values(graph.axes)){
     if(axis.min!=null&&!Number.isFinite(axis.min)||axis.max!=null&&!Number.isFinite(axis.max)||
       axis.min!=null&&axis.max!=null&&axis.min>=axis.max||

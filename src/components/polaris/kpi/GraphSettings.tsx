@@ -1,3 +1,4 @@
+import type { CatalogueKpi } from './catalogue-charts';
 import React, { useState } from 'react';
 import { GripVertical, Plus, Search, ChartNoAxesCombined, Copy, Trash2, Layers, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,10 +10,10 @@ import { accepts, graphColor, graphKinds, graphSeries, KPI_DRAG, newGraphId, SER
 import type { TimeRange } from './time-range';
 
 type T=(text:string)=>string;
-export function GraphResources({t,english,onKpi}:{t:T;english:boolean;onKpi?:((kpi:string)=>void)|undefined}) {
+export function GraphResources({t,english,onKpi,definitions=NETWORK_KPIS}:{t:T;english:boolean;definitions?:readonly CatalogueKpi[] | undefined;onKpi?:((kpi:string)=>void)|undefined}) {
   const [query,setQuery]=useState('');
   const [family,setFamily]=useState('');
-  const displayed=NETWORK_KPIS.filter(k=>(!family||k.group===family)&&(english?k.en:k.name).toLowerCase().includes(query.trim().toLowerCase()));
+  const displayed=definitions.filter(k=>(!family||k.group===family)&&(english?k.en??k.name:k.name).toLowerCase().includes(query.trim().toLowerCase()));
   const [favorites]=useState<string[]>(()=>{
     try {
       const value:unknown=JSON.parse(localStorage.getItem(NETWORK_KPI_FAVORITES_KEY)??'[]');
@@ -22,17 +23,16 @@ export function GraphResources({t,english,onKpi}:{t:T;english:boolean;onKpi?:((k
   const favoriteKpis=displayed.filter(k=>favorites.includes(k.id));
   const rows=(items:typeof displayed)=>items.map(k=><div key={k.id} className="visual-resource kpi-row" draggable={!!onKpi} onDragStart={event=>{if(!onKpi)return;event.dataTransfer.setData(KPI_DRAG,k.id);event.dataTransfer.effectAllowed='copy';}}>
     {onKpi&&<GripVertical size={13} aria-hidden="true"/>}<ChartNoAxesCombined size={14} aria-hidden="true"/>
-    <button type="button" onClick={()=>onKpi?.(k.id)} title={english?k.en:k.name}>{english?k.en:k.name}</button><span>{k.unit}</span>
-    {onKpi&&<Button type="button" variant="ghost" size="icon" aria-label={t('Ajouter')+' '+(english?k.en:k.name)} onClick={()=>onKpi?.(k.id)}><Plus size={14}/></Button>}
+    <button type="button" onClick={()=>onKpi?.(k.id)} title={english?k.en??k.name:k.name}>{english?k.en??k.name:k.name}</button><span>{k.unit}</span>
+    {onKpi&&<Button type="button" variant="ghost" size="icon" aria-label={t('Ajouter')+' '+(english?k.en??k.name:k.name)} onClick={()=>onKpi?.(k.id)}><Plus size={14}/></Button>}
   </div>);
   return <><label className="kpi-search"><Search size={16}/><input aria-label={t('Rechercher un KPI')} value={query} onChange={event=>setQuery(event.target.value)} placeholder={t('Rechercher un KPI…')}/></label>
     <label className="kpi-search visual-resource-filter"><select aria-label={t('Technologie ou famille KPI')} value={family} onChange={event=>setFamily(event.target.value)}><option value="">{t('Toutes technologies')}</option><option value="5G SA">5G SA</option><option value="Réseau">{t('Réseau')}</option></select></label>
     <div className="kpi-tree-scroll">
-      <TreeBranch label={t('KPI système')} count={displayed.length} initialOpen forceOpen={!!query} icon={Layers}>
-        {['Réseau','5G SA'].map(group=>{const items=displayed.filter(k=>k.group===group);return <TreeBranch key={group} label={t(group)} count={items.length} initialOpen forceOpen={!!query}>{rows(items)}</TreeBranch>;})}
+      <TreeBranch label={t('KPI système')} count={displayed.filter(k=>k.group!=='mine'&&k.group!=='shared').length} initialOpen forceOpen={!!query} icon={Layers}>
+        {[...new Set(displayed.map(k=>k.group))].filter(group=>group!=='mine'&&group!=='shared').map(group=>{const items=displayed.filter(k=>k.group===group);return <TreeBranch key={group} label={t(group)} count={items.length} initialOpen forceOpen={!!query}>{rows(items)}</TreeBranch>;})}
       </TreeBranch>
-      <TreeBranch label={t('Mes KPI')} count={0}><p className="kpi-empty">{t('Aucun KPI personnel disponible')}</p></TreeBranch>
-      <TreeBranch label={t('KPI partagés')} count={0}><p className="kpi-empty">{t('Aucun KPI partagé disponible')}</p></TreeBranch>
+      {(['mine','shared'] as const).map(group=>{const items=displayed.filter(k=>k.group===group);return <TreeBranch key={group} label={t(group==='mine'?'Mes KPI':'KPI partagés')} count={items.length} initialOpen forceOpen={!!query}>{rows(items)}</TreeBranch>;})}
       <TreeBranch label={t('Favoris')} count={favoriteKpis.length} icon={Star}>{rows(favoriteKpis)}</TreeBranch>
     </div></>;
 }
@@ -58,7 +58,7 @@ const settingsFrench:Record<string,string>={
   Cartesian:'Cartésien',Pie:'Secteurs',Donut:'Anneau','Single Value':'Valeur unique',Gauge:'Jauge',Histogram:'Histogramme',Table:'Tableau',
   Line:'Courbe',Bar:'Barres',Area:'Aire','Line + Points':'Courbe et points',
 };
-export default function GraphSettings({graph,title,range,aggregation,now,english,t:translate,onGraph,onTitle,onTimeValidity}:{graph:Graph;title:string;range:TimeRange;aggregation:TemporalAggregation;now:number;english:boolean;t:T;onGraph:(g:Graph)=>void;onTitle:(s:string)=>void;onTimeValidity:(valid:boolean)=>void}) {
+export default function GraphSettings({definitions=NETWORK_KPIS,graph,title,range,aggregation,now,english,t:translate,onGraph,onTitle,onTimeValidity}:{definitions?:readonly CatalogueKpi[] | undefined;graph:Graph;title:string;range:TimeRange;aggregation:TemporalAggregation;now:number;english:boolean;t:T;onGraph:(g:Graph)=>void;onTitle:(s:string)=>void;onTimeValidity:(valid:boolean)=>void}) {
   const t=(value:string)=>english?translate(value):settingsFrench[value]??translate(value);
   const [tab,setTab]=useState('Series');
   const [active,setActive]=useState<string>();
@@ -75,21 +75,21 @@ export default function GraphSettings({graph,title,range,aggregation,now,english
     {tab==='Series'&&<>
       <label className="visual-add-series">{t('Ajouter une série')}<select value="" disabled={graph.series.length>=12} onChange={event=>{
         const kpi=event.target.value;
-        const axis=accepts(graph,kpi,'left')?'left':accepts(graph,kpi,'right')?'right':undefined;
+        const axis=accepts(graph,kpi,'left',undefined,definitions)?'left':accepts(graph,kpi,'right',undefined,definitions)?'right':undefined;
         if(!axis)return;
         const item=graphSeries(kpi,graph.series.length,axis);
         const next={...graph,series:[...graph.series,item]};
         set({series:next.series,kind:graphKinds(next).includes(next.kind)?next.kind:graphKinds(next)[0]!});
         setActive(item.id);
-      }}><option value="" disabled>{t('Sélectionner un KPI')}</option>{NETWORK_KPIS.map(kpi=><option key={kpi.id} value={kpi.id} disabled={!accepts(graph,kpi.id,'left')&&!accepts(graph,kpi.id,'right')}>{english?kpi.en:kpi.name} · {kpi.unit}</option>)}</select></label>
+      }}><option value="" disabled>{t('Sélectionner un KPI')}</option>{definitions.map(kpi=><option key={kpi.id} value={kpi.id} disabled={!accepts(graph,kpi.id,'left',undefined,definitions)&&!accepts(graph,kpi.id,'right',undefined,definitions)}>{english?kpi.en:kpi.name} · {kpi.unit}</option>)}</select></label>
       {graph.series.map(s=><div className="visual-series-row" key={s.id} draggable onDragStart={event=>event.dataTransfer.setData(seriesDrag,s.id)} onDragOver={event=>{if(event.dataTransfer.types.includes(seriesDrag))event.preventDefault();}} onDrop={event=>{event.preventDefault();moveSeries(event.dataTransfer.getData(seriesDrag),s.id);}}>
-        <GripVertical size={13}/><button type="button" aria-pressed={series?.id===s.id} onClick={()=>setActive(s.id)}>{s.alias||(english?NETWORK_KPIS.find(k=>k.id===s.kpi)?.en:NETWORK_KPIS.find(k=>k.id===s.kpi)?.name)||s.kpi}</button><span>{unitFor(s.kpi)}</span><span>{t(seriesModes[s.kind])}</span><span className="visual-color-swatch" style={{background:graphColor(s.color)}} aria-hidden="true"/><span>{s.axis==='left'?t('Y gauche'):t('Y droit')}</span>
+        <GripVertical size={13}/><button type="button" aria-pressed={series?.id===s.id} onClick={()=>setActive(s.id)}>{s.alias||(english?definitions.find(k=>k.id===s.kpi)?.en:definitions.find(k=>k.id===s.kpi)?.name)||s.kpi}</button><span>{unitFor(s.kpi,definitions)}</span><span>{t(seriesModes[s.kind])}</span><span className="visual-color-swatch" style={{background:graphColor(s.color)}} aria-hidden="true"/><span>{s.axis==='left'?t('Y gauche'):t('Y droit')}</span>
       </div>)}
       {series&&<fieldset>
         <label>{t('Alias')}<input value={series.alias} maxLength={60} onChange={e=>update({alias:e.target.value})}/></label>
         <SeriesColor label={t('Color')} value={series.color} onChange={color=>update({color})}/>
         <label>{t('Visualization')}<select value={series.kind} disabled={series.kpi==='kpi.causes.top'} onChange={e=>update({kind:e.target.value as GraphSeries['kind']})}>{Object.entries(seriesModes).map(([v,n])=><option key={v} value={v}>{t(n)}</option>)}</select></label>
-        <label>{t('Axis')}<select value={series.axis} onChange={e=>update({axis:e.target.value as AxisSide})}>{(['left','right'] as const).map(side=><option key={side} value={side} disabled={!accepts(graph,series.kpi,side,series.id)}>{t(side==='left'?'Y Left':'Y Right')}</option>)}</select></label>
+        <label>{t('Axis')}<select value={series.axis} onChange={e=>update({axis:e.target.value as AxisSide})}>{(['left','right'] as const).map(side=><option key={side} value={side} disabled={!accepts(graph,series.kpi,side,series.id,definitions)}>{t(side==='left'?'Y Left':'Y Right')}</option>)}</select></label>
         {series.kpi!=='kpi.causes.top'&&<label>{t('Agrégation temporelle')}<select value={series.aggregation??''} onChange={event=>{
           if(event.target.value)update({aggregation:event.target.value as TemporalAggregation});
           else {const {aggregation:_previous,...keep}=series;set({series:graph.series.map(item=>item.id===series.id?keep:item)});}
@@ -110,7 +110,7 @@ export default function GraphSettings({graph,title,range,aggregation,now,english
         <label className="visual-check"><input type="checkbox" checked={graph.xLabels!==false} onChange={e=>set({xLabels:e.target.checked})}/>{t('Labels')}</label>
         <label className="visual-check"><input type="checkbox" checked={graph.xGrid===true} onChange={event=>set({xGrid:event.target.checked})}/>{t('Grille verticale')}</label>
       </fieldset>
-      {(['left','right'] as const).map(side=>{const a=graph.axes[side];const unit=unitFor(graph.series.find(s=>s.axis===side)?.kpi??'');const patch=(p:Partial<typeof a>)=>set({axes:{...graph.axes,[side]:{...a,...p}}});return <fieldset key={side}><legend>{t(side==='left'?'Y Left':'Y Right')} {unit? '· '+unit : ''}</legend>
+      {(['left','right'] as const).map(side=>{const a=graph.axes[side];const unit=unitFor(graph.series.find(s=>s.axis===side)?.kpi??'',definitions);const patch=(p:Partial<typeof a>)=>set({axes:{...graph.axes,[side]:{...a,...p}}});return <fieldset key={side}><legend>{t(side==='left'?'Y Left':'Y Right')} {unit? '· '+unit : ''}</legend>
         <label className="visual-check"><input type="checkbox" checked={a.enabled!==false} onChange={e=>patch({enabled:e.target.checked})}/>{t('Afficher l’axe')}</label>
         <label>{t('Axis title')}<input value={a.title} maxLength={60} onChange={e=>patch({title:e.target.value})}/></label>
         {(['min','max'] as const).map(bound=><label key={bound}>{t(bound==='min'?'Minimum':'Maximum')}<input type="number" value={a[bound]??''} placeholder={t('Auto')} onChange={e=>patch({[bound]:e.target.value===''?null:e.target.valueAsNumber})}/></label>)}
@@ -132,7 +132,7 @@ export default function GraphSettings({graph,title,range,aggregation,now,english
       onChange={(time,interval)=>set({time,aggregation:interval})} now={now} english={english}/>}
     {tab==='Style'&&<>
       <label>{t('Nom')}<input value={title} maxLength={80} onChange={e=>onTitle(e.target.value)}/></label>
-      <label>{t('Visualization')}<select value={graph.kind} onChange={e=>set({kind:e.target.value as Graph['kind']})}>{graphKinds(graph).map(kind=><option key={kind} value={kind}>{t(kinds[kind])}</option>)}</select></label>
+      <label>{t('Visualization')}<select value={graph.kind} onChange={e=>set({kind:e.target.value as Graph['kind']})}>{graphKinds(graph,definitions).map(kind=><option key={kind} value={kind}>{t(kinds[kind])}</option>)}</select></label>
       <label>{t('Background')}<select value={graph.background??'panel'} onChange={e=>set({background:e.target.value as 'panel'|'workspace'})}><option value="panel">{t('Panneau')}</option><option value="workspace">{t('Espace de travail')}</option></select></label>
       <label>{t('Précision des valeurs')}<input type="number" min={0} max={6} value={graph.axes.left.decimals} onChange={event=>{
         const decimals=event.target.valueAsNumber;

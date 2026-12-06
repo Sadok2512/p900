@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.42 — 2026-12-06
+
+- Raccorde le catalogue et les séries à l’Analyzer, ajoute l’éditeur de KPI utilisateur et leur sélection dans les graphiques.
+
 ## 2.10.41
 
 - Integrate the Dashboard Builder and Live Trace releases on the same production revision.
