@@ -1,13 +1,15 @@
 import { useAnalyzerKpis } from './user-kpi-api';
 import React, { useEffect, useRef, useState } from 'react';
-import { ChartNoAxesCombined, Copy, Download, Folder, FolderOpen, Layers, Maximize2, Minimize2, PanelLeftOpen, PanelsTopLeft, Eye, GripVertical, Pencil, Plus, Share2, Star, Trash2, Users } from 'lucide-react';
+import { ChartNoAxesCombined, Copy, Download, Folder, FolderOpen, Maximize2, Minimize2, PanelLeftOpen, PanelsTopLeft, Eye, FileJson, Server, UserRound, UsersRound, Settings2, GripVertical, Pencil, Plus, Share2, Star, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import ActionMenu from './ActionMenu';
 import { TreeBranch, TreeLeaf } from './WorkspaceTree';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthMe } from '@/lib/polaris-api';
-import { LibraryDensity, LibraryResizeHandle, LibrarySearch, LibrarySidebarHeading, libraryWidth, useLibraryPreference } from '../LibraryControls';
+import { LibraryResizeHandle, LibrarySearch, LibrarySidebarHeading, libraryWidth, useLibraryPreference } from '../LibraryControls';
+import { LibraryDataTable, LibraryFavorite, LibraryOwner, LibraryRatBadge, LibraryTechnologyFilter, type LibraryRat } from '../LibraryDataTable';
+import { dashboardTechnology } from './dashboard-technology';
 import { PolarisApiError } from '@/lib/polaris-api/client';
 import { isSystemDashboard, systemDashboard, systemSummaries, SYSTEM_OWNER } from './system-dashboards';
 import { dashboardDelete, dashboardGet, dashboardList, dashboardWrite, fits, nextLayout, type Dashboard, type Metadata, type Summary, type Widget, type Layout } from './dashboard-api';
@@ -23,7 +25,16 @@ import { DEFAULT_AGGREGATION } from './temporal-aggregation';
 import './dashboard-library.css';
 
 const categories=['Bibliothèque','Favoris','Tableaux de bord système','Mes tableaux de bord','Tableaux de bord partagés'] as const;
-const columns=['Favori','Nom','Propriétaire','Visibilité','Widgets','Dernière modification','Actions'];
+const columns=[
+  {key:'fav',fr:'Favori',en:'Favorite',width:44,min:44},
+  {key:'name',fr:'Nom',en:'Name',width:290,min:170},
+  {key:'owner',fr:'Propriétaire',en:'Owner',width:146,min:115},
+  {key:'technology',fr:'Technologie',en:'Technology',width:170,min:88},
+  {key:'visibility',fr:'Visibilité',en:'Visibility',width:105,min:74},
+  {key:'widgets',fr:'Widgets',en:'Widgets',width:76,min:64,numeric:true},
+  {key:'modified',fr:'Dernière modification',en:'Last modified',width:172,min:125},
+  {key:'actions',fr:'Actions',en:'Actions',width:150,min:121},
+];
 const blank:Metadata={name:'',description:'',visibility:'private'};
 const control='kpi-control';
 type DragMode='move'|'resize'|'width'|'height';
@@ -59,9 +70,22 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
   const [collapsed,setCollapsed]=useLibraryPreference<boolean>('polaris-dashboard-library-collapsed',false);
   const [storedWidth,setSideWidth]=useLibraryPreference('polaris-dashboard-library-width',libraryWidth.initial);
   const sideWidth=Math.max(libraryWidth.min,Math.min(libraryWidth.max,storedWidth));
-  const [density,setDensity]=useLibraryPreference<string>('polaris-query-density','compact');
+  const [widths,setWidths]=useState<Record<string,number>>({});
+  const widthKey='polaris-dashboard-library-columns:'+scope;
+  useEffect(()=>{
+    try {
+      const stored:unknown=JSON.parse(localStorage.getItem(widthKey)??'null');
+      setWidths(stored&&typeof stored==='object'&&!Array.isArray(stored)?stored as Record<string,number>:{});
+    } catch {setWidths({});}
+  },[widthKey]);
+  const saveWidths=(next:Record<string,number>)=>{
+    setWidths(next);
+    try {localStorage.setItem(widthKey,JSON.stringify(next));} catch {}
+  };
   const [search,setSearch]=useState('');
+  const [technology,setTechnology]=useState<LibraryRat|''>('');
   const [visibility,setVisibility]=useState<Metadata['visibility']|''>('');
+  const [selectedRow,setSelectedRow]=useState<string>();
   const [id,setId]=useState<string>();
   const [draft,setDraft]=useState<Dashboard>();
   const [preview,setPreview]=useState(false);
@@ -101,7 +125,27 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
   // Les tableaux système s’ajoutent à la liste servie ; tant que la liste n’est pas servie, rien n’est montré (états d’erreur et de chargement inchangés).
   const dashboards=list.data?[...systemSummaries(),...list.data]:[];
   const byCategory=(index:number)=>dashboards.filter(item=>index===0||index===1&&favoriteIds.includes(item.id)||index===2&&item.owner_role===SYSTEM_OWNER||index===3&&item.owner_role===role||index===4&&item.visibility==='shared'&&item.owner_role!==role&&item.owner_role!==SYSTEM_OWNER);
-  const filtered=(items:Summary[])=>items.filter(item=>(!visibility||item.visibility===visibility)&&item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const matchesMetadata=(item:Summary)=>(!visibility||item.visibility===visibility)
+    && [item.name,item.description].some(text=>text?.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const candidates=id?[]:byCategory(category).filter(matchesMetadata);
+  const remote=candidates.filter(item=>item.widget_count>0&&!isSystemDashboard(item.id));
+  const sources=useQueries({queries:remote.map(item=>queryOptions({
+    queryKey:['polaris','dashboard-technology',scope,item.id,item.revision],
+    queryFn:({signal})=>dashboardGet(item.id,signal),
+    initialData:()=>{
+      const cached=queryClient.getQueryData<Dashboard>(['polaris','dashboard',scope,item.id]);
+      return cached?.revision===item.revision?cached:undefined;
+    },
+    staleTime:Infinity,retry:false,
+  }))});
+  const byId=new Map(remote.map((item,index)=>[item.id,sources[index]] as const));
+  const definitionsById=new Map([...NETWORK_KPIS,...api.definitions,...api.personal].map(item=>[item.id,item]));
+  const technologies=new Map(candidates.map(item=>[item.id,dashboardTechnology(
+    (systemDashboard(item.id)??byId.get(item.id)?.data)?.widgets??[],definitionsById)] as const));
+  const filtered=(items:Summary[])=>items.filter(matchesMetadata).filter(item=>!technology||technologies.get(item.id)?.rats.includes(technology));
+  const rows=filtered(candidates);
+  const pendingTechnology=candidates.some(item=>item.widget_count>0)&&(sources.some(source=>source.isPending)||api.catalog.isPending);
+  const failedTechnology=sources.some(source=>source.isError)||candidates.some(item=>item.widget_count>0)&&api.catalog.isError;
   const grid=useRef<HTMLDivElement>(null);
   const workspace=useRef<HTMLElement>(null);
   const [fullscreen,setFullscreen]=useState(false);
@@ -218,7 +262,7 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
   },[fullGraph]);
   const choose=(index:number)=>{if(select())setCategory(index);};
   const dateFormat=new Intl.DateTimeFormat(english?'en-GB':'fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'UTC'});
-  const timestamp=(value:string)=>{const date=new Date(Number(value)/1e6);return value&&Number.isFinite(date.getTime())?dateFormat.format(date):'—';};
+  const timestamp=(value:string)=>{const date=new Date(Number(value)/1e6);return value&&Number.isFinite(date.getTime())?dateFormat.format(date)+' UTC':'—';};
   const renderGraph=(widget:Widget,dashboard:Dashboard,editable:boolean)=>{
     if(widget.graph){
       const range=dashboardGraphTime({...widget,time_range:widget.graph.time},dashboard.time_range);
@@ -240,8 +284,8 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
         <Button type="button" variant="ghost" aria-pressed={resources==='catalog'} onClick={()=>setResources('catalog')}>{t('KPI')}</Button>
       </div></div>}
       {id&&isEditing&&resources==='catalog'&&<GraphResources definitions={definitions} t={t} english={english} onKpi={addKpi}/>}
-      {!collapsed&&(!id||!isEditing||resources==='dash')&&<div className="kpi-tree-scroll scroll-thin">{categories.map((label,index)=><TreeBranch key={label} label={t(label)} count={list.data?byCategory(index).length:'—'} icon={[PanelsTopLeft,Star,Layers,Folder,Users][index]??Folder} initialOpen={index!==0&&index===category} storageKey={'polaris-dashboard-library-category:'+index} expandOnSelect={false} forceOpen={!!search&&index===category} active={index===category} onSelect={()=>choose(index)}>
-        {filtered(byCategory(index)).map(item=><TreeLeaf key={item.id} label={item.name} accessibleLabel={item.name} icon={PanelsTopLeft} detail={item.widget_count}
+      {!collapsed&&(!id||!isEditing||resources==='dash')&&<div className="kpi-tree-scroll scroll-thin">{categories.map((label,index)=><TreeBranch key={label} label={t(label)} count={list.data?byCategory(index).length:'—'} icon={[Folder,Star,Server,UserRound,UsersRound][index]??Folder} initialOpen={index!==0&&index===category} storageKey={'polaris-dashboard-library-category:'+index} expandOnSelect={false} forceOpen={!!search&&index===category} active={index===category} onSelect={()=>choose(index)}>
+        {(id?byCategory(index).filter(matchesMetadata):index===category?rows:byCategory(index).filter(matchesMetadata)).map(item=><TreeLeaf key={item.id} label={item.name} accessibleLabel={item.name} icon={PanelsTopLeft}
           active={item.id===id} onSelect={()=>select(item.id)}/>)}
       </TreeBranch>)}</div>}
     </nav>}
@@ -268,15 +312,18 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
           <Button variant="ghost" className={control} disabled={pending} onClick={()=>{setDraft(undefined);setPreview(false);resetSelection();}}>{t('Annuler')}</Button>
           <Button variant="ghost" className={control+' dashboard-primary'} disabled={pending||!canEdit(draft)||!!settings} onClick={()=>void commit(()=>dashboardWrite(draft,draft),'view')}>{t('Enregistrer')}</Button>
         </>}
-        {!id&&list.data&&<span className="text-[12px] text-muted-foreground tabular-nums whitespace-nowrap">{filtered(byCategory(category)).length} {t(filtered(byCategory(category)).length===1?'tableau de bord':'tableaux de bord')}</span>}
-        {!id&&<Button variant="ghost" className={control+' query-primary ml-auto'} disabled={!write||pending||list.isError} onClick={()=>ask('create')}>+ {t('Nouveau tableau de bord')}</Button>}
+        {!id&&list.data&&<span className="text-[12px] text-muted-foreground tabular-nums whitespace-nowrap">{rows.length} {t(rows.length===1?'tableau de bord':'tableaux de bord')}</span>}
+        {!id&&<div className="query-toolbar-actions"><Button variant="ghost" className={control+' query-primary'} disabled={!write||pending||list.isError} onClick={()=>ask('create')}><Plus className="size-3.5" aria-hidden="true"/>{t('Nouveau tableau de bord')}</Button></div>}
       </header>
       {!id&&<div className="query-filter-toolbar">
         <LibrarySearch value={search} onChange={setSearch} label={t('Rechercher un tableau de bord')} placeholder={t('Rechercher un tableau de bord')} clear={t('Effacer la recherche')}/>
+        <LibraryTechnologyFilter value={technology} onChange={setTechnology} label={english?'Dashboard technology':'Technologie des tableaux de bord'} all={english?'All':'Toutes'}/>
         <div className="query-technology" role="group" aria-label={t('Visibilité')}>
           {(['','private','shared'] as const).map(value=><Button variant="ghost" type="button" key={value} aria-pressed={visibility===value} onClick={()=>setVisibility(value)}>{t(value==='private'?'Privés':value==='shared'?'Partagés':'Tous')}</Button>)}
         </div>
-        <LibraryDensity compact={density!=='comfortable'} onChange={setDensity} label={t('Densité')} comfortable={t('Confortable')} compactLabel={t('Compact')}/>
+        <ActionMenu label={english?'Table settings':'Paramètres du tableau'}>
+          <DropdownMenuItem onSelect={()=>saveWidths({})}><Settings2/>{english?'Reset columns':'Réinitialiser les colonnes'}</DropdownMenuItem>
+        </ActionMenu>
       </div>}
       {pendingKpi&&<div className="flex items-center gap-2 border-b border-border px-3 py-1 text-xs">
         <span>{definitions.find(item=>item.id===pendingKpi)?.name??t('KPI utilisateur')}</span>
@@ -339,20 +386,35 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
           })}
         </div>
         {!current.widgets.length&&<p className="p-3 text-sm text-muted-foreground">{t('Aucun widget')}</p>}
-      </>:<div className="query-table-scroll scroll-thin">
-        <table className={`query-table ${density!=='comfortable'?'query-compact':''}`} aria-label={t(categories[category]??categories[0])}>
-          <colgroup><col style={{width:42}}/><col/><col style={{width:'13%'}}/><col style={{width:'13%'}}/><col style={{width:70}}/><col style={{width:165}}/><col style={{width:115}}/></colgroup>
-          <thead><tr>{columns.map(column=><th key={column} scope="col" aria-label={column==='Favori'?t(column):undefined}>{column==='Favori'?<Star size={14} aria-hidden="true"/>:t(column)}</th>)}</tr></thead>
-          <tbody>{filtered(byCategory(category)).map(item=><tr key={item.id}>
-            <td><Button variant="ghost" size="icon" className="query-icon-button" aria-label={t('Favori')+' '+item.name} aria-pressed={favoriteIds.includes(item.id)} onClick={()=>toggleFavorite(item.id)}><Star fill={favoriteIds.includes(item.id)?'currentColor':'none'}/></Button></td>
-            <td><Button variant="ghost" className="query-name min-w-0 max-w-full truncate text-left hover:underline" title={item.name} onClick={()=>select(item.id)}>{item.name}</Button></td><td>{item.owner_role===SYSTEM_OWNER?t('Système'):item.owner_role===role?t('Vous'):item.owner_role}</td><td>{t(item.visibility==='shared'?'Partagé':'Privé')}</td><td>{item.widget_count}</td><td>{item.owner_role===SYSTEM_OWNER?'—':timestamp(item.updated_at_ns)}</td>
-            <td><div className="dashboard-row-actions">
-              <Button variant="ghost" size="icon" aria-label={t('Ouvrir')+' '+item.name} title={t('Ouvrir')} onClick={()=>select(item.id)}><FolderOpen/></Button>
-              {canEdit(item)&&<Button variant="ghost" size="icon" aria-label={t('Modifier')+' '+item.name} title={t('Modifier')} onClick={()=>select(item.id,true)}><Pencil/></Button>}
+      </>:<LibraryDataTable columns={columns} compact english={english} label={t(categories[category]??categories[0])} widths={widths}
+        onWidth={(key,width)=>saveWidths({...widths,[key]:width})}>
+        {rows.map(item=>{
+          const favorite=favoriteIds.includes(item.id);
+          const owner=item.owner_role===SYSTEM_OWNER?'system':item.owner_role===role?'mine':'shared';
+          const tech=technologies.get(item.id);
+          const source=byId.get(item.id);
+          const all=english?'All':'Toutes';
+          const unknown=source?.isError?(english?'Technology unavailable':'Technologie indisponible')
+            :source?.isPending||item.widget_count>0&&api.catalog.isPending?(english?'Loading technology':'Technologie en cours de chargement')
+            :(english?'Technology unspecified':'Technologie non renseignée');
+          return <tr key={item.id} aria-selected={selectedRow===item.id} onClick={()=>setSelectedRow(item.id)} onDoubleClick={()=>select(item.id)}>
+            <td><LibraryFavorite active={favorite} label={t('Favori')+' '+item.name}
+              title={t(favorite?'Retirer des favoris':'Ajouter aux favoris')} onToggle={()=>toggleFavorite(item.id)}/></td>
+            <td><button type="button" className="query-name w-full text-left hover:underline" title={item.name} onClick={()=>select(item.id)}>{item.name}</button></td>
+            <td><LibraryOwner kind={owner} label={owner==='system'?t('Système'):owner==='mine'?t('Vous'):item.owner_role}/></td>
+            <td><div className="flex items-center gap-1 overflow-hidden whitespace-nowrap" title={tech?.rats.length?tech.rats.join(' · '):tech?.all?all:unknown}>
+              {tech?.rats.length?tech.rats.map(rat=><LibraryRatBadge key={rat} rat={rat}/>):<span className="text-muted-foreground">{tech?.all?all:'—'}</span>}
+            </div></td>
+            <td className="query-secondary"><span className="block truncate" title={t(item.visibility==='shared'?'Partagé':'Privé')}>{t(item.visibility==='shared'?'Partagé':'Privé')}</span></td>
+            <td className="text-right tabular-nums">{item.widget_count}</td>
+            <td className="query-secondary tabular-nums"><span className="block truncate" title={timestamp(item.updated_at_ns)}>{item.owner_role===SYSTEM_OWNER?'—':timestamp(item.updated_at_ns)}</span></td>
+            <td onClick={event=>event.stopPropagation()} onDoubleClick={event=>event.stopPropagation()}><div className="flex items-center justify-end gap-1 relative whitespace-nowrap">
+              <Button variant="ghost" size="icon" className="query-icon-button" aria-label={t('Ouvrir')+' '+item.name} title={t('Ouvrir')} onClick={()=>select(item.id)}><FolderOpen className="size-3.5"/></Button>
+              {canEdit(item)&&<Button variant="ghost" size="icon" className="query-icon-button" aria-label={t('Modifier')+' '+item.name} title={t('Modifier')} onClick={()=>select(item.id,true)}><Pencil className="size-3.5"/></Button>}
               <ActionMenu label={t('Actions')+' '+item.name}>
               <DropdownMenuItem onSelect={()=>select(item.id)}><FolderOpen/>{t('Ouvrir')}</DropdownMenuItem>
               <DropdownMenuItem onSelect={()=>toggleFavorite(item.id)}><Star/>{t(favoriteIds.includes(item.id)?'Retirer des favoris':'Ajouter aux favoris')}</DropdownMenuItem>
-              <DropdownMenuItem onSelect={()=>void exportDashboard(item)}><Download/>{t('Exporter (JSON)')}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={()=>void exportDashboard(item)}><FileJson/>{t('Exporter (JSON)')}</DropdownMenuItem>
               {canEdit(item)&&<DropdownMenuItem onSelect={()=>select(item.id,true)}><Pencil/>{t('Modifier')}</DropdownMenuItem>}
               {write&&<DropdownMenuItem onSelect={()=>ask('duplicate',item)}><Copy/>{t('Dupliquer')}</DropdownMenuItem>}
               {canEdit(item)&&<>
@@ -362,12 +424,13 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
                 <DropdownMenuItem className="dashboard-action-danger" onSelect={()=>ask('delete',item)}><Trash2/>{t('Supprimer')}</DropdownMenuItem>
               </>}
             </ActionMenu></div></td>
-          </tr>)}
-          {!filtered(byCategory(category)).length&&<tr><td className="query-empty" colSpan={columns.length}><p role="status">{t(list.isError?getError(list.error):list.isPending?'Chargement des tableaux de bord…':search||visibility?'Aucun résultat':category===1?'Aucun favori':category===4?'Aucun tableau partagé':'Aucun tableau de bord')}</p>
-</td></tr>}
-          </tbody>
-        </table>
-      </div>}
+          </tr>;
+        })}
+        {!rows.length&&<tr><td className="query-empty" colSpan={columns.length}><p role="status">{technology&&pendingTechnology
+          ?(english?'Loading dashboard technology…':'Chargement des technologies…')
+          :technology&&failedTechnology?(english?'Some technologies could not be loaded':'Certaines technologies sont indisponibles')
+          :t(list.isError?getError(list.error):list.isPending?'Chargement des tableaux de bord…':search||visibility||technology?'Aucun résultat':category===1?'Aucun favori':category===4?'Aucun tableau partagé':'Aucun tableau de bord')}</p></td></tr>}
+      </LibraryDataTable>}
     </div>
     {isEditing&&draft&&settings?.kind==='dashboard'&&<DashboardDetailsEditor metadata={draft} t={t}
       width={settingsWidth} resize={setSettingsWidth} onClose={closeSettings} onApply={metadata=>{

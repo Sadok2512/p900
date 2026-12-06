@@ -12,7 +12,7 @@ import { Copy, FileJson, FileSearch, Pencil, Share2, LockKeyhole, Trash2 } from 
 import './query/query-workspace.css';
 import { Modal as LibModal, Menu as LibMenu, btn as libBtn, btnP as libBtnP, inp as libInp, useStore as useLibStore } from './kpi/Dashboards';
 import { ConditionBadge } from './ui/ConditionBadge';
-import { conditionTone } from '@/lib/polaris-ui/conditionTone';
+import { LibraryDataTable, LibraryFavorite, LibraryOwner, LibraryRatBadge, LibraryTechnologyFilter } from './LibraryDataTable';
 import LiveModule from './live/LiveModule';
 import { useHealth, useAuthMe, useVersion, useMetrics, useLiveMetrics, useInterfaceRuntime, useStorageSafety, useSessions, useSessionBundle, useLiveTraceCallflow, useProbes, useProbeResources, useDatasets, useAvailableCauses, useTrafficDemo, useKpiCatalogue, useDemoLibrary, usePolarisMode, useSessionFilter, useSessionIdentities, useEvent, useProvenance, usePackets, usePacketDecoded, useCorrelationRules, useQueryCatalog, useQueryCatalogSearch, useSessionColumns, supportsQueryApi, apiPath, records, useCaptureAction, TRAFFIC_ENABLED, UI_VERSION, toLegacySession, toLegacyCallflow, callflowExportPath, toLegacyProbe, available, querySupport, filterSessionRows, versionComponents, decoderVersions, topBarLiveIndicator, identityValue, identityProofs, observedIdentity } from '@/lib/polaris-api';
 import { decodedViewState } from '@/lib/polaris-ui/decoded';
@@ -1351,8 +1351,8 @@ const QUERY_COLUMNS = [
   {key:'period',fr:'Période',en:'Period',width:140,min:105},
   {key:'conditions',fr:'Conditions',en:'Conditions'},
   {key:'last',fr:'Dernier lancement',en:'Last run',width:150,min:120},
-  {key:'r',fr:'Sessions trouvées',en:'Sessions found',width:120,min:90,sort:true},
-  {key:'fail',fr:'Échecs',en:'Failures',width:84,min:70},
+  {key:'r',numeric:true,fr:'Sessions trouvées',en:'Sessions found',width:120,min:90,sort:true},
+  {key:'fail',numeric:true,fr:'Échecs',en:'Failures',width:84,min:70},
   {key:'mod',fr:'Modifiée le',en:'Modified',width:140,min:110},
   {key:'actions',fr:'Actions',en:'Actions',width:150},
 ];
@@ -1372,7 +1372,6 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
   const L = (fr,en) => lang==='en'?en:fr;
   const [q,setQ] = useState('');
   const [technology,setTechnology]=useState('');
-  const technologies=['LTE','5G NSA','5G SA'];
   const [catLocal,setCatLocal] = useState('all');
   const legacy = {Toutes:'all','Mes requêtes':'my',Publiques:'shared',Favoris:'fav'};
   const cat = legacy[fltProp] ?? fltProp ?? catLocal;
@@ -1424,8 +1423,6 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
     fav:L('Aucune requête favorite.','No favorite queries.'),
   }[cat] ?? L('Aucune requête.','No queries.'));
   const columns = QUERY_COLUMNS;
-  const widthOf = column => column.min&&Number.isFinite(widths?.[column.key]) ? Math.min(640,Math.max(column.min,widths[column.key])) : column.width;
-  const tableMinWidth = columns.reduce((sum,column)=>sum+(widthOf(column)??200),0);
   const recordFormat = new Intl.DateTimeFormat(lang==='en'?'en-GB':'fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'UTC'});
   const numberFormat = new Intl.NumberFormat(lang==='en'?'en-GB':'fr-FR');
   const loadingAll = executing==='all';
@@ -1459,34 +1456,19 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
       </div>
       <div className="query-filter-toolbar">
         {search}
-        <div role="group" aria-label={L('Technologie des requêtes','Query technology')} className="query-technology">
-          {['',...technologies].map(value=><Button variant="ghost" key={value} type="button" aria-pressed={technology===value} onClick={()=>setTechnology(value)}>{value||L('Toutes','All')}</Button>)}
-        </div>
+        <LibraryTechnologyFilter value={technology} onChange={setTechnology} label={L('Technologie des requêtes','Query technology')} all={L('Toutes','All')}/>
         {(q||technology)&&<Button variant="ghost" type="button" onClick={()=>{setQ('');setTechnology('');}}>{L('Réinitialiser','Reset')}</Button>}
         <LibraryDensity compact={compact} onChange={setDensity} label={L('Densité','Density')}
           comfortable={L('Confortable','Comfortable')} compactLabel={L('Compact','Compact')}/>
       </div>
-      <div className="query-table-scroll scroll-thin">
-        <table className={`query-table ${compact?'query-compact':''}`} style={{minWidth:tableMinWidth}}>
-          <colgroup>{columns.map(column=><col key={column.key} style={{width:widthOf(column)}}/>)}</colgroup>
-          <thead><tr>{columns.map(column=>{
-            const label=L(column.fr,column.en);
-            const sorted=sort[0]===column.key;
-            return <th scope="col" key={column.key} aria-sort={column.sort?(sorted?(sort[1]>0?'ascending':'descending'):'none'):undefined}
-              className={column.key==='r'||column.key==='fail'?'text-right':column.key==='fav'?'text-center':''}>
-              {column.key==='fav'?<><Star className="mx-auto size-3.5 text-muted-foreground" aria-hidden="true"/><span className="sr-only">{label}</span></>:
-                column.sort?<Button variant="ghost" type="button" className="query-header-button" onClick={()=>setSort(current=>[column.key,current[0]===column.key?-current[1]:1])}>{label}{sorted&&(sort[1]>0?' ↑':' ↓')}</Button>:label}
-              {column.min&&<LibraryResizeHandle label={L(`Largeur de la colonne ${label}`,`${label} column width`)} value={widthOf(column)} min={column.min} max={640}
-                onChange={value=>setWidths(current=>({...current,[column.key]:value}))} onReset={()=>setWidths(current=>({...current,[column.key]:column.width}))} className="query-column-resize"/>}
-            </th>;
-          })}</tr></thead>
-          <tbody>
+      <LibraryDataTable columns={columns} compact={compact} english={lang==='en'} widths={widths} sort={sort}
+        onSort={key=>setSort(current=>[key,current[0]===key?-current[1]:1])}
+        onWidth={(key,width)=>setWidths(current=>({...current,[key]:width}))}>
             {list.map(x=>{
               const [rat,period] = savedScope(x,lang);
               const conditions = x.c.filter(y=>y[0]!=='RAT');
               const key = queryKey(x);
               const running = executing===(x.all?'all':key);
-              const OwnerIcon = x.sys?Server:mine(x)?UserRound:UsersRound;
               const recorded = dateOfExecution(x.last);
               const legacyTime = typeof x.last==='string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x.last);
               const count = queryResultCount(x.r);
@@ -1496,15 +1478,13 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
               const owner = x.sys?L('Système','System'):mine(x)?L('Vous','You'):userName(x.owner);
               const visibility = x.pub?L('Partagée','Shared'):L('Privée','Private');
               return <tr key={key} aria-selected={sel===key} aria-busy={running||undefined} onClick={()=>setSel(key)} onDoubleClick={()=>run(x)}>
-                <td><Button variant="ghost" type="button" disabled={!onToggleFav} onClick={event=>{event.stopPropagation();onToggleFav?.(x);}} aria-pressed={!!x.fav}
-                  aria-label={x.fav?L(`Retirer « ${x.n} » des favoris`,`Remove “${x.n}” from favorites`):L(`Ajouter « ${x.n} » aux favoris`,`Add “${x.n}” to favorites`)}
-                  title={x.fav?L('Retirer des favoris','Remove from favorites'):L('Ajouter aux favoris','Add to favorites')} className={`query-icon-button mx-auto ${x.fav?'text-brand':'text-muted-foreground'}`}>
-                  <Star className={`size-4 ${x.fav?'fill-current':''}`} aria-hidden="true"/>
-                </Button></td>
+                <td><LibraryFavorite active={!!x.fav} disabled={!onToggleFav} onToggle={()=>onToggleFav?.(x)}
+                  label={x.fav?L(`Retirer « ${x.n} » des favoris`,`Remove “${x.n}” from favorites`):L(`Ajouter « ${x.n} » aux favoris`,`Add “${x.n}” to favorites`)}
+                  title={x.fav?L('Retirer des favoris','Remove from favorites'):L('Ajouter aux favoris','Add to favorites')}/></td>
                 <td><span className="query-name" title={x.n}>{x.n}</span>{x.desc&&<span className="query-description" title={x.desc}>{x.desc}</span>}</td>
-                <td><span className="query-owner" title={owner}><OwnerIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true"/><span className="truncate">{owner}</span></span>
+                <td><LibraryOwner label={owner} kind={x.sys?'system':mine(x)?'mine':'shared'}/>
                   {!x.sys&&<span className="query-visibility">{visibility}</span>}</td>
-                <td>{rat?<span className="polaris-cond query-technology" data-cond={conditionTone('RAT',rat)}>{rat}</span>:<span className="text-muted-foreground">{L('Toutes','All')}</span>}</td>
+                <td>{rat?<LibraryRatBadge rat={rat}/>:<span className="text-muted-foreground">{L('Toutes','All')}</span>}</td>
                 <td className="query-secondary"><span className="block truncate" title={period||undefined}>{period||'—'}</span></td>
                 <td>{conditions.length?<span className="query-conditions">{conditions.slice(0,7).map(savedCondBadge)}{conditions.length>7&&<span className="query-condition-overflow"
                   title={conditions.map(savedConditionSummary).join('\n')} aria-label={conditions.map(savedConditionSummary).join(', ')}>+{conditions.length-7}</span>}</span>:<span className="query-secondary">{L('Toutes les sessions','All sessions')}</span>}</td>
@@ -1529,9 +1509,7 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
               </tr>;
             })}
             {!list.length&&<tr><td colSpan={columns.length} className="query-empty">{empty}</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      </LibraryDataTable>
     </section>
       {modal?.k==='rename' && <LibModal title={L('Renommer la requête','Rename query')} onClose={()=>setModal(null)} footer={<><Button variant="ghost" className={libBtn} onClick={()=>setModal(null)}>{L('Annuler','Cancel')}</Button><Button variant="ghost" className={libBtnP} disabled={!modal.name.trim()||everything.some(y=>y.n===modal.name.trim()&&y!==modal.x)} onClick={()=>{ onRename(modal.x,modal.name.trim()); setModal(null); }}>{L('Renommer','Rename')}</Button></>}><input autoFocus value={modal.name} onChange={e=>setModal({...modal,name:e.target.value})} className={libInp}/>{everything.some(y=>y.n===modal.name.trim()&&y!==modal.x)&&<div className="text-[11.5px] text-warning">{L('Ce nom est déjà utilisé.','That name is already in use.')}</div>}</LibModal>}
       {modal?.k==='export' && <LibModal w={560} title={L(`Exporter « ${modal.x.n} » (JSON)`,`Export “${modal.x.n}” (JSON)`)} onClose={()=>setModal(null)} footer={<Button variant="ghost" className={libBtnP} onClick={()=>setModal(null)}>{L('Fermer','Close')}</Button>}><textarea readOnly onFocus={e=>e.target.select()} value={JSON.stringify({name:modal.x.n,join:modal.x.draft?.join||'ET',rat:savedScope(modal.x)[0],period:savedScope(modal.x)[1],conditions:modal.x.c.map(y=>['IMSI','TMSI','S-TMSI','M-TMSI','IMEI','MSISDN'].includes(y[0])?[y[0],'(identité non exportée)']:y)},null,1)} className="w-full h-[240px] rounded-[5px] border border-border p-2 font-mono text-[11.5px] outline-none"/></LibModal>}

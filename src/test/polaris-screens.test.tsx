@@ -1166,7 +1166,7 @@ describe('main screens with simulated REST responses',()=>{
       return fallback(String(url),request);
     });
     open('kpi');fireEvent.click(screen.getByRole('button',{name:'Dashboards'}));
-    const create=await screen.findByRole('button',{name:/^\+ Nouveau tableau de bord$/});
+    const create=await screen.findByRole('button',{name:'Nouveau tableau de bord'});
     await waitFor(()=>expect(create).toBeEnabled());
     const actions=await within(await screen.findByRole('table')).findByRole('button',{name:'Actions Synthèse réseau'});
     fireEvent.keyDown(actions,{key:'Enter'});
@@ -1230,11 +1230,11 @@ describe('main screens with simulated REST responses',()=>{
     expect(secondaryNav).not.toContainElement(library);
     expect(within(library).queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.getByRole('textbox',{name:'Rechercher un tableau de bord'})).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button',{name:'Confortable'}));
-    expect(screen.getByRole('table')).not.toHaveClass('query-compact');
-    fireEvent.click(screen.getByRole('button',{name:'Compact'}));
+    expect(screen.queryByRole('group',{name:'Densité'})).not.toBeInTheDocument();
     expect(screen.getByRole('table')).toHaveClass('query-compact');
-    const create=await screen.findByRole('button',{name:/^\+ Nouveau tableau de bord$/});
+    expect(screen.getByRole('group',{name:'Technologie des tableaux de bord'})).toBeInTheDocument();
+    expect(screen.getByRole('separator',{name:'Largeur de la colonne Nom'})).toBeInTheDocument();
+    const create=await screen.findByRole('button',{name:'Nouveau tableau de bord'});
     await waitFor(()=>expect(create).toBeEnabled());
     fireEvent.click(create);
     const dialog=screen.getByRole('dialog',{name:'Nouveau dashboard'});
@@ -1242,7 +1242,7 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.click(within(dialog).getByRole('button',{name:'Créer le dashboard'}));
     expect(await screen.findByRole('button',{name:'Lecture'})).toHaveAttribute('aria-pressed','true');
     expect(screen.queryByRole('button',{name:'Ajouter un graphique'})).not.toBeInTheDocument();
-    expect(screen.queryByRole('button',{name:/^\+ Nouveau tableau de bord$/})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Nouveau tableau de bord'})).not.toBeInTheDocument();
     const settingsName='Réglages du tableau de bord';
     expect(screen.queryByRole('complementary',{name:settingsName})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'Édition'}));

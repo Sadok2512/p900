@@ -93,8 +93,6 @@ textarea.dashboard-field { resize: vertical; min-height: 4.5rem; }
 .visual-graph-view[data-background=workspace] { background:var(--surface-2); }
 .dashboard-mode { display:inline-flex; gap:2px; padding:2px; border:1px solid var(--border); border-radius:6px; }
 .dashboard-mode button[aria-pressed=true] { background:var(--brand-soft); color:var(--app-accent-ink); }
-.dashboard-row-actions { display:flex; align-items:center; gap:2px; }
-.dashboard-row-actions > button { width:28px; height:28px; }
 .dashboard-widget { position:relative; }
 .dashboard-resize-width,.dashboard-resize-height,.dashboard-resize-resize { position:absolute; border:0; padding:0; background:transparent; touch-action:none; }
 .dashboard-resize-width { right:0; top:36px; bottom:14px; width:6px; cursor:ew-resize; }
@@ -131,7 +129,3 @@ textarea.dashboard-field { resize: vertical; min-height: 4.5rem; }
 @media (max-width:760px) {
   .dashboard-settings { width:100% !important; max-width:none; max-height:60dvh; border-top:1px solid var(--kpi-guide); }
 }
-.dashboard-main .query-table { min-width:690px; }
-.dashboard-main .query-name { font-weight:400; justify-content:flex-start; height:auto; padding:0; color:var(--foreground); font-size:inherit; line-height:inherit; }
-.dashboard-main tr[aria-selected="true"] .query-name { font-weight:500; }
-.dashboard-main .query-name:hover { background:transparent; }
