@@ -1,6 +1,6 @@
 import { PolarisYAxis, chartStep, chartTimeFormat, countUnit, linearChartTicks } from './PolarisChart';
 import type { CatalogueKpi } from './catalogue-charts';
-import { graphColor } from './visual-graph';
+import { graphColor, KPI_SERIES_PALETTE } from './visual-graph';
 import React, { useEffect, useRef, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { request } from '@/lib/polaris-api/client';
@@ -107,7 +107,7 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,gr
       <p className="text-3xl font-semibold tabular-nums">{valueText(newest,first?.series.axis??'left')} {first?.unit}</p>
     </div>}
     {ready&&(graph.kind==='pie'||graph.kind==='donut')&&total>0&&<svg className="h-full w-full" viewBox="0 0 180 140" role="img" aria-label={t('Répartition des causes')}>
-      {pie.map((item,i)=>{const a=angle;angle+=item.sessions/total*2*Math.PI;const color=i===0?'var(--kpi-accent)':`var(--chart-${i%5+1})`;
+      {pie.map((item,i)=>{const a=angle;angle+=item.sessions/total*2*Math.PI;const color=KPI_SERIES_PALETTE[i%KPI_SERIES_PALETTE.length];
         return <path key={i} d={`M90 70 L${90+54*Math.cos(a)} ${70+54*Math.sin(a)} A54 54 0 ${angle-a>Math.PI?1:0} 1 ${90+54*Math.cos(Math.min(angle,a+2*Math.PI-0.00001))} ${70+54*Math.sin(Math.min(angle,a+2*Math.PI-0.00001))} Z`} fill={color}><title>{item.domain} · {item.value} · {item.sessions}</title></path>;})}
       {graph.kind==='donut'&&<circle cx="90" cy="70" r="31" fill="var(--card)"/>}
     </svg>}

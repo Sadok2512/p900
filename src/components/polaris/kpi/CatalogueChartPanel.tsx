@@ -1,3 +1,4 @@
+import { KPI_SERIES_PALETTE } from './visual-graph';
 import {PolarisYAxis,chartStep,chartTimeFormat,countUnit,linearChartTicks} from './PolarisChart';
 import {useEffect,useId,useRef,useState} from 'react';
 import {useQueries} from '@tanstack/react-query';
@@ -16,7 +17,7 @@ import type {NetworkSeries} from './network-kpis';
 import {canQueryCatalogueKpi} from './reference-catalogue';
 
 type Props={graph:CatalogueGraph;global:TimeRange;aggregation?:TemporalAggregation;now:number;refresh:number;definitions:readonly CatalogueKpi[];active:boolean;english:boolean;onSelect:()=>void;onKpi:(id:string)=>void;onChange:(graph:CatalogueGraph)=>void;onClose:()=>void;onTime:(range:TimeRange)=>void;onReset:()=>void;onDrop:(id:string)=>void};
-const colors=['var(--kpi-accent)','var(--chart-3)','var(--chart-4)','var(--chart-5)'];
+const colors=KPI_SERIES_PALETTE;
 export default function CatalogueChartPanel(p:Props) {
   const {graph,global,now,refresh,definitions,english}=p;
   const L=(fr:string,en:string)=>english?en:fr;

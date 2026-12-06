@@ -28,7 +28,7 @@ export function PolarisYAxis({side,left,right,title,ticks,y,format,grid}:{
   return <g className="polaris-chart-axis" fill="var(--kpi-secondary)" fontSize="11">
     {title&&<text x={primary?left:right} y="11" textAnchor={primary?'start':'end'}>{title}</text>}
     {ticks.map(value=><g key={value}>
-      {grid&&<line x1={left} x2={right} y1={y(value)} y2={y(value)} stroke="var(--kpi-guide)"/>}
+      {grid&&<line x1={left} x2={right} y1={y(value)} y2={y(value)} stroke="var(--kpi-grid)"/>}
       <text x={primary?left-6:right+6} y={y(value)+4} textAnchor={primary?'end':'start'}>{format(value)}</text>
     </g>)}
   </g>;

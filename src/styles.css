@@ -123,12 +123,19 @@
 :root {
   --polaris-teal: #0F5B56;
   --polaris-turquoise: #0E7490;
-  --kpi-selected: oklch(0.944 0.021 215);
-  --kpi-workspace-bg: oklch(0.974 0.005 258);
-  --kpi-text: oklch(0.253 0.035 257);
-  --kpi-secondary: oklch(0.554 0.041 257);
-  --kpi-muted-icon: oklch(0.704 0.04 257);
-  --kpi-guide: oklch(0.916 0.013 250);
+  --polaris-amber: #D97706;
+  --polaris-violet: #8B5CF6;
+  --polaris-blue: #2563EB;
+  --polaris-green: #15803D;
+  --polaris-slate: #64748B;
+  --kpi-selected: #E0F0F4;
+  --kpi-workspace-bg: #F5F7FA;
+  --kpi-panel-bg: #FFFFFF;
+  --kpi-text: #172334;
+  --kpi-secondary: var(--polaris-slate);
+  --kpi-muted-icon: #94A3B8;
+  --kpi-guide: #DCE4EC;
+  --kpi-grid: #E8EDF2;
   --font-kpi: "Inter", var(--font-sans);
   --radius: 0.625rem;
   --background: oklch(0.985 0 0);
@@ -226,7 +233,8 @@
   --kpi-secondary: oklch(0.76 0.024 250);
   --kpi-muted-icon: oklch(0.65 0.024 250);
   --kpi-guide: oklch(0.35 0.014 250);
-  --kpi-dark-accent: oklch(0.78 0.085 215);
+  --kpi-panel-bg: oklch(0.215 0.013 250);
+  --kpi-grid: oklch(0.29 0.012 250);
   --background: oklch(0.129 0.042 264.695);
   --foreground: oklch(0.984 0.003 247.858);
   --card: oklch(0.208 0.042 265.755);

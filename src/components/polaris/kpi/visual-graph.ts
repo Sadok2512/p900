@@ -4,7 +4,19 @@ import type { GraphAggregation, TemporalAggregation } from './temporal-aggregati
 import type { GraphTimeRange } from './time-range';
 
 export const SERIES_COLORS = ['kpi-accent','chart-1','chart-2','chart-3','chart-4','chart-5'] as const;
-export const graphColor = (color:string) => SERIES_COLORS.some(token=>token===color) ? `var(--${color})` : color;
+const SERIES_COLOR_TOKENS: Record<typeof SERIES_COLORS[number], string> = {
+  'kpi-accent': 'polaris-turquoise',
+  'chart-1': 'polaris-amber',
+  'chart-2': 'polaris-violet',
+  'chart-3': 'polaris-blue',
+  'chart-4': 'polaris-green',
+  'chart-5': 'polaris-slate',
+};
+export const graphColor = (color:string) => {
+  const token=SERIES_COLORS.find(item=>item===color);
+  return token ? `var(--${SERIES_COLOR_TOKENS[token]})` : color;
+};
+export const KPI_SERIES_PALETTE = SERIES_COLORS.map(graphColor);
 export type SeriesKind = 'line'|'bar'|'points'|'area'|'line-points';
 export type GraphKind = 'cartesian'|'pie'|'donut'|'card'|'gauge'|'table'|'histogram';
 export type AxisSide = 'left'|'right';

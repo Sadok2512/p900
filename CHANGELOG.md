@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.48 — 2026-12-06
+
+- Applique la palette officielle à six couleurs au module KPI dans les deux thèmes et préserve les clés de styles des dashboards enregistrés.
+
 ## 2.10.47 — 2026-12-06
 
 - Unifie les contrôles KPI, rend l’éditeur de graphiques latéral dans sa fenêtre temporaire, améliore les axes et ajoute la validation Analyzer d’un brouillon de KPI sans écriture.

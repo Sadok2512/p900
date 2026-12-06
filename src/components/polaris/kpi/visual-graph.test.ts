@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { cloneGraph, createGraph, graphColor, graphSeries } from './visual-graph';
 
 describe('Dashboard graph palette', () => {
-  it('stores theme tokens and resolves them at render time', () => {
+  it('keeps the serialized keys while using the official palette in both themes', () => {
     const colors = [0, 1, 2, 3, 4, 5].map(index => graphSeries('kpi.sessions.total', index).color);
     expect(colors).toEqual(['kpi-accent', 'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5']);
-    expect(colors.map(graphColor)).toEqual(colors.map(token => `var(--${token})`));
+    expect(colors.map(graphColor)).toEqual([
+      'var(--polaris-turquoise)', 'var(--polaris-amber)', 'var(--polaris-violet)',
+      'var(--polaris-blue)', 'var(--polaris-green)', 'var(--polaris-slate)',
+    ]);
   });
 
   it('preserves a user-selected custom color', () => {

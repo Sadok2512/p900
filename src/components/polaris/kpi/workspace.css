@@ -1,5 +1,13 @@
-.kpi-module {
+.kpi-module, .visual-editor {
   --kpi-accent: var(--polaris-turquoise);
+  --chart-1: var(--polaris-amber);
+  --chart-2: var(--polaris-violet);
+  --chart-3: var(--polaris-blue);
+  --chart-4: var(--polaris-green);
+  --chart-5: var(--polaris-slate);
+}
+.kpi-module {
+  --card: var(--kpi-panel-bg);
   --kpi-ink: var(--kpi-text);
   --foreground: var(--kpi-text);
   --muted-foreground: var(--kpi-secondary);
@@ -13,7 +21,6 @@
   color: var(--kpi-text);
   font-variant-numeric: tabular-nums;
 }
-.dark .kpi-module { --kpi-accent: var(--kpi-dark-accent); }
 .kpi-workspace { display: flex; flex: 1; min-height: 0; align-items: stretch; overflow: hidden; background: var(--kpi-workspace-bg); }
 .kpi-panel { background: var(--card); overflow: auto; min-height: 0; max-height: 100%; }
 .kpi-side, .kpi-library { display: flex; flex-direction: column; flex: 0 0 auto; max-width: 34vw; }
@@ -128,3 +135,4 @@
 .kpi-color-swatches button[aria-pressed=true] { outline:2px solid var(--kpi-accent); outline-offset:1px; }
 .catalogue-plot { position:relative; }
 .catalogue-legend button[aria-pressed=false] { opacity:.55; text-decoration:line-through; }
+.kpi-color-swatches button { display:grid; place-items:center; }

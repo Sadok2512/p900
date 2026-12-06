@@ -1,3 +1,4 @@
+import { KPI_SERIES_PALETTE } from './visual-graph';
 import React, { useEffect, useRef, useState } from 'react';
 import { RefreshCw, Settings2, Table2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,7 +10,7 @@ import TimeRangeSelector, { TimeNavigation } from './TimeRangeSelector';
 import { DEFAULT_TIME_RANGE, canAutoRefresh, formatTimestamp, rangeValidation, retentionFrom, timeBounds, timeRequest, zoomRange, zoneLabel, type TimeRange } from './time-range';
 
 export type KpiVisualization='line'|'bar'|'pie'|'card';
-const sliceColors=['var(--kpi-accent)','var(--chart-1)','var(--chart-2)','var(--chart-3)','var(--chart-4)','var(--chart-5)'];
+const sliceColors=KPI_SERIES_PALETTE;
 type Props = {compact?:boolean;visualization?:KpiVisualization;id:string;t:(text:string)=>string;english:boolean;range?:TimeRange;now?:number;refresh?:number;onRangeChange?:(range:TimeRange)=>void;showSelector?:boolean;step?:number;aggregation?:TemporalAggregation;onAggregationChange?:(value:TemporalAggregation)=>void};
 const finite=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
 

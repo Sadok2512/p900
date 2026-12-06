@@ -1,6 +1,6 @@
 import type { CatalogueKpi } from './catalogue-charts';
 import React, { useState } from 'react';
-import { GripVertical, Plus, Search, ChartNoAxesCombined, Copy, Trash2, Layers, Star, ChartLine, ChartPie, CircleDot, Gauge, Hash, ChartColumn, Table2, SlidersHorizontal, Clock3, Axis3D, Palette, Eye, EyeOff } from 'lucide-react';
+import { GripVertical, Plus, Search, ChartNoAxesCombined, Copy, Trash2, Layers, Star, ChartLine, ChartPie, CircleDot, Gauge, Hash, ChartColumn, Table2, SlidersHorizontal, Clock3, Axis3D, Palette, Eye, EyeOff, Check } from 'lucide-react';
 import ActionMenu from './ActionMenu';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { KpiCheck, KpiSection, SearchChoice } from './KpiControls';
@@ -40,10 +40,12 @@ export function GraphResources({t,english,onKpi,definitions=NETWORK_KPIS}:{t:T;e
     </div></>;
 }
 
+const seriesColorNames=['POLARIS','Amber','Violet','Blue','Green','Slate'] as const;
+
 function SeriesColor({value,onChange,label}:{value:string;onChange:(value:string)=>void;label:string}) {
   return <div className="kpi-form-row"><span>{label}</span><div className="kpi-color-swatches" role="group" aria-label={label}>
-    {SERIES_COLORS.map((token,index)=><button type="button" key={token} title={index===0?'POLARIS':`Palette ${index}`} aria-label={index===0?'POLARIS':`Palette ${index}`}
-      aria-pressed={value===token} style={{background:graphColor(token)}} onClick={()=>onChange(token)}/>)}
+    {SERIES_COLORS.map((token,index)=><button type="button" key={token} title={seriesColorNames[index]} aria-label={seriesColorNames[index]}
+      aria-pressed={value===token} style={{background:graphColor(token)}} onClick={()=>onChange(token)}>{value===token&&<Check size={12} color="white" aria-hidden="true"/>}</button>)}
     <input type="color" aria-label={label} key={value.startsWith('#')?'custom':value} defaultValue={value.startsWith('#')?value:undefined} onChange={event=>onChange(event.target.value)}/>
   </div></div>;
 }

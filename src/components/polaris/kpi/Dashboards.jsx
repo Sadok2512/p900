@@ -1,3 +1,4 @@
+import { KPI_SERIES_PALETTE } from './visual-graph';
 // Dashboards (simulation de conception) : bibliothèque System / My / Shared, liste compacte,
 // création, builder sur grille 12 colonnes et mode consultation. Données : mode démo uniquement.
 import { useKpiDemo } from '@/lib/polaris-api';
@@ -10,7 +11,7 @@ const REFRESH = ['Manuel', '30 s', '1 min', '5 min'];
 const VIS = { private: ['Privé', 'uniquement moi'], team: ['Équipe', 'utilisateurs autorisés'], public: ['Public', 'tous les utilisateurs POLARIS'] };
 const WTYPES = [['card', 'KPI Value'], ['series', 'Time Series'], ['bar', 'Bar Chart'], ['gauge', 'Gauge'], ['donut', 'Donut'], ['table', 'Table'], ['top', 'Top N'], ['anom', 'Anomaly List'], ['text', 'Text / Section']];
 // 2.9.3 (cœur #13 7394347496 §3) — jetons de couleur du dépôt (`--chart-1` à `--chart-5`), jamais de couleur en dur.
-const SERIES_C = ['var(--app-accent)', 'var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)'];
+const SERIES_C = KPI_SERIES_PALETTE;
 const SIZE = { card: [3, 2], series: [6, 4], bar: [4, 4], gauge: [3, 3], donut: [3, 4], table: [6, 4], top: [4, 4], anom: [6, 4], text: [12, 1] };
 
 const useStore = (key, init) => {
