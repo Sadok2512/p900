@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.46 — 2026-12-06
+
+- Donne plus de place au call flow provisoire de Live Trace avec une barre compacte et l’état de complétude.
+
 ## 2.10.45 — 2026-12-06
 
 - Compacte la navigation Administration et rassemble les commandes de sondes dans l’en-tête du tableau.

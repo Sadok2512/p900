@@ -868,16 +868,17 @@ function LiveTraceCallflow({traceId,onClose}) {
     detailErrors: [],
     detailLoading: query.isFetching,
   } : null;
-  const dropped = Number(body?.dropped_events ?? 0);
-  return <main className="flex-1 min-h-0 p-3 bg-surface-2 flex flex-col gap-3">
-    <div className="polaris-card px-4 py-3 flex flex-wrap items-center gap-3">
-      <button type="button" onClick={onClose} className="h-8 px-3 rounded-md border border-border bg-card text-[12.5px]">← Retour au Live</button>
-      <strong className="text-[13px]">Call flow provisoire — issu de la trace</strong>
-      <span className="text-[12px] text-muted-foreground">Il ne contient que les événements rattachés depuis l’ouverture de la trace.</span>
-    </div>
-    {body?.complete === false && <div role="alert" className="rounded-md border border-warning-line bg-warning-soft px-4 py-2 text-[12.5px] text-warning">Call flow incomplet, {Number.isFinite(dropped) ? dropped : 0} événements écartés</div>}
-    {query.isPending && <div role="status" className="polaris-card p-6 text-muted-foreground">Chargement du call flow de la trace…</div>}
-    {query.isError && <div role="alert" className="polaris-card p-6 text-danger">Call flow indisponible · {query.error?.message ?? 'cause inconnue'}</div>}
+  const dropped = body?.dropped_events == null ? null : Number(body.dropped_events);
+  return <main className="flex min-h-0 flex-1 flex-col gap-2 bg-surface-2 p-2">
+    <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border bg-card px-2 py-1">
+      <Button type="button" size="sm" variant="ghost" onClick={onClose}>← Retour au Live</Button>
+      <h1 className="text-[13px] font-semibold" title="Il ne contient que les événements rattachés depuis l’ouverture de la trace.">Call flow provisoire — issu de la trace</h1>
+      {body?.complete === false && <span role="alert" className="rounded border border-warning-line bg-warning-soft px-2 py-1 text-xs text-warning">
+        Call flow incomplet{dropped!==null&&Number.isFinite(dropped)?`, ${dropped} événements écartés`:''}
+      </span>}
+    </header>
+    {query.isPending && <div role="status" className="px-2 py-1 text-xs text-muted-foreground">Chargement du call flow de la trace…</div>}
+    {query.isError && <div role="alert" className="px-2 py-1 text-xs text-danger">Call flow indisponible · {query.error?.message ?? 'cause inconnue'}</div>}
     {session && <div className="flex-1 min-h-0 flex"><Detail s={session} sel={selectedMessage} setSel={setSelectedMessage} lens={lens} ui={{full,setFull,gridHidden,setGridHidden}} onOpenSession={()=>{}}/></div>}
   </main>;
 }
