@@ -53,3 +53,5 @@
 .geo-context-bar .geo-context-toggle { flex:1; border-top:0; }
 .geo-context-bar > .geo-control { margin-inline-end:4px; }
 .geo-marker-name { position:absolute; top:100%; left:50%; transform:translateX(-50%); pointer-events:none; padding:1px 3px; max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; border-radius:3px; color:var(--foreground); background:var(--card); border:1px solid var(--border); font:11px/1.3 var(--font-kpi); }
+
+.geo-marker-symbol[data-kind=local-reference] { --geo-marker-color: var(--app-accent-ink); border-radius: 2px; transform: rotate(45deg); }

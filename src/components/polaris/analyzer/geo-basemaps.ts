@@ -1,25 +1,30 @@
 import type { StyleSpecification } from 'maplibre-gl';
 
-export type BasemapId = 'street' | 'light' | 'dark' | 'terrain' | 'satellite' | 'hybrid';
+export type BasemapId = 'street' | 'light' | 'dark' | 'satellite' | 'hybrid';
 type Basemap = { id: BasemapId; label: string; style: string | StyleSpecification };
 const openFreeMap = (style: string) => `https://tiles.openfreemap.org/styles/${style}`;
 
-const terrain: StyleSpecification = {
+const osm: StyleSpecification = {
   version: 8,
   sources: {
-    opentopomap: {
+    osm: {
       type: 'raster',
-      tiles: ['https://a.tile.opentopomap.org/{z}/{x}/{y}.png'],
+      tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
       tileSize: 256,
-      maxzoom: 17,
-      attribution: 'Données © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, SRTM · Carte © <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA</a>)',
+      maxzoom: 19,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     },
   },
-  layers: [{ id: 'terrain', type: 'raster', source: 'opentopomap' }],
+  layers: [{ id: 'osm', type: 'raster', source: 'osm' }],
+};
+
+export const LOCAL_REFERENCE_MAP = {
+  id: 'local-reference',
+  style: { version: 8, sources: {}, layers: [] } satisfies StyleSpecification,
 };
 
 export function geoBasemaps(mapTilerKey?: string): Basemap[] {
-  const basemaps: Basemap[] = [{ id: 'street', label: 'Rue', style: openFreeMap('liberty') }];
+  const basemaps: Basemap[] = [{ id: 'street', label: 'OpenStreetMap', style: osm }];
   const key = mapTilerKey?.trim();
   if (key) {
     for (const [id,label,style] of [['satellite','Satellite','satellite'],['hybrid','Hybride','hybrid']] as const) {
@@ -29,7 +34,6 @@ export function geoBasemaps(mapTilerKey?: string): Basemap[] {
     }
   }
   return basemaps.concat([
-    { id: 'terrain', label: 'Terrain', style: terrain },
     { id: 'light', label: 'Clair', style: openFreeMap('positron') },
     { id: 'dark', label: 'Sombre', style: openFreeMap('dark') },
   ]);

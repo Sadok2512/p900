@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useMemo, useRef, useState, useEffect } from 'react';
-import { ChevronDown, Crosshair, Focus, Layers, Maximize, Minimize, Minus, Plus, X } from 'lucide-react';
-import { GEO_BASEMAPS, geoBasemap } from './geo-basemaps';
-import { extractGeo, radioContext } from './geo';
+import { ChevronDown, Crosshair, Focus, Layers, LocateFixed, Maximize, Minimize, Minus, Plus, X } from 'lucide-react';
+import { GEO_BASEMAPS, LOCAL_REFERENCE_MAP, geoBasemap } from './geo-basemaps';
+import { extractGeo, localCellReference, radioContext } from './geo';
 import './GeoPanel.css';
 
 const GeoMap = lazy(() => import('./GeoMap'));
@@ -53,6 +53,8 @@ export default function GeoPanel({ s, msg, setMsg, onHide, focus, onFocus, fulls
   const sessionKey = s?.key ?? s?.id;
   const [failure, setFailure] = useState(false);
   const [picked, setPicked] = useState(null);
+  const [local, setLocal] = useState(null);
+  const locationRequest = useRef(0);
   const panel = useRef(null);
   const resize = useRef(null);
   const api = useRef(null);
@@ -73,6 +75,35 @@ export default function GeoPanel({ s, msg, setMsg, onHide, focus, onFocus, fulls
   const cells = points.filter(p => p.kind === 'cell' && !p.site);
   const serving = cells.find(p => p.serving && p.eventIndex === msg) ?? cells.find(p => p.serving && p.eventIndex == null);
   const activeCell = messageRadio.cellId ?? serving?.cellId ?? null;
+  const cellId = messageRadio.cellId ?? sessionRadio.cellId ?? s?.serving_cell_id ?? null;
+  const needsReference = Boolean(cellId && !cells.some(point => point.cellId === cellId || point.cellId == null && point.serving && point.eventIndex === msg));
+  const localKey = needsReference ? JSON.stringify([sessionKey, cellId]) : null;
+  const localState = localKey && local?.key === localKey ? local : null;
+  const localPoints = useMemo(() => localState?.point ? [localState.point] : EMPTY, [localState]);
+  useEffect(() => {
+    setLocal(null);
+    return () => { locationRequest.current++; };
+  }, [localKey]);
+  const toggleReference = () => {
+    const requestId = ++locationRequest.current;
+    if (localState?.point || localState?.loading) {
+      setLocal(null);
+      return;
+    }
+    const finish = result => {
+      if (requestId === locationRequest.current) setLocal({ key: localKey, ...result });
+    };
+    if (!localKey || !globalThis.isSecureContext || !navigator.geolocation) {
+      finish({ error: 'La position du poste nécessite un navigateur compatible et un accès HTTPS.' });
+      return;
+    }
+    finish({ loading: true });
+    navigator.geolocation.getCurrentPosition(({coords}) => {
+      const point = localCellReference(cellId, coords);
+      finish(point ? {point} : {error:'Position du poste indisponible.'});
+    }, error => finish({error: error.code === 1 ? 'Autorisation de localisation refusée.' : 'Position du poste indisponible.'}),
+    {enableHighAccuracy:false,maximumAge:0,timeout:10_000});
+  };
   const current = (picked?.session === sessionKey && picked.msg === msg ? picked.point : null)
     ?? points.find(p => p.eventIndex === msg) ?? serving;
   const shown = useMemo(() => points.filter(p => layers[p.kind === 'cell' ? p.site ? 'site' : p.rat ?? 'otherCell' : p.kind] !== false
@@ -116,7 +147,7 @@ export default function GeoPanel({ s, msg, setMsg, onHide, focus, onFocus, fulls
   return <section ref={panel} className="geo-panel" aria-label="Espace cartographique" onKeyDown={e => { if (e.key === 'Escape' && fullscreen) onFullscreen(); }}>
     <header className="geo-toolbar">
       <span className="geo-title">Geolocating</span>
-      <select className="geo-control geo-theme" aria-label="Fond cartographique" value={basemap.id} onChange={e => {
+      <select className="geo-control geo-theme" aria-label="Fond cartographique" value={basemap.id} disabled={!!localState?.point} onChange={e => {
         const theme=e.target.value;
         setFailure(false);
         setPrefs(prev=>({...prev,theme}));
@@ -124,19 +155,26 @@ export default function GeoPanel({ s, msg, setMsg, onHide, focus, onFocus, fulls
         {GEO_BASEMAPS.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
       </select>
       {layerControl}
-      <Icon label="Ajuster aux données" glyph={Crosshair} disabled={!shown.length} onClick={() => api.current?.fit(shown)}/>
+      {needsReference&&<Icon label={localState?.point||localState?.loading?'Retirer le repère du poste':'Placer un repère de cellule à la position du poste'}
+        glyph={LocateFixed} aria-pressed={!!localState?.point} onClick={toggleReference}/>}
+      <Icon label="Ajuster aux données" glyph={Crosshair} disabled={!shown.length&&!localPoints.length} onClick={() => api.current?.fit(localPoints.length?localPoints:shown)}/>
       <Icon label={fullscreen ? 'Quitter le plein écran' : 'Plein écran'} glyph={fullscreen ? Minimize : Maximize} onClick={onFullscreen}/>
       <Icon label="Masquer Geolocating" glyph={X} onClick={onHide}/>
     </header>
     <div className="geo-canvas">
-      <MapBoundary><Suspense fallback={<div className="geo-notice" role="status">Chargement de la carte…</div>}><GeoMap points={shown} allPoints={points} trajectory={layers.track === false ? EMPTY : trajectory} showSectors={layers.sectors !== false} showAccuracy={layers.accuracy !== false} basemap={basemap} detailZoom={detailZoom} showLabels={layers.labels!==false} sessionKey={sessionKey} activeCell={activeCell} selectedEvent={msg} onPick={pick} apiRef={api} onFailure={setFailure}/></Suspense></MapBoundary>
-      {(failure || !points.length) && <div className="geo-notice" role="status">{failure ? 'Fond cartographique indisponible.' : messageRadio.cellId || sessionRadio.cellId ? 'Cellule observée sans coordonnées disponibles.' : 'Coordonnées indisponibles pour cette session.'}</div>}
+      <MapBoundary key={localState?.point?'local':'network'}><Suspense fallback={<div className="geo-notice" role="status">Chargement de la carte…</div>}>{localState?.point?<GeoMap points={localPoints} allPoints={localPoints} trajectory={EMPTY} showSectors={false} showAccuracy={false}
+        basemap={LOCAL_REFERENCE_MAP} detailZoom={detailZoom} showLabels={false} sessionKey={localKey} activeCell={null} selectedEvent={-1}
+        onPick={()=>{}} apiRef={api} onFailure={setFailure}/>:<GeoMap points={shown} allPoints={points} trajectory={layers.track === false ? EMPTY : trajectory} showSectors={layers.sectors !== false} showAccuracy={layers.accuracy !== false} basemap={basemap} detailZoom={detailZoom} showLabels={layers.labels!==false} sessionKey={sessionKey} activeCell={activeCell} selectedEvent={msg} onPick={pick} apiRef={api} onFailure={setFailure}/>}</Suspense></MapBoundary>
+      {localState?.point?<div className="geo-notice" role="status">Repère local · position du poste, coordonnées de la cellule inconnues · fond distant suspendu.</div>
+        :localState?.loading?<div className="geo-notice" role="status">Autorisation de localisation du poste en attente…</div>
+        :localState?.error?<div className="geo-notice" role="status">{localState.error}</div>
+        :(failure || !points.length) && <div className="geo-notice" role="status">{failure ? 'Fond cartographique indisponible.' : messageRadio.cellId || sessionRadio.cellId ? 'Cellule observée sans coordonnées disponibles.' : 'Coordonnées indisponibles pour cette session.'}</div>}
       <div className="geo-map-actions">
         <Icon label="Zoom avant" glyph={Plus} onClick={() => api.current?.zoom(1)}/>
         <Icon label="Zoom arrière" glyph={Minus} onClick={() => api.current?.zoom(-1)}/>
       </div>
     </div>
-    {shown.length > 0 && <div className="geo-legend" aria-label="Légende cartographique">
+    {!localState?.point&&shown.length > 0 && <div className="geo-legend" aria-label="Légende cartographique">
       {Object.entries(LAYERS).filter(([key]) => available[key] && key!=='labels' && layers[key] !== false).map(([key, label]) => <span key={key}><i data-layer={key}/>{label}</span>)}
     </div>}
     {expanded && <div role="separator" aria-label="Hauteur du contexte session" aria-orientation="horizontal"

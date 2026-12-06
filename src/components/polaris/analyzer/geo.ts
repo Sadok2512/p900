@@ -1,6 +1,6 @@
 // Geolocation extraction: reads only coordinates and radio identifiers present in POLARIS data.
 // Never derives positions (no Timing Advance → coordinates), never treats a cell site as the UE position.
-export type GeoKind = 'ue-actual' | 'ue-estimated' | 'cell';
+export type GeoKind = 'ue-actual' | 'ue-estimated' | 'cell' | 'local-reference';
 export type GeoPoint = { kind: GeoKind; lat: number; lon: number; rat: 'LTE' | 'NR' | null; label: string; source: string; accuracy_m: number | null; timestamp: string | null; eventIndex: number | null; cellId: string | null; serving: boolean; neighbor: boolean; site: boolean; details: Record<string, string>; trackId: string | null; sector: { azimuth: number; aperture: number; radius: number } | null };
 export type RadioContext = { cellId: string | null; pci: string | null; arfcn: string | null; tac: string | null; node: string | null; timingAdvance: string | null };
 type Obj = Record<string, unknown>;
@@ -86,4 +86,13 @@ export function extractGeo(session: Obj | null | undefined, events: unknown[] = 
     return Number.isFinite(time) && time !== 0 ? time : (a.eventIndex ?? 0) - (b.eventIndex ?? 0);
   });
   return { points: unique, trajectory: trajectory.length > 1 ? trajectory : [] };
+}
+
+/** A user-chosen view anchor, separate from decoded cell and UE locations. */
+export function localCellReference(cellId: string, browser: GeolocationCoordinates): GeoPoint | null {
+  const {latitude:lat,longitude:lon,accuracy}=browser;
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)return null;
+  return {kind:'local-reference',lat,lon,cellId,rat:null,label:'Repère local de la cellule',
+    source:'Position du navigateur · repère manuel',accuracy_m:Number.isFinite(accuracy)&&accuracy>0?accuracy:null,
+    timestamp:null,eventIndex:null,serving:false,neighbor:false,site:false,details:{},trackId:null,sector:null};
 }

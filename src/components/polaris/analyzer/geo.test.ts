@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { extractGeo, coords, radioContext } from './geo';
+import { extractGeo, coords, localCellReference, radioContext } from './geo';
 describe('geolocation extraction', () => {
+  it('keeps a browser reference distinct from decoded cell and UE locations', () => {
+    const browser={latitude:45,longitude:10,accuracy:20} as GeolocationCoordinates;
+    expect(localCellReference('C1',browser)).toMatchObject({
+      kind:'local-reference',cellId:'C1',lat:45,lon:10,accuracy_m:20,serving:false,trackId:null,sector:null,
+    });
+    expect(localCellReference('C1',{...browser,latitude:NaN})).toBeNull();
+  });
   it('returns nothing when no coordinates exist', () => { expect(extractGeo({ technology: '5G', cell_id: '42', timing_advance: 3 }, [{ message_name: 'X' }]).points).toEqual([]); });
   it('never treats a serving cell site as the UE position', () => { const g = extractGeo({ serving_cell: { cell_id: 'C1', latitude: 48.8, longitude: 2.3 } }); expect(g.points).toHaveLength(1); expect(g.points[0]?.kind).toBe('cell'); });
   it('marks GNSS UE positions actual and others estimated', () => {

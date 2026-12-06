@@ -55,7 +55,7 @@ function overlays(options: Options, zoom: number): FeatureCollection {
 function popupContent(p: GeoPoint) {
   const content = document.createElement('div');
   const title = document.createElement('strong');
-  title.textContent = p.kind === 'cell' ? p.label : p.kind === 'ue-actual' ? 'UE réelle' : 'UE estimée';
+  title.textContent = p.kind === 'ue-actual' ? 'UE réelle' : p.kind === 'ue-estimated' ? 'UE estimée' : p.label;
   content.append(title);
   const fields = document.createElement('dl');
   const details = {
@@ -87,7 +87,14 @@ export default function GeoMap(options: Options) {
   useEffect(() => {
     if (!box.current) return;
     const element = box.current;
-    const m = new maplibregl.Map({ container: element, style: initialBasemap.current.style, center: [0, 20], zoom: 2, attributionControl: { compact: true } });
+    const m = new maplibregl.Map({
+      container: element, style: initialBasemap.current.style, center: [0, 20], zoom: 2,
+      attributionControl: { compact: false },
+      ...(initialBasemap.current.id==='local-reference'?{renderWorldCopies:false}: {}),
+      // OSM requires a referrer. Send only the origin, scoped to its tile endpoint.
+      transformRequest: url => url.startsWith('https://tile.openstreetmap.org/')
+        ? {url,referrerPolicy:'strict-origin'} : {url},
+    });
     map.current = m;
     m.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
     fitted.current = null;
