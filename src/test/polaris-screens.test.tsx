@@ -331,6 +331,50 @@ describe('main screens with simulated REST responses',()=>{
       expect(fetcher.mock.calls.some(([url])=>String(url).includes('/sessions/catalog/search'))).toBe(false);
     } finally { payloads['/version']=previousVersion; }
   },10000);
+  it('uses the 2.58.2 catalogue enum before observations and sends its exact value for a zero-result query',async()=>{
+    const version=payloads['/version'],catalog=payloads['/sessions/catalog'],result=payloads['/sessions/filter'];
+    const unseen='cause_category=radio_network,cause_value=20';
+    payloads['/version']={backend_api:'2.58.2'};
+    payloads['/sessions/catalog']={protocol_tree:[{interface:'N2',protocols:[{protocol:'NGAP',messages:[
+      {message:'UEContextReleaseRequest',detail:{params:[
+        {param_path:'Cause',type:'enum',enumerated:true,truncated:true,observed_values:[{value:'cause_category=radio_network,cause_value=0',count:1}],
+          values:[{value:'cause_category=radio_network,cause_value=0',label:'radioNetwork · unspecified (0)',observed:true,count:1},
+            {value:unseen,label:'radioNetwork · user-inactivity (20)',observed:false,count:0}]},
+        {param_path:'AMF-UE-NGAP-ID',type:'integer'},
+      ]}},
+    ]}]}]};
+    payloads['/sessions/filter']=[];
+    try {
+      open('sessions');fireEvent.click(newQueryButton());
+      fireEvent.click(screen.getByRole('tab',{name:/^Interface · Protocole · Message/}));
+      fireEvent.click(await screen.findByRole('button',{name:'UEContextReleaseRequest'}));
+      fireEvent.click(screen.getByRole('button',{name:/^▸.*Cause/}));
+      expect(screen.queryByRole('textbox',{name:'Saisir une valeur'})).not.toBeInTheDocument();
+      expect(screen.getByRole('button',{name:'Tout cocher'})).toBeEnabled();
+      fireEvent.click(screen.getByRole('button',{name:'Tout cocher'}));
+      expect(screen.getByRole('checkbox',{name:'Cause = radioNetwork · user-inactivity (20)'})).toBeChecked();
+      fireEvent.click(screen.getByRole('button',{name:'Tout décocher'}));
+      fireEvent.change(screen.getByRole('textbox',{name:'Filtrer les valeurs'}),{target:{value:'inactivity'}});
+      expect(screen.queryByRole('checkbox',{name:'Cause = radioNetwork · unspecified (0)'})).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('checkbox',{name:'Cause = radioNetwork · user-inactivity (20)'}));
+      expect(fetcher.mock.calls.some(([url])=>String(url).includes('/catalog/param'))).toBe(false);
+      fireEvent.click(screen.getByRole('button',{name:/AMF-UE-NGAP-ID/}));
+      const manual=await screen.findByRole('textbox',{name:'Saisir une valeur'});
+      fireEvent.change(manual,{target:{value:'123456789012345'}});
+      fireEvent.keyDown(manual,{key:'Enter'});
+      expect(screen.queryByRole('checkbox',{name:'AMF-UE-NGAP-ID = 123456789012345'})).not.toBeInTheDocument();
+      fireEvent.change(manual,{target:{value:'12345'}});
+      fireEvent.keyDown(manual,{key:'Enter'});
+      expect(screen.getByRole('checkbox',{name:'AMF-UE-NGAP-ID = 12345'})).toBeChecked();
+      await executeAppliedQuery();
+      const request=fetcher.mock.calls.find(([url,options])=>url==='/api/v1/sessions/filter'&&options?.method==='POST');
+      expect(JSON.parse(String(request?.[1]?.body)).criteria).toEqual([
+        {interface:'N2',protocol:'NGAP',message:'UEContextReleaseRequest',param_path:'Cause',op:'eq',value:unseen},
+        {interface:'N2',protocol:'NGAP',message:'UEContextReleaseRequest',param_path:'AMF-UE-NGAP-ID',op:'eq',value:'12345'},
+      ]);
+      await screen.findByText('Aucune session',{selector:'td'});
+    } finally {payloads['/version']=version;payloads['/sessions/catalog']=catalog;payloads['/sessions/filter']=result;}
+  });
   it('2.9.3 explores observed values, executes the criterion with proof, then adds a protocol column without refiltering', async()=>{
     const previousVersion=payloads['/version']; const previousFilter=payloads['/sessions/filter'];
     payloads['/version']={backend_api:'2.19.1'};

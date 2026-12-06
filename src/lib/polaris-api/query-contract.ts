@@ -5,8 +5,8 @@ import type { Envelope, QueryParams, RecordData, Session, Version } from './type
 export type QueryScalar = string | number | boolean | null;
 export type QueryAggregation = 'last' | 'first' | 'all' | 'count';
 export type QueryOperator = 'eq' | 'ne' | 'gt' | 'lt' | 'contains' | 'in';
-export type ObservedValue = { value: string; count: number };
-export type ProtocolParam = RecordData & { param_path: string; type: string; occurrences: number; observed_values: ObservedValue[]; decoded_from_octets: boolean; min?: number; max?: number; truncated?: boolean; distinct_values_seen?: number };
+export type ObservedValue = { value: string; count: number; label?: string|null; observed?: boolean };
+export type ProtocolParam = RecordData & { param_path: string; type: string; occurrences: number; observed_values: ObservedValue[]; enumerated?: boolean; values?: ObservedValue[]; decoded_from_octets: boolean; min?: number; max?: number; truncated?: boolean; distinct_values_seen?: number };
 export type ProtocolMessage = { message: string; detail: { occurrences: number; params: ProtocolParam[] } };
 export type ProtocolNode = { protocol: string; messages: ProtocolMessage[] };
 export type ProtocolInterface = { interface: string; protocols: ProtocolNode[] };

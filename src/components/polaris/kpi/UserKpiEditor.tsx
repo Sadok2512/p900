@@ -1,3 +1,4 @@
+import { criteriaValues, type CriteriaValue } from '../query/criteria-values';
 import { ApplyCriteria, BuilderFooter, BuilderName, Card, CriteriaBar, NetworkScope, ProtocolExplorer, catalogMessages, type ProtocolMessage } from '../query/SessionQueryEditor';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
 import { LibraryResizeHandle } from '../LibraryControls';
@@ -50,8 +51,8 @@ export function UserKpiEditor({initial,users,role,t,close,add,onTabState,english
     return (dimensions.data?.data?.interfaces??[]).flatMap(iface=>iface.messages.map(message=>{
       const protocols=protocolsBySource.get(JSON.stringify([iface.name,message.name]));
       const observed=protocols?.size===1?[...protocols][0]:undefined;
-      return {interface:iface.name,name:message.name,protocol:observed??INTERFACE_PROTOCOL[iface.name]??'—',
-        params:message.attributes.map(attribute=>({param_path:attribute.name}))};
+      return {interface:iface.name,name:message.name,observed:message.observed,protocol:observed??INTERFACE_PROTOCOL[iface.name]??'—',
+        params:message.attributes.map(attribute=>({param_path:attribute.name,observed:attribute.observed}))};
     }));
   },[catalogue.data,dimensions.data]);
   const observedNodes=[...new Set((catalogue.data?.data?.network_elements??[]).map(node=>node.role).filter((value):value is string=>typeof value==='string'))].sort();
@@ -181,14 +182,14 @@ export function UserKpiEditor({initial,users,role,t,close,add,onTabState,english
 
 function KpiAttributeValues({item,path,role,selected,onSelect,t,render}:{
   item:ProtocolMessage;path:string;role:string|undefined;selected:boolean;onSelect:(selected:boolean)=>void;
-  t:(value:string)=>string;render:(values:{value:string}[],loading:boolean,truncated?:boolean)=>ReactNode;
+  t:(value:string)=>string;render:(values:CriteriaValue[],loading:boolean,truncated?:boolean)=>ReactNode;
 }) {
   const params={interface:item.interface,message:item.name,attribute:path};
   const query=useQuery({queryKey:['polaris','user-kpi-values',role,params],
-    queryFn:({signal})=>request<{value:string;count:number}[]>('/kpi/dimensions/values',{params,signal}),retry:false});
+    queryFn:({signal})=>request<{value:string;count:number;label?:string|null;observed?:boolean}[]>('/kpi/dimensions/values',{params,signal}),retry:false});
   return <>
     <KpiCheck checked={selected} onChange={onSelect}>{t('Utiliser cet attribut')}</KpiCheck>
     {query.isError?<p role="alert" className="text-xs text-danger">{query.error.message}</p>:
-      render((query.data?.data??[]).map(({value})=>({value})),query.isFetching,query.data?.meta?.['index_truncated']===true)}
+      render(criteriaValues(query.data?.data),query.isFetching,query.data?.meta?.['index_truncated']===true&&!query.data?.data?.some(row=>typeof row.observed==='boolean'))}
   </>;
 }
