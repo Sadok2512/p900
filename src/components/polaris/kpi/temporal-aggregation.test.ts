@@ -48,3 +48,16 @@ describe('validated server calculation requests',()=>{
     }
   });
 });
+it.each(['1d','1w','1M'] as const)('uses an integer step of at least sixty seconds for partial %s buckets',async aggregation=>{
+  const fetcher=vi.fn(async(_url:string)=>new Response(JSON.stringify({data:{points:[]},meta:{}}),{status:200}));
+  vi.stubGlobal('fetch',fetcher);
+  const clipped:TimeRange={mode:'absolute',from:'2027-01-31T23:59:30.250Z',to:'2027-02-01T00:02:00.250Z',zone:'UTC'};
+  await aggregatedSeries('kpi.sessions.total',clipped,0,aggregation,new AbortController().signal);
+  const requests=fetcher.mock.calls.map(([url])=>new URL(url,'http://localhost').searchParams);
+  expect(requests.map(params=>[params.get('from'),params.get('to'),params.get('step')])).toEqual(
+    [
+      [String(BigInt(Date.parse(clipped.from))*1_000_000n),String(BigInt(Date.UTC(2027,1,1))*1_000_000n),'60'],
+      [String(BigInt(Date.UTC(2027,1,1))*1_000_000n),String(BigInt(Date.parse(clipped.to))*1_000_000n),'121'],
+    ],
+  );
+});
