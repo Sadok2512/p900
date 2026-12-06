@@ -1776,7 +1776,23 @@ function App() {
   const [jouHidden,setJouHidden] = useState(L0.jouHidden ?? true);
   const [geoPct,setGeoPct] = useState(L0.geoPct ?? DEF.geoPct);
   const [geoHidden,setGeoHidden] = useState(L0.geoHidden ?? true);
-  const [geoMax,setGeoMax] = useState(false);
+  const [geoMode,setGeoMode] = useState('standard');
+  const [geoFullscreen,setGeoFullscreen] = useState(false);
+  const [geoFocusPct,setGeoFocusPct] = useState(() => { try { return Math.min(64,Math.max(32,Number(localStorage.getItem('polaris-map-focus-width')) || 52)); } catch { return 52; } });
+  useEffect(() => { try { localStorage.setItem('polaris-map-focus-width',String(geoFocusPct)); } catch {} },[geoFocusPct]);
+  const geoActive = selected && !geoHidden;
+  const geoSession = useMemo(() => {
+    if (!s || demo) return s;
+    const detail = bundle.session.data?.data;
+    const present = Object.entries(detail ?? {}).filter(([key,value])=>key!=='d' && value!=null && value!=='—' && !(Array.isArray(value)&&!value.length));
+    return {...s,...Object.fromEntries(present),d:bundle.detail || s.d};
+  },[s,demo,bundle.session.data,bundle.detail]);
+  const geoFocus = geoActive && geoMode === 'focus';
+  const closeGeo = () => { setGeoHidden(true); setGeoMode('standard'); setGeoFullscreen(false); };
+  const maxGeoWidth = geoFocus ? 64 : Math.max(18,Math.min(48,60-(insHidden?0:insPct)-(anaHidden?0:anaPct)-(jouHidden?0:jouPct)));
+  const minGeoWidth = geoFocus ? 32 : 18;
+  const geoWidth = Math.min(maxGeoWidth,geoFocus ? geoFocusPct : geoPct);
+  const resizeGeo = value => (geoFocus ? setGeoFocusPct : setGeoPct)(Math.max(minGeoWidth,Math.min(maxGeoWidth,value)));
   const [full,setFull] = useState(false);
   useEffect(()=>{ try { localStorage.setItem(LAYOUT_KEY,JSON.stringify({gridPct,gridHidden,insPct,anaPct,insHidden,anaHidden,jouPct,jouHidden,geoPct,geoHidden})); } catch(e) {} },[gridPct,gridHidden,insPct,anaPct,insHidden,anaHidden,jouPct,jouHidden,geoPct,geoHidden]);
   const mainRef = useRef(null), lowRef = useRef(null), rowRef = useRef(null);
@@ -1786,7 +1802,6 @@ function App() {
       if(kind==='h') return setGridPct(Math.min(70,Math.max(12,(ev.clientY-r.top)/r.height*100)));
       const fromRight = (r.right-ev.clientX)/r.width*100;
       if(kind==='ana') setAnaPct(Math.min(40,Math.max(14,fromRight)));
-      else if(kind==='geo') setGeoPct(Math.min(55,Math.max(18,fromRight-(anaHidden?0:anaPct)-(insHidden?0:insPct)-(jouHidden?0:jouPct))));
       else if(kind==='jou') setJouPct(Math.min(45,Math.max(16,fromRight-(anaHidden?0:anaPct)-(insHidden?0:insPct))));
       else setInsPct(Math.min(45,Math.max(14,fromRight-(anaHidden?0:anaPct))));
     };
@@ -1800,8 +1815,8 @@ function App() {
       {sessionFilter.publicationRetrySeconds != null ? <div role="status" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div> : requestError && <div role="alert" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">{requestError}</div>}
       {page==='settings' ? <Settings theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} admin={admin} demo={demo} metrics={metrics} health={health} safety={storageSafety} alerts={homeAlerts} lang={lang} alertFocus={alertFocus} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} admin={admin} lang={lang} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
       {!full && <Tabs tabs={tabs} active={view==='library'?null:tabId} home={view==='library'} onPick={pickTab} onClose={closeTab} onHome={()=>setAview('queries')} onNew={()=>newTab()}/>}
-      {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} storedApplication={active.queryApplication} onApplication={queryApplication=>patch(active.id,{queryApplication})} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="polaris-engineering-workspace flex-1 flex min-h-0 p-2 bg-surface-2">
-        <main ref={mainRef} className={`flex-1 min-h-0 min-w-0 overflow-hidden flex-col ${geoMax && selected && !geoHidden && !full ? 'hidden' : 'flex'}`}>
+      {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} storedApplication={active.queryApplication} onApplication={queryApplication=>patch(active.id,{queryApplication})} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className={`polaris-engineering-workspace relative flex-1 flex min-h-0 p-2 bg-surface-2 ${geoFocus && !full ? "geo-workspace-focus" : ""}`}>
+        <main inert={geoActive && geoFullscreen && !full ? true : undefined} ref={mainRef} className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
           {!full && !gridHidden && <>
             <Grid key={active?.id} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})}/>
             <div role="separator" aria-label="Hauteur du tableau des sessions" aria-orientation="horizontal" aria-valuenow={Math.round(gridPct)} aria-valuemin={12} aria-valuemax={70} tabIndex={0}
@@ -1818,12 +1833,29 @@ function App() {
             <div className="flex-1 min-h-0 min-w-0 flex flex-col">{selected ? <Detail s={selected} sel={msg} setSel={setMsg} lens={lens} ui={ui} onOpenSession={id=>setSel(id)}/> : <div className="p-8 text-muted-foreground polaris-card flex-1">{sessionsQuery.isError ? sessionsQuery.error.message : sessionsQuery.isPending ? "Connexion POLARIS…" : "Aucune session"}</div>}</div>
           </div>
         </main>
-        {selected && !full && (geoHidden ? null : <>{!geoMax && <div onMouseDown={e=>drag(e,'geo')} onDoubleClick={resetLayout} title="Glisser pour redimensionner · double-clic pour restaurer" className="group w-2 shrink-0 cursor-col-resize relative"><div className="absolute top-1/2 -translate-y-1/2 left-[3px] w-[2px] h-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:h-full transition-all"/></div>}<aside style={geoMax?undefined:{width:`${geoPct}%`}} aria-label="Geolocating" className={`${geoMax?'flex-1':'shrink-0'} bg-card flex flex-col min-w-0 rounded-xl border border-border overflow-hidden`}><GeoPanel s={selected} msg={msg} setMsg={k=>setMsg(Math.max(0,k))} onHide={()=>{setGeoHidden(true); setGeoMax(false);}} max={geoMax} setMax={setGeoMax}/></aside></>)}
+        {geoActive && !full && <>
+          <div hidden={geoFullscreen} role="separator" aria-label="Largeur Geolocating" aria-orientation="vertical"
+            aria-valuemin={minGeoWidth} aria-valuemax={maxGeoWidth} aria-valuenow={Math.round(geoWidth)} tabIndex={0}
+            className="group w-2 shrink-0 cursor-col-resize relative touch-none"
+            onPointerDown={e=>{ e.currentTarget.dataset.start = String(e.clientX); e.currentTarget.dataset.width = String(geoWidth); e.currentTarget.setPointerCapture(e.pointerId); }}
+            onPointerMove={e=>{ if(e.currentTarget.hasPointerCapture(e.pointerId)) resizeGeo(Number(e.currentTarget.dataset.width) + (Number(e.currentTarget.dataset.start)-e.clientX)/rowRef.current.clientWidth*100); }}
+            onKeyDown={e=>{ if(e.key==='ArrowLeft'||e.key==='ArrowRight') { e.preventDefault(); resizeGeo(geoWidth+(e.key==='ArrowLeft'?2:-2)); } }}
+            onDoubleClick={()=>resizeGeo(geoFocus?52:DEF.geoPct)}>
+            <div className="absolute top-1/2 -translate-y-1/2 left-[3px] w-[2px] h-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:h-full transition-all"/>
+          </div>
+          <aside style={geoFullscreen?undefined:{width:`${geoWidth}%`}} aria-label="Geolocating"
+            className={`${geoFullscreen?'absolute inset-2 z-30':'shrink-0'} bg-card flex flex-col min-w-0 rounded-xl border border-border overflow-hidden`}>
+            <GeoPanel s={geoSession} msg={msg} setMsg={setMsg} onHide={closeGeo} focus={Boolean(geoFocus)} onFocus={()=>setGeoMode(geoFocus?'standard':'focus')}
+              fullscreen={geoFullscreen} onFullscreen={()=>setGeoFullscreen(value=>!value)} displayMode={displayMode}/>
+          </aside>
+        </>}
+        <div className="geo-side-panels contents" inert={geoActive && geoFullscreen && !full ? true : undefined}>
         {selected && !full && (jouHidden ? null : <><div onMouseDown={e=>drag(e,'jou')} onDoubleClick={resetLayout} title="Glisser pour redimensionner · double-clic pour restaurer" className="group w-2 shrink-0 cursor-col-resize relative"><div className="absolute top-1/2 -translate-y-1/2 left-[3px] w-[2px] h-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:h-full transition-all"/></div><aside style={{width:`${jouPct}%`}} aria-label="Parcours abonné" className="shrink-0 bg-card flex flex-col min-w-0 rounded-xl border border-border overflow-hidden"><div className="h-[42px] shrink-0 px-4 flex items-center border-b border-border"><span className="text-[13px] font-semibold text-foreground">Parcours abonné</span><button onClick={()=>setJouHidden(true)} title="Masquer Parcours abonné" className="ml-auto w-7 h-7 rounded-md grid place-items-center text-muted-foreground hover:bg-muted">×</button></div><div className="flex-1 overflow-auto scroll-thin"><SubscriberJourney s={selected} onOpen={id=>{ if(id) setSel(id); }}/></div></aside></>)}
         {selected && !full && (insHidden ? null : <><div onMouseDown={e=>drag(e,'ins')} onDoubleClick={resetLayout} title="Glisser pour redimensionner · double-clic pour restaurer" className="group w-2 shrink-0 cursor-col-resize relative"><div className="absolute top-1/2 -translate-y-1/2 left-[3px] w-[2px] h-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:h-full transition-all"/></div><Inspector key={selected.id} s={selected} sel={msg} lens={lens} setLens={setLens} width={`${insPct}%`} onHide={()=>setInsHidden(true)}/></>)}
         {selected && !full && (anaHidden ? null : <><div onMouseDown={e=>drag(e,'ana')} onDoubleClick={resetLayout} title="Glisser pour redimensionner · double-clic pour restaurer" className="group w-2 shrink-0 cursor-col-resize relative"><div className="absolute top-1/2 -translate-y-1/2 left-[3px] w-[2px] h-10 rounded-full bg-track group-hover:bg-[var(--app-accent)] group-hover:h-full transition-all"/></div><SessionAnalysis onOpenSession={id=>setSel(id)} s={selected} width={`${anaPct}%`} loading={bundle.callflow.isFetching || bundle.events.isFetching} onPick={k=>setMsg(Math.max(0,k))} onHide={()=>setAnaHidden(true)}/></>)}
-        {selected && !full && <nav aria-label="Panneaux" className="ml-2 w-10 shrink-0 self-stretch bg-card rounded-xl border border-border flex flex-col items-center py-2 gap-1">
-          {[['Geolocating',geoHidden,v=>{setGeoHidden(v); if(v) setGeoMax(false);},'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5'],['Parcours abonné',jouHidden,setJouHidden,'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-3.3 3.6-6 8-6s8 2.7 8 6'],['Décodage',insHidden,setInsHidden,'M8 6l-6 6 6 6M16 6l6 6-6 6'],['Analyse sessions',anaHidden,setAnaHidden,'M4 20V10M10 20V4M16 20v-7M22 20H2']].map(([l,h,set,d])=><button key={l} type="button" onClick={()=>set(!h)} aria-pressed={!h} title={`${h?'Afficher':'Masquer'} ${l}`} className={`w-8 rounded-lg flex flex-col items-center gap-2 py-2.5 transition ${!h?'bg-brand-soft text-brand':'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><I d={d} c="w-4 h-4"/><span className="[writing-mode:vertical-rl] text-[11.5px] font-medium">{l}</span></button>)}
+        </div>
+        {selected && !full && <nav inert={geoActive && geoFullscreen ? true : undefined} aria-label="Panneaux" className="ml-2 w-10 shrink-0 self-stretch bg-card rounded-xl border border-border flex flex-col items-center py-2 gap-1">
+          {[['Geolocating',geoHidden,v=>{if(v) closeGeo(); else setGeoHidden(false);},'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5'],['Parcours abonné',jouHidden,setJouHidden,'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c0-3.3 3.6-6 8-6s8 2.7 8 6'],['Décodage',insHidden,setInsHidden,'M8 6l-6 6 6 6M16 6l6 6-6 6'],['Analyse sessions',anaHidden,setAnaHidden,'M4 20V10M10 20V4M16 20v-7M22 20H2']].map(([l,h,set,d])=><button key={l} type="button" onClick={()=>{ if(geoFocus && l!=='Geolocating') {setGeoMode('standard'); set(false);} else set(!h); }} aria-pressed={!h && (!geoFocus || l==='Geolocating')} title={`${h?'Afficher':'Masquer'} ${l}`} className={`w-8 rounded-lg flex flex-col items-center gap-2 py-2.5 transition ${!h?'bg-brand-soft text-brand':'text-muted-foreground hover:bg-muted hover:text-foreground'}`}><I d={d} c="w-4 h-4"/><span className="[writing-mode:vertical-rl] text-[11.5px] font-medium">{l}</span></button>)}
         </nav>}
       </div>}</>}
       <footer className="polaris-statusbar min-h-7 py-1 shrink-0 bg-card border-t border-border flex flex-wrap items-center gap-x-5 gap-y-0.5 px-4 text-[11.5px] leading-[18px] text-muted-foreground tabular-nums">

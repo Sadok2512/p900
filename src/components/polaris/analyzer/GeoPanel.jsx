@@ -1,57 +1,138 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useRef, useState, useEffect } from 'react';
+import { ChevronDown, Crosshair, Focus, Layers, Maximize, Minimize, Minus, Plus, X } from 'lucide-react';
 import { extractGeo, radioContext } from './geo';
-import { usePolarisMode } from '@/lib/polaris-api';
+import './GeoPanel.css';
 
 const GeoMap = lazy(() => import('./GeoMap'));
-// A map load failure must never blank the Analyzer.
-class MapBoundary extends React.Component { constructor(p) { super(p); this.state = { err: false }; } static getDerivedStateFromError() { return { err: true }; } render() { return this.state.err ? <div className="absolute inset-0 grid place-items-center text-[12px] text-muted-foreground p-4 text-center">Carte indisponible — rechargez la page.</div> : this.props.children; } }
-const KIND_L = { 'ue-actual': 'Position UE réelle', 'ue-estimated': 'Position UE estimée', cell: 'Site de la cellule' };
-const Row = ({ k, v }) => <div className="flex justify-between gap-3 py-[3px] text-[12px]"><span className="text-muted-foreground">{k}</span><span className="font-mono text-foreground text-right truncate">{v ?? '—'}</span></div>;
-const H = ({ children }) => <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-1">{children}</div>;
-
-export default function GeoPanel({ s, msg, setMsg, onHide, max, setMax }) {
-  const { demo } = usePolarisMode();
-  const [theme, setTheme] = useState('light'); const [hydrated, setHydrated] = useState(false); const [picked, setPicked] = useState(null);
-  const [layers, setLayers] = useState({ cell: true, ue: true, traj: true });
-  useEffect(() => setHydrated(true), []);
-  const events = s?.d?.evidence ?? [];
-  const geo = useMemo(() => extractGeo(s, events), [s, events]);
-  const ev = events[msg];
-  const radio = useMemo(() => { const r = radioContext(ev); const b = radioContext(s ? { ...s, d: undefined } : null); return Object.fromEntries(Object.keys(r).map(k => [k, r[k] ?? b[k]])); }, [ev, s]);
-  const shown = geo.points.filter(p => (p.kind === 'cell' ? layers.cell : layers.ue));
-  const msgPoints = geo.points.filter(p => p.eventIndex === msg);
-  const current = picked ?? msgPoints.find(p => p.kind !== 'cell') ?? msgPoints[0] ?? geo.points.find(p => p.kind === 'ue-actual') ?? geo.points.find(p => p.kind === 'cell' && p.serving) ?? null;
-  const activeCell = radio.cellId ?? geo.points.find(p => p.kind === 'cell' && p.serving)?.cellId ?? null;
-  useEffect(() => setPicked(null), [s?.id, msg]);
-  const btn = 'h-7 px-2 rounded-md text-[12px] border border-border hover:bg-muted';
-  return <div className="flex flex-col h-full min-h-0">
-    <div className="h-[42px] shrink-0 px-3 flex items-center gap-1.5 border-b border-border">
-      <span className="text-[13px] font-semibold text-foreground mr-auto">Geolocating</span>
-      <div role="group" aria-label="Style de carte" className="flex rounded-md border border-border overflow-hidden">{[['light', 'Clair'], ['dark', 'Sombre'], ['osm', 'OpenStreetMap']].map(([k, l]) => <button key={k} onClick={() => setTheme(k)} aria-pressed={theme === k} className={`h-7 px-2 text-[12px] ${theme === k ? 'bg-brand-soft text-brand' : 'hover:bg-muted'}`}>{l}</button>)}</div>
-      <button onClick={() => setMax(!max)} className={btn} title={max ? 'Restaurer' : 'Agrandir la carte'}>{max ? 'Restaurer' : 'Agrandir'}</button>
-      <button onClick={onHide} title="Masquer Geolocating" className="w-7 h-7 rounded-md grid place-items-center text-muted-foreground hover:bg-muted">×</button>
-    </div>
-    <div className="px-3 py-1.5 flex items-center gap-3 border-b border-border text-[11.5px] text-muted-foreground flex-wrap">
-      {[['cell', 'Cellules'], ['ue', 'UE'], ['traj', 'Trajectoire']].map(([k, l]) => <label key={k} className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={layers[k]} onChange={e => setLayers({ ...layers, [k]: e.target.checked })} />{l}</label>)}
-      <span className="ml-auto flex items-center gap-2"><i className="inline-block w-2.5 h-2.5 rotate-45 rounded-[2px]" style={{ background: '#2563EB' }} />NR<i className="inline-block w-2.5 h-2.5 rotate-45 rounded-[2px]" style={{ background: '#16A34A' }} />LTE<i className="inline-block w-2.5 h-2.5 rounded-full bg-foreground" />UE réelle<i className="inline-block w-2.5 h-2.5 rounded-full border border-dashed border-foreground" />UE estimée</span>
-    </div>
-    <div className="relative flex-1 min-h-[220px] bg-surface-2">
-      {hydrated && <MapBoundary><Suspense fallback={null}><GeoMap points={shown} trajectory={layers.traj ? geo.trajectory : []} theme={theme} activeCell={activeCell} onPick={p => { setPicked(p); if (p.eventIndex != null) setMsg(p.eventIndex); }} /></Suspense></MapBoundary>}
-      {!s ? <Empty t="Sélectionnez une session" d="La carte suit la session et le message sélectionnés." /> : geo.points.length === 0 && <Empty t={demo ? "Aucune donnée géographique" : "Référentiel cellules non chargé"} d={demo ? "Cette session ne contient ni coordonnées de cellule ni position UE." : "Aucune position n'est inventée en mode réel."} />}
-    </div>
-    <div className="shrink-0 max-h-[45%] overflow-auto scroll-thin border-t border-border px-3 py-2 space-y-2">
-      <section><H>Contexte session</H>
-        <Row k="UE" v={s?.ue} /><Row k="RAT" v={s?.rat === '5G' ? 'NR' : s?.rat === '4G' ? 'LTE' : s?.rat} />
-        <Row k="Cellule servante" v={radio.cellId} /><Row k="PCI" v={radio.pci} /><Row k="EARFCN / NR-ARFCN" v={radio.arfcn} /><Row k="TAC" v={radio.tac} /><Row k="eNB / gNB" v={radio.node} /><Row k="Timing Advance" v={radio.timingAdvance} />
-      </section>
-      <section><H>Message sélectionné {ev ? `#${msg + 1}` : ''}</H>
-        <Row k="Message" v={ev?.message_name} /><Row k="Horodatage" v={ev?.timestamp ?? current?.timestamp} />
-        {current ? <><Row k="Type de position" v={KIND_L[current.kind]} /><Row k="Coordonnées" v={`${current.lat.toFixed(5)}, ${current.lon.toFixed(5)}`} /><Row k="Source" v={current.source} /><Row k="Précision" v={current.accuracy_m != null ? `± ${current.accuracy_m} m` : null} />
-          {current.kind === 'cell' && <p className="text-[11px] text-warning mt-1">Position du site radio — ce n'est pas la position de l'UE.</p>}
-          {current.eventIndex != null && current.eventIndex !== msg && <button onClick={() => setMsg(current.eventIndex)} className={`${btn} mt-1`}>Aller au message #{current.eventIndex + 1}</button>}</>
-          : <p className="text-[11.5px] text-subtle">Pas de position pour ce message.</p>}
-      </section>
-    </div>
-  </div>;
+const EMPTY = [];
+const EMPTY_LAYERS = {};
+const STORAGE = 'polaris-geolocating';
+const LAYERS = {
+  site: 'Sites', otherCell: 'Autres cellules', sectors: 'Secteurs', LTE: 'Cellules LTE', NR: 'Cellules NR', serving: 'Cellule servante',
+  neighbor: 'Cellules voisines', 'ue-actual': 'UE réelle', 'ue-estimated': 'UE estimée', track: 'Points de trajectoire', accuracy: 'Zone d’incertitude',
+};
+const KINDS = { 'ue-actual': 'Position UE réelle', 'ue-estimated': 'Position UE estimée', cell: 'Site de la cellule' };
+const Icon = ({ label, glyph: Glyph, ...props }) => <button type="button" className="geo-control" aria-label={label} title={label} {...props}><Glyph size={15} strokeWidth={1.6}/></button>;
+class MapBoundary extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() { return this.state.failed ? <div className="geo-notice" role="alert">Carte indisponible.</div> : this.props.children; }
 }
-const Empty = ({ t, d }) => <div className="absolute left-3 right-12 top-3 z-10 pointer-events-none flex justify-center text-center"><div className="pointer-events-auto bg-white/95 border border-border rounded-lg shadow-sm px-4 py-3 max-w-[340px]"><div className="mx-auto mb-2 w-9 h-9 rounded-full bg-muted grid place-items-center text-muted-foreground"><svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></svg></div><div className="text-[13px] font-medium text-foreground">{t}</div><div className="text-[12px] text-muted-foreground max-w-[280px] mt-1">{d}</div></div></div>;
+function readPreferences() {
+  try { return JSON.parse(localStorage.getItem(STORAGE)) ?? {}; } catch { return {}; }
+}
+const clampHeight = value => Math.max(12, Math.min(42, value));
+const Field = ({ name, value }) => value == null ? null : <div><dt>{name}</dt><dd title={String(value)}>{value}</dd></div>;
+
+export default function GeoPanel({ s, msg, setMsg, onHide, focus, onFocus, fullscreen, onFullscreen, displayMode }) {
+  const [prefs, setPrefs] = useState(readPreferences);
+  const theme = ['light', 'dark', 'osm'].includes(prefs.theme) ? prefs.theme : displayMode === 'dark' ? 'dark' : 'light';
+  const layers = prefs.layers ?? EMPTY_LAYERS;
+  const height = clampHeight(Number(prefs.height) || 18);
+  const [expanded, setExpanded] = useState(false);
+  const sessionKey = s?.key ?? s?.id;
+  const [failure, setFailure] = useState(false);
+  const [picked, setPicked] = useState(null);
+  const panel = useRef(null);
+  const resize = useRef(null);
+  const api = useRef(null);
+  const layerMenu = useRef(null);
+  useEffect(() => { try { localStorage.setItem(STORAGE, JSON.stringify(prefs)); } catch {} }, [prefs]);
+  useEffect(() => {
+    const close = event => {
+      if (layerMenu.current && !layerMenu.current.contains(event.target)) layerMenu.current.open = false;
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, []);
+  const events = s?.d?.evidence ?? EMPTY;
+  const { points, trajectory } = useMemo(() => extractGeo(s, events), [s, events]);
+  const event = events[msg];
+  const sessionRadio = useMemo(() => radioContext(s ? { ...s, d: undefined } : null), [s]);
+  const messageRadio = useMemo(() => radioContext(event), [event]);
+  const cells = points.filter(p => p.kind === 'cell' && !p.site);
+  const serving = cells.find(p => p.serving && p.eventIndex === msg) ?? cells.find(p => p.serving && p.eventIndex == null);
+  const activeCell = messageRadio.cellId ?? serving?.cellId ?? null;
+  const current = (picked?.session === sessionKey && picked.msg === msg ? picked.point : null)
+    ?? points.find(p => p.eventIndex === msg) ?? serving;
+  const shown = useMemo(() => points.filter(p => layers[p.kind === 'cell' ? p.site ? 'site' : p.rat ?? 'otherCell' : p.kind] !== false
+    && (!p.serving || layers.serving !== false) && (!p.neighbor || layers.neighbor !== false)), [points, layers]);
+  const available = {
+    site: points.some(p => p.site), otherCell: cells.some(p => !p.rat), sectors: cells.some(p => p.sector), LTE: cells.some(p => p.rat === 'LTE'), NR: cells.some(p => p.rat === 'NR'),
+    serving: cells.some(p => p.serving), neighbor: cells.some(p => p.neighbor),
+    'ue-actual': points.some(p => p.kind === 'ue-actual'), 'ue-estimated': points.some(p => p.kind === 'ue-estimated'),
+    track: trajectory.length, accuracy: points.some(p => p.kind === 'ue-estimated' && p.accuracy_m > 0),
+  };
+  const setHeight = value => setPrefs(prev => ({ ...prev, height: clampHeight(value) }));
+  const pick = point => {
+    const index = Number.isInteger(point.eventIndex) && events[point.eventIndex] ? point.eventIndex : msg;
+    setPicked({ session: sessionKey, msg: index, point });
+    if (index !== msg) setMsg(index);
+  };
+  const baseFields = [
+    ['UE', s?.ue], ['RAT', s?.rat], ['Servante', serving?.cellId ?? s?.serving_cell_id],
+    ['PCI', messageRadio.pci ?? sessionRadio.pci], ['ARFCN', messageRadio.arfcn ?? sessionRadio.arfcn], ['TAC', messageRadio.tac ?? sessionRadio.tac],
+  ];
+  const layerControl = <details className="geo-layers" ref={layerMenu} onKeyDown={e => {
+    if (e.key === 'Escape' && e.currentTarget.open) { e.stopPropagation(); e.currentTarget.open = false; e.currentTarget.querySelector('summary').focus(); }
+  }}><summary className="geo-control" title="Couches" aria-label="Couches"><Layers size={15} strokeWidth={1.6}/></summary><div className="geo-layer-menu">
+    {Object.entries(LAYERS).filter(([key]) => available[key]).map(([key, label]) => <label key={key}><input type="checkbox" checked={layers[key] !== false} onChange={e => {
+      const checked = e.target.checked;
+      setPrefs(prev => ({ ...prev, layers: { ...prev.layers, [key]: checked } }));
+    }}/>{label}</label>)}
+    {!points.length && <span>Aucune couche disponible</span>}
+  </div></details>;
+  return <section ref={panel} className="geo-panel" aria-label="Espace cartographique" onKeyDown={e => { if (e.key === 'Escape' && fullscreen) onFullscreen(); }}>
+    <header className="geo-toolbar">
+      <span className="geo-title">Geolocating</span>
+      <select className="geo-control geo-theme" aria-label="Fond cartographique" value={theme} onChange={e => { setFailure(false); setPrefs({ ...prefs, theme: e.target.value }); }}>
+        <option value="light">Clair</option><option value="dark">Sombre</option><option value="osm">OpenStreetMap</option>
+      </select>
+      {layerControl}
+      <Icon label="Centrer sur la session" glyph={Crosshair} disabled={!points.length} onClick={() => api.current?.fit(points)}/>
+      <Icon label={focus ? 'Disposition standard' : 'Mode Map Focus'} glyph={Focus} aria-pressed={focus} disabled={fullscreen} onClick={onFocus}/>
+      <Icon label={fullscreen ? 'Quitter le plein écran' : 'Plein écran'} glyph={fullscreen ? Minimize : Maximize} onClick={onFullscreen}/>
+      <Icon label="Masquer Geolocating" glyph={X} onClick={onHide}/>
+    </header>
+    <div className="geo-canvas">
+      <MapBoundary><Suspense fallback={<div className="geo-notice" role="status">Chargement de la carte…</div>}><GeoMap points={shown} allPoints={points} trajectory={layers.track === false ? EMPTY : trajectory} showSectors={layers.sectors !== false} showAccuracy={layers.accuracy !== false} theme={theme} sessionKey={sessionKey} activeCell={activeCell} selectedEvent={msg} onPick={pick} apiRef={api} onFailure={setFailure}/></Suspense></MapBoundary>
+      {(failure || !points.length) && <div className="geo-notice" role="status">{failure ? 'Fond cartographique indisponible.' : messageRadio.cellId || sessionRadio.cellId ? 'Cellule observée sans coordonnées disponibles.' : 'Coordonnées indisponibles pour cette session.'}</div>}
+      <div className="geo-map-actions">
+        <Icon label="Zoom avant" glyph={Plus} onClick={() => api.current?.zoom(1)}/>
+        <Icon label="Zoom arrière" glyph={Minus} onClick={() => api.current?.zoom(-1)}/>
+        <Icon label="Ajuster aux cellules observées" glyph={Focus} disabled={!cells.length} onClick={() => api.current?.fit(cells)}/>
+        <Icon label="Ajuster aux points de trajectoire" glyph={Crosshair} disabled={!trajectory.length} onClick={() => api.current?.fit(trajectory)}/>
+        <Icon label="Options des couches sur la carte" glyph={Layers} onClick={() => {
+          layerMenu.current.open = !layerMenu.current.open;
+          layerMenu.current.querySelector('summary').focus();
+        }}/>
+        <Icon label={fullscreen ? 'Restaurer la disposition de la carte' : 'Agrandir la carte en plein écran'} glyph={fullscreen ? Minimize : Maximize} onClick={onFullscreen}/>
+      </div>
+    </div>
+    {shown.length > 0 && <div className="geo-legend" aria-label="Légende cartographique">
+      {Object.entries(LAYERS).filter(([key]) => available[key] && layers[key] !== false).map(([key, label]) => <span key={key}><i data-layer={key}/>{label}</span>)}
+    </div>}
+    {expanded && <div role="separator" aria-label="Hauteur du contexte session" aria-orientation="horizontal"
+      aria-valuemin={12} aria-valuemax={42} aria-valuenow={Math.round(height)} tabIndex={0} className="geo-context-resize"
+      onPointerDown={e => { resize.current = [e.clientY, height, panel.current.clientHeight]; e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId) && resize.current) { const [start, size, total] = resize.current; setHeight(size + (start - e.clientY) / total * 100); } }}
+      onLostPointerCapture={() => { resize.current = null; }}
+      onDoubleClick={() => setHeight(18)}
+      onKeyDown={e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); setHeight(height + (e.key === 'ArrowUp' ? 2 : -2)); } }}/>}
+    <button className="geo-context-toggle" type="button" aria-expanded={expanded} aria-label="Contexte session" onClick={() => setExpanded(!expanded)}>
+      <ChevronDown size={15} className={expanded ? 'rotate-180' : ''}/><span>Contexte session</span>
+      {!expanded && baseFields.filter(([, value]) => value != null).map(([name, value]) => <span className="geo-summary" key={name} title={`${name} ${value}`}>{name} <b>{value}</b></span>)}
+    </button>
+    {expanded && <dl className="geo-context" style={{ height: `${height}%` }}>
+      {baseFields.map(([name, value]) => <Field key={name} name={name} value={value}/>)}
+      <Field name="eNB / gNB" value={messageRadio.node ?? sessionRadio.node}/>
+      <Field name="Timing Advance" value={messageRadio.timingAdvance ?? sessionRadio.timingAdvance}/>
+      <Field name="Message" value={event?.message_name}/>
+      <Field name="Horodatage" value={current?.timestamp ?? event?.timestamp}/>
+      <Field name="Position" value={current?.site ? 'Site radio' : KINDS[current?.kind] ?? 'Position indisponible'}/>
+      <Field name="Coordonnées" value={current && `${current.lat.toFixed(5)}, ${current.lon.toFixed(5)}`}/>
+      <Field name="Source" value={current?.source}/>
+      <Field name="Incertitude" value={current?.accuracy_m > 0 ? `± ${current.accuracy_m} m` : null}/>
+    </dl>}
+  </section>;
+}

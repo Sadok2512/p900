@@ -7,6 +7,38 @@ describe('geolocation extraction', () => {
     const g = extractGeo({}, [{ ue_location: { latitude: 48, longitude: 2, source: 'GNSS' } }, { ue_location: { latitude: 48.1, longitude: 2.1, source: 'E-CID' } }]);
     expect(g.points.map(p => p.kind)).toEqual(['ue-actual', 'ue-estimated']); expect(g.trajectory).toHaveLength(2);
   });
+  it('distinguishes observed cells from explicit serving and neighbor cells', () => {
+    const { points } = extractGeo({
+      cells: [{ lat: 48, lon: 2, cell_id: 'a' }, { lat: 48, lon: 2, cell_id: 'b' }],
+      serving_cell: { lat: 48, lon: 2, cell_id: 'c' },
+      neighbor_cell: { lat: 48, lon: 2, cell_id: 'd' },
+    });
+    expect(points.map(p => [p.cellId, p.serving, p.neighbor])).toEqual([
+      ['a', false, false], ['b', false, false], ['c', true, false], ['d', false, true],
+    ]);
+  });
+  it('preserves timestamp order without treating an unverified report as GNSS', () => {
+    const { trajectory } = extractGeo({}, [
+      { timestamp: '2026-01-01T10:01:00Z', ue_location: { lat: 48, lon: 2, source: 'reported', accuracy_m: -2 } },
+      { timestamp: '2026-01-01T10:00:00Z', ue_location: { lat: 48, lon: 3, source: 'GNSS' } },
+    ]);
+    expect(trajectory.map(p => [p.kind, p.accuracy_m, p.trackId])).toEqual([
+      ['ue-actual', null, null], ['ue-estimated', null, null],
+    ]);
+  });
+  it('requires supplied aperture and radius before displaying sector coverage', () => {
+    const { points } = extractGeo({
+      cells: [
+        { lat: 48, lon: 2, cell_id: 'a', azimuth: 90, beamwidth_deg: 60 },
+        { lat: 48, lon: 2, cell_id: 'b', azimuth: 90, beamwidth_deg: 60, coverage_radius_m: 300 },
+      ],
+    });
+    expect(points.map(p => p.sector)).toEqual([null, { azimuth: 90, aperture: 60, radius: 300 }]);
+  });
+  it('ignores coordinate pairs with no radio or UE subject', () => {
+    const { points } = extractGeo({}, [{ value: { latitude: 48, longitude: 2 } }]);
+    expect(points).toEqual([]);
+  });
   it('rejects invalid or null-island coordinates', () => { expect(coords({ lat: 0, lon: 0 })).toBeNull(); expect(coords({ lat: 91, lon: 2 })).toBeNull(); });
   it('uses an event index carried by the data to build the trajectory', () => {
     const g = extractGeo({ ue_track: [{ latitude: 48.89, longitude: 2.24, source: 'GNSS', event_index: 0 }, { latitude: 48.9, longitude: 2.23, source: 'GNSS', event_index: 8 }] });

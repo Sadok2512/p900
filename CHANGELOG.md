@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.53-geoloc.1 — 2026-12-06
+
+- Agrandit l’espace Geolocating de l’Analyzer avec Map Focus, plein écran et préférences cartographiques mémorisées.
+
 ## 2.10.52 — 2026-12-06
 
 - Mutualise le sélecteur protocolaire et les commandes de Nouvelle requête avec les onglets KPI et le panneau de test contextuel.
