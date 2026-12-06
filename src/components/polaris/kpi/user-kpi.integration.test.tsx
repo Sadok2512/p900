@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { UserKpiEditor } from './UserKpiEditor';
 import CatalogueChartPanel from './CatalogueChartPanel';
@@ -56,6 +56,43 @@ it('tests an observed grouped KPI without writing, invalidates a changed draft a
   expect(JSON.parse(String(save?.[1]?.body))).toEqual({name:'Release request par cause vérifiée',description:'',interface:'N2',message:'UEContextReleaseRequest',attribute:'cause',values:null,group_by:'value',count:'messages',divided_by:null,visibility:'private'});
   fireEvent.click(await screen.findByRole('button',{name:'Ajouter à un dashboard'}));
   expect(add).toHaveBeenCalledWith('user:saved-kpi');
+});
+
+it('lists a 2.58.2 unobserved decoder source and saves the raw normalized KPI value',async()=>{
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  const raw='NGAP cause_category=radio_network,cause_value=20';
+  const fetcher=vi.fn(async (url:string,options?: RequestInit)=>{
+    if(url.endsWith('/sessions/catalog'))return response({protocol_tree:[],network_elements:[]});
+    if(url.endsWith('/kpi/dimensions'))return response({interfaces:[{name:'N2',messages:[
+      {name:'UEContextReleaseRequest',observed:false,count:0,attributes:[{name:'cause',observed:false,count:0}]},
+    ]}]});
+    if(url.includes('/kpi/dimensions/values'))return response([
+      {value:raw,label:'radioNetwork · user-inactivity (20)',observed:false,count:0},
+      ...Array.from({length:50},(_,i)=>({value:`defined-${i}`,label:`3GPP case ${i}`,observed:false,count:0})),
+    ]);
+    if(url.includes('/kpi/user/preview'))return response({points:[]});
+    if(url.endsWith('/kpi/user')&&options?.method==='POST')return response({...JSON.parse(String(options.body)),id:'saved-kpi',revision:1,owner_role:'operator'});
+    throw new Error('unexpected route '+url);
+  });
+  vi.stubGlobal('fetch',fetcher);
+  render(provider(<UserKpiEditor users={[]} role="operator" t={text=>text} close={vi.fn()} add={vi.fn()}/>));
+  fireEvent.change(screen.getByLabelText('Nom du KPI'),{target:{value:'Release par cause'}});
+  fireEvent.click(await screen.findByRole('button',{name:/UEContextReleaseRequest.*Non observé/}));
+  fireEvent.click(screen.getByRole('button',{name:/cause.*Non observé/}));
+  const value=await screen.findByRole('checkbox',{name:'cause = radioNetwork · user-inactivity (20)'});
+  expect(screen.getAllByRole('checkbox',{name:/^cause =/})).toHaveLength(51);
+  expect(screen.getByRole('button',{name:'Tout cocher'})).toBeDisabled();
+  fireEvent.click(value);
+  fireEvent.click(screen.getByRole('button',{name:'Appliquer'}));
+  fireEvent.click(screen.getByRole('button',{name:'Tester le KPI'}));
+  const preview=within(screen.getByRole('complementary',{name:'Test du KPI'}));
+  fireEvent.click(preview.getByRole('button',{name:'Exécuter le test'}));
+  const saveButton=screen.getByRole('button',{name:'Enregistrer'});
+  await waitFor(()=>expect(saveButton).toBeEnabled());
+  fireEvent.click(saveButton);
+  await screen.findByRole('button',{name:'Ajouter à un dashboard'});
+  const save=fetcher.mock.calls.find(([url,options])=>url.endsWith('/kpi/user')&&options?.method==='POST');
+  expect(JSON.parse(String(save?.[1]?.body))).toMatchObject({interface:'N2',message:'UEContextReleaseRequest',attribute:'cause',values:[raw]});
 });
 
 it('requests the computed catalogue code and leaves non-computed series absent',async()=>{

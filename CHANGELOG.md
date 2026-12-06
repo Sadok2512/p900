@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.58 — 2026-12-06
+
+- Affiche les listes 3GPP d’Analyzer 2.58.2 dans les éditeurs de requêtes et de KPI, avec la distinction observé / non observé.
+- Préserve les valeurs canoniques dans les requêtes et autorise la saisie manuelle des valeurs libres compatibles.
+
 ## 2.10.58-dash.1 — 2026-12-06
 
 - Aligne la bibliothèque Dashboards sur Requêtes avec filtres RAT et colonnes redimensionnables.

@@ -8,6 +8,7 @@ import { Button as ActionButton } from '@/components/ui/button';
 import { Check, Play } from 'lucide-react';
 import TimeRangeSelector from '../kpi/TimeRangeSelector';
 import { formatTimestamp, relativeLabel } from '../kpi/time-range';
+import { acceptsManualCriterion, criteriaValues } from './criteria-values';
 import './session-query-editor.css';
 
 export const SESSION_QUERY_BASE_COLUMN_KEYS = ['start','res','cause','rat','sub','dur'];
@@ -202,7 +203,7 @@ export const criterionLabel = criterion => {
 
 function ObservedValues({selected,enabled,render}) {
   const detail = useQueryCatalogParam(selected, enabled);
-  const values = records(detail.data?.data?.observed_values).map(item=>({value:String(item.value ?? item)})).sort((a,b)=>a.value.localeCompare(b.value,undefined,{numeric:true}));
+  const values = criteriaValues(detail.data?.data?.observed_values).sort((a,b)=>a.value.localeCompare(b.value,undefined,{numeric:true}));
   if(detail.isError)return <div role="alert" className="p-2 text-xs text-danger">Valeurs indisponibles. <button type="button" onClick={()=>void detail.refetch()}>Réessayer</button></div>;
   return render(values, detail.isFetching, detail.data?.data?.truncated===true);
 }
@@ -266,7 +267,7 @@ export function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCrit
   const [attrFilter,setAttrFilter] = useState('');
   const [openAttr,setOpenAttr] = useState(null);
   const [valueQuery,setValueQuery]=useState('');
-  useEffect(()=>setValueQuery(''),[openAttr]);
+  const [manualValue,setManualValue]=useState('');
   const [widths,setWidths]=useState(()=>{
     try {
       const stored=JSON.parse(localStorage.getItem('polaris-query-catalogue-widths')??'null');
@@ -302,6 +303,7 @@ export function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCrit
     onPointerDown={event=>{if(event.button!==0)return;event.currentTarget.setPointerCapture(event.pointerId);resize.current={x:event.clientX,widths};}}
     onPointerMove={event=>{if(resize.current&&grid.current)setColumnWidth(resize.current.widths,index,(event.clientX-resize.current.x)/grid.current.clientWidth*100);}}
     onLostPointerCapture={()=>{resize.current=null;}}/>;
+  useEffect(()=>{setManualValue('');setValueQuery('');},[iface,proto,message,openAttr]);
   const current = interfaces.includes(iface) ? iface : interfaces[0] ?? null;
   const jumping = useRef(!!source?.initial?.message);
   const [query,setQuery] = useState('');
@@ -321,7 +323,7 @@ export function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCrit
   useEffect(()=>{jumping.current=false;},[]);
   const list = messages.filter(m=>m.interface===current&&m.protocol===protocol).filter(m=>!filter.trim()||m.name.toLowerCase().includes(filter.trim().toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name));
   const picked = message ? messages.find(m=>m.interface===current&&m.protocol===protocol&&m.name===message) : null;
-  const attributes = useMemo(()=>{ if(!picked) return []; if(demo) return demoAttributes(picked.name); return records(picked.params).map(param=>({ path:param.param_path, type:param.type??'', values:null })); },[picked,demo]);
+  const attributes = useMemo(()=>{ if(!picked) return []; if(demo) return demoAttributes(picked.name); return records(picked.params).map(param=>({ path:param.param_path, type:param.type??'', observed:param.observed, enumerated:param.enumerated===true, values:param.enumerated===true?criteriaValues(param.values):null })); },[picked,demo]);
   const shownAttributes = attributes.filter(a=>!attrFilter.trim()||a.path.toLowerCase().includes(attrFilter.trim().toLowerCase()));
   const isWhole = picked && d.conds.some(c=>c[0]==='Message'&&c[1]===picked.name&&c[3]===current&&(!c[6]||c[6]===protocol));
   const condOf = path => d.conds.find(c=>c[0]==='Paramètre'&&c[1]===picked?.name&&c[3]===current&&(!c[6]||c[6]===protocol)&&c[5]===path);
@@ -335,18 +337,49 @@ export function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCrit
     up({conds:next.length?[...rest,['Paramètre',picked.name,next.length>1?'dans':'=',current,'Paramètre',path,protocol,next.join(' | ')]]:rest});
   };
   const setAll = (path,values) => { if(source){source.onValues(picked,path,values);return;} const existing=condOf(path); const rest=d.conds.filter(c=>c!==existing&&(!values.length||!(c[0]==='Message'&&c[1]===picked.name&&c[3]===current&&(!c[6]||c[6]===protocol)))); up({conds:values.length?[...rest,['Paramètre',picked.name,values.length>1?'dans':'=',current,'Paramètre',path,protocol,values.join(' | ')]]:rest}); };
-  const valueList = (attribute,values,loading,truncated=false) => loading ? <div className="px-2 py-1.5 text-[11.5px] text-muted-foreground">Chargement des valeurs observées…</div> : values.length===0 ? <div className="px-2 py-1.5 text-[11.5px] text-muted-foreground">Aucune valeur observée pour cet attribut.</div> : <div>
-    {truncated&&<p className="px-2 py-1 text-xs text-warning">Liste partielle fournie par le serveur.</p>}
-    <div className="flex items-center gap-3 px-2 pb-1 text-[11px]"><button type="button" disabled={truncated||values.length>(source?.maxValues??Infinity)} onClick={()=>setAll(attribute.path,values.map(v=>v.value))} className="text-brand">Tout cocher</button><button type="button" onClick={()=>setAll(attribute.path,[])} className="text-brand">Tout décocher</button></div>
-    <input aria-label="Filtrer les valeurs" placeholder="Filtrer les valeurs…" className="mx-2 mb-1 h-7 rounded border border-border px-2 text-xs" value={valueQuery} onChange={event=>setValueQuery(event.target.value)}/>
-    {values.filter(item=>item.value.toLocaleLowerCase().includes(valueQuery.trim().toLocaleLowerCase())).map(item=>{ const on=valuesOf(attribute.path).includes(item.value); return <label key={item.value} className={`flex items-center gap-2 h-7 px-2 rounded cursor-pointer text-[12px] ${on?'bg-brand-soft':'hover:bg-surface-2'}`}><input type="checkbox" checked={on} onChange={()=>toggleValue(attribute.path,item.value)} aria-label={`${attribute.path} = ${item.value}`}/><span className="min-w-0 flex-1 truncate font-mono text-brand" title={item.value}>{item.value}</span></label>; })}
-  </div>;
+  const valueList = (attribute,values,loading,truncated=false) => {
+    const chosen=valuesOf(attribute.path);
+    const limit=source?.maxValues??Infinity;
+    const listed=new Set(values.map(value=>value.value));
+    const visible=[...values,...chosen.filter(value=>!listed.has(value)).map(value=>({value}))];
+    const query=valueQuery.trim().toLocaleLowerCase();
+    const matches=visible.filter(item=>[item.value,item.label].some(text=>text?.toLocaleLowerCase().includes(query)));
+    const fullSelection=values.map(value=>value.value);
+    const canType=!demo&&!source&&!attribute.enumerated&&acceptsManualCriterion(attribute.path,attribute.type,'1');
+    const manual=manualValue.trim();
+    const addManual=()=>{
+      if(!acceptsManualCriterion(attribute.path,attribute.type,manual)||chosen.includes(manual))return;
+      setAll(attribute.path,[...chosen,manual]);setManualValue('');
+    };
+    return <div>
+      {canType&&<div className="mb-1 flex gap-2 px-2">
+        <input aria-label="Saisir une valeur" placeholder="Saisir une valeur…" className="min-w-0 flex-1 h-7 rounded border border-border px-2 text-xs"
+          value={manualValue} onChange={event=>setManualValue(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();addManual();}}}/>
+        <button type="button" className="text-xs text-brand disabled:opacity-40" disabled={!acceptsManualCriterion(attribute.path,attribute.type,manual)||chosen.includes(manual)} onClick={addManual}>Ajouter</button>
+      </div>}
+      {loading?<div className="px-2 py-1.5 text-[11.5px] text-muted-foreground">Chargement des valeurs…</div>:<>
+        {truncated&&<p className="px-2 py-1 text-xs text-warning">Liste des observations partielle.</p>}
+        {(visible.length>0||chosen.length>0)&&<div className="flex items-center gap-3 px-2 pb-1 text-[11px]">
+          <button type="button" disabled={!values.length||truncated||fullSelection.length>limit} title={fullSelection.length>limit?`Maximum ${limit} valeurs par KPI.`:undefined} onClick={()=>setAll(attribute.path,fullSelection)} className="text-brand disabled:opacity-40">Tout cocher</button>
+          <button type="button" onClick={()=>setAll(attribute.path,[])} className="text-brand">Tout décocher</button>
+        </div>}
+        {visible.length>0?<><input aria-label="Filtrer les valeurs" placeholder="Filtrer les valeurs…" className="mx-2 mb-1 h-7 rounded border border-border px-2 text-xs" value={valueQuery} onChange={event=>setValueQuery(event.target.value)}/>
+          {matches.map(item=>{const on=chosen.includes(item.value);return <label key={item.value} className={`flex items-center gap-2 min-h-7 px-2 rounded cursor-pointer text-[12px] ${on?'bg-brand-soft':'hover:bg-surface-2'}`}>
+            <input type="checkbox" checked={on} disabled={!on&&chosen.length>=limit} onChange={()=>toggleValue(attribute.path,item.value)} aria-label={`${attribute.path} = ${item.label??item.value}`}/>
+            <span className="min-w-0 flex-1 truncate text-brand" title={item.label?`${item.label} · ${item.value}`:item.value}>{item.label??item.value}</span>
+            {item.observed===true&&<span className="shrink-0 text-[10px] text-muted-foreground">Observée</span>}
+          </label>;})}
+          {!matches.length&&<p className="px-2 text-xs text-muted-foreground">Aucune valeur ne correspond.</p>}
+        </>:<p className="px-2 py-1 text-xs text-muted-foreground">Aucune valeur proposée pour cet attribut.</p>}
+      </>}
+    </div>;
+  };
   return <div>
     <div className="relative mb-2.5 flex flex-wrap items-center gap-3">
       <div className="relative min-w-0 flex-1 max-w-[460px]">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"><path d="M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm10 2-4.35-4.35"/></svg>
         <input aria-label="Rechercher un message ou un attribut" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter'&&hits[0]) jump(hits[0].m,hits[0].attr); if(e.key==='Escape') setQuery(''); }} placeholder="Rechercher un message ou un attribut…" className="h-10 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-[13px] outline-none focus:border-[var(--app-accent)]"/>
-        {q&&<div role="listbox" aria-label="Résultats" className="absolute inset-x-0 top-11 z-30 max-h-72 overflow-auto scroll-thin rounded-lg border border-border bg-card p-1 shadow-lg">{hits.length?hits.map((hit,position)=><button type="button" role="option" aria-selected={position===0} key={`${hit.m.interface}-${hit.m.protocol}-${hit.m.name}-${hit.attr??''}`} onClick={()=>jump(hit.m,hit.attr)} className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] hover:bg-surface-2 ${position===0?'bg-surface-2':''}`}><InterfaceBadge name={hit.m.interface} protocol={hit.m.protocol}/><span className="text-muted-foreground">{hit.m.protocol}</span><span className="min-w-0 flex-1 truncate"><b className="font-semibold">{hit.m.name.startsWith(hit.m.protocol+' ')?hit.m.name.slice(hit.m.protocol.length+1):hit.m.name}</b>{hit.attr&&<span className="font-mono text-[11.5px] text-ink-2"> · {hit.attr}</span>}</span><span className="text-[11px] text-muted-foreground">{hit.attr?'attribut':'message'}</span></button>):<div className="p-2 text-[12.5px] text-muted-foreground">Aucun message ni attribut observé ne correspond à « {query.trim()} ».</div>}</div>}
+        {q&&<div role="listbox" aria-label="Résultats" className="absolute inset-x-0 top-11 z-30 max-h-72 overflow-auto scroll-thin rounded-lg border border-border bg-card p-1 shadow-lg">{hits.length?hits.map((hit,position)=><button type="button" role="option" aria-selected={position===0} key={`${hit.m.interface}-${hit.m.protocol}-${hit.m.name}-${hit.attr??''}`} onClick={()=>jump(hit.m,hit.attr)} className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] hover:bg-surface-2 ${position===0?'bg-surface-2':''}`}><InterfaceBadge name={hit.m.interface} protocol={hit.m.protocol}/><span className="text-muted-foreground">{hit.m.protocol}</span><span className="min-w-0 flex-1 truncate"><b className="font-semibold">{hit.m.name.startsWith(hit.m.protocol+' ')?hit.m.name.slice(hit.m.protocol.length+1):hit.m.name}</b>{hit.attr&&<span className="font-mono text-[11.5px] text-ink-2"> · {hit.attr}</span>}</span><span className="text-[11px] text-muted-foreground">{hit.attr?'attribut':'message'}</span></button>):<div className="p-2 text-[12.5px] text-muted-foreground">Aucun message ni attribut ne correspond à « {query.trim()} ».</div>}</div>}
       </div>
       <nav aria-label="Sélection en cours" className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">{current&&<InterfaceBadge name={current} protocol={protocol}/>}{picked&&<><span>›</span><span className="truncate font-semibold text-foreground">{picked.name.startsWith(protocol+' ')?picked.name.slice(protocol.length+1):picked.name}</span><button type="button" onClick={()=>setMessage(null)} className="ml-1 text-[11.5px] text-brand">changer</button></>}</nav>
     </div>
@@ -369,9 +402,10 @@ export function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCrit
             return <Pick key={m.name} title={name} data-picked-message={message===m.name} active={message===m.name} onClick={()=>{setMessage(m.name);source?.onMessage(m);}} right={<>
               {selected&&<span className="text-brand" title="Sélectionné" aria-label="Sélectionné">●</span>}
               {included&&<Check size={13} className="shrink-0 text-success" aria-label="Appliqué"/>}
+              {m.observed===false&&<span className="text-[10px] text-muted-foreground">Non observé</span>}
             </>}>{name}</Pick>;
           })}
-          {!list.length&&<div className="p-2 text-[12px] text-muted-foreground">Aucun message ne correspond.</div>}</> : <div className="p-2 text-[12px] text-muted-foreground">Les messages observés apparaissent ici.</div>}
+          {!list.length&&<div className="p-2 text-[12px] text-muted-foreground">Aucun message ne correspond.</div>}</> : <div className="p-2 text-[12px] text-muted-foreground">Les messages du catalogue apparaissent ici.</div>}
       </Column>
       {separator(2)}
       <Column title="Attributs et valeurs">
@@ -379,7 +413,7 @@ export function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCrit
           <label className={`flex items-center gap-2 min-h-8 px-2 rounded-md cursor-pointer text-[12.5px] ${isWhole?'border-[var(--app-accent)] bg-brand-soft':'border-border hover:bg-surface-2'}`}><input type="checkbox" checked={!!isWhole||!!anyValue} disabled={!!anyValue||!!source&&!!isWhole} onChange={toggleWhole} aria-label="Message entier"/><span><b className="font-semibold">Message présent</b> <span className="text-muted-foreground">{anyValue?'— déjà exigé par les valeurs cochées':'— quelles que soient ses valeurs'}</span></span></label>
           <input aria-label="Filtrer les attributs" value={attrFilter} onChange={e=>setAttrFilter(e.target.value)} placeholder="Filtrer les attributs…" className="my-1.5 h-8 w-full rounded-md border border-border px-2.5 text-[12px] outline-none focus:border-[var(--app-accent)]"/>
           <AttributeTree attributes={shownAttributes} render={attribute=>{ const open=openAttr===attribute.path; const chosen=source?source.valuesOf(picked,attribute.path):valuesOf(attribute.path); const condition=condOf(attribute.path); return <div key={attribute.path} className={`query-builder-field ${chosen.length?'bg-brand-soft':''}`}>
-            <button type="button" aria-expanded={open} onClick={()=>setOpenAttr(open?null:attribute.path)} className="w-full min-h-8 px-2.5 py-1 flex items-center gap-2 text-left text-[12px]"><span className="text-subtle w-3">{open?'▾':'▸'}</span><span className="min-w-0 flex-1 truncate font-mono" title={attribute.path}>{attribute.path}</span>{attribute.type&&<span className="text-[10.5px] text-subtle">{attribute.type}</span>}{chosen.length>0&&<span className="rounded bg-[var(--app-accent)] px-1.5 text-[10.5px] font-semibold text-white">{chosen.length}</span>}</button>
+            <button type="button" aria-expanded={open} onClick={()=>setOpenAttr(open?null:attribute.path)} className="w-full min-h-8 px-2.5 py-1 flex items-center gap-2 text-left text-[12px]"><span className="text-subtle w-3">{open?'▾':'▸'}</span><span className="min-w-0 flex-1 truncate font-mono" title={attribute.path}>{attribute.path}</span>{attribute.type&&<span className="text-[10.5px] text-subtle">{attribute.type}</span>}{attribute.observed===false&&<span className="text-[10px] text-muted-foreground">Non observé</span>}{chosen.length>0&&<span className="rounded bg-[var(--app-accent)] px-1.5 text-[10.5px] font-semibold text-white">{chosen.length}</span>}</button>
             {open&&<div className="border-t border-border-subtle p-1.5">
               {!source&&condition&&chosen.length===1&&<label className="mx-2 flex items-center gap-2 text-xs text-muted-foreground">Comparaison
                 <select aria-label={`Comparaison · ${attribute.path}`} value={condition[2]} onChange={event=>up({conds:d.conds.map(item=>item===condition?[...item.slice(0,2),event.target.value,...item.slice(3)]:item)})}>

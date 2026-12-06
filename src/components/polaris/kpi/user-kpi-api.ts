@@ -18,7 +18,7 @@ export type UserKpiDraft = {
   divided_by: string | null;
 };
 export type UserKpi = UserKpiDraft & { id: string; revision: number; owner_role: string };
-export type Dimensions = { interfaces: { name: string; messages: { name: string; attributes: { name: string; count: number }[] }[] }[] };
+export type Dimensions = { interfaces: { name: string; messages: { name: string; observed?: boolean; attributes: { name: string; count: number; observed?: boolean }[] }[] }[] };
 type CatalogRow = {id:string;code:string;name:string;description:string;status:string;internal_kpi?:string;reference?:string;formula?:{numerator?:string;denominator?:string}};
 type Catalog = {sections:{key:string;name:string;kpis:CatalogRow[]}[]};
 
