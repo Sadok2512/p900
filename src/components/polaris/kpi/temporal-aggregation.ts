@@ -53,7 +53,9 @@ export async function aggregatedSeries(kpi:string,range:TimeRange,now:number,agg
       const current=index++,bucket=buckets[current];
       if(!bucket)continue;
       const interval:TimeRange={mode:'absolute',from:new Date(bucket.from).toISOString(),to:new Date(bucket.to).toISOString(),zone:'UTC'};
-      results[current]=await request<NetworkSeries>('/kpi/series',{params:{kpi,...timeRequest(interval,now,(bucket.to-bucket.from)/1000)},signal});
+      // The server requires whole seconds and a minimum step of 60 seconds.
+      const bucketStep=Math.max(60,Math.ceil((bucket.to-bucket.from)/1000));
+      results[current]=await request<NetworkSeries>('/kpi/series',{params:{kpi,...timeRequest(interval,now,bucketStep)},signal});
     }
   }));
   const first=results[0];
