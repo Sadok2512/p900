@@ -1180,11 +1180,12 @@ describe('main screens with simulated REST responses',()=>{
     expect(copy.widgets.slice(5).map(widget=>widget.graph.series[0]?.kind)).toEqual(['bar','bar','line']);
     expect(new Set(copy.widgets.map(widget=>widget.graph.id)).size).toBe(8);
   });
-  it('Dashboard creation opens Read mode and Add Graph waits for explicit settings', async()=>{
+  it('Dashboard edits open an inline panel and Apply remains separate from Save', async()=>{
     const fallback=fetcher.getMockImplementation() as (url:string,options?:RequestInit)=>Promise<Response>;
     const respond=(data:unknown)=>new Response(JSON.stringify({data}),{status:200,headers:{'Content-Type':'application/json'}});
     const saved={id:'dashboard-test',name:'Dashboard proof',description:'',visibility:'private',widgets:[],owner_role:'operator',revision:1,archived:false,updated_at_ns:'1796400000000000000',widget_count:0};
     let created=false;
+    let update:(Omit<typeof saved,'widgets'>&{widgets:unknown[]})|undefined;
     fetcher.mockImplementation((url:string,options?:RequestInit)=>{
       if(url==='/api/v1/auth/me')return Promise.resolve(respond({authenticated:true,role:'operator'}));
       if(url==='/api/v1/dashboards'&&options?.method==='POST'){
@@ -1192,7 +1193,10 @@ describe('main screens with simulated REST responses',()=>{
         created=true; return Promise.resolve(respond(saved));
       }
       if(url==='/api/v1/dashboards')return Promise.resolve(respond(created?[saved]:[]));
-      if(url==='/api/v1/dashboards/dashboard-test')return Promise.resolve(respond(saved));
+      if(url==='/api/v1/dashboards/dashboard-test'){
+        if(options?.method==='PUT')update={...saved,...JSON.parse(String(options.body)),revision:2};
+        return Promise.resolve(respond(update??saved));
+      }
       return fallback(url,options);
     });
     open('kpi');fireEvent.click(screen.getByRole('button',{name:'Dashboards'}));
@@ -1205,22 +1209,49 @@ describe('main screens with simulated REST responses',()=>{
     expect(await screen.findByRole('button',{name:'Lecture'})).toHaveAttribute('aria-pressed','true');
     expect(screen.queryByRole('button',{name:'Ajouter un graphique'})).not.toBeInTheDocument();
     expect(screen.queryByRole('button',{name:/^\+ Nouveau tableau de bord$/})).not.toBeInTheDocument();
+    const settingsName='Réglages du tableau de bord';
+    expect(screen.queryByRole('complementary',{name:settingsName})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'Édition'}));
-    expect(within(screen.getByRole('navigation',{name:'Bibliothèque de dashboards'})).getAllByRole('button',{name:'Dashboard proof'})[0]).toBeInTheDocument();
+    expect(within(screen.getByRole('complementary',{name:settingsName})).getByLabelText('Nom')).toHaveValue('Dashboard proof');
     fireEvent.click(screen.getByRole('button',{name:'Ajouter un graphique'}));
     expect(screen.getByText('Glisser un KPI ici')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const settings=screen.getByRole('complementary',{name:settingsName});
+    const divider=screen.getByRole('separator',{name:'Largeur des réglages'});
+    fireEvent.keyDown(divider,{key:'ArrowLeft'});
+    expect(divider).toHaveAttribute('aria-valuenow','406');
     const resources=screen.getByRole('navigation',{name:'Bibliothèque de dashboards'});
     fireEvent.click(within(resources).getByRole('button',{name:/^Sessions observées$/}));
     fireEvent.click(within(resources).getByRole('button',{name:'Ajouter Sessions en échec'}));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole('button',{name:'Actions Graphique'}),{key:'Enter'});
-    fireEvent.click(await screen.findByRole('menuitem',{name:'Modifier'}));
-    const settings=await screen.findByRole('dialog',{name:'Graphique'});
-    expect(within(settings).getByRole('button',{name:'Séries'})).toBeInTheDocument();
-    expect(within(settings).getAllByRole('button',{name:/^Sessions observées$/})[0]).toBeInTheDocument();
-    expect(within(settings).getAllByRole('button',{name:/^Sessions en échec$/})[0]).toBeInTheDocument();
+    fireEvent.click(within(settings).getByRole('button',{name:'Séries'}));
+    expect(within(settings).getByRole('button',{name:/^Sessions observées$/})).toBeInTheDocument();
+    expect(within(settings).getByRole('button',{name:/^Sessions en échec$/})).toBeInTheDocument();
+    fireEvent.click(within(settings).getByRole('button',{name:'Appliquer'}));
+    expect(screen.queryByRole('complementary',{name:settingsName})).not.toBeInTheDocument();
+    expect(update).toBeUndefined();
 
+    async function openDisplay() {
+      fireEvent.keyDown(screen.getByRole('button',{name:'Actions Graphique'}),{key:'Enter'});
+      fireEvent.click(await screen.findByRole('menuitem',{name:'Modifier'}));
+      const panel=screen.getByRole('complementary',{name:settingsName});
+      fireEvent.click(within(panel).getByRole('button',{name:'Affichage'}));
+      return panel;
+    }
+    const discard=await openDisplay();
+    fireEvent.change(within(discard).getByLabelText('Nom'),{target:{value:'Temporary title'}});
+    expect(screen.getAllByRole('heading',{name:'Temporary title'})).toHaveLength(2);
+    fireEvent.click(within(discard).getByRole('button',{name:'Annuler'}));
+    expect(screen.queryByRole('heading',{name:'Temporary title'})).not.toBeInTheDocument();
+    const apply=await openDisplay();
+    fireEvent.change(within(apply).getByLabelText('Nom'),{target:{value:'Applied title'}});
+    fireEvent.click(within(apply).getByRole('button',{name:'Appliquer'}));
+    expect(screen.getByRole('heading',{name:'Applied title'})).toBeInTheDocument();
+    expect(update).toBeUndefined();
+    fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
+    await waitFor(()=>expect(screen.getByRole('button',{name:'Lecture'})).toHaveAttribute('aria-pressed','true'));
+    expect(update?.widgets).toEqual([expect.objectContaining({title:'Applied title',graph:expect.objectContaining({series:expect.arrayContaining([
+      expect.objectContaining({kpi:'kpi.sessions.total'}),expect.objectContaining({kpi:'kpi.sessions.failed'}),
+    ])})})]);
   });
   // 2.9.3 (cœur #13 7394347496 §3) — point de sécurité : en mode réel, aucun compte
   // fictif ni changement de compte ; le rôle affiché vient de l'API (/auth/me).

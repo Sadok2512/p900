@@ -1,3 +1,4 @@
+import type { UserKpi } from './user-kpi-api';
 import type { CatalogueKpi } from './catalogue-charts';
 import React, { useState } from 'react';
 import { GripVertical, Plus, Search, ChartNoAxesCombined, Copy, Trash2, Layers, Star, ChartLine, ChartPie, CircleDot, Gauge, Hash, ChartColumn, Table2, SlidersHorizontal, Clock3, Axis3D, Palette, Eye, EyeOff, Check } from 'lucide-react';
@@ -53,7 +54,7 @@ function SeriesColor({value,onChange,label}:{value:string;onChange:(value:string
 const kinds={cartesian:'Cartesian',pie:'Pie',donut:'Donut',card:'Single Value',gauge:'Gauge',table:'Table',histogram:'Histogram'} as const;
 const seriesModes={line:'Line',bar:'Bar',points:'Points',area:'Area','line-points':'Line + Points'} as const;
 const kindIcons={cartesian:ChartLine,pie:ChartPie,donut:CircleDot,card:Hash,gauge:Gauge,histogram:ChartColumn,table:Table2};
-const tabIcons={Series:SlidersHorizontal,Axes:Axis3D,Time:Clock3,Style:Palette};
+const tabIcons={Data:Clock3,Display:Palette,Axes:Axis3D,Series:SlidersHorizontal};
 const seriesDrag='application/x-polaris-series';
 const settingsFrench:Record<string,string>={
   Color:'Couleur',Visualization:'Visualisation',Axis:'Axe', 'Y Left':'Y gauche', 'Y Right':'Y droit',
@@ -65,12 +66,12 @@ const settingsFrench:Record<string,string>={
   Cartesian:'Cartésien',Pie:'Secteurs',Donut:'Anneau','Single Value':'Valeur unique',Gauge:'Jauge',Histogram:'Histogramme',Table:'Tableau',
   Line:'Courbe',Bar:'Barres',Area:'Aire','Line + Points':'Courbe et points',
 };
-export default function GraphSettings({definitions=NETWORK_KPIS,graph,title,range,aggregation,now,english,t:translate,onGraph,onTitle,onTimeValidity}:{definitions?:readonly CatalogueKpi[] | undefined;graph:Graph;title:string;range:TimeRange;aggregation:TemporalAggregation;now:number;english:boolean;t:T;onGraph:(g:Graph)=>void;onTitle:(s:string)=>void;onTimeValidity:(valid:boolean)=>void}) {
+export default function GraphSettings({definitions=NETWORK_KPIS,userKpis=[],graph,title,range,aggregation,now,english,t:translate,onGraph,onTitle,onTimeValidity}:{definitions?:readonly CatalogueKpi[] | undefined;userKpis?:readonly UserKpi[];graph:Graph;title:string;range:TimeRange;aggregation:TemporalAggregation;now:number;english:boolean;t:T;onGraph:(g:Graph)=>void;onTitle:(s:string)=>void;onTimeValidity:(valid:boolean)=>void}) {
   const t=(value:string)=>english?translate(value):settingsFrench[value]??translate(value);
   const choice=(label:string,value:string,items:readonly {value:string;label:string;disabled?:boolean}[],onChange:(value:string)=>void)=>
     <div className="kpi-form-row"><span>{label}</span><SearchChoice label={label} value={value} options={items} onChange={onChange} english={english}/></div>;
   const [manualAxes,setManualAxes]=useState<AxisSide[]>([]);
-  const [tab,setTab]=useState('Series');
+  const [tab,setTab]=useState<keyof typeof tabIcons>('Data');
   const [active,setActive]=useState<string>();
   const series=graph.series.find(s=>s.id===active);
   const set=(change:Partial<Graph>)=>{const next={...graph,...change};if(change.time||change.aggregation)delete next.legacyStep;onGraph(next);};
@@ -80,9 +81,9 @@ export default function GraphSettings({definitions=NETWORK_KPIS,graph,title,rang
     if(fromIndex<0||toIndex<0||fromIndex===toIndex)return;
     const items=[...graph.series], item=items.splice(fromIndex,1)[0];if(item){items.splice(toIndex,0,item);set({series:items});}
   };
-  return <><div className="visual-settings-tabs" aria-label={t('Graph Settings')}>{(['Series','Axes','Time','Style'] as const).map(name=><button type="button" key={name} onClick={()=>setTab(name)} aria-pressed={tab===name}>{React.createElement(tabIcons[name],{size:14,'aria-hidden':true})}{t(name==='Series'?'Séries':name==='Time'?'Temps':name)}</button>)}</div>
+  return <><div className="visual-settings-tabs" aria-label={t('Graph Settings')}>{(['Data','Display','Axes','Series'] as const).map(name=><button type="button" key={name} onClick={()=>setTab(name)} aria-pressed={tab===name}>{React.createElement(tabIcons[name],{size:14,'aria-hidden':true})}{(english?name:{Data:'Données',Display:'Affichage',Axes:'Axes',Series:'Séries'}[name])}</button>)}</div>
     <div className="visual-settings-scroll">
-    {tab==='Series'&&<>
+    <div hidden={tab!=='Data'}>
       <SearchChoice value="" label={t('Ajouter une série')} placeholder={t('Ajouter une série')} english={english} disabled={graph.series.length>=12} options={definitions.map(kpi=>({
         value:kpi.id,label:(english?kpi.en??kpi.name:kpi.name)+(kpi.unit?' · '+kpi.unit:''),
         disabled:!accepts(graph,kpi.id,'left',undefined,definitions)&&!accepts(graph,kpi.id,'right',undefined,definitions),
@@ -95,6 +96,17 @@ export default function GraphSettings({definitions=NETWORK_KPIS,graph,title,rang
         set({series:next.series,kind:compatible.includes(next.kind)?next.kind:compatible[0]!});
         setActive(item.id);
       }}/>
+      <TimeRangeSelector inline value={range} aggregation={aggregation} onDraftValidity={onTimeValidity}
+        onChange={(time,interval)=>set({time,aggregation:interval})} now={now} english={english}/>
+      {userKpis.filter(kpi=>graph.series.some(item=>item.kpi==='user:'+kpi.id)).map(kpi=><KpiSection key={kpi.id} title={kpi.name}>
+        <dl className="dashboard-kpi-source">
+          <dt>{t('Dimensions')}</dt><dd>{[kpi.interface,kpi.message,kpi.attribute].filter(Boolean).join(' · ')}</dd>
+          {kpi.attribute&&<><dt>{t('Filtres du KPI')}</dt><dd>{kpi.values?.join(', ')??t('Toutes les valeurs')}</dd></>}
+          <dt>{t('Grouper par')}</dt><dd>{kpi.group_by==='value'?kpi.attribute:t('Aucun')}</dd>
+        </dl>
+      </KpiSection>)}
+    </div>
+    {tab==='Series'&&<>
       {graph.series.map(s=><React.Fragment key={s.id}><div className="visual-series-row" draggable onDragStart={event=>event.dataTransfer.setData(seriesDrag,s.id)} onDragOver={event=>{if(event.dataTransfer.types.includes(seriesDrag))event.preventDefault();}} onDrop={event=>{event.preventDefault();moveSeries(event.dataTransfer.getData(seriesDrag),s.id);}}>
         <GripVertical size={13}/><span className="visual-color-swatch" style={{background:graphColor(s.color)}} aria-hidden="true"/>
         <button type="button" aria-expanded={series?.id===s.id} onClick={()=>setActive(series?.id===s.id?undefined:s.id)}>{s.alias||(english?definitions.find(k=>k.id===s.kpi)?.en:undefined)||definitions.find(k=>k.id===s.kpi)?.name||s.kpi}</button>
@@ -139,19 +151,8 @@ export default function GraphSettings({definitions=NETWORK_KPIS,graph,title,rang
         <label>{t('Decimals')}<input type="number" min={0} max={6} value={a.decimals} onChange={e=>{const n=e.target.valueAsNumber;if(Number.isInteger(n)&&n>=0&&n<=6)patch({decimals:n});}}/></label>
         <KpiCheck disabled={a.min!=null&&a.min<=0&&!a.logarithmic} checked={a.logarithmic} onChange={logarithmic=>patch({logarithmic})}>{t('Logarithmic')}</KpiCheck>
       </KpiSection>;})}
-      <KpiSection title={t('Seuils')}><Button variant="ghost" disabled={graph.thresholds.length>=8} onClick={()=>set({thresholds:[...graph.thresholds,{value:0,label:'',color:'kpi-accent',axis:'left',dash:'dashed'}]})}><Plus size={14}/>{t('Threshold')}</Button>
-      {graph.thresholds.map((threshold,index)=>{const change=(patch:Partial<typeof threshold>)=>set({thresholds:graph.thresholds.map((item,i)=>i===index?{...item,...patch}:item)});return <fieldset key={index}><legend>{t('Threshold')} {index+1}</legend>
-        <label>{t('Threshold value')}<input type="number" value={threshold.value} onChange={e=>{if(Number.isFinite(e.target.valueAsNumber))change({value:e.target.valueAsNumber});}}/></label>
-        <label>{t('Label')}<input value={threshold.label} maxLength={60} onChange={e=>change({label:e.target.value})}/></label>
-        <SeriesColor label={t('Color')} value={threshold.color} onChange={color=>change({color})}/>
-        <label>{t('Axis')}<select value={threshold.axis} onChange={e=>change({axis:e.target.value as AxisSide})}><option value="left">Y Left</option><option value="right">Y Right</option></select></label>
-        <label>{t('Line style')}<select value={threshold.dash} onChange={e=>change({dash:e.target.value as GraphSeries['dash']})}>{['solid','dashed','dotted'].map(v=><option key={v}>{v}</option>)}</select></label>
-        <Button variant="ghost" onClick={()=>set({thresholds:graph.thresholds.filter((_,i)=>i!==index)})}>{t('Retirer')}</Button>
-      </fieldset>;})}</KpiSection>
     </>}
-    {tab==='Time'&&<TimeRangeSelector inline value={range} aggregation={aggregation} onDraftValidity={onTimeValidity}
-      onChange={(time,interval)=>set({time,aggregation:interval})} now={now} english={english}/>}
-    {tab==='Style'&&<>
+    {tab==='Display'&&<>
       <label>{t('Nom')}<input value={title} maxLength={80} onChange={e=>onTitle(e.target.value)}/></label>
       <div role="group" aria-label={t('Visualization')} className="kpi-chart-types">{Object.entries(kinds).map(([key,title])=>{
         const kind=key as Graph['kind'],Icon=kindIcons[kind];
@@ -165,6 +166,17 @@ export default function GraphSettings({definitions=NETWORK_KPIS,graph,title,rang
         if(Number.isInteger(decimals)&&decimals>=0&&decimals<=6)set({axes:{left:{...graph.axes.left,decimals},right:{...graph.axes.right,decimals}}});
       }}/></label>
       </KpiSection>
+      {graph.kind==='cartesian'&&<>
+      <KpiSection title={t('Seuils')}><Button variant="ghost" disabled={graph.thresholds.length>=8} onClick={()=>set({thresholds:[...graph.thresholds,{value:0,label:'',color:'kpi-accent',axis:'left',dash:'dashed'}]})}><Plus size={14}/>{t('Threshold')}</Button>
+      {graph.thresholds.map((threshold,index)=>{const change=(patch:Partial<typeof threshold>)=>set({thresholds:graph.thresholds.map((item,i)=>i===index?{...item,...patch}:item)});return <fieldset key={index}><legend>{t('Threshold')} {index+1}</legend>
+        <label>{t('Threshold value')}<input type="number" value={threshold.value} onChange={e=>{if(Number.isFinite(e.target.valueAsNumber))change({value:e.target.valueAsNumber});}}/></label>
+        <label>{t('Label')}<input value={threshold.label} maxLength={60} onChange={e=>change({label:e.target.value})}/></label>
+        <SeriesColor label={t('Color')} value={threshold.color} onChange={color=>change({color})}/>
+        <label>{t('Axis')}<select value={threshold.axis} onChange={e=>change({axis:e.target.value as AxisSide})}><option value="left">Y Left</option><option value="right">Y Right</option></select></label>
+        <label>{t('Line style')}<select value={threshold.dash} onChange={e=>change({dash:e.target.value as GraphSeries['dash']})}>{['solid','dashed','dotted'].map(v=><option key={v}>{v}</option>)}</select></label>
+        <Button variant="ghost" onClick={()=>set({thresholds:graph.thresholds.filter((_,i)=>i!==index)})}>{t('Retirer')}</Button>
+      </fieldset>;})}</KpiSection>
+      </>}
       {([['showTitle','Title'],['legend','Legend'],['grid','Grid'],['tooltip','Tooltip'],['showThresholds','Seuils'],['seriesLabels','Libellés des séries'],['showCurrent','Dernière valeur']] as const).map(([key,label])=><KpiCheck key={key} checked={graph[key]??key==='showThresholds'} onChange={checked=>set({[key]:checked})}>{t(label)}</KpiCheck>)}
     </>}
     </div></>;

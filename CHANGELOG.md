@@ -1,5 +1,9 @@
 # Changelog
 
+
+## 2.10.50 — 2026-12-06
+
+- Intègre les réglages du tableau de bord et des graphiques dans un panneau droit redimensionnable, avec aperçu sur la grille et application indépendante de la sauvegarde.
 ## 2.10.49 — 2026-12-06
 
 - Déplace la recherche de requêtes dans la bibliothèque, ajoute les filtres par technologie et dissocie le catalogue et la validation de la recherche de sessions.

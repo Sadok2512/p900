@@ -14,7 +14,7 @@ import { dashboardDelete, dashboardGet, dashboardList, dashboardWrite, fits, nex
 import { NETWORK_KPIS } from './network-kpis';
 import { dashboardGraphTime, dashboardGraphAggregation } from './dashboard-time';
 import { DEFAULT_DASHBOARD_GRAPH_RANGE, prepareDashboardEdit } from './dashboard-graphs';
-import DashboardGraphEditor from './DashboardGraphEditor';
+import DashboardGraphEditor, { DashboardDetailsEditor } from './DashboardGraphEditor';
 import WorkspaceTabs from './WorkspaceTabs';
 import { GraphResources } from './GraphSettings';
 import VisualGraphView from './VisualGraphView';
@@ -80,16 +80,19 @@ export default function DashboardLibrary({t,english=false,sidebarTabs,pendingKpi
   const current=draft?.id===id?draft??detail.data:detail.data;
   const [selectedGraph,setSelectedGraph]=useState<string>();
   const [resources,setResources]=useState('dash');
-  const [editor,setEditor]=useState<{index:number;graph:Graph;title:string}>();
+  const [settings,setSettings]=useState<{kind:'dashboard'}|{kind:'widget';graph:Graph;title:string}>();
+  const editor=settings?.kind==='widget'?settings:undefined;
+  const [settingsWidth,setSettingsWidth]=useState(390);
+  const closeSettings=()=>setSettings(undefined);
   const [editOnOpen,setEditOnOpen]=useState(false);
   const [fullGraph,setFullGraph]=useState<string>();
   const [dropTarget,setDropTarget]=useState<string>();
   const isEditing=!!draft&&!preview;
-  const resetSelection=()=>{setSelectedGraph(undefined);setResources('dash');setFullGraph(undefined);setEditor(undefined);};
+  const resetSelection=()=>{setSelectedGraph(undefined);setResources('dash');setFullGraph(undefined);closeSettings();};
   const [clock,setClock]=useState(()=>Math.floor(Date.now()/60_000)*60_000);
   useEffect(()=>{
     if(editOnOpen&&detail.data?.id===id&&detail.data){
-      if(canEdit(detail.data))setDraft(prepareDashboardEdit(detail.data));
+      if(canEdit(detail.data)){setDraft(prepareDashboardEdit(detail.data));setSettings({kind:'dashboard'});}
       setEditOnOpen(false);
     }
   },[editOnOpen,detail.data,id,role,write]);
@@ -133,7 +136,8 @@ export default function DashboardLibrary({t,english=false,sidebarTabs,pendingKpi
     const widget=draft?.widgets[index];
     if(!widget?.graph)return;
     focusGraph(widget.graph);
-    setEditor({index,graph:widget.graph,title:widget.title});
+    setFullGraph(undefined);
+    setSettings({kind:'widget',graph:widget.graph,title:widget.title});
   };
   const addWidget=(kpi?:string)=>{
     if(!isEditing||!draft||draft.widgets.length>=24)return;
@@ -141,20 +145,23 @@ export default function DashboardLibrary({t,english=false,sidebarTabs,pendingKpi
     try{
       const widget:Widget={kpi:kpi??'',title:'',window_s:DEFAULT_DASHBOARD_GRAPH_RANGE.minutes*60,step_s:900,graph,layout:nextLayout(draft.widgets)};
       setError('');updateWidgets([...draft.widgets,widget]);focusGraph(graph);setResources('catalog');setCollapsed(false);
+      setFullGraph(undefined);setSettings({kind:'widget',graph,title:widget.title});
     }catch{setError('Grille pleine');}
   };
   const addKpi=(kpi:string,index?:number)=>{
     if(!isEditing||!draft||!definitions.some(definition=>definition.id===kpi))return;
-    const target=index??draft.widgets.findIndex(widget=>widget.graph?.id===selectedGraph);
+    const target=index??draft.widgets.findIndex(widget=>widget.graph?.id===(editor?.graph.id??selectedGraph));
     const widget=draft.widgets[target];
     if(!widget){addWidget(kpi);return;}
-    const graph=widget.graph;if(!graph)return;
+    const editingTarget=editor?.graph.id===widget.graph?.id?editor:undefined;
+    const graph=editingTarget?.graph??widget.graph;if(!graph)return;
     if(graph.series.length>=12){setError('Limite de douze séries par graphique atteinte.');return;}
     const axis=accepts(graph,kpi,'left',undefined,definitions)?'left':accepts(graph,kpi,'right',undefined,definitions)?'right':undefined;
     if(!axis){setError('Unités incompatibles avec les axes de ce graphique.');return;}
     const updated={...graph,series:[...graph.series,graphSeries(kpi,graph.series.length,axis)]};
     if(!graphKinds(updated,definitions).includes(updated.kind))updated.kind=graphKinds(updated,definitions)[0]!;
-    updateWidgets(draft.widgets.map((item,i)=>i===target?{...item,graph:updated}:item));
+    if(editingTarget)setSettings({...editingTarget,graph:updated});
+    else updateWidgets(draft.widgets.map((item,i)=>i===target?{...item,graph:updated}:item));
     setError('');focusGraph(updated);
   };
   const duplicateWidget=(widget:Widget)=>{
@@ -214,14 +221,14 @@ export default function DashboardLibrary({t,english=false,sidebarTabs,pendingKpi
       <header className="kpi-heading">
         <h2>{current?.name??t(categories[category]??categories[0])}</h2>
         {current&&<div className="dashboard-mode" aria-label={t('Mode du tableau de bord')}>
-          <Button variant="ghost" className={control} aria-pressed={!isEditing} onClick={()=>{setPreview(!!draft);setEditor(undefined);setFullGraph(undefined);}}><Eye size={14}/>{t('Lecture')}</Button>
-          {canEdit(current)&&<Button variant="ghost" className={control} aria-pressed={isEditing} onClick={()=>{if(!draft)setDraft(prepareDashboardEdit(current));setFullGraph(undefined);setPreview(false);}}><Pencil size={14}/>{t('Édition')}</Button>}
+          <Button variant="ghost" className={control} aria-pressed={!isEditing} onClick={()=>{setPreview(!!draft);closeSettings();setFullGraph(undefined);}}><Eye size={14}/>{t('Lecture')}</Button>
+          {canEdit(current)&&<Button variant="ghost" className={control} aria-pressed={isEditing} onClick={()=>{if(!draft)setDraft(prepareDashboardEdit(current));setFullGraph(undefined);setPreview(false);setSettings({kind:'dashboard'});}}><Pencil size={14}/>{t('Édition')}</Button>}
         </div>}
         {draft&&<span className="text-xs text-warning">{t('Brouillon non enregistré')}</span>}
         {isEditing&&draft&&<>
           <Button variant="ghost" className={control} disabled={pending||draft.widgets.length>=24} onClick={()=>addWidget()}><Plus size={14}/>{t('Ajouter un graphique')}</Button>
           <Button variant="ghost" className={control} disabled={pending} onClick={()=>{setDraft(undefined);setPreview(false);resetSelection();}}>{t('Annuler')}</Button>
-          <Button variant="ghost" className={control+' dashboard-primary'} disabled={pending||!canEdit(draft)} onClick={()=>void commit(()=>dashboardWrite(draft,draft),'view')}>{t('Enregistrer')}</Button>
+          <Button variant="ghost" className={control+' dashboard-primary'} disabled={pending||!canEdit(draft)||!!settings} onClick={()=>void commit(()=>dashboardWrite(draft,draft),'view')}>{t('Enregistrer')}</Button>
         </>}
         {!id&&<Button variant="ghost" className={control+' dashboard-primary ml-auto'} disabled={!write||pending||list.isError} onClick={()=>ask('create')}>+ {t('Nouveau tableau de bord')}</Button>}
       </header>
@@ -233,7 +240,10 @@ export default function DashboardLibrary({t,english=false,sidebarTabs,pendingKpi
       {error&&<p role="alert" className="px-3 py-2 text-sm text-danger">{t(error)}</p>}
       {id ? detail.isError ? <p role="alert" className="p-3 text-sm text-danger">{t(getError(detail.error))}</p>:!current?<p role="status" className="p-3 text-sm">{t('Chargement du tableau de bord…')}</p>:<>
         <div className="dashboard-widget-grid visual-canvas" data-drop={dropTarget==='canvas'} onDragOver={event=>selectDrop(event,'canvas')} onDrop={event=>dropKpi(event)} ref={grid} style={{gridAutoRows:layoutRow+'px'}}>
-          {current.widgets.map((widget,index)=>{
+          {current.widgets.map((savedWidget,index)=>{
+            const widget=editor&&savedWidget.graph?.id===editor.graph.id
+              ? {...savedWidget,graph:editor.graph,title:editor.title}
+              : savedWidget;
             const definition=NETWORK_KPIS.find(k=>k.id===widget.kpi);
             const title=widget.title||(widget.graph?t('Graphique'):(english?definition?.en:definition?.name)||widget.kpi);
             const graphId=widget.graph?.id??String(index);
@@ -258,7 +268,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs,pendingKpi
               const [dx,dy]=direction, position=widget.layout;
               place(index,mode==='move'?{...position,x:position.x+dx,y:position.y+dy}:{...position,w:position.w+(mode==='height'?0:dx),h:position.h+(mode==='width'?0:dy)});
             };
-            return <article className={`dashboard-widget ${fullGraph===graphId?'visual-fullscreen':''}`} key={index} data-selected={editable&&!!widget.graph&&selectedGraph===graphId} data-drop={dropTarget===graphId} onDragOver={event=>selectDrop(event,graphId)}
+            return <article className={`dashboard-widget ${fullGraph===graphId?'visual-fullscreen':''}`} key={graphId} data-selected={editable&&!!widget.graph&&(editor?.graph.id??selectedGraph)===graphId} data-drop={dropTarget===graphId} onDragOver={event=>selectDrop(event,graphId)}
               onDragLeave={event=>{if(!event.currentTarget.contains(event.relatedTarget as Node|null))setDropTarget(undefined);}} onDrop={event=>dropKpi(event,index)} onClick={()=>{if(editable&&widget.graph)focusGraph(widget.graph);}} style={{gridColumn:(widget.layout.x+1)+' / span '+widget.layout.w,gridRow:(widget.layout.y+1)+' / span '+widget.layout.h}}>
               <header className="kpi-heading">{(editable||widget.graph?.showTitle!==false)&&<h3 title={title}>{title}</h3>}
                 {!editable&&<div className="ml-auto"><ActionMenu label={t('Actions')+' '+title}>
@@ -269,10 +279,10 @@ export default function DashboardLibrary({t,english=false,sidebarTabs,pendingKpi
 
                   <ActionMenu label={t('Actions')+' '+title}>
                     <DropdownMenuItem disabled={!widget.graph} onSelect={()=>configure(index)}><Pencil/>{t('Modifier')}</DropdownMenuItem>
-                    <DropdownMenuItem disabled={draft.widgets.length>=24} onSelect={()=>duplicateWidget(widget)}><Copy/>{t('Dupliquer')}</DropdownMenuItem>
+                    <DropdownMenuItem disabled={draft.widgets.length>=24} onSelect={()=>duplicateWidget(savedWidget)}><Copy/>{t('Dupliquer')}</DropdownMenuItem>
                     <DropdownMenuItem onSelect={()=>setFullGraph(fullGraph===graphId?undefined:graphId)}><Maximize2/>{t(fullGraph===graphId?'Fermer':'Plein écran')}</DropdownMenuItem>
                     <DropdownMenuSeparator/>
-                    <DropdownMenuItem className="dashboard-action-danger" onSelect={()=>{updateWidgets(draft.widgets.filter((_,i)=>i!==index));if(selectedGraph===graphId)setSelectedGraph(undefined);}}><Trash2/>{t('Supprimer')}</DropdownMenuItem>
+                    <DropdownMenuItem className="dashboard-action-danger" onSelect={()=>{updateWidgets(draft.widgets.filter((_,i)=>i!==index));if(selectedGraph===graphId)setSelectedGraph(undefined);if(editor?.graph.id===graphId)closeSettings();}}><Trash2/>{t('Supprimer')}</DropdownMenuItem>
                   </ActionMenu>
                 </div>}
               </header>
@@ -310,10 +320,18 @@ export default function DashboardLibrary({t,english=false,sidebarTabs,pendingKpi
         </table>
       </div>}
     </div>
-    {isEditing&&draft&&editor&&<DashboardGraphEditor definitions={definitions} key={editor.graph.id} {...editor} now={clock} english={english} t={t}
-      onClose={()=>setEditor(undefined)} onApply={(graph,title)=>{
-        updateWidgets(draft.widgets.map((widget,index)=>index===editor.index?{...widget,graph,title}:widget));
-        setEditor(undefined);
+    {isEditing&&draft&&settings?.kind==='dashboard'&&<DashboardDetailsEditor metadata={draft} t={t}
+      width={settingsWidth} resize={setSettingsWidth} onClose={closeSettings} onApply={metadata=>{
+        setDraft(current=>current?{...current,...metadata}:current);
+        closeSettings();
+      }}/>}
+    {isEditing&&draft&&editor&&<DashboardGraphEditor definitions={definitions} userKpis={api.users.data?.data??[]} key={editor.graph.id}
+      graph={editor.graph} title={editor.title} now={clock} english={english} t={t}
+      width={settingsWidth} resize={setSettingsWidth} onClose={closeSettings}
+      onGraph={graph=>setSettings({...editor,graph})} onTitle={title=>setSettings({...editor,title})}
+      onApply={(graph,title)=>{
+        setDraft(current=>current?{...current,widgets:current.widgets.map(widget=>widget.graph?.id===graph.id?{...widget,graph,title}:widget)}:current);
+        closeSettings();
       }}/>}
     {dialog&&<div className="dashboard-overlay" onMouseDown={event=>{if(event.target===event.currentTarget&&!pending){setDialog(undefined);setError('');}}}><form className="dashboard-dialog dashboard-create" role="dialog" aria-modal="true" aria-label={t(actions[dialog.action])} onSubmit={event=>{
       event.preventDefault(); const {action,target,fields}=dialog;

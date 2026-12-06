@@ -7,8 +7,8 @@
 .dashboard-table td { padding: .375rem .75rem; border-bottom: 1px solid var(--border-subtle); }
 .dashboard-table tr:nth-child(even) td { background: var(--surface-2); }
 .dashboard-table tbody tr:hover td { background: var(--kpi-selected); }
-.dashboard-workspace .dashboard-primary,.visual-editor .dashboard-primary,.kpi-builder .dashboard-primary { background: var(--kpi-accent); color: var(--primary-foreground); }
-.dashboard-workspace .dashboard-primary:hover,.visual-editor .dashboard-primary:hover,.kpi-builder .dashboard-primary:hover { background: var(--kpi-accent); opacity: .9; }
+.dashboard-workspace .dashboard-primary,.dashboard-settings .dashboard-primary,.kpi-builder .dashboard-primary { background: var(--kpi-accent); color: var(--primary-foreground); }
+.dashboard-workspace .dashboard-primary:hover,.dashboard-settings .dashboard-primary:hover,.kpi-builder .dashboard-primary:hover { background: var(--kpi-accent); opacity: .9; }
 .dashboard-workspace button:disabled { opacity: .45; cursor: not-allowed; }
 .dashboard-widget-grid { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); padding: .375rem; }
 .dashboard-widget { min-width: 0; overflow: auto; margin: .25rem; border: 1px solid var(--border); border-radius: .375rem; }
@@ -63,8 +63,7 @@ textarea.dashboard-field { resize: vertical; min-height: 4.5rem; }
 .dashboard-widget .kpi-heading { padding: 8px 10px; }
 .dashboard-widget:focus-within { border-color: var(--kpi-accent); }
 .dashboard-workspace { align-items:stretch; --kpi-accent:var(--dashboard-visual-teal, var(--app-accent)); }
-.dashboard-workspace .dashboard-sidebar,.visual-settings,.dashboard-workspace .dashboard-main { min-height:0; }
-.visual-settings { flex:none; max-width:32vw; display:flex; flex-direction:column; }
+.dashboard-workspace .dashboard-sidebar,.dashboard-workspace .dashboard-main { min-height:0; }
 .visual-settings-tabs { display:flex; gap:.3rem; padding:.25rem .4rem; border-bottom:1px solid var(--border); white-space:nowrap; overflow:auto; }
 .visual-settings-tabs button { font-size:12px; padding:.35rem .25rem; border-bottom:2px solid transparent; }
 .visual-settings-tabs button[aria-pressed=true] { border-color:var(--kpi-accent); font-weight:600; }
@@ -112,24 +111,35 @@ textarea.dashboard-field { resize: vertical; min-height: 4.5rem; }
 .dashboard-resize-resize { bottom:0; right:0; width:14px; height:14px; cursor:nwse-resize; background:linear-gradient(135deg,transparent 58%,var(--muted-foreground) 59% 64%,transparent 65% 75%,var(--muted-foreground) 76% 81%,transparent 82%); }
 .dashboard-resize-width:hover,.dashboard-resize-height:hover,
 .dashboard-resize-width:focus-visible,.dashboard-resize-height:focus-visible,.dashboard-resize-resize:focus-visible { background:var(--brand-soft); }
-.visual-editor[role=dialog] { --kpi-accent:var(--polaris-turquoise); font-family:var(--font-kpi); display:flex; flex-direction:column; width:min(1220px,96vw); max-width:none; height:min(690px,91dvh); padding:0; gap:0; overflow:hidden; }
-.visual-editor-heading { display:flex; flex:none; align-items:center; gap:12px; padding:11px 42px 11px 14px; border-bottom:1px solid var(--kpi-guide); font-size:12px; color:var(--kpi-secondary); }
-.visual-editor-heading h2 { color:var(--kpi-text); font-size:15px; font-weight:600; }
-.visual-editor-body { display:grid; grid-template-columns:minmax(0,3fr) minmax(340px,2fr); gap:10px; min-height:0; flex:1; padding:10px; background:var(--kpi-workspace-bg); }
-.visual-editor-preview { display:flex; min-height:0; min-width:0; border:1px solid var(--kpi-guide); background:var(--card); border-radius:7px; overflow:hidden; }
-.visual-editor-settings { min-height:0; min-width:0; display:flex; flex-direction:column; background:var(--card); border:1px solid var(--kpi-guide); border-radius:7px; overflow:hidden; }
-.visual-editor .visual-settings-tabs { flex:none; justify-content:space-around; }
-.visual-editor .visual-settings-tabs button { display:flex; align-items:center; gap:5px; padding:6px; }
-.visual-editor .visual-settings-scroll { min-height:0; flex:1; overflow:auto; padding:8px; scrollbar-width:thin; }
-.visual-editor .visual-series-row { display:grid; grid-template-columns:14px 12px minmax(0,1fr) max-content 26px 26px; align-items:center; gap:4px; min-height:36px; border-bottom:1px solid var(--kpi-guide); }
-.visual-editor .visual-series-row > button[aria-expanded] { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
-.visual-editor .visual-series-row button[aria-expanded=true] { color:var(--kpi-accent); font-weight:600; }
-.visual-editor .visual-series-row button[data-size=icon] { width:26px; height:26px; }
+.dashboard-settings { display:flex; flex:0 0 auto; flex-direction:column; min-height:0; max-width:45%; background:var(--card); overflow:hidden; }
+.dashboard-settings-heading,.dashboard-settings-footer { display:flex; flex:none; align-items:center; gap:6px; padding:6px 10px; }
+.dashboard-settings-heading { justify-content:space-between; border-bottom:1px solid var(--kpi-guide); }
+.dashboard-settings-heading h3 { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; font-weight:600; }
+.dashboard-settings-heading button { width:28px; height:28px; }
+.dashboard-settings-footer { justify-content:flex-end; border-top:1px solid var(--kpi-guide); }
+.dashboard-settings-divider { touch-action:none; }
+.dashboard-settings .visual-settings-tabs { flex:none; justify-content:space-between; }
+.dashboard-settings .visual-settings-tabs button { display:flex; align-items:center; gap:4px; padding:5px; }
+.dashboard-settings .visual-settings-scroll { min-height:0; flex:1; overflow:auto; padding:8px; scrollbar-width:thin; }
+.dashboard-details-fields { display:grid; align-content:start; gap:8px; }
+.dashboard-details-fields textarea { width:100%; min-width:0; border:1px solid var(--border); border-radius:4px; background:var(--card); padding:4px; }
+.dashboard-settings .visual-series-row { display:grid; grid-template-columns:14px 12px minmax(0,1fr) max-content 26px 26px; align-items:center; gap:4px; min-height:36px; border-bottom:1px solid var(--kpi-guide); }
+.dashboard-settings .visual-series-row > button[aria-expanded] { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
+.dashboard-settings .visual-series-row button[aria-expanded=true] { color:var(--kpi-accent); font-weight:600; }
+.dashboard-settings .visual-series-row button[data-size=icon] { width:26px; height:26px; }
 .visual-series-mode { font-size:11px; color:var(--kpi-secondary); white-space:nowrap; }
-.visual-editor .visual-series-row span { margin-inline-start:0; }
-@media (max-width:760px) { .visual-editor-body { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(100px,1fr) minmax(180px,1.5fr); } }
-.visual-editor-footer { display:flex; align-items:center; justify-content:flex-end; gap:6px; padding:8px 12px; border-top:1px solid var(--border); }
+.dashboard-settings .visual-series-row span { margin-inline-start:0; }
 .visual-resource-filter select { width:100%; min-width:0; color:var(--foreground); background:var(--card); }
-.visual-editor .visual-settings-tabs button[aria-pressed=true] { border-color:var(--kpi-accent); }
+.dashboard-settings .visual-settings-tabs button[aria-pressed=true] { border-color:var(--kpi-accent); }
 .dashboard-table .dashboard-favorite { width:28px; height:28px; border:0; color:var(--kpi-secondary); }
 .dashboard-table .dashboard-favorite[aria-pressed=true] { color:var(--kpi-accent); }
+
+.dashboard-kpi-source { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:5px 8px; padding:4px; }
+.dashboard-kpi-source dd { margin:0; color:var(--kpi-accent); overflow-wrap:anywhere; }
+.dashboard-settings .kpi-time-quick { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px; padding:6px 0; border-right:0; }
+.dashboard-settings .kpi-time-quick > button { padding-inline:5px; height:28px; }
+.dashboard-settings .kpi-time-custom { padding:6px 0; }
+.dashboard-settings .kpi-time-fields label { grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); }
+@media (max-width:760px) {
+  .dashboard-settings { width:100% !important; max-width:none; max-height:60dvh; border-top:1px solid var(--kpi-guide); }
+}
