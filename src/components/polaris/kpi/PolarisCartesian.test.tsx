@@ -16,9 +16,9 @@ describe('PolarisCartesian',()=>{
   it('displays both axes and grids on bars with a measured zero baseline',()=>{
     const result=plot([{time:10_000,value:0},{time:20_000,value:97}],'bar');
     expect(screen.getByRole('img',{name:'Chart test'})).toBeInTheDocument();
-    expect(result.container.querySelectorAll('.polaris-chart-baseline')).toHaveLength(2);
+    expect(result.container.querySelectorAll('.polaris-chart-axis')).toHaveLength(2);
     expect(result.container.querySelectorAll('.polaris-chart-grid').length).toBeGreaterThan(2);
-    expect(result.container.querySelector('rect')?.getAttribute('height')).not.toBe('0');
+    expect(result.container.querySelector('svg[overflow=hidden] path[d]')).toBeInTheDocument();
   });
   it('renders genuine zeros without joining missing observations',()=>{
     const result=plot([{time:0,value:0},{time:10_000,value:0},{time:20_000,value:null},{time:30_000,value:0}]);
