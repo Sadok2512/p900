@@ -65,6 +65,7 @@ it('explains unavailable user KPI creation without suppressing the system catalo
   expect(action).toHaveAccessibleDescription(notice.textContent);
   fireEvent.click(action);
   expect(screen.queryByRole('heading',{name:'Nouveau KPI'})).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole('textbox',{name:'Rechercher un KPI'}),{target:{value:'GLB_TOTAL_SESSIONS'}});
   expect(await screen.findByRole('button',{name:/Sessions totales/})).toBeInTheDocument();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   expect(fetcher.mock.calls.some(([url])=>url.includes('/kpi/dimensions'))).toBe(false);
