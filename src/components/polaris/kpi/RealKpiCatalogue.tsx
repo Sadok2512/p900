@@ -1,9 +1,9 @@
-import { LibraryDensity, LibraryResizeHandle, LibrarySearch, LibrarySidebarHeading, libraryWidth, useLibraryPreference } from '../LibraryControls';
+import { LibraryResizeHandle, LibrarySearch, LibrarySidebarHeading, libraryWidth, useLibraryPreference } from '../LibraryControls';
 import React, { useEffect, useState, type PointerEvent } from 'react';
-import { ChartNoAxesCombined, CircleDashed, Filter, GripVertical, Layers, PanelLeftOpen, Plus, Star } from 'lucide-react';
+import { ChartNoAxesCombined, CircleDashed, Filter, Layers, PanelLeftOpen, Plus, Star } from 'lucide-react';
 import {KpiSection, SearchChoice} from './KpiControls';
 import { Button } from '@/components/ui/button';
-import { TreeBranch } from './WorkspaceTree';
+import { TreeBranch, TreeLeaf } from './WorkspaceTree';
 import CatalogueWorkspace from './CatalogueWorkspace';
 import { addCatalogueSeries, initialGraph, type CatalogueGraph } from './catalogue-charts';
 import { NETWORK_KPIS, NETWORK_KPI_FAVORITES_KEY as favoriteKey } from './network-kpis';
@@ -26,7 +26,6 @@ function resize(event: PointerEvent<HTMLDivElement>, width: number, direction: n
 
 export default function RealKpiCatalogue({ t, english, admin, definitions, openEditor }: Props) {
   const [search, setSearch] = useState('');
-  const [density,setDensity]=useLibraryPreference<string>('polaris-query-density','compact');
   const [graphs,setGraphs]=useState<CatalogueGraph[]>(()=>[initialGraph()]);
   const [activeGraph,setActiveGraph]=useState(1);
   const [chartError,setChartError]=useState('');
@@ -72,13 +71,13 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, openE
   const favorite = favorites.includes(kpi.id);
   const filtered = all.filter(item => [name(item),item.code,item.catalogueId].join(' ').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
     && (!technology || item.group === technology) && (!owner || owner === ownerGroup(item)) && (!category || item.group === category));
-  const rows = (items: readonly Definition[]) => items.map(item => <Button variant="ghost" type="button" className="kpi-row kpi-leaf" key={item.id}
-    aria-current={item.id === kpi.id ? 'true' : undefined} title={name(item)} draggable onDragStart={event=>{event.dataTransfer.setData('application/polaris-kpi',item.id);event.dataTransfer.effectAllowed='copy';}} onClick={() => addKpi(item.id)}>
-    <GripVertical className="kpi-grip" aria-hidden="true"/><ChartNoAxesCombined className="kpi-tree-icon" strokeWidth={1.6} aria-hidden="true"/>
-    <span className="kpi-tree-name">{name(item)}</span><span className="kpi-unit">{item.unit}</span>
-    {!canQueryCatalogueKpi(item)&&<CircleDashed className="size-3 shrink-0 text-muted-foreground" aria-label={english?'Not connected':'Non raccordé'}><title>{item.status==='not_decoded'?(english?'Not decoded':'Non décodé'):(item.status??(english?'Not connected':'Non raccordé'))}</title></CircleDashed>}
-    {favorites.includes(item.id) && <Star className="kpi-tree-icon" aria-hidden="true"/>}
-  </Button>);
+  const rows = (items: readonly Definition[]) => items.map(item => <TreeLeaf key={item.id} label={name(item)}
+    icon={ChartNoAxesCombined} active={item.id===kpi.id} detail={item.unit} onSelect={()=>addKpi(item.id)}
+    onDragStart={event=>{event.dataTransfer.setData('application/polaris-kpi',item.id);event.dataTransfer.effectAllowed='copy';}}
+    indicators={<>
+      {!canQueryCatalogueKpi(item)&&<CircleDashed className="size-3 shrink-0 text-muted-foreground" aria-label={english?'Not connected':'Non raccordé'}><title>{item.status==='not_decoded'?(english?'Not decoded':'Non décodé'):(item.status??(english?'Not connected':'Non raccordé'))}</title></CircleDashed>}
+      {favorites.includes(item.id)&&<Star className="kpi-tree-icon size-4" aria-hidden="true"/>}
+    </>}/>);
   const toggleFavorite = () => {
     const next = favorite ? favorites.filter(id => id !== kpi.id) : [...favorites, kpi.id];
     setFavorites(next);
@@ -95,11 +94,23 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, openE
     ['Propriétaire', userRecord?.owner_role??t('Système')], ['Bibliothèque',t(userRecord?(kpi.group==='mine'?'Mes KPI':'KPI partagés'):'KPI système')], ['Identifiant', kpi.id], ['Version', kpi.ver],
     [english?'Document references':'Références du document',kpi.refs],
   ];
+  const filters = <div className="query-filter-toolbar kpi-sidebar-filters-shared">
+        <LibrarySearch value={search} onChange={setSearch} label={t('Rechercher un KPI')} placeholder={t('Rechercher un KPI…')} clear={t('Effacer la recherche')}/>
+        <div className="kpi-filter-line"><SearchChoice label={t('Technologie')} value={technology} onChange={setTechnology} english={english}
+          options={[{value:'',label:t('Toutes technologies')},...groups.filter(group=>['LTE','5G NSA','5G SA'].includes(group)).map(value=>({value,label:value}))]}/>
+        <Button variant="ghost" size="icon" title={t('Filtres')} aria-label={t('Filtres')} aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(!filtersOpen)}><Filter/></Button></div>
+        {filtersOpen&&<div className="kpi-extra-filters"><select aria-label={t('Propriétaire')} value={owner} onChange={event => setOwner(event.target.value)}>
+          <option value="">{t('Tous propriétaires')}</option><option value="system">{t('Système')}</option><option value="mine">{t('Personnel')}</option><option value="shared">{t('Partagé')}</option>
+        </select><select aria-label={t('Catégorie')} value={category} onChange={event => setCategory(event.target.value)}>
+          <option value="">{t('Toutes catégories')}</option>{groups.filter(group=>all.some(item=>item.group===group)).map(group => <option value={group} key={group}>{t(group)}</option>)}
+        </select></div>}
+      </div>;
   return <section className="kpi-workspace query-library">
     {leftOpen && <aside className="query-sidebar kpi-panel kpi-side" style={{ width: leftWidth }} aria-label={t('Catalogue KPI')}>
       <LibrarySidebarHeading title={t('Catalogue KPI')} hide={t('Masquer le catalogue')} onHide={()=>setLeftOpen(false)}/>
+      {filters}
       {api.enabled&&!userServiceReady&&<p id="user-kpi-availability" role="status" className="px-3 py-1 text-xs text-muted-foreground">{userServiceStatus}</p>}
-      <div className={`kpi-tree-scroll scroll-thin ${density==='comfortable'?'is-comfortable':''}`}>
+      <div className="kpi-tree-scroll scroll-thin">
         <TreeBranch label={t('KPI système')} count={filtered.filter(item=>ownerGroup(item)==='system').length} initialOpen storageKey="polaris-kpi-library-system" forceOpen={!!search} icon={Layers}>
           {groups.filter(group=>all.some(item=>item.group===group)).map(group => {
             const items = filtered.filter(item => item.group === group);
@@ -120,18 +131,7 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, openE
         <h2>{t('Bibliothèque')}</h2><span className="text-[12px] text-muted-foreground tabular-nums">{filtered.length} KPI</span>
         {api.enabled&&<Button variant="ghost" className="kpi-control query-primary ml-auto" disabled={!userServiceReady} aria-describedby={userServiceReady?undefined:'user-kpi-availability'} onClick={()=>openEditor?.()}><Plus className="size-3.5" aria-hidden="true"/>{t('Nouveau KPI')}</Button>}
       </header>
-      <div className="query-filter-toolbar">
-        <LibrarySearch value={search} onChange={setSearch} label={t('Rechercher un KPI')} placeholder={t('Rechercher un KPI…')} clear={t('Effacer la recherche')}/>
-        <div className="kpi-filter-line"><SearchChoice label={t('Technologie')} value={technology} onChange={setTechnology} english={english}
-          options={[{value:'',label:t('Toutes technologies')},...groups.filter(group=>['LTE','5G NSA','5G SA'].includes(group)).map(value=>({value,label:value}))]}/>
-        <Button variant="ghost" size="icon" title={t('Filtres')} aria-label={t('Filtres')} aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(!filtersOpen)}><Filter/></Button></div>
-        {filtersOpen&&<div className="kpi-extra-filters"><select aria-label={t('Propriétaire')} value={owner} onChange={event => setOwner(event.target.value)}>
-          <option value="">{t('Tous propriétaires')}</option><option value="system">{t('Système')}</option><option value="mine">{t('Personnel')}</option><option value="shared">{t('Partagé')}</option>
-        </select><select aria-label={t('Catégorie')} value={category} onChange={event => setCategory(event.target.value)}>
-          <option value="">{t('Toutes catégories')}</option>{groups.filter(group=>all.some(item=>item.group===group)).map(group => <option value={group} key={group}>{t(group)}</option>)}
-        </select></div>}
-        <LibraryDensity compact={density!=='comfortable'} onChange={setDensity} label={t('Densité')} comfortable={t('Confortable')} compactLabel={t('Compact')}/>
-      </div>
+      {!leftOpen&&filters}
     <CatalogueWorkspace graphs={graphs} active={activeGraph} definitions={all} english={english} onGraphs={setGraphs} onActive={id=>{if(id===activeGraph)return;setActiveGraph(id);const series=graphs.find(g=>g.id===id)?.series[0];if(series)setSelected(series.id);}} onKpi={setSelected} onDrop={addKpi} error={chartError} sheet={<Button variant="ghost" className="kpi-control" aria-expanded={rightOpen} onClick={()=>setRightOpen(!rightOpen)}>{t('Fiche KPI')}</Button>}/>
     </div>
     {rightOpen && <><div className="kpi-resize" role="separator" aria-label={english?'KPI sheet width':'Largeur de la fiche KPI'} aria-orientation="vertical" aria-valuenow={rightWidth} aria-valuemin={220} aria-valuemax={460} tabIndex={0} onKeyDown={event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();setRightWidth(Math.max(220,Math.min(460,rightWidth+(event.key==='ArrowLeft'?16:-16))));}}} onPointerDown={event => resize(event, rightWidth, -1, setRightWidth)} />

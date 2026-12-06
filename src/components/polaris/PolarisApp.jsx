@@ -5,7 +5,7 @@ import OverflowNavigation from './ui/OverflowNavigation';
 import { Button } from '@/components/ui/button';
 import { ChevronDown, ChevronRight, EllipsisVertical, Layers, LoaderCircle, Moon, Sun, PanelLeftOpen, Play, Plus, Search, Server, Star, UserRound, UsersRound, X } from 'lucide-react';
 import KpiModule from './kpi/KpiModule';
-import { TreeBranch } from './kpi/WorkspaceTree';
+import { TreeBranch, TreeLeaf } from './kpi/WorkspaceTree';
 import ActionMenu from './kpi/ActionMenu';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Copy, FileJson, FileSearch, Pencil, Share2, LockKeyhole, Trash2 } from 'lucide-react';
@@ -1438,7 +1438,8 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
           {QUERY_FILTERS.map(([key,fr,en,Icon])=>{
             const items=cats[key];
             return <TreeBranch key={key} label={L(fr,en)} count={items.length} icon={Icon} initialOpen={cat===key} active={cat===key} onSelect={()=>setCat(key)}>
-              {items.map(x=><Button variant="ghost" key={queryKey(x)} className="kpi-row kpi-leaf" title={x.n} aria-label={L(`Sélectionner ${x.n}`,`Select ${x.n}`)} aria-current={sel===queryKey(x)?'true':undefined} onClick={()=>{setCat(key);setSel(queryKey(x));}} onDoubleClick={()=>run(x)}><FileSearch className="kpi-tree-icon size-4" strokeWidth={1.6}/><span className="kpi-tree-name">{x.n}</span></Button>)}
+              {items.map(x=><TreeLeaf key={queryKey(x)} label={x.n} icon={FileSearch} accessibleLabel={L(`Sélectionner ${x.n}`,`Select ${x.n}`)}
+                active={sel===queryKey(x)} onSelect={()=>{setCat(key);setSel(queryKey(x));}} onDoubleClick={()=>run(x)}/>)}
             </TreeBranch>;
           })}
         </nav>

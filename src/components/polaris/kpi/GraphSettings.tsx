@@ -1,12 +1,13 @@
+import { LibrarySearch } from '../LibraryControls';
 import type { UserKpi } from './user-kpi-api';
 import type { CatalogueKpi } from './catalogue-charts';
 import React, { useState } from 'react';
-import { GripVertical, Plus, Search, ChartNoAxesCombined, Copy, Trash2, Layers, Star, ChartLine, ChartPie, CircleDot, Gauge, Hash, ChartColumn, Table2, SlidersHorizontal, Clock3, Axis3D, Palette, Eye, EyeOff, Check } from 'lucide-react';
+import { Plus, GripVertical, ChartNoAxesCombined, Copy, Trash2, Layers, Star, ChartLine, ChartPie, CircleDot, Gauge, Hash, ChartColumn, Table2, SlidersHorizontal, Clock3, Axis3D, Palette, Eye, EyeOff, Check } from 'lucide-react';
 import ActionMenu from './ActionMenu';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { KpiCheck, KpiSection, SearchChoice } from './KpiControls';
 import { Button } from '@/components/ui/button';
-import { TreeBranch } from './WorkspaceTree';
+import { TreeBranch, TreeLeaf } from './WorkspaceTree';
 import TimeRangeSelector from './TimeRangeSelector';
 import { AGGREGATIONS, type TemporalAggregation } from './temporal-aggregation';
 import { NETWORK_KPIS, NETWORK_KPI_FAVORITES_KEY } from './network-kpis';
@@ -25,20 +26,25 @@ export function GraphResources({t,english,onKpi,definitions=NETWORK_KPIS}:{t:T;e
     } catch { return []; }
   });
   const favoriteKpis=displayed.filter(k=>favorites.includes(k.id));
-  const rows=(items:typeof displayed)=>items.map(k=><div key={k.id} className="visual-resource kpi-row" draggable={!!onKpi} onDragStart={event=>{if(!onKpi)return;event.dataTransfer.setData(KPI_DRAG,k.id);event.dataTransfer.effectAllowed='copy';}}>
-    {onKpi&&<GripVertical size={13} aria-hidden="true"/>}<ChartNoAxesCombined size={14} aria-hidden="true"/>
-    <button type="button" onClick={()=>onKpi?.(k.id)} title={english?k.en??k.name:k.name}>{english?k.en??k.name:k.name}</button><span>{k.unit}</span>
-    {onKpi&&<Button type="button" variant="ghost" size="icon" aria-label={t('Ajouter')+' '+(english?k.en??k.name:k.name)} onClick={()=>onKpi?.(k.id)}><Plus size={14}/></Button>}
-  </div>);
-  return <><label className="kpi-search"><Search size={16}/><input aria-label={t('Rechercher un KPI')} value={query} onChange={event=>setQuery(event.target.value)} placeholder={t('Rechercher un KPI…')}/></label>
-    <label className="kpi-search visual-resource-filter"><select aria-label={t('Technologie ou famille KPI')} value={family} onChange={event=>setFamily(event.target.value)}><option value="">{t('Toutes technologies')}</option><option value="5G SA">5G SA</option><option value="Réseau">{t('Réseau')}</option></select></label>
-    <div className="kpi-tree-scroll">
+  const rows=(items:typeof displayed)=>items.map(k=>{
+    const label=english?k.en??k.name:k.name;
+    return <TreeLeaf key={k.id} label={label} detail={k.unit} icon={ChartNoAxesCombined} onSelect={onKpi?()=>onKpi(k.id):undefined}
+      onDragStart={onKpi?event=>{event.dataTransfer.setData(KPI_DRAG,k.id);event.dataTransfer.effectAllowed='copy';}:undefined}
+      action={onKpi&&<Button type="button" variant="ghost" size="icon" className="kpi-tree-action" aria-label={t('Ajouter')+' '+label} onClick={()=>onKpi(k.id)}><Plus size={14}/></Button>}/>;
+  });
+  const families=[...new Set(definitions.map(k=>k.group))].filter(group=>group!=='mine'&&group!=='shared');
+  return <div className="kpi-tree-resources">
+    <div className="query-filter-toolbar kpi-sidebar-filters-shared">
+      <LibrarySearch value={query} onChange={setQuery} label={t('Rechercher un KPI')} placeholder={t('Rechercher un KPI…')} clear={t('Effacer la recherche')}/>
+      <select className="kpi-control" aria-label={t('Technologie ou famille KPI')} value={family} onChange={event=>setFamily(event.target.value)}><option value="">{t('Toutes technologies')}</option>{families.map(group=><option key={group} value={group}>{t(group)}</option>)}</select>
+    </div>
+    <div className="kpi-tree-scroll scroll-thin">
       <TreeBranch label={t('KPI système')} count={displayed.filter(k=>k.group!=='mine'&&k.group!=='shared').length} initialOpen forceOpen={!!query} icon={Layers}>
         {[...new Set(displayed.map(k=>k.group))].filter(group=>group!=='mine'&&group!=='shared').map(group=>{const items=displayed.filter(k=>k.group===group);return <TreeBranch key={group} label={t(group)} count={items.length} initialOpen forceOpen={!!query}>{rows(items)}</TreeBranch>;})}
       </TreeBranch>
       {(['mine','shared'] as const).map(group=>{const items=displayed.filter(k=>k.group===group);return <TreeBranch key={group} label={t(group==='mine'?'Mes KPI':'KPI partagés')} count={items.length} initialOpen forceOpen={!!query}>{rows(items)}</TreeBranch>;})}
       <TreeBranch label={t('Favoris')} count={favoriteKpis.length} icon={Star}>{rows(favoriteKpis)}</TreeBranch>
-    </div></>;
+    </div></div>;
 }
 
 const seriesColorNames=['POLARIS','Amber','Violet','Blue','Green','Slate'] as const;
