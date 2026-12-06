@@ -270,11 +270,11 @@ describe('main screens with simulated REST responses',()=>{
     expect(screen.queryByRole('button',{name:/^Colonnes/})).toBeNull();
     expect(document.body.textContent).not.toContain('undefined');
   });
-  it('2.9.3 counts with a real estimate request, and disables the identity types the Analyzer cannot search', async()=>{
+  it('applies without estimating, and disables the identity types the Analyzer cannot search', async()=>{
     open('sessions'); fireEvent.click(newQueryButton());
     await applyCriteria();
-    await waitFor(()=>expect(fetcher.mock.calls.some(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options?.method==='POST'&&JSON.parse(String(options?.body)).limit===0)).toBe(true));
-    await waitFor(()=>expect(screen.getByLabelText('Estimation des sessions')).toHaveTextContent('1'));
+    expect(fetcher.mock.calls.some(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options?.method==='POST')).toBe(false);
+    expect(screen.getByRole('button',{name:'Exécuter'})).toBeEnabled();
     fireEvent.click(screen.getByRole('tab',{name:/^Identité abonné/}));
     expect(screen.getByRole('radio',{name:/^IMSI \/ SUPI/})).not.toBeDisabled();
     // 2.9.4 (Analyzer 2.32.0) — IMEI, MSISDN et TMSI réactivés ; S-TMSI et M-TMSI restent désactivés.
@@ -289,32 +289,22 @@ describe('main screens with simulated REST responses',()=>{
     // Le type n'est affiché qu'une fois : la tuile, plus d'étiquette à côté du champ (f).
     expect(screen.getAllByText('IMSI / SUPI')).toHaveLength(1);
   },10000);
-  it('cancels a superseded estimate and exposes a validation error without enabling execution', async()=>{
-    const fallback=fetcher.getMockImplementation()!;
-    const pending:Array<{signal:AbortSignal;respond:(response:Response)=>void}>=[];
-    const respond=(status:number,data:unknown)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
-    fetcher.mockImplementation((url,options)=>{
-      if(url==='/api/v1/sessions/filter'&&options?.method==='POST'){
-        return new Promise(resolve=>pending.push({signal:options.signal!,respond:resolve}));
-      }
-      return fallback(url,options);
-    });
+  it('enables Execute immediately, invalidates a technology change and rejects a run with no selection', async()=>{
     open('sessions');fireEvent.click(newQueryButton());
-    const apply=screen.getByRole('button',{name:/^Appliquer$/});
-    const execute=screen.getByRole('button',{name:/^Exécuter$/});
-    fireEvent.click(apply);
-    await waitFor(()=>expect(pending).toHaveLength(1));
+    const apply=screen.getByRole('button',{name:'Appliquer'});
+    const execute=screen.getByRole('button',{name:'Exécuter'});
     expect(execute).toBeDisabled();
-    fireEvent.click(screen.getByRole('button',{name:/^LTE$/}));
-    expect(pending[0]!.signal.aborted).toBe(true);
     fireEvent.click(apply);
-    await waitFor(()=>expect(pending).toHaveLength(2));
-    pending[0]!.respond(respond(200,{data:[],meta:{total:42}}));
-    pending[1]!.respond(respond(400,{error:{code:'INVALID_QUERY',message:'Critère refusé par Analyzer'}}));
-    expect(await screen.findByText(/Critère refusé par Analyzer/)).toBeInTheDocument();
+    expect(execute).toBeEnabled();
+    fireEvent.click(screen.getByRole('button',{name:'LTE'}));
     expect(execute).toBeDisabled();
-    expect(screen.getByLabelText('Estimation des sessions')).toHaveTextContent('—');
-    expect(apply).toBeEnabled();
+    fireEvent.click(apply);
+    expect(execute).toBeEnabled();
+    fireEvent.click(screen.getByRole('button',{name:'Run de scénario'}));
+    fireEvent.click(apply);
+    expect(await screen.findByText('Sélectionnez un run de scénario.')).toBeInTheDocument();
+    expect(execute).toBeDisabled();
+    expect(fetcher.mock.calls.some(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options?.method==='POST')).toBe(false);
   });
   it('2.9.5 shows that the TMSI / GUTI search matches NAS-decoded sessions only', async()=>{
     open('sessions'); fireEvent.click(newQueryButton());
@@ -357,17 +347,14 @@ describe('main screens with simulated REST responses',()=>{
       fireEvent.click(value);
       expect(execute).toBeDisabled();
       await applyCriteria();
-      expect(screen.getByLabelText('Estimation des sessions')).toHaveTextContent('1 sessions estimées');
       expect(execute).toBeEnabled();
-      expect(filterRequests().map(body=>body.limit)).toEqual([0]);
+      expect(filterRequests()).toEqual([]);
       fireEvent.click(value);
       expect(execute).toBeDisabled();
       expect(screen.getByText('Modifications non appliquées')).toBeInTheDocument();
-      expect(screen.getByLabelText('Estimation des sessions')).toHaveTextContent('—');
       fireEvent.click(value);
       await executeAppliedQuery();
-      const [estimate,execution]=filterRequests().slice(-2);
-      expect({...execution,limit:0}).toEqual(estimate);
+      expect(filterRequests().map(body=>body.limit)).toEqual([100]);
       await screen.findByRole('button',{name:'✓ C1'});
       const filterCall=fetcher.mock.calls.find(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options?.method==='POST'&&JSON.parse(String(options?.body)).limit===100);
       expect(JSON.parse(String(filterCall?.[1]?.body))).toEqual(expect.objectContaining({criteria:[expect.objectContaining({interface:'N2',protocol:'NGAP',message:'TEST.Message',param_path:'test/cause',op:'eq',value:'ok'})],combinator:'and'}));

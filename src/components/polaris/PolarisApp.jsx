@@ -195,11 +195,11 @@ function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,health,versio
 
 function Tabs({tabs,active,home,onPick,onClose,onHome,onNew}) {
   return (
-    <div className="h-10 shrink-0 bg-card border-b border-border flex items-end px-3 gap-px overflow-x-auto scroll-thin">
-      <button onClick={onHome} title={t("Requêtes")} className={`shrink-0 h-8 px-3 flex items-center gap-1.5 text-[12.5px] rounded-t-md border border-b-0 ${home?'bg-card border-border text-foreground font-medium shadow-[inset_0_2px_0_var(--app-accent)]':'border-transparent text-muted-foreground hover:text-foreground hover:bg-white/60'}`}><I d={ic.cols} c="w-3.5 h-3.5"/>{t("Requêtes")}</button>
+    <div className="query-tabs h-9 shrink-0 bg-card border-b border-border flex items-end px-3 gap-px overflow-x-auto scroll-thin">
+      <button onClick={onHome} title={t("Requêtes")} className={`shrink-0 h-8 px-3 flex items-center gap-1.5 text-[12.5px] rounded-t-md border border-b-0 ${home?'bg-card border-border text-foreground font-medium shadow-[inset_0_2px_0_var(--polaris-turquoise)]':'border-transparent text-muted-foreground hover:text-foreground hover:bg-white/60'}`}><I d={ic.cols} c="w-3.5 h-3.5"/>{t("Requêtes")}</button>
       <span className="w-px h-4 bg-muted mb-2 mx-1 shrink-0"/>
       {tabs.map(tb => (
-        <div key={tb.id} onClick={()=>onPick(tb.id)} className={`group shrink-0 h-8 pl-3 pr-1.5 flex items-center gap-2 text-[12.5px] rounded-t-md border border-b-0 cursor-pointer max-w-[300px] ${tb.id===active?'bg-card border-border text-foreground shadow-[inset_0_2px_0_var(--app-accent)]':'border-transparent text-muted-foreground hover:bg-white/60'}`}>
+        <div key={tb.id} onClick={()=>onPick(tb.id)} className={`group shrink-0 h-8 pl-3 pr-1.5 flex items-center gap-2 text-[12.5px] rounded-t-md border border-b-0 cursor-pointer max-w-[300px] ${tb.id===active?'bg-card border-border text-foreground shadow-[inset_0_2px_0_var(--polaris-turquoise)]':'border-transparent text-muted-foreground hover:bg-white/60'}`}>
           {tb.live && <span className="w-[6px] h-[6px] rounded-full bg-success shrink-0"/>}
           <span className="text-[11px] text-subtle shrink-0">{t(tb.k)}</span>
           <span className={`${tb.id===active?'font-medium':''} truncate`}>{tb.n}</span>{tb.dirty && <span title="Modifications non enregistrées" className="w-[7px] h-[7px] rounded-full bg-warning shrink-0"/>}{tb.mode==='edit' && <span className="text-[11px] text-subtle shrink-0">édition</span>}
@@ -1221,6 +1221,8 @@ function QueryResizeHandle({label,value,min,max,onChange,onReset,className=''}) 
 function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onDelete,onTogglePub,onDuplicate,onRename,user,flt:fltProp,setFlt:setFltProp,onDisplayAll,executing=null,lang}) {
   const L = (fr,en) => lang==='en'?en:fr;
   const [q,setQ] = useState('');
+  const [technology,setTechnology]=useState('');
+  const technologies=['LTE','5G NSA','5G SA'];
   const [catLocal,setCatLocal] = useState('all');
   const legacy = {Toutes:'all','Mes requêtes':'my',Publiques:'shared',Favoris:'fav'};
   const cat = legacy[fltProp] ?? fltProp ?? catLocal;
@@ -1241,7 +1243,7 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
   const match = x => !needle || [x.n,x.desc,x.sys?L('Système','System'):mine(x)?L('Vous','You'):userName(x.owner),...x.c.map(c=>[c.join(' '),c[0]==='Interface'?interfaceProtocolLabel(c[1]):interfaceProtocolLabel(c[3],c[6])].join(' ')),...savedScope(x,lang)].join(' ').toLowerCase().includes(needle);
   const val = (x,k) => k==='n'?x.n.toLowerCase():k==='o'?(x.sys?'0':mine(x)?'1':userName(x.owner)):k==='t'?(savedScope(x)[0]||''):k==='r'?(queryResultCount(x.r)??-1):'';
   const base = cats[cat] ?? everything;
-  const list = base.filter(match).sort((a,b)=>sort[0]?(val(a,sort[0])>val(b,sort[0])?1:val(a,sort[0])<val(b,sort[0])?-1:0)*sort[1]:0);
+  const list = base.filter(item=>match(item)&&(!technology||savedScope(item,lang)[0]===technology)).sort((a,b)=>sort[0]?(val(a,sort[0])>val(b,sort[0])?1:val(a,sort[0])<val(b,sort[0])?-1:0)*sort[1]:0);
   const [,frTitle,enTitle] = QUERY_FILTERS.find(([key])=>key===cat) ?? QUERY_FILTERS[0];
   const title = L(frTitle,enTitle);
   const run = x => {
@@ -1270,13 +1272,12 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
       aria-label={L('Rechercher une requête','Search queries')} className="w-full min-w-0 bg-transparent outline-none"/>
     {q&&<Button variant="ghost" type="button" onClick={()=>setQ('')} aria-label={L('Effacer la recherche','Clear search')} className="query-icon-button"><X className="size-3.5"/></Button>}
   </div>;
-  const empty = needle ? L(`Aucune requête ne correspond à « ${q.trim()} ».`,`No queries match “${q.trim()}”.`) : ({
+  const empty = technology&&!needle ? L('Aucune requête pour cette technologie.','No queries for this technology.') : needle ? L(`Aucune requête ne correspond à « ${q.trim()} ».`,`No queries match “${q.trim()}”.`) : ({
     my:L('Aucune requête personnelle.','No personal queries.'),
     shared:L('Aucune requête partagée avec vous.','No queries shared with you.'),
     fav:L('Aucune requête favorite.','No favorite queries.'),
   }[cat] ?? L('Aucune requête.','No queries.'));
-  const hasPeriod = list.some(x=>!!savedScope(x,lang)[1]);
-  const columns = QUERY_COLUMNS.filter(column=>column.key!=='period'||hasPeriod);
+  const columns = QUERY_COLUMNS;
   const widthOf = column => column.min&&Number.isFinite(widths?.[column.key]) ? Math.min(640,Math.max(column.min,widths[column.key])) : column.width;
   const tableMinWidth = columns.reduce((sum,column)=>sum+(widthOf(column)??200),0);
   const recordFormat = new Intl.DateTimeFormat(lang==='en'?'en-GB':'fr-FR',{dateStyle:'short',timeStyle:'short',timeZone:'UTC'});
@@ -1289,13 +1290,10 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
         <header className="kpi-sidebar-heading"><h2>{L('Requêtes','Queries')}</h2>
           <Button variant="ghost" size="icon" onClick={()=>setSide(false)} title={L('Masquer la bibliothèque','Hide query library')} aria-label={L('Masquer la bibliothèque','Hide query library')}><PanelLeftClose className="size-4"/></Button>
         </header>
-        <div className="kpi-sidebar-filters">{search}
-          <Button variant="ghost" className="kpi-control" onClick={()=>onNew()}><Plus className="size-4"/>{L('Créer une requête','Create a query')}</Button>
-        </div>
         <nav aria-label={L('Catégories de requêtes','Query categories')} className="kpi-tree-scroll scroll-thin">
           {QUERY_FILTERS.map(([key,fr,en,Icon])=>{
-            const items=cats[key].filter(match);
-            return <TreeBranch key={key} label={L(fr,en)} count={items.length} icon={Icon} initialOpen={cat===key} active={cat===key} forceOpen={!!needle} onSelect={()=>setCat(key)}>
+            const items=cats[key];
+            return <TreeBranch key={key} label={L(fr,en)} count={items.length} icon={Icon} initialOpen={cat===key} active={cat===key} onSelect={()=>setCat(key)}>
               {items.map(x=><Button variant="ghost" key={queryKey(x)} className="kpi-row kpi-leaf" title={x.n} aria-label={L(`Sélectionner ${x.n}`,`Select ${x.n}`)} aria-current={sel===queryKey(x)?'true':undefined} onClick={()=>{setCat(key);setSel(queryKey(x));}} onDoubleClick={()=>run(x)}><FileSearch className="kpi-tree-icon size-4" strokeWidth={1.6}/><span className="kpi-tree-name">{x.n}</span></Button>)}
             </TreeBranch>;
           })}
@@ -1308,15 +1306,21 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
       <div className="query-toolbar">
         {!side&&<Button variant="ghost" type="button" onClick={()=>setSide(true)} title={L('Afficher la bibliothèque','Show query library')} aria-label={L('Afficher la bibliothèque','Show query library')} className="query-icon-button"><PanelLeftOpen className="size-4"/></Button>}
         <h2 className="text-[14px] font-semibold whitespace-nowrap">{title}</h2>
-        <span className="text-[12px] text-muted-foreground tabular-nums whitespace-nowrap">{list.length}{needle?` / ${base.length}`:''} {L(list.length===1?'requête':'requêtes',list.length===1?'query':'queries')}</span>
-        {!side&&<div className="min-w-[155px] w-[235px]">{search}</div>}
+        <span className="text-[12px] text-muted-foreground tabular-nums whitespace-nowrap">{list.length}{needle||technology?` / ${base.length}`:''} {L(list.length===1?'requête':'requêtes',list.length===1?'query':'queries')}</span>
         <div className="query-toolbar-actions">
-          <div role="group" aria-label={L('Densité','Density')} className="query-density">
-            {[['comfortable',L('Confortable','Comfortable')],['compact',L('Compact','Compact')]].map(([value,label])=><Button variant="ghost" key={value} type="button" aria-pressed={(value==='compact')===compact} onClick={()=>setDensity(value)}>{label}</Button>)}
-          </div>
           {onDisplayAll&&<Button variant="ghost" type="button" onClick={onDisplayAll} disabled={executing!==null} className="kpi-control">{loadingAll?L('Chargement…','Loading…'):L('Afficher toutes les sessions','Show all sessions')}</Button>}
           <Button variant="ghost" type="button" onClick={()=>onNew()} className="kpi-control query-primary"><Plus className="size-3.5" aria-hidden="true"/>{L('Nouvelle requête','New query')}</Button>
         </div>
+      </div>
+      <div className="query-filter-toolbar">
+        {search}
+        <div role="group" aria-label={L('Technologie des requêtes','Query technology')} className="query-technology">
+          {['',...technologies].map(value=><Button variant="ghost" key={value} type="button" aria-pressed={technology===value} onClick={()=>setTechnology(value)}>{value||L('Toutes','All')}</Button>)}
+        </div>
+        {(q||technology)&&<Button variant="ghost" type="button" onClick={()=>{setQ('');setTechnology('');}}>{L('Réinitialiser','Reset')}</Button>}
+          <div role="group" aria-label={L('Densité','Density')} className="query-density">
+            {[['comfortable',L('Confortable','Comfortable')],['compact',L('Compact','Compact')]].map(([value,label])=><Button variant="ghost" key={value} type="button" aria-pressed={(value==='compact')===compact} onClick={()=>setDensity(value)}>{label}</Button>)}
+          </div>
       </div>
       <div className="query-table-scroll scroll-thin">
         <table className={`query-table ${compact?'query-compact':''}`} style={{minWidth:tableMinWidth}}>
@@ -1357,7 +1361,7 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
                 <td><span className="query-owner" title={owner}><OwnerIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true"/><span className="truncate">{owner}</span></span>
                   {!x.sys&&<span className="query-visibility">{visibility}</span>}</td>
                 <td>{rat?<span className="polaris-cond query-technology" data-cond={conditionTone('RAT',rat)}>{rat}</span>:<span className="text-muted-foreground">{L('Toutes','All')}</span>}</td>
-                {hasPeriod&&<td className="query-secondary"><span className="block truncate" title={period||undefined}>{period||'—'}</span></td>}
+                <td className="query-secondary"><span className="block truncate" title={period||undefined}>{period||'—'}</span></td>
                 <td>{conditions.length?<span className="query-conditions">{conditions.slice(0,7).map(savedCondBadge)}{conditions.length>7&&<span className="query-condition-overflow"
                   title={conditions.map(savedConditionSummary).join('\n')} aria-label={conditions.map(savedConditionSummary).join(', ')}>+{conditions.length-7}</span>}</span>:<span className="query-secondary">{L('Toutes les sessions','All sessions')}</span>}</td>
                 <td className="query-secondary whitespace-nowrap tabular-nums">{recorded?<time dateTime={recorded.toISOString()} title={recorded.toISOString()}>{recordFormat.format(recorded)} UTC</time>:legacyTime?x.last:'—'}</td>
@@ -1822,7 +1826,7 @@ function App() {
       {sessionFilter.publicationRetrySeconds != null ? <div role="status" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div> : requestError && <div role="alert" className="shrink-0 border-b border-warning-line bg-warning-soft px-4 py-2 text-[12px] text-warning">{requestError}</div>}
       {page==='settings' ? <Settings theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} admin={admin} demo={demo} metrics={metrics} health={health} safety={storageSafety} alerts={homeAlerts} lang={lang} alertFocus={alertFocus} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} admin={admin} lang={lang} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
       {!full && <Tabs tabs={tabs} active={view==='library'?null:tabId} home={view==='library'} onPick={pickTab} onClose={closeTab} onHome={()=>setAview('queries')} onNew={()=>newTab()}/>}
-      {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="flex-1 flex min-h-0 p-2 bg-surface-2">
+      {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} storedApplication={active.queryApplication} onApplication={queryApplication=>patch(active.id,{queryApplication})} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className="flex-1 flex min-h-0 p-2 bg-surface-2">
         <main ref={mainRef} className={`flex-1 min-h-0 min-w-0 overflow-hidden flex-col ${geoMax && selected && !geoHidden && !full ? 'hidden' : 'flex'}`}>
           {!full && !gridHidden && <>
             <Grid key={active?.id} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})}/>

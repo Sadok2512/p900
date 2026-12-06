@@ -1,11 +1,11 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { records, supportsQueryApi, useDatasets, useQueryCatalog, useQueryCatalogParam, estimateSessionDraft, querySupport, filterBody, useVersion, usePolarisMode, identityKindSupport, identityKindNote } from '@/lib/polaris-api';
+import { records, supportsQueryApi, useDatasets, useQueryCatalog, useQueryCatalogParam, querySupport, useVersion, usePolarisMode, identityKindSupport, identityKindNote } from '@/lib/polaris-api';
 import { INTERFACE_PROTOCOL, interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import { CATALOG_DEFAULT_KEYS } from '@/lib/polaris-ui/column-catalog';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
 import { Button as ActionButton } from '@/components/ui/button';
 
-import { Check, LoaderCircle, Play } from 'lucide-react';
+import { Check, Play } from 'lucide-react';
 import TimeRangeSelector from '../kpi/TimeRangeSelector';
 import { formatTimestamp, relativeLabel } from '../kpi/time-range';
 import './session-query-editor.css';
@@ -54,7 +54,6 @@ export const detectIdentityKind = raw => { const v=String(raw??'').trim().replac
 const maskValue = value => { const v=String(value??''); return v.length>4 ? `••••${v.slice(-4)}` : v; };
 
 // Plans de contrôle proposés par technologie (le plan usager n'a pas de message à chercher).
-const CONTROL_INTERFACES = { '5G SA':['N1','N2','N4','SBI'], 'LTE':['S1-MME','S11','S5-C','S6a'] };
 
 // Attributs de démonstration — valeurs fictives, PLMN de test 001/01. En service, la liste vient du
 // catalogue observé (GET /sessions/catalog) et les valeurs de la fiche du paramètre.
@@ -147,11 +146,11 @@ const protocolOf = (name, messages) => {
   return protocols.length===1 ? protocols[0] : INTERFACE_PROTOCOL[name];
 };
 
-const catalogMessages = catalog => records(catalog?.protocol_tree).flatMap(iface=>records(iface.protocols).flatMap(protocol=>records(protocol.messages).map(message=>({interface:iface.interface,protocol:protocol.protocol,name:message.message,occurrences:message.detail?.occurrences??0,params:records(message.detail?.params)}))));
+const catalogMessages = catalog => records(catalog?.protocol_tree).flatMap(iface=>records(iface.protocols).flatMap(protocol=>records(protocol.messages).map(message=>({interface:iface.interface,protocol:protocol.protocol,name:message.message,params:records(message.detail?.params)}))));
 // Démo : les messages réellement présents dans les sessions fictives, comptés par interface.
 // Une interface peut porter plusieurs protocoles : NAS dans N2 et S1-MME, un service par API sur SBI.
 const NAS_PROTOCOL = { N2:'NAS-5GS', 'S1-MME':'NAS-EPS' };
-const demoMessages = (rows) => { const map=new Map(); const add=(iface,protocol,name)=>{ const key=`${iface}|${protocol}|${name}`; const cur=map.get(key)??{interface:iface,protocol,name,occurrences:0}; cur.occurrences+=1; map.set(key,cur); };
+const demoMessages = (rows) => { const map=new Map(); const add=(iface,protocol,name)=>{ const key=`${iface}|${protocol}|${name}`; const cur=map.get(key)??{interface:iface,protocol,name}; map.set(key,cur); };
   rows.forEach(row=>records(row.d?.msgs).forEach(m=>{ const iface=String(m[0]); const name=String(m[1]).replace(/ ×[\d  ]+ \((UL|DL)\)$/,''); add(iface, iface==='SBI' ? name.split(' ')[0] : (INTERFACE_PROTOCOL[iface]??'—'), name); if (NAS_PROTOCOL[iface] && m[3]) add(iface, NAS_PROTOCOL[iface], String(m[3])); })); return [...map.values()]; };
 
 const Card = ({title,children}) => <section className="query-builder-panel"><h2 className="mb-2 text-sm font-semibold text-foreground">{title}</h2>{children}</section>;
@@ -175,8 +174,9 @@ export const criterionLabel = criterion => {
 
 function ObservedValues({selected,enabled,render}) {
   const detail = useQueryCatalogParam(selected, enabled);
-  const values = records(detail.data?.data?.observed_values).map(item=>({ value:String(item.value ?? item), occurrences:item.occurrences ?? item.count ?? null }));
-  return render(values, detail.isFetching);
+  const values = records(detail.data?.data?.observed_values).map(item=>({value:String(item.value ?? item)})).sort((a,b)=>a.value.localeCompare(b.value,undefined,{numeric:true}));
+  if(detail.isError)return <div role="alert" className="p-2 text-xs text-danger">Valeurs indisponibles. <button type="button" onClick={()=>void detail.refetch()}>Réessayer</button></div>;
+  return render(values, detail.isFetching, detail.data?.data?.truncated===true);
 }
 
 function IdentitySearch({d,up,demo}) {
@@ -230,14 +230,22 @@ function AttributeTree({attributes,render,depth=0}) {
 }
 
 function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria}) {
-  const interfaces = useMemo(()=>{ const allowed=CONTROL_INTERFACES[d.rat]??[]; const seen=unique(messages.map(m=>m.interface)); const list=allowed.filter(name=>seen.includes(name)); return list.length?list:seen.filter(name=>!['N3','S1-U','S5-U','N6','SGi'].includes(name)); },[messages,d.rat]);
+  const interfaces = useMemo(()=>unique(messages.map(m=>m.interface)).sort(),[messages]);
   const [iface,setIface] = useState(null);
   const [proto,setProto] = useState(null);
   const [message,setMessage] = useState(null);
   const [filter,setFilter] = useState('');
   const [attrFilter,setAttrFilter] = useState('');
   const [openAttr,setOpenAttr] = useState(null);
-  const [widths,setWidths]=useState([15,18,30,37]);
+  const [valueQuery,setValueQuery]=useState('');
+  useEffect(()=>setValueQuery(''),[openAttr]);
+  const [widths,setWidths]=useState(()=>{
+    try {
+      const stored=JSON.parse(localStorage.getItem('polaris-query-catalogue-widths')??'null');
+      if(Array.isArray(stored)&&stored.length===4&&stored.every((value,index)=>Number.isFinite(value)&&value>=[10,11,15,20][index])&&Math.abs(stored.reduce((sum,value)=>sum+value,0)-100)<0.01)return stored;
+    } catch {}
+    return [15,18,30,37];
+  });
   const grid=useRef(null);
   const resize=useRef(null);
   useLayoutEffect(()=>{
@@ -257,7 +265,9 @@ function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria}) 
   const setColumnWidth=(width,index,delta)=>{
     const minimum=[10,11,15,20];
     const change=Math.min(width[index+1]-minimum[index+1],Math.max(minimum[index]-width[index],delta));
-    setWidths(width.map((value,i)=>value+(i===index?change:i===index+1?-change:0)));
+    const next=width.map((value,i)=>value+(i===index?change:i===index+1?-change:0));
+    setWidths(next);
+    try { localStorage.setItem('polaris-query-catalogue-widths',JSON.stringify(next)); } catch {}
   };
   const separator=index=><div role="separator" aria-label={`Redimensionner la colonne ${index+1}`} aria-orientation="vertical" aria-valuenow={Math.round(widths[index])} tabIndex={0} className="query-builder-divider"
     onKeyDown={event=>{if(['ArrowLeft','ArrowRight'].includes(event.key)){event.preventDefault();setColumnWidth(widths,index,event.key==='ArrowLeft'?-2:2);}}}
@@ -270,7 +280,7 @@ function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria}) 
   const [pending,setPending] = useState(null);
   const controlMessages = useMemo(()=>messages.filter(m=>interfaces.includes(m.interface)),[messages,interfaces]);
   const q = query.trim().toLowerCase();
-  const hits = useMemo(()=>{ if(!q) return []; const out=[]; controlMessages.forEach(m=>{ if(`${m.name} ${interfaceProtocolLabel(m.interface,m.protocol)} ${m.protocol}`.toLowerCase().includes(q)) out.push({m,attr:null}); (demo?demoAttributes(m.name):records(m.params).map(x=>({path:x.param_path}))).forEach(a=>{ if(String(a.path).toLowerCase().includes(q)) out.push({m,attr:a.path}); }); }); return out.sort((a,b)=>(a.attr?1:0)-(b.attr?1:0)||b.m.occurrences-a.m.occurrences).slice(0,12); },[q,controlMessages,demo]);
+  const hits = useMemo(()=>{ if(!q) return []; const out=[]; controlMessages.forEach(m=>{ if(`${m.name} ${interfaceProtocolLabel(m.interface,m.protocol)} ${m.protocol}`.toLowerCase().includes(q)) out.push({m,attr:null}); (demo?demoAttributes(m.name):records(m.params).map(x=>({path:x.param_path}))).forEach(a=>{ if(String(a.path).toLowerCase().includes(q)) out.push({m,attr:a.path}); }); }); return out.sort((a,b)=>(a.attr?1:0)-(b.attr?1:0)||a.m.name.localeCompare(b.m.name)||String(a.attr??'').localeCompare(String(b.attr??''))); },[q,controlMessages,demo]);
   const jump = (m,attr=null) => { jumping.current=true; setIface(m.interface); setPending({protocol:m.protocol,name:m.name,attr}); setQuery(''); };
   const protocols = useMemo(()=>{ const names=unique(messages.filter(m=>m.interface===current).map(m=>m.protocol)); const main=INTERFACE_PROTOCOL[current]; return names.sort((a,b)=>(a===main?-1:b===main?1:a.localeCompare(b))); },[messages,current]);
   const protocol = current ? (protocols.includes(proto) ? proto : protocols[0] ?? null) : null;
@@ -282,7 +292,7 @@ function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria}) 
   useEffect(()=>{ if(!pending) return; jumping.current=true; setProto(pending.protocol); setMessage(pending.name); setFilter(''); setAttrFilter(''); setOpenAttr(pending.attr); setPending(null); const timer=setTimeout(()=>{ jumping.current=false; document.querySelector('[data-picked-message="true"]')?.scrollIntoView?.({block:'nearest'}); },60); return ()=>clearTimeout(timer); },[pending]);
   const list = messages.filter(m=>m.interface===current&&m.protocol===protocol).filter(m=>!filter.trim()||m.name.toLowerCase().includes(filter.trim().toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name));
   const picked = message ? messages.find(m=>m.interface===current&&m.protocol===protocol&&m.name===message) : null;
-  const attributes = useMemo(()=>{ if(!picked) return []; if(demo) return demoAttributes(picked.name); return records(picked.params).map(param=>({ path:param.param_path, type:param.type??'', occurrences:param.occurrences, values:null })); },[picked,demo]);
+  const attributes = useMemo(()=>{ if(!picked) return []; if(demo) return demoAttributes(picked.name); return records(picked.params).map(param=>({ path:param.param_path, type:param.type??'', values:null })); },[picked,demo]);
   const shownAttributes = attributes.filter(a=>!attrFilter.trim()||a.path.toLowerCase().includes(attrFilter.trim().toLowerCase()));
   const isWhole = picked && d.conds.some(c=>c[0]==='Message'&&c[1]===picked.name&&c[3]===current&&(!c[6]||c[6]===protocol));
   const condOf = path => d.conds.find(c=>c[0]==='Paramètre'&&c[1]===picked?.name&&c[3]===current&&(!c[6]||c[6]===protocol)&&c[5]===path);
@@ -295,9 +305,11 @@ function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria}) 
     up({conds:next.length?[...rest,['Paramètre',picked.name,next.length>1?'dans':'=',current,'Paramètre',path,protocol,next.join(' | ')]]:rest});
   };
   const setAll = (path,values) => { const existing=condOf(path); const rest=d.conds.filter(c=>c!==existing&&(!values.length||!(c[0]==='Message'&&c[1]===picked.name&&c[3]===current&&(!c[6]||c[6]===protocol)))); up({conds:values.length?[...rest,['Paramètre',picked.name,values.length>1?'dans':'=',current,'Paramètre',path,protocol,values.join(' | ')]]:rest}); };
-  const valueList = (attribute,values,loading) => loading ? <div className="px-2 py-1.5 text-[11.5px] text-muted-foreground">Chargement des valeurs observées…</div> : values.length===0 ? <div className="px-2 py-1.5 text-[11.5px] text-muted-foreground">Aucune valeur observée pour cet attribut.</div> : <div>
-    <div className="flex items-center gap-3 px-2 pb-1 text-[11px]"><button type="button" onClick={()=>setAll(attribute.path,values.map(v=>v.value))} className="text-brand">Tout cocher</button><button type="button" onClick={()=>setAll(attribute.path,[])} className="text-brand">Tout décocher</button><span className="ml-auto text-subtle">occurrences</span></div>
-    {values.map(item=>{ const on=valuesOf(attribute.path).includes(item.value); return <label key={item.value} className={`flex items-center gap-2 h-7 px-2 rounded cursor-pointer text-[12px] ${on?'bg-brand-soft':'hover:bg-surface-2'}`}><input type="checkbox" checked={on} onChange={()=>toggleValue(attribute.path,item.value)} aria-label={`${attribute.path} = ${item.value}`}/><span className="min-w-0 flex-1 truncate font-mono text-brand" title={item.value}>{item.value}</span>{item.occurrences!=null&&<span className="font-mono text-[11px] text-muted-foreground tabular-nums">{item.occurrences}</span>}</label>; })}
+  const valueList = (attribute,values,loading,truncated=false) => loading ? <div className="px-2 py-1.5 text-[11.5px] text-muted-foreground">Chargement des valeurs observées…</div> : values.length===0 ? <div className="px-2 py-1.5 text-[11.5px] text-muted-foreground">Aucune valeur observée pour cet attribut.</div> : <div>
+    {truncated&&<p className="px-2 py-1 text-xs text-warning">Liste partielle fournie par le serveur.</p>}
+    <div className="flex items-center gap-3 px-2 pb-1 text-[11px]"><button type="button" disabled={truncated} onClick={()=>setAll(attribute.path,values.map(v=>v.value))} className="text-brand">Tout cocher</button><button type="button" onClick={()=>setAll(attribute.path,[])} className="text-brand">Tout décocher</button></div>
+    <input aria-label="Filtrer les valeurs" placeholder="Filtrer les valeurs…" className="mx-2 mb-1 h-7 rounded border border-border px-2 text-xs" value={valueQuery} onChange={event=>setValueQuery(event.target.value)}/>
+    {values.filter(item=>item.value.toLocaleLowerCase().includes(valueQuery.trim().toLocaleLowerCase())).map(item=>{ const on=valuesOf(attribute.path).includes(item.value); return <label key={item.value} className={`flex items-center gap-2 h-7 px-2 rounded cursor-pointer text-[12px] ${on?'bg-brand-soft':'hover:bg-surface-2'}`}><input type="checkbox" checked={on} onChange={()=>toggleValue(attribute.path,item.value)} aria-label={`${attribute.path} = ${item.value}`}/><span className="min-w-0 flex-1 truncate font-mono text-brand" title={item.value}>{item.value}</span></label>; })}
   </div>;
   return <div>
     <div className="relative mb-2.5 flex flex-wrap items-center gap-3">
@@ -309,16 +321,16 @@ function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria}) 
       <nav aria-label="Sélection en cours" className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">{current&&<InterfaceBadge name={current} protocol={protocol}/>}{picked&&<><span>›</span><span className="truncate font-semibold text-foreground">{picked.name.startsWith(protocol+' ')?picked.name.slice(protocol.length+1):picked.name}</span><button type="button" onClick={()=>setMessage(null)} className="ml-1 text-[11.5px] text-brand">changer</button></>}</nav>
     </div>
     <div className="query-builder-grid" ref={grid} style={{gridTemplateColumns:widths.map(width=>`minmax(0,${width}fr)`).join(' 5px ')}}>
-      <Column title="Interface" unit="messages">
-        {interfaces.map(name=><Pick key={name} active={current===name} onClick={()=>setIface(name)} right={<span className="font-mono text-[11px] text-muted-foreground tabular-nums">{messages.filter(m=>m.interface===name).reduce((sum,m)=>sum+(m.occurrences??0),0)}</span>}><InterfaceBadge name={name} protocol={protocolOf(name,messages)}/></Pick>)}
+      <Column title="Interface">
+        {interfaces.map(name=><Pick key={name} active={current===name} onClick={()=>setIface(name)}><InterfaceBadge name={name} protocol={protocolOf(name,messages)}/></Pick>)}
         {!interfaces.length&&<div className="p-2 text-[12px] text-muted-foreground">Aucun plan de contrôle observé pour {d.rat}.</div>}
       </Column>
       {separator(0)}
-      <Column title="Protocole" unit="messages">
-        {current ? protocols.map(name=><Pick key={name} active={protocol===name} onClick={()=>setProto(name)} right={<span className="font-mono text-[11px] text-muted-foreground tabular-nums">{messages.filter(m=>m.interface===current&&m.protocol===name).reduce((sum,m)=>sum+(m.occurrences??0),0)}</span>}><InterfaceBadge name={current} protocol={name}/></Pick>) : <div className="p-2 text-[12px] text-muted-foreground">Choisissez une interface.</div>}
+      <Column title="Protocole">
+        {current ? protocols.map(name=><Pick key={name} active={protocol===name} onClick={()=>setProto(name)}><InterfaceBadge name={current} protocol={name}/></Pick>) : <div className="p-2 text-[12px] text-muted-foreground">Choisissez une interface.</div>}
       </Column>
       {separator(1)}
-      <Column title="Message" unit="occurrences">
+      <Column title="Message">
         {current ? <><input aria-label="Rechercher un message" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Rechercher un message…" className="mb-1.5 h-8 w-full rounded-md border border-border px-2.5 text-[12px] outline-none focus:border-[var(--app-accent)]"/>
           {list.map(m=>{
             const matches=c=>(c[0]==='Message'||c[0]==='Paramètre')&&c[1]===m.name&&c[3]===m.interface&&(!c[6]||c[6]===m.protocol);
@@ -327,25 +339,24 @@ function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria}) 
             return <Pick key={m.name} title={name} data-picked-message={message===m.name} active={message===m.name} onClick={()=>setMessage(m.name)} right={<>
               {selected&&<span className="text-brand" title="Sélectionné" aria-label="Sélectionné">●</span>}
               {included&&<Check size={13} className="shrink-0 text-success" aria-label="Appliqué"/>}
-              <span className="font-mono text-[11px] text-muted-foreground tabular-nums">{m.occurrences}</span>
             </>}>{name}</Pick>;
           })}
           {!list.length&&<div className="p-2 text-[12px] text-muted-foreground">Aucun message ne correspond.</div>}</> : <div className="p-2 text-[12px] text-muted-foreground">Les messages observés apparaissent ici.</div>}
       </Column>
       {separator(2)}
-      <Column title="Attributs et valeurs" unit={picked?`${attributes.length} attribut${attributes.length>1?'s':''}`:null}>
+      <Column title="Attributs et valeurs">
         {!picked ? <p className="p-2 text-xs text-muted-foreground">Sélectionnez un message</p> : <>
           <label className={`flex items-center gap-2 min-h-8 px-2 rounded-md cursor-pointer text-[12.5px] ${isWhole?'border-[var(--app-accent)] bg-brand-soft':'border-border hover:bg-surface-2'}`}><input type="checkbox" checked={!!isWhole||!!anyValue} disabled={!!anyValue} onChange={toggleWhole} aria-label="Message entier"/><span><b className="font-semibold">Message présent</b> <span className="text-muted-foreground">{anyValue?'— déjà exigé par les valeurs cochées':'— quelles que soient ses valeurs'}</span></span></label>
           <input aria-label="Filtrer les attributs" value={attrFilter} onChange={e=>setAttrFilter(e.target.value)} placeholder="Filtrer les attributs…" className="my-1.5 h-8 w-full rounded-md border border-border px-2.5 text-[12px] outline-none focus:border-[var(--app-accent)]"/>
           <AttributeTree attributes={shownAttributes} render={attribute=>{ const open=openAttr===attribute.path; const chosen=valuesOf(attribute.path); const condition=condOf(attribute.path); return <div key={attribute.path} className={`query-builder-field ${chosen.length?'bg-brand-soft':''}`}>
-            <button type="button" aria-expanded={open} onClick={()=>setOpenAttr(open?null:attribute.path)} className="w-full min-h-8 px-2.5 py-1 flex items-center gap-2 text-left text-[12px]"><span className="text-subtle w-3">{open?'▾':'▸'}</span><span className="min-w-0 flex-1 truncate font-mono" title={attribute.path}>{attribute.path}</span>{attribute.occurrences!=null&&<span className="tabular-nums text-subtle" title="Occurrences">{attribute.occurrences}</span>}{attribute.type&&<span className="text-[10.5px] text-subtle">{attribute.type}</span>}{chosen.length>0&&<span className="rounded bg-[var(--app-accent)] px-1.5 text-[10.5px] font-semibold text-white">{chosen.length}</span>}</button>
+            <button type="button" aria-expanded={open} onClick={()=>setOpenAttr(open?null:attribute.path)} className="w-full min-h-8 px-2.5 py-1 flex items-center gap-2 text-left text-[12px]"><span className="text-subtle w-3">{open?'▾':'▸'}</span><span className="min-w-0 flex-1 truncate font-mono" title={attribute.path}>{attribute.path}</span>{attribute.type&&<span className="text-[10.5px] text-subtle">{attribute.type}</span>}{chosen.length>0&&<span className="rounded bg-[var(--app-accent)] px-1.5 text-[10.5px] font-semibold text-white">{chosen.length}</span>}</button>
             {open&&<div className="border-t border-border-subtle p-1.5">
               {condition&&chosen.length===1&&<label className="mx-2 flex items-center gap-2 text-xs text-muted-foreground">Comparaison
                 <select aria-label={`Comparaison · ${attribute.path}`} value={condition[2]} onChange={event=>up({conds:d.conds.map(item=>item===condition?[...item.slice(0,2),event.target.value,...item.slice(3)]:item)})}>
                   {['=','≠',...(/^[-+]?\d+$/.test(chosen[0])||['>','<'].includes(condition[2])?['>','<']:[]),'contient'].map(operator=><option key={operator}>{operator}</option>)}
                 </select>
               </label>}
-              {attribute.values ? valueList(attribute,attribute.values,false) : <ObservedValues selected={{interface:current,protocol,message:picked.name,param_path:attribute.path}} enabled={queryApiEnabled} render={(values,loading)=>valueList(attribute,values,loading)}/>}</div>}
+              {attribute.values ? valueList(attribute,attribute.values,false) : <ObservedValues selected={{interface:current,protocol,message:picked.name,param_path:attribute.path}} enabled={queryApiEnabled} render={(values,loading,truncated)=>valueList(attribute,values,loading,truncated)}/>}</div>}
           </div>; }}/>
           {!shownAttributes.length&&<div className="p-2 text-[12px] text-muted-foreground">Aucun attribut ne correspond.</div>}
         </>}
@@ -361,7 +372,7 @@ function normalizeDraft(draft) {
   if (ratCond) draft = { ...draft, rat: ratCond[1], conds: draft.conds.filter(c=>c!==ratCond) };
   return {
     ...draft,
-    rat: draft.rat || '5G SA',
+    rat: draft.rat ?? '5G SA',
     nodes: Array.isArray(draft.nodes) ? draft.nodes : [],
     periodMode: draft.periodMode || 'period',
     period: draft.period || '1 h',
@@ -374,38 +385,23 @@ function normalizeDraft(draft) {
 }
 
 
-export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,save,cancel,sessionRows=[]}) {
+export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,save,cancel,storedApplication,onApplication,sessionRows=[]}) {
   const d = normalizeDraft(draft);
   const { demo } = usePolarisMode();
   const datasets = useDatasets();
   const version = useVersion();
   const queryApiEnabled = supportsQueryApi(version.data);
-  const catalogScope = useMemo(()=>{
-    const body=filterBody({...d,conds:[],timeAnchorMs:d.timeAnchorMs??Date.now()});
-    return {
-      ...(d.rat?{technologies:d.rat}:{}),
-      ...(body.run_id?{run_id:body.run_id}:{}),
-      ...(body.time_window??{}),
-    };
-  },[d.rat,d.periodMode,d.scope,d.period,d.from,d.to,d.timeAnchorMs,d.legacyColumns]);
-  const catalog = useQueryCatalog(queryApiEnabled,catalogScope);
+  const catalog = useQueryCatalog(queryApiEnabled,{},60_000);
   // Étape 3 répétable : chaque critère est un bloc (identité, ou interface · protocole · message) ; « + ET / + OU » en ouvre un nouveau.
   const [blocks,setBlocks] = useState(()=>initBlocks(d.conds));
   const [activeB,setActiveB] = useState(()=>blocks[0]?.id??null);
-  const [application,setApplication]=useState(null);
-  const [applying,setApplying]=useState(false);
+  const [application,setApplicationLocal]=useState(storedApplication??null);
+  const setApplication=next=>{setApplicationLocal(next);onApplication?.(next);};
   const [applyError,setApplyError]=useState('');
-  const pendingApply=useRef(null);
   const applicationKey = ({name:_name,timeAnchorMs:_anchor,...query})=>JSON.stringify(query);
   const key=applicationKey(d);
   const applied=application?.key===key?application:null;
-  const invalidate=()=>{
-    pendingApply.current?.abort();
-    pendingApply.current=null;
-    setApplying(false);
-    setApplyError('');
-  };
-  useEffect(()=>()=>pendingApply.current?.abort(),[]);
+  const invalidate=()=>{setApplyError('');if(application?.key!=null)setApplication({...application,key:null});};
   const up = patch => {
     const next={...d,...patch};
     if (patch.conds) {
@@ -413,36 +409,18 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
       next.interfaces=used;
       next.variableColumns=defaultQueryColumns(used);
     }
-    if(applicationKey(next)!==key){invalidate();setApplication(previous=>previous?{...previous,key:null}:null);}
+    if(applicationKey(next)!==key)invalidate();
     setDraft(next);
   };
-  const apply = async () => {
-    if(pendingApply.current||applied||executing)return;
+  const apply = () => {
+    if(applied||executing)return;
     const snapshot={...structuredClone(d),timeAnchorMs:Date.now()};
     const validity=querySupport(snapshot,demo)
       || (snapshot.periodMode==='run'&&!snapshot.scope?'Sélectionnez un run de scénario.':null)
       || (snapshot.periodMode==='period'&&snapshot.period==='personnalisée'&&!(Date.parse(snapshot.from)<Date.parse(snapshot.to))?'Le début doit précéder la fin.':null);
     if(validity){setApplyError(validity);return;}
-    const controller=new AbortController();
-    pendingApply.current=controller;
-    setApplying(true);
     setApplyError('');
-    try {
-      let total=null;
-      if(!demo){
-        try {
-          const response=await estimateSessionDraft(snapshot,controller.signal);
-          if(typeof response.meta?.total==='number'&&Number.isFinite(response.meta.total))total=response.meta.total;
-        }catch(error){
-          if(![405,501].includes(error.status))throw error;
-        }
-      }
-      if(pendingApply.current===controller)setApplication({key,snapshot,total});
-    }catch(error){
-      if(pendingApply.current===controller&&!controller.signal.aborted)setApplyError(error.message);
-    }finally{
-      if(pendingApply.current===controller){pendingApply.current=null;setApplying(false);}
-    }
+    setApplication({key,snapshot});
   };
   const commit = next => { setBlocks(next); up({conds:next.flatMap(b=>b.conds)}); };
   const addBlock = join => { const b={id:newBlockId(),mode:'identity',conds:[]}; setBlocks([...blocks,b]); setActiveB(b.id); up({join}); };
@@ -464,10 +442,10 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
     ? up({period:'personnalisée',from:range.from,to:range.to})
     : up({period:Object.keys(PERIOD_MINUTES).find(label=>PERIOD_MINUTES[label]===range.minutes)??'1 h',from:'',to:''});
   const summaryDraft=applied?.snapshot;
-  const canAct=!!applied&&!applying&&!executing;
-  const status=executing?'Exécution…':applying?'Application…':applyError?'Erreur de validation':applied?'Critères appliqués':application?'Modifications non appliquées':'Brouillon';
+  const canAct=!!applied&&!executing;
+  const status=executing?'Exécution…':applyError?'Erreur de validation':applied?'Critères appliqués':application?'Modifications non appliquées':'Brouillon';
 
-  return <div className="query-builder flex-1 min-h-0 flex flex-col bg-surface-2">
+  return <div className="query-builder kpi-module flex-1 min-h-0 flex flex-col bg-surface-2">
    <div className="query-builder-workspace flex-1 min-h-0 overflow-auto scroll-thin"><div className="w-full px-3 py-2 space-y-2">
     <header className="flex flex-wrap items-end gap-x-4 gap-y-2">
       <label className="min-w-0 flex-1 max-w-[540px]"><span className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground mb-1">Nom de la requête</span><input aria-label="Nom de la requête" value={d.name||''} onChange={e=>up({name:e.target.value})} placeholder="Nouvelle requête" className="h-8 w-full rounded-lg border border-border bg-card px-3 text-[14px] font-semibold tracking-[-0.01em] outline-none focus:border-[var(--app-accent)]"/></label>
@@ -477,7 +455,7 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
     <div className="grid gap-2 lg:grid-cols-2">
       <Card title="Périmètre réseau">
         <div className="space-y-2">
-          <div><Cap>Technologie (RAT)</Cap><div className="flex gap-2">{['5G SA','LTE'].map(rat=><Button key={rat} active={d.rat===rat} onClick={()=>{if(rat===d.rat)return;const conds=d.conds.filter(c=>IDENTITY_KEYS.includes(c[0]));const next=initBlocks(conds);setBlocks(next);setActiveB(next[0].id);up({rat,nodes:[],conds});}}>{rat}</Button>)}</div></div>
+          <div><Cap>Technologie (RAT)</Cap><div className="flex gap-2">{['','LTE','5G NSA','5G SA'].map(rat=><Button key={rat} active={d.rat===rat} onClick={()=>{if(rat===d.rat)return;const conds=d.conds.filter(c=>IDENTITY_KEYS.includes(c[0]));const next=initBlocks(conds);setBlocks(next);setActiveB(next[0].id);up({rat,nodes:[],conds});}}>{rat||'Toutes'}</Button>)}</div></div>
           <div><Cap>Éléments de réseau <span className="normal-case font-normal tracking-normal">· aucun choix = tous</span></Cap><div className="flex flex-wrap gap-2">{observedNodes.map(node=><Button key={node} active={d.nodes.includes(node)} onClick={()=>toggle('nodes',node)}>{node}</Button>)}{!observedNodes.length&&<span className="text-[12.5px] text-muted-foreground">Aucun élément remonté par les sessions observées.</span>}</div></div>
         </div>
       </Card>
@@ -491,7 +469,7 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
 
     {blocks.map((b,i)=>{ const openB=activeB===b.id||blocks.length===1; const scoped={...d,conds:b.conds}; const upB=patch=>patch.conds?commit(blocks.map(x=>x.id===b.id?{...x,conds:patch.conds}:x)):up(patch);
       const tabs=[...(i===0?[['all','Toutes les sessions']]:[]),['identity','Identité abonné'],['protocol','Interface · Protocole · Message']];
-      const setModeB=value=>{ if(value===b.mode) return; if(value==='all') { const first={id:b.id,mode:'all',conds:[]}; setActiveB(b.id); commit([first]); return; } commit(blocks.map(x=>x.id===b.id?{...x,mode:value,conds:[]}:x)); };
+      const setModeB=value=>{ if(value===b.mode) return; invalidate(); if(value==='all') { const first={id:b.id,mode:'all',conds:[]}; setActiveB(b.id); commit([first]); return; } commit(blocks.map(x=>x.id===b.id?{...x,mode:value,conds:[]}:x)); };
       const removeB=()=>{ const rest=blocks.filter(x=>x.id!==b.id); const next=rest.length?rest:[{id:newBlockId(),mode:'all',conds:[]}]; setActiveB(next[next.length-1].id); commit(next); };
       const summary=<div className="grid gap-1.5">{b.conds.length?b.conds.map((c,k)=><div key={k} className="flex items-center gap-2 rounded-md border border-border bg-card px-3 min-h-9 text-[12px]">{c[3]&&(c[0]==='Message'||c[0]==='Paramètre')?<InterfaceBadge name={c[3]} protocol={c[6]}/>:<span className="rounded-[3px] border border-border bg-surface-2 px-1.5 py-[3px] text-[11px] font-semibold text-ink-2">{IDENTITY_KEYS.includes(c[0])?'Identité':'Filtre'}</span>}<span className="min-w-0 flex-1 truncate font-mono" title={IDENTITY_KEYS.includes(c[0])?undefined:criterionLabel(c)}>{IDENTITY_KEYS.includes(c[0])?`${c[0]} = ${String(c[1]).length>4?'••••'+String(c[1]).slice(-4):c[1]}`:criterionLabel(c)}</span><button type="button" aria-label="Retirer cette condition" title="Retirer cette condition" onClick={()=>upB({conds:b.conds.filter(x=>x!==c)})} className="w-6 h-6 rounded grid place-items-center text-subtle hover:bg-muted hover:text-danger">×</button></div>):<div className="text-[12.5px] text-muted-foreground">Aucune condition choisie pour ce critère.</div>}</div>;
       return <React.Fragment key={b.id}>
@@ -507,7 +485,7 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
               {blocks.length>1&&<button type="button" onClick={removeB} className="ml-auto h-8 px-3 rounded-md border border-border bg-card text-[12px] text-ink-2 hover:border-danger hover:text-danger">Retirer ce critère</button>}
             </div>
             {b.mode==='all' ? null
-              : b.mode==='identity' ? <IdentitySearch d={scoped} up={upB} demo={demo}/> : <ProtocolExplorer d={scoped} up={upB} messages={messages} demo={demo&&!catalogMessages(catalog.data?.data).length} queryApiEnabled={queryApiEnabled} appliedCriteria={application?.snapshot.conds??[]}/>}
+              : b.mode==='identity' ? <IdentitySearch d={scoped} up={upB} demo={demo}/> : !queryApiEnabled&&!demo ? <p className="text-xs text-muted-foreground">Catalogue indisponible sur cet Analyzer.</p> : catalog.isError&&!demo ? <p role="alert" className="text-xs text-danger">Catalogue indisponible. <button type="button" onClick={()=>void catalog.refetch()}>Réessayer</button></p> : catalog.isLoading&&!demo ? <p role="status" className="text-xs text-muted-foreground">Chargement du catalogue…</p> : <ProtocolExplorer d={scoped} up={upB} messages={messages} demo={demo&&!catalogMessages(catalog.data?.data).length} queryApiEnabled={queryApiEnabled} appliedCriteria={applied?.snapshot.conds??[]}/>}
             </>}
           </div>
         </Card>
@@ -525,8 +503,8 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
        </span>
      </React.Fragment>)}</div>
      {criteria.length>0&&<ActionButton variant="ghost" type="button" onClick={()=>{const next=initBlocks([]);setActiveB(null);commit(next);}}>Tout effacer</ActionButton>}
-     <ActionButton type="button" disabled={!!applied||applying||executing} onClick={apply} className="ml-auto query-builder-primary">
-       {applying?<LoaderCircle className="animate-spin" size={14}/>:<Check size={14}/>} Appliquer
+     <ActionButton type="button" disabled={!!applied||executing} onClick={apply} className="ml-auto query-builder-primary">
+       <Check size={14}/> Appliquer
      </ActionButton>
    </section>
    {applyError&&<p role="alert" className="border-t border-border bg-card px-3 py-1 text-xs text-danger">{applyError}</p>}
@@ -534,7 +512,6 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
        <span role="status" className={applied?'inline-flex items-center gap-1 text-success':applyError?'text-danger':application?'text-warning':'text-muted-foreground'}>{applied&&!executing&&<Check size={14}/>} {status}</span>
        {summaryDraft&&<><span>{summaryDraft.rat}{summaryDraft.nodes.length?' · '+summaryDraft.nodes.join(' · '):''}</span><span>{summaryPeriod}</span><span>{criteria.length} critère{criteria.length!==1?'s':''} appliqué{criteria.length!==1?'s':''}</span></>}
-       <span aria-label="Estimation des sessions">{applied?.total!=null?applied.total.toLocaleString('fr-FR')+' sessions estimées':'—'}</span>
      </div>
      <ActionButton type="button" variant="outline" disabled={executing} onClick={cancel}>Annuler</ActionButton>
      <ActionButton type="button" variant="outline" disabled={!canAct} onClick={()=>save({...applied.snapshot,name:d.name})}>Enregistrer</ActionButton>

@@ -29,9 +29,10 @@ export function useResource<T>(path: string, params: QueryParams = {}, enabled =
 export const BACKGROUND_POLL_MS = 15_000;
 export const useHealth = () => useQuery({ ...resourceOptions<Health>('/health', {}, false, { timeoutMs: 8_000 }), refetchInterval: BACKGROUND_POLL_MS, refetchIntervalInBackground: false });
 export const useVersion = () => useQuery({ ...resourceOptions<Version>('/version', {}, false), refetchInterval: 60_000, refetchIntervalInBackground: false });
-export const useQueryCatalog = (enabled = false, params: QueryParams = {}) => useQuery({
+export const useQueryCatalog = (enabled = false, params: QueryParams = {}, refetchInterval: number | false = false) => useQuery({
   queryKey: ['polaris', 'api', '/sessions/catalog', params],
   queryFn: ({ signal }) => fetchQueryCatalog(params, signal),
+  refetchInterval,
   enabled,
   retry: false,
   refetchOnWindowFocus: false,

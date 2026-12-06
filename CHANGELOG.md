@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.49 — 2026-12-06
+
+- Déplace la recherche de requêtes dans la bibliothèque, ajoute les filtres par technologie et dissocie le catalogue et la validation de la recherche de sessions.
+
 ## 2.10.48 — 2026-12-06
 
 - Applique la palette officielle à six couleurs au module KPI dans les deux thèmes et préserve les clés de styles des dashboards enregistrés.
