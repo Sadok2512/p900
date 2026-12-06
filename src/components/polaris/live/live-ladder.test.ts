@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIVE_TRACE_DURATION_S, ladderNodes, liveTechnology, showsUncertainLink } from './live-ladder';
+import { LIVE_TRACE_DURATION_S, liveTechnology, showsUncertainLink } from './live-ladder';
 
 // 2.8.19 (cœur OIRAN-POLARIS #13 7359127817 A) — trace live réelle de Sadok,
 // 02/12 21:17Z : 52 messages 5G affichés en colonnes LTE, sans flèche, avec
@@ -21,17 +21,6 @@ describe('trace live : Ladder', () => {
     expect(liveTechnology('LTE', [{ ifc: 'S1-MME' }, { ifc: 'S11' }])).toBe('LTE');
     expect(liveTechnology('5G', [])).toBe('5G');
     expect(liveTechnology(undefined, [])).toBe('5G');
-  });
-
-  it('every message endpoint has a column: none is placed at index -1', () => {
-    const nodes = ladderNodes(['UE', 'gNB', 'AMF', 'AUSF', 'UDM', 'SMF', 'UPF'], FIVE_G_TRACE);
-    for (const m of FIVE_G_TRACE) {
-      expect(nodes.indexOf(m.from)).toBeGreaterThanOrEqual(0);
-      expect(nodes.indexOf(m.to)).toBeGreaterThanOrEqual(0);
-    }
-    // Les colonnes connues gardent leur ordre ; les inconnues s'ajoutent à droite.
-    expect(nodes.slice(0, 7)).toEqual(['UE', 'gNB', 'AMF', 'AUSF', 'UDM', 'SMF', 'UPF']);
-    expect(nodes.slice(7)).toEqual(['NRF', '10.45.0.9']);
   });
 
   it('a live message is not marked « ·? »; an open demo link still is', () => {

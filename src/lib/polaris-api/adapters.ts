@@ -1,3 +1,5 @@
+import { orderLadderNodes } from '@/lib/polaris-ui/ladder-nodes';
+export { ladderNodeRank, orderLadderNodes } from '@/lib/polaris-ui/ladder-nodes';
 import type { RecordData, Session, Event, Correlation, Probe, Metrics, Safety } from './types';
 import { toMs } from '@/components/polaris/analyzer/analysis';
 export const available = (value: unknown): string | number => value == null || value === '' ? '—' : typeof value === 'string' || typeof value === 'number' ? value : '—';
@@ -33,26 +35,7 @@ export function toLegacyCallflow(value: unknown, procedures: unknown, correlatio
   const pagination = body['pagination'] && typeof body['pagination'] === 'object' ? body['pagination'] as RecordData : {};
   const loadedEvents = Number(pagination['loaded_events'] ?? pagination['returned_events'] ?? events.length);
   const totalEvents = Number(pagination['total_events'] ?? events.length);
-  // 2.4.0 (ANR1 #10 6883006379) — N3 : la payload réelle
-  // `/api/v1/sessions/:id/callflow` renvoie `nodes: []` quand
-  // le callflow n'a pas été rendu côté backend (cas prod
-  // `5g-session-c330d205adafa233`). Le test `Array.isArray(nodes)`
-  // passait pour un array **vide** → `.map(...)` renvoyait `[]`
-  // → `d.nodes = []` → `nodeIdx` renvoie -1 pour tous les
-  // participants → les lignes du ladder n'avaient aucune
-  // coordonnée → aucun message visible (21 events pourtant
-  // présents). Correctif : on tombe sur le calcul dérivé des
-  // events (participants observés) dès que `body['nodes']` est
-  // absent **OU** vide.
-  const explicitNodes = Array.isArray(body['nodes']) && body['nodes'].length
-    ? body['nodes'].map(n => typeof n === 'string' ? n : str((n as RecordData)['name']))
-    : null;
-  // 2.8.12 (lot 28, défaut 3) — chaque participant observé a sa colonne :
-  // un participant absent de `nodes` donnait nodeIdx = -1 (flèche hors
-  // des colonnes). Un participant vide devient la colonne « Inconnu »,
-  // jamais empruntée à un autre champ.
-  const observed = [...new Set(events.flatMap(e => [ladderParticipant(e.source_participant), ladderParticipant(e.destination_participant)]))];
-  const nodes = orderLadderNodes(withObservedParticipants(explicitNodes ?? [], observed));
+  const nodes=orderLadderNodes(events.flatMap(e=>[ladderParticipant(e.source_participant),ladderParticipant(e.destination_participant)]));
   const edgeBody = correlations && typeof correlations === 'object' && !Array.isArray(correlations) ? correlations as RecordData : {};
   const edges = Array.isArray(correlations) ? records<Correlation>(correlations) : records<Correlation>(edgeBody['edges'] ?? edgeBody['correlations']);
   const links = edges.map(c => {
@@ -323,32 +306,6 @@ export function filterSessionRows<T extends RecordData>(draft: Draft, rows: T[],
  * d'une session commençant par du PFCP affichait SMF, UPF, gNB, AMF).
  * Un nœud inconnu garde son ordre d'apparition, après les nœuds connus.
  */
-const LADDER_RANK: Array<[RegExp, number]> = [
-  [/^(ue|nr-?ue|srsue)/i, 0],
-  [/^(gnb|ng-?ran|enb|srsenb|ran)/i, 10],
-  [/^amf/i, 20],
-  [/^mme/i, 21],
-  [/^smf/i, 30],
-  [/^(sgw-?c|sgwc)/i, 31],
-  [/^(pgw-?c|pgwc)/i, 32],
-  [/^upf/i, 40],
-  [/^(sgw-?u|sgwu|sgw)$/i, 41],
-  [/^(pgw-?u|pgwu|pgw)$/i, 42],
-  [/^ausf/i, 50],
-  [/^udm/i, 51],
-  [/^udr/i, 52],
-  [/^pcf/i, 53],
-  [/^nrf/i, 54],
-  [/^nssf/i, 55],
-  [/^bsf/i, 56],
-  [/^hss/i, 57],
-  [/^pcrf/i, 58],
-  [/^p-?cscf/i, 60],
-  [/^i-?cscf/i, 61],
-  [/^s-?cscf/i, 62],
-  [/^(dn|internet|data ?network)/i, 70],
-];
-
 /** 2.8.15 (lot 28, défaut 2, arbitrage cœur #10 7263693618 §2) — ordre
  * d'AFFICHAGE du Ladder ; l'ordre canonique `(capture_id, seq)` des données,
  * celui de l'API, ne change pas.
@@ -404,27 +361,4 @@ export const UNKNOWN_LADDER_NODE = 'Inconnu';
 export function ladderParticipant(value: unknown): string {
   const name = str(value);
   return name === '—' ? UNKNOWN_LADDER_NODE : name;
-}
-/** Même règle que `nodeIdx` du Ladder : AUSF et UDM partagent `AUSF/UDM`. */
-function ladderColumnPresent(nodes: string[], node: string): boolean {
-  return nodes.includes(node) || ((node === 'AUSF' || node === 'UDM') && nodes.includes('AUSF/UDM'));
-}
-function withObservedParticipants(explicit: string[], observed: string[]): string[] {
-  const out = [...explicit];
-  for (const node of observed) if (!ladderColumnPresent(out, node)) out.push(node === 'AUSF' || node === 'UDM' ? 'AUSF/UDM' : node);
-  return out;
-}
-
-export function ladderNodeRank(node: string): number {
-  if (node === UNKNOWN_LADDER_NODE) return 10000;
-  const name = node.trim();
-  const hit = LADDER_RANK.find(([pattern]) => pattern.test(name));
-  return hit ? hit[1] : 1000;
-}
-
-export function orderLadderNodes(nodes: string[]): string[] {
-  return nodes
-    .map((node, index) => ({ node, index, rank: ladderNodeRank(node) }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
-    .map(entry => entry.node);
 }

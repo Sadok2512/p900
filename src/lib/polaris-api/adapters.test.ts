@@ -89,7 +89,7 @@ describe('POLARIS data rules', () => {
     expect(d.msgs[0]).toEqual(['N2','InitialUEMessage','gNB → AMF', null, null, null]);
     expect(d.msgs[2]).toEqual(['N4','PFCP Session Establishment Request','SMF → UPF', null, null, null]);
   });
-  it('toLegacyCallflow honours explicit nodes when the backend provides them', () => {
+  it('toLegacyCallflow uses only endpoints that appear in the events', () => {
     const d = toLegacyCallflow({
       events: [
         { event_id:'x', interface:'N2', message_name:'m',
@@ -97,14 +97,13 @@ describe('POLARIS data rules', () => {
       ],
       nodes: ['AMF','gNB','AUSF/UDM'],
     }, {}, {});
-    // 2.6.1 : l'ensemble explicite du backend est respecté, rangé dans l'ordre réseau.
-    expect(d.nodes).toEqual(['gNB','AMF','AUSF/UDM']);
+    expect(d.nodes).toEqual(['gNB','AMF']);
   });
   // 2.8.12 (lot 28, défaut 3, ordre cœur #10 7263518817) — invariant du
   // Ladder : chaque participant de chaque message a SA colonne. Avant,
   // un participant absent de `nodes` (ou vide) donnait nodeIdx = -1 et
   // la flèche partait du bord gauche, hors de toute colonne.
-  const columnOf = (nodes: string[], n: string) => nodes.indexOf(n === 'AUSF' || n === 'UDM' ? 'AUSF/UDM' : n);
+  const columnOf = (nodes: string[], n: string) => nodes.indexOf(n);
   const everyParticipantHasAColumn = (d: { nodes: string[]; msgs: unknown[][] }) =>
     d.msgs.every(m => String(m[2]).split(' → ').every(p => columnOf(d.nodes, p) >= 0));
   it('gives a column to a participant missing from explicit nodes (lot 28)', () => {
@@ -118,9 +117,7 @@ describe('POLARIS data rules', () => {
       nodes: ['gNB','AMF','AUSF/UDM'],
     }, {}, {});
     expect(everyParticipantHasAColumn(d)).toBe(true);
-    expect(d.nodes.slice(0, 3)).toEqual(['gNB','AMF','AUSF/UDM']);
-    expect(d.nodes).toContain('SCP');
-    expect(d.nodes.filter(n => n === 'AUSF' || n === 'UDM')).toEqual([]);
+    expect(d.nodes).toEqual(['AMF','AUSF','UDM','SCP']);
   });
   it('shows an unknown participant as an explicit Inconnu column, never off the chart (lot 28)', () => {
     for (const nodes of [[], ['gNB','AMF']]) {
@@ -139,7 +136,7 @@ describe('POLARIS data rules', () => {
       expect(d.nodes.filter(n => n === '—')).toEqual([]);
     }
   });
-  it('derived columns merge AUSF and UDM into the AUSF/UDM column the Ladder draws (lot 28)', () => {
+  it('keeps AUSF and UDM in separate columns with SBI as the first event', () => {
     const d = toLegacyCallflow({
       events: [
         { event_id:'a1', interface:'SBI', message_name:'POST /nausf-auth/v1/ue-authentications',
@@ -150,8 +147,8 @@ describe('POLARIS data rules', () => {
       nodes: [],
     }, {}, {});
     expect(everyParticipantHasAColumn(d)).toBe(true);
-    expect(d.nodes.filter(n => n === 'AUSF/UDM').length).toBe(1);
-    expect(d.nodes.filter(n => n === 'AUSF' || n === 'UDM')).toEqual([]);
+    expect(d.nodes).toEqual(['AMF','AUSF','UDM']);
+    expect(d.msgs[1]?.[2]).toBe('AUSF → UDM');
   });
   // 2.8.13 (lot 28, défaut 5, ordre cœur #10 7263693618) — le Résultat
   // d'une ligne n'est JAMAIS tiré de `state` (état de cycle de vie :
@@ -252,13 +249,18 @@ describe('2.6.1 ordre canonique du ladder', () => {
     const { orderLadderNodes } = await import('./adapters');
     expect(orderLadderNodes(['SMF', 'UPF', 'gNB', 'AMF'])).toEqual(['gNB', 'AMF', 'SMF', 'UPF']);
     expect(orderLadderNodes(['UDM', 'UPF', 'UE', 'AMF', 'gNB', 'SMF'])).toEqual(['UE', 'gNB', 'AMF', 'SMF', 'UPF', 'UDM']);
+    expect(orderLadderNodes(['AMF','SMF','UDM','UDR','PCF','NRF','NSSF','BSF','UPF','AUSF','gNB','UE']))
+      .toEqual(['UE','gNB','AMF','SMF','UPF','AUSF','UDM','UDR','PCF','BSF','NRF','NSSF']);
   });
-  it('LTE : UE, eNB, MME, SGW-C, PGW-C, SGW-U, PGW-U', async () => {
+  it('LTE : UE, eNB, MME, HSS, SGW, PGW, PCRF, IMS', async () => {
     const { orderLadderNodes } = await import('./adapters');
-    expect(orderLadderNodes(['PGW-U', 'MME', 'SGW-C', 'eNB', 'PGW-C', 'SGW-U', 'UE'])).toEqual(['UE', 'eNB', 'MME', 'SGW-C', 'PGW-C', 'SGW-U', 'PGW-U']);
+    expect(orderLadderNodes(['AS','PGW-U','S-CSCF','PCRF','MME','SGW-C','HSS','eNB','PGW-C','P-CSCF','SGW-U','UE','I-CSCF']))
+      .toEqual(['UE','eNB','MME','HSS','SGW-C','SGW-U','PGW-C','PGW-U','PCRF','P-CSCF','I-CSCF','S-CSCF','AS']);
   });
-  it('un nœud inconnu reste après les connus, dans son ordre d’apparition', async () => {
+  it('ordonne les instances et les nœuds inconnus indépendamment de l’arrivée', async () => {
     const { orderLadderNodes } = await import('./adapters');
-    expect(orderLadderNodes(['X1', 'AMF', 'X2', 'gNB'])).toEqual(['gNB', 'AMF', 'X1', 'X2']);
+    const nodes=['X2','AMF','X1','gNB-2','gNB-1','X1'];
+    expect(orderLadderNodes(nodes)).toEqual(['gNB-1','gNB-2','AMF','X1','X2']);
+    expect(orderLadderNodes([...nodes].reverse())).toEqual(orderLadderNodes(nodes));
   });
 });

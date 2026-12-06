@@ -1014,6 +1014,24 @@ describe('main screens with simulated REST responses',()=>{
       procedure:'Test procedure',timestamp:{seconds:1796400000,nanoseconds:123400000},...event,
     })}));
   }
+  it('orders Live Ladder nodes even when SBI arrives first, preserving both arrow directions', async()=>{
+    const send=await openLiveDesignTrace();
+    const flow=()=>document.querySelector('.live-ladder-canvas')!;
+    const nodeNames=()=>Array.from(flow().querySelectorAll('[data-flow-node]'),node=>node.getAttribute('data-flow-node'));
+    send({event_id:'sbi',interface:'SBI',protocol:'HTTP/2',message_name:'SBI first',source:{network_function:'UDM'},destination:{network_function:'AUSF'}});
+    expect(nodeNames()).toEqual(['AUSF','UDM']);
+    send({event_id:'n4',interface:'N4',protocol:'PFCP',message_name:'N4 next',source:{network_function:'SMF'},destination:{network_function:'UPF'}});
+    send({event_id:'n2',interface:'N2',protocol:'NGAP',message_name:'Access request'});
+    send({event_id:'n2-response',interface:'N2',protocol:'NGAP',message_name:'Access response',source:{network_function:'AMF'},destination:{network_function:'gNB'}});
+    expect(nodeNames()).toEqual(['gNB','AMF','SMF','UPF','AUSF','UDM']);
+    const position=(name:string)=>Number(flow().querySelector(`[data-flow-node="${name}"] text`)?.getAttribute('x'));
+    const arrow=(name:RegExp)=>screen.getByRole('button',{name}).querySelector('svg path');
+    const gnb=position('gNB'),amf=position('AMF');
+    expect(gnb).toBeLessThan(amf);
+    expect(arrow(/^Access request/)?.getAttribute('d')).toMatch(new RegExp(`^M${amf},.* l-7,-3.5`));
+    expect(arrow(/^Access response/)?.getAttribute('d')).toMatch(new RegExp(`^M${gnb},.* l7,-3.5`));
+  });
+
   it('Live Trace keeps replay hidden and counts only current messages', async()=>{
     const send=await openLiveDesignTrace();
     const flow=()=>document.querySelector('.live-trace-scroll')!;
