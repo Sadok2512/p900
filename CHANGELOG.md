@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.62 — 2026-12-06
+
+- Rétablit le fond OpenStreetMap standard et propose un repère navigateur local, sous autorisation, pour une cellule sans coordonnées.
+
 ## 2.10.61 — 2026-12-06
 
 - Fixe la hauteur de la barre d’état à 24 px et préserve l’espace de travail au redimensionnement.
