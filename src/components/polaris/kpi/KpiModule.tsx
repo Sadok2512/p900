@@ -233,10 +233,10 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
       </WorkspaceTabs>
       {!demo ? <>
         {tab==='dash'&&<DashboardLibrary pendingKpi={dashboardKpi} clearPendingKpi={()=>setDashboardKpi(undefined)} t={workspaceText} english={lang === 'en'}/>}
-        <div className={tab==='catalog'?'flex flex-col flex-1 min-h-0':'hidden'}>
+        <div hidden={tab!=='catalog'} className={tab==='catalog'?'flex flex-col flex-1 min-h-0':'hidden'}>
           <RealKpiCatalogue openEditor={openKpiEditor} t={workspaceText} english={lang === 'en'} admin={admin} definitions={KPIS}/>
         </div>
-        {userKpis.enabled&&kpiEditors.map(editor=><div key={editor.key} className={tab===editor.key?'flex flex-1 min-h-0':'hidden'}>
+        {userKpis.enabled&&kpiEditors.map(editor=><div key={editor.key} hidden={tab!==editor.key} className={tab===editor.key?'flex flex-1 min-h-0':'hidden'}>
           <UserKpiEditor initial={editor.record} users={userRecords} role={userKpis.role} t={workspaceText} english={lang==='en'}
             onTabState={(name,dirty)=>setKpiEditors(items=>{
               const current=items.find(item=>item.key===editor.key);
