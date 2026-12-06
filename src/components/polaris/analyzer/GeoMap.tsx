@@ -6,14 +6,12 @@ import type { GeoPoint } from './geo';
 import type { Feature, FeatureCollection, LineString, Polygon } from 'geojson';
 
 maplibregl.setWorkerUrl(workerUrl);
-const OSM: maplibregl.StyleSpecification = { version: 8, sources: { osm: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© OpenStreetMap contributors' } }, layers: [{ id: 'osm', type: 'raster', source: 'osm' }] };
-const STYLES = { light: 'https://tiles.openfreemap.org/styles/positron', dark: 'https://tiles.openfreemap.org/styles/dark', osm: OSM };
 const RAT_COLORS = { NR: '#2563EB', LTE: '#16A34A' };
 const SOURCE = 'polaris-geo-overlays';
 const location = (p: GeoPoint): [number, number] => [p.lon, p.lat];
 type Options = {
   points: GeoPoint[]; allPoints: GeoPoint[]; trajectory: GeoPoint[]; showAccuracy: boolean; showSectors: boolean;
-  theme: keyof typeof STYLES; sessionKey: string; selectedEvent: number; activeCell: string | null;
+  basemap: {id:string;style:string|maplibregl.StyleSpecification}; detailZoom:number; showLabels:boolean; sessionKey: string; selectedEvent: number; activeCell: string | null;
   onPick: (point: GeoPoint) => void; onFailure: (failed: boolean) => void;
   apiRef: MutableRefObject<{ zoom: (direction: number) => void; fit: (points: GeoPoint[]) => void } | null>;
 };
@@ -44,7 +42,7 @@ function overlays(options: Options, zoom: number): FeatureCollection {
     if (point.kind !== 'ue-estimated' || !point.accuracy_m || point.eventIndex !== selectedEvent) continue;
     features.push({ type: 'Feature', properties: { color: '#0E7490' }, geometry: { type: 'Polygon', coordinates: [arc(point, point.accuracy_m, 0, 360)] } });
   }
-  if (options.showSectors && zoom >= 13) for (const point of points) {
+  if (options.showSectors && zoom >= options.detailZoom) for (const point of points) {
     if (!point.sector) continue;
     const { radius, azimuth, aperture } = point.sector;
     const wedge = [location(point), ...arc(point, radius, azimuth - aperture / 2, aperture), location(point)];
@@ -83,13 +81,13 @@ export default function GeoMap(options: Options) {
   const current = useRef(options);
   current.current = options;
   const refresh = useRef<(() => void) | null>(null);
-  const initialTheme = useRef(options.theme);
+  const initialBasemap = useRef(options.basemap);
   const fitted = useRef<string | null>(null);
-  const { apiRef, theme, points, allPoints, trajectory, activeCell, selectedEvent, showAccuracy, showSectors, sessionKey } = options;
+  const { apiRef, basemap, detailZoom, showLabels, points, allPoints, trajectory, activeCell, selectedEvent, showAccuracy, showSectors, sessionKey } = options;
   useEffect(() => {
     if (!box.current) return;
     const element = box.current;
-    const m = new maplibregl.Map({ container: element, style: STYLES[initialTheme.current], center: [0, 20], zoom: 2, attributionControl: { compact: true } });
+    const m = new maplibregl.Map({ container: element, style: initialBasemap.current.style, center: [0, 20], zoom: 2, attributionControl: { compact: true } });
     map.current = m;
     m.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
     fitted.current = null;
@@ -112,7 +110,7 @@ export default function GeoMap(options: Options) {
         if (!bounds.contains(location(p))) continue;
         const pixel = m.project(location(p));
         const active = p.kind === 'cell' && p.cellId != null && p.cellId === data.activeCell;
-        const key = zoom < 13 && p.kind === 'cell' && !active && !p.serving
+        const key = zoom < data.detailZoom && p.kind === 'cell' && !active && !p.serving
           ? `group:${Math.floor(pixel.x / 44)}:${Math.floor(pixel.y / 44)}:${p.rat}`
           : `${p.kind}:${p.lat}:${p.lon}:${p.cellId ?? ''}:${p.eventIndex ?? ''}`;
         const group = visible.get(key);
@@ -124,7 +122,10 @@ export default function GeoMap(options: Options) {
         if (!p) continue;
         const active = p.kind === 'cell' ? p.cellId != null && p.cellId === data.activeCell : p.eventIndex === data.selectedEvent;
         const endpoint = p === data.trajectory[0] ? 'Premier point' : p === data.trajectory.at(-1) ? 'Dernier point' : '';
-        const key = [data.sessionKey, baseKey, active, endpoint, p.serving, ...group.map(point => JSON.stringify(point))].join('|');
+        const name = data.showLabels && zoom >= data.detailZoom && p.kind==='cell' && !p.site && group.length===1
+          ? p.details['Cellule'] ?? p.cellId
+          : null;
+        const key = [data.sessionKey, baseKey, active, endpoint, p.serving, name, ...group.map(point => JSON.stringify(point))].join('|');
         retained.add(key);
         if (markers.has(key)) continue;
         const el = document.createElement('button');
@@ -139,6 +140,12 @@ export default function GeoMap(options: Options) {
         el.title = group.length > 1 ? `${group.length} observations de cellules` : [endpoint, p.label, p.cellId, p.timestamp].filter(Boolean).join(' · ');
         el.setAttribute('aria-label', el.title);
         el.append(dot);
+        if(name){
+          const label=document.createElement('span');
+          label.className='geo-marker-name';
+          label.textContent=name;
+          el.append(label);
+        }
         el.onclick = e => {
           e.stopPropagation();
           if (group.length > 1) { fit(group); return; }
@@ -166,10 +173,10 @@ export default function GeoMap(options: Options) {
     const failure = () => current.current.onFailure(true);
     m.on('style.load', ready);
     m.on('error', failure);
-    let detailed = m.getZoom() >= 13;
+    let detailed = m.getZoom() >= current.current.detailZoom;
     m.on('moveend', () => {
       markersInView();
-      const next = m.getZoom() >= 13;
+      const next = m.getZoom() >= current.current.detailZoom;
       if (next !== detailed && m.getSource(SOURCE)) draw();
       detailed = next;
     });
@@ -187,16 +194,16 @@ export default function GeoMap(options: Options) {
     };
   }, [apiRef]);
   useEffect(() => {
-    if (initialTheme.current === theme) return;
-    map.current?.setStyle(STYLES[theme]);
-    initialTheme.current = theme;
-  }, [theme]);
+    if (initialBasemap.current.id === basemap.id) return;
+    initialBasemap.current = basemap;
+    map.current?.setStyle(basemap.style,{diff:false});
+  }, [basemap]);
   useEffect(() => {
     if (fitted.current !== sessionKey && allPoints.length && apiRef.current) {
       fitted.current = sessionKey;
       apiRef.current.fit(allPoints);
     }
   }, [allPoints, apiRef, sessionKey]);
-  useEffect(() => { refresh.current?.(); }, [points, trajectory, activeCell, selectedEvent, showAccuracy, showSectors, sessionKey]);
+  useEffect(() => { refresh.current?.(); }, [points, trajectory, activeCell, selectedEvent, showAccuracy, showSectors, showLabels, detailZoom, sessionKey]);
   return <div ref={box} style={{ position: "absolute", inset: 0 }} aria-label="Carte de la session"/>;
 }
