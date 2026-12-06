@@ -9,34 +9,52 @@ const response = (data:unknown) => new Response(JSON.stringify({data,meta:{}}),{
 const provider = (node:React.ReactNode) => <QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>;
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 
-it('saves an observed grouped KPI without time parameters and previews only the saved definition',async()=>{
+it('tests an observed grouped KPI without writing, invalidates a changed draft and saves only the validated definition',async()=>{
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView ??= vi.fn();
   const add=vi.fn();
   const fetcher=vi.fn(async (url: string,options?: RequestInit) => {
     if(url.endsWith('/kpi/dimensions'))return response({interfaces:[{name:'N2',messages:[{name:'UEContextReleaseRequest',attributes:[{name:'cause',count:3}]}]}]});
     if(url.includes('/kpi/dimensions/values'))return response([{value:'radio-connection-with-ue-lost',count:3}]);
     if(url.endsWith('/kpi/user')&&options?.method==='POST')return response({...JSON.parse(String(options.body)),id:'saved-kpi',revision:1,owner_role:'operator'});
-    if(url.includes('/kpi/series?'))return response({series:[{value:'radio-connection-with-ue-lost',points:[{t_ns:'1796428800000000000',value:3}]}]});
+    if(url.includes('/kpi/user/preview?')&&options?.method==='POST')return response({series:[{value:'radio-connection-with-ue-lost',points:[{t_ns:String(BigInt(Date.now())*1_000_000n),value:3}]}]});
     throw new Error('unexpected route '+url);
   });
   vi.stubGlobal('fetch',fetcher);
   render(provider(<UserKpiEditor users={[]} role="operator" t={text=>text} close={vi.fn()} add={add}/>));
+  const select=async(label:string,option:string)=>{
+    fireEvent.click(screen.getByRole('button',{name:label,exact:true}));
+    fireEvent.click(await screen.findByRole('option',{name:option,exact:true}));
+  };
   fireEvent.change(screen.getByLabelText('Nom du KPI'),{target:{value:'Release request par cause'}});
-  await screen.findByRole('option',{name:'N2: NGAP'});
-  fireEvent.change(screen.getByLabelText('Interface'),{target:{value:'N2'}});
-  fireEvent.change(screen.getByLabelText('Message'),{target:{value:'UEContextReleaseRequest'}});
-  fireEvent.change(screen.getByLabelText('Attribut'),{target:{value:'cause'}});
-  fireEvent.change(screen.getByLabelText('Grouper par'),{target:{value:'value'}});
-  expect(fetcher.mock.calls.some(([url])=>url.includes('/kpi/series?'))).toBe(false);
-  fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
-  expect(await within(screen.getByRole('region',{name:'Aperçu Analyzer'})).findByText('radio-connection-with-ue-lost')).toBeInTheDocument();
+  await select('Interface','N2: NGAP');
+  await select('Message','UEContextReleaseRequest');
+  await select('Attribut','cause');
+  fireEvent.click(screen.getByText('Dimensions et filtres'));
+  fireEvent.click(screen.getByRole('checkbox',{name:'Grouper par valeur'}));
+  const saveButton=screen.getByRole('button',{name:'Enregistrer'});
+  const previewButton=screen.getByRole('button',{name:'Tester le KPI'});
+  expect(saveButton).toBeDisabled();
+  fireEvent.click(previewButton);
+  const scope=within(screen.getByRole('region',{name:'Aperçu Analyzer'}));
+  await scope.findByRole('img',{name:'Graphique multi-KPI'});
+  fireEvent.click(scope.getByRole('button',{name:'Tableau'}));
+  expect(await scope.findByText('radio-connection-with-ue-lost')).toBeInTheDocument();
+  expect(fetcher.mock.calls.some(([url])=>url.endsWith('/kpi/user'))).toBe(false);
+  expect(saveButton).toBeEnabled();
+  fireEvent.change(screen.getByLabelText('Nom du KPI'),{target:{value:'Release request par cause vérifiée'}});
+  expect(saveButton).toBeDisabled();
+  fireEvent.click(previewButton);
+  await scope.findByText('radio-connection-with-ue-lost');
+  fireEvent.click(saveButton);
   const save=fetcher.mock.calls.find(([url,options])=>url.endsWith('/kpi/user')&&options?.method==='POST');
-  expect(JSON.parse(String(save?.[1]?.body))).toEqual({name:'Release request par cause',description:'',interface:'N2',message:'UEContextReleaseRequest',attribute:'cause',values:null,group_by:'value',count:'messages',divided_by:null,visibility:'private'});
-  fireEvent.click(screen.getByRole('button',{name:'Ajouter à un dashboard'}));
+  expect(JSON.parse(String(save?.[1]?.body))).toEqual({name:'Release request par cause vérifiée',description:'',interface:'N2',message:'UEContextReleaseRequest',attribute:'cause',values:null,group_by:'value',count:'messages',divided_by:null,visibility:'private'});
+  fireEvent.click(await screen.findByRole('button',{name:'Ajouter à un dashboard'}));
   expect(add).toHaveBeenCalledWith('user:saved-kpi');
 });
 
 it('requests the computed catalogue code and leaves non-computed series absent',async()=>{
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   const fetcher=vi.fn(async (_url: string)=>response({points:[{t_ns:'1796428800000000000',value:2}]}));
   vi.stubGlobal('fetch',fetcher);
   render(provider(<CatalogueChartPanel

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, type PointerEvent, type ReactNode } from 'react';
-import { ChartNoAxesCombined, CircleDashed, Filter, GripVertical, Layers, PanelLeftClose, PanelLeftOpen, Search, Star } from 'lucide-react';
+import { ChartNoAxesCombined, CircleDashed, Filter, GripVertical, Layers, PanelLeftClose, PanelLeftOpen, Plus, Search, Star } from 'lucide-react';
+import {KpiSection, SearchChoice} from './KpiControls';
 import { Button } from '@/components/ui/button';
 import { TreeBranch } from './WorkspaceTree';
 import CatalogueWorkspace from './CatalogueWorkspace';
@@ -93,17 +94,17 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
     ['Propriétaire', userRecord?.owner_role??t('Système')], ['Bibliothèque',t(userRecord?(kpi.group==='mine'?'Mes KPI':'KPI partagés'):'KPI système')], ['Identifiant', kpi.id], ['Version', kpi.ver],
     [english?'Document references':'Références du document',kpi.refs],
   ];
-  if(editor&&userServiceReady)return <UserKpiEditor key={editor==='new'?'new':editor.id} initial={editor==='new'?undefined:editor} users={userRecords} role={api.role} t={t} close={()=>setEditor(undefined)} add={id=>addToDashboard?.(id)}/>;
+  if(editor&&userServiceReady)return <UserKpiEditor key={editor==='new'?'new':editor.id} initial={editor==='new'?undefined:editor} users={userRecords} role={api.role} t={t} english={english} close={()=>setEditor(undefined)} add={id=>addToDashboard?.(id)}/>;
   return <section className="kpi-workspace">
     {leftOpen ? <aside className="kpi-panel kpi-side" style={{ width: leftWidth }} aria-label={t('Catalogue KPI')}>
       {sidebarTabs}
-      <header className="kpi-sidebar-heading"><h2>{t('Catalogue KPI')}</h2>{api.enabled&&<Button size="sm" variant="outline" disabled={!userServiceReady} aria-describedby={userServiceReady?undefined:'user-kpi-availability'} onClick={()=>setEditor('new')}>{t('Nouveau KPI')}</Button>}<Button variant="ghost" size="icon" title={t('Masquer le catalogue')} aria-label={t('Masquer le catalogue')} onClick={() => setLeftOpen(false)}><PanelLeftClose/></Button></header>
+      <header className="kpi-sidebar-heading">{api.enabled&&<Button size="sm" variant="outline" disabled={!userServiceReady} aria-describedby={userServiceReady?undefined:'user-kpi-availability'} aria-label={t('Nouveau KPI')} title={t('Nouveau KPI')} onClick={()=>setEditor('new')}><Plus aria-hidden="true"/></Button>}<Button variant="ghost" size="icon" title={t('Masquer le catalogue')} aria-label={t('Masquer le catalogue')} onClick={() => setLeftOpen(false)}><PanelLeftClose/></Button></header>
       {api.enabled&&!userServiceReady&&<p id="user-kpi-availability" role="status" className="px-3 py-1 text-xs text-muted-foreground">{userServiceStatus}</p>}
       <div className="kpi-sidebar-filters">
         <label className="kpi-search"><Search size={16} aria-hidden="true"/><input aria-label={t('Rechercher un KPI')} placeholder={t('Rechercher un KPI…')} value={search} onChange={event => setSearch(event.target.value)} /></label>
-        <div className="kpi-filter-line"><select aria-label={t('Technologie')} value={technology} onChange={event => setTechnology(event.target.value)}>
-          <option value="">{t('Toutes technologies')}</option>{groups.filter(group=>['LTE','5G NSA','5G SA'].includes(group)).map(group => <option key={group}>{group}</option>)}
-        </select><Button variant="ghost" size="icon" title={t('Filtres')} aria-label={t('Filtres')} aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(!filtersOpen)}><Filter/></Button></div>
+        <div className="kpi-filter-line"><SearchChoice label={t('Technologie')} value={technology} onChange={setTechnology} english={english}
+          options={[{value:'',label:t('Toutes technologies')},...groups.filter(group=>['LTE','5G NSA','5G SA'].includes(group)).map(value=>({value,label:value}))]}/>
+        <Button variant="ghost" size="icon" title={t('Filtres')} aria-label={t('Filtres')} aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(!filtersOpen)}><Filter/></Button></div>
         {filtersOpen&&<div className="kpi-extra-filters"><select aria-label={t('Propriétaire')} value={owner} onChange={event => setOwner(event.target.value)}>
           <option value="">{t('Tous propriétaires')}</option><option value="system">{t('Système')}</option><option value="mine">{t('Personnel')}</option><option value="shared">{t('Partagé')}</option>
         </select><select aria-label={t('Catégorie')} value={category} onChange={event => setCategory(event.target.value)}>
@@ -130,8 +131,11 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
         <div className="kpi-heading"><h3 className="font-semibold">{t('Fiche KPI')}</h3><Button variant="ghost" className="kpi-control ml-auto" aria-pressed={favorite} onClick={toggleFavorite}><Star fill={favorite?'currentColor':'none'}/>{t('Favori')}</Button></div>
         {userRecord&&<Button variant="outline" size="sm" className="m-2" onClick={()=>setEditor(userRecord)}>{t(userRecord.owner_role===api.role||admin?'Modifier':'Ouvrir la définition')}</Button>}
         <dl className="kpi-definition"><dt>{t('Nom')}</dt><dd>{name(kpi)}</dd>
-          {fields.filter(([, field]) => field != null && field !== '').map(([label, field]) => <React.Fragment key={label}><dt>{t(label)}</dt><dd>{field}</dd></React.Fragment>)}
+          {fields.filter(([label,field])=>field!=null&&field!==''&&!['KPI ID','KPI code','Identifiant','Version','Références du document','Document references'].includes(label)).map(([label,field])=><React.Fragment key={label}><dt>{t(label)}</dt><dd>{field}</dd></React.Fragment>)}
         </dl>
+        <KpiSection title={t('Métadonnées techniques')}><dl className="kpi-definition">
+          {fields.filter(([label,field])=>field!=null&&field!==''&&['KPI ID','KPI code','Identifiant','Version','Références du document','Document references'].includes(label)).map(([label,field])=><React.Fragment key={label}><dt>{t(label)}</dt><dd>{field}</dd></React.Fragment>)}
+        </dl></KpiSection>
       </aside></>}
   </section>;
 }

@@ -25,13 +25,15 @@ export default function DashboardGraphEditor({ definitions, graph, title, now, e
 
   return <Dialog open onOpenChange={open=>{if(!open)onClose();}}>
     <DialogContent className="visual-editor" aria-describedby={undefined}>
-      <DialogTitle>{name||t('Graphique')}</DialogTitle>
+      <header className="visual-editor-heading"><span>{t('Modifier le graphique')}</span><DialogTitle>{name||t('Graphique')}</DialogTitle></header>
+      <div className="visual-editor-body">
       <div className="visual-editor-preview">
         {draft.series.length?<VisualGraphView definitions={definitions} graph={draft} range={draft.time} aggregation={draft.aggregation} now={now} refresh={0} t={t} english={english}/>
           :<p className="m-auto text-xs text-muted-foreground">{t('Aucune série configurée')}</p>}
       </div>
-      <GraphSettings definitions={definitions} graph={draft} title={name} range={draft.time} aggregation={draft.aggregation} now={now} english={english}
-        t={t} onGraph={setDraft} onTitle={setName} onTimeValidity={setTimeValid}/>
+      <section className="visual-editor-settings"><GraphSettings definitions={definitions} graph={draft} title={name} range={draft.time} aggregation={draft.aggregation} now={now} english={english}
+        t={t} onGraph={setDraft} onTitle={setName} onTimeValidity={setTimeValid}/></section>
+      </div>
       <footer className="visual-editor-footer">
         {error&&<p role="alert" className="mr-auto text-xs text-danger">{t(error)}</p>}
         <Button type="button" variant="outline" onClick={onClose}>{t('Annuler')}</Button>

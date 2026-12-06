@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.47 — 2026-12-06
+
+- Unifie les contrôles KPI, rend l’éditeur de graphiques latéral dans sa fenêtre temporaire, améliore les axes et ajoute la validation Analyzer d’un brouillon de KPI sans écriture.
+
 ## 2.10.46 — 2026-12-06
 
 - Donne plus de place au call flow provisoire de Live Trace avec une barre compacte et l’état de complétude.

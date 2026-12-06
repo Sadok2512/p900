@@ -1,3 +1,4 @@
+import { chartTimeFormat } from '../kpi/PolarisChart';
 import { Area, Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { LIVE_KPIS } from './live-kpi-catalogue';
 import type { LiveThroughputPoint } from './live-throughput';
@@ -40,6 +41,7 @@ export function LiveKpiChart({graph,data,tracking,t}:{
     return previous&&point.ts-previous.ts>1_000?[{ts:previous.ts+1_000,dl:null,ul:null,total:null},point]:[point];
   });
   const last=samples.at(-1);
+  const tickLabel=chartTimeFormat(end-(samples[0]?.ts??end),'UTC',false);
   if(graph.view==='value')return <div className="live-kpi-values">{defs.map(({series,kpi})=><span key={series.id}><small>{kpi.name}</small><strong>{missing(last?.[series.id])}</strong><small>Mb/s</small></span>)}</div>;
   if(graph.view==='table')return <div className="live-kpi-data-table"><table><thead><tr><th>UTC</th>{defs.map(({kpi})=><th key={kpi.id}>{kpi.name} · Mb/s</th>)}</tr></thead><tbody>
     {samples.map((sample,index)=><tr key={index}><td>{clock(sample.ts)}</td>{defs.map(({series})=><td key={series.id}>{missing(sample[series.id])}</td>)}</tr>)}
@@ -47,7 +49,7 @@ export function LiveKpiChart({graph,data,tracking,t}:{
   return <div className="live-kpi-chart"><ResponsiveContainer width="100%" height="100%">
     <ComposedChart data={points} margin={{top:10,left:0,right:0,bottom:0}}>
       {graph.grid!==false&&<CartesianGrid stroke="var(--border)" vertical={false}/>}
-      <XAxis type="number" scale="time" dataKey="ts" domain={['dataMin','dataMax']} tickFormatter={value=>clock(value).slice(0,5)} stroke="var(--muted-foreground)" fontSize={11} minTickGap={44}/>
+      <XAxis type="number" scale="time" dataKey="ts" domain={['dataMin','dataMax']} tickFormatter={value=>tickLabel.format(value)} stroke="var(--muted-foreground)" fontSize={11} minTickGap={44}/>
       {(['left','right'] as const).filter(side=>defs.some(({series})=>series.axis===side)).map(side=><YAxis key={side} yAxisId={side} orientation={side} domain={[graph[side]?.[0]??0,graph[side]?.[1]??'auto']} unit=" Mb/s" width={68} tickCount={5} stroke="var(--muted-foreground)" fontSize={11}/>)}
       <Tooltip labelFormatter={value=>clock(Number(value))} contentStyle={{background:'var(--card)',borderColor:'var(--border)',color:'var(--foreground)',fontSize:12}}/>
       {graph.legend!==false&&<Legend verticalAlign="bottom" iconType="plainline" wrapperStyle={{fontSize:11}}/>}
@@ -57,7 +59,7 @@ export function LiveKpiChart({graph,data,tracking,t}:{
         const props={dataKey:series.id,name:kpi.name,yAxisId:series.axis,stroke:color,isAnimationActive:false};
         if(series.type==='bar')return <Bar key={series.id} {...props} fill={color}/>;
         if(series.type==='area')return <Area key={series.id} {...props} type="linear" fill={color} fillOpacity={.05} connectNulls={false} strokeWidth={series.size??1.6} strokeDasharray={strokeDasharray}/>;
-        return <Line key={series.id} {...props} type="linear" connectNulls={false} strokeWidth={series.type==='points'?0:series.size??1.6} strokeDasharray={strokeDasharray} dot={series.type==='points'?{r:series.size??2}:false}/>;
+        return <Line key={series.id} {...props} type="linear" connectNulls={false} strokeWidth={series.type==='points'?0:series.size??1.6} strokeDasharray={strokeDasharray} dot={series.type==='points'?{r:series.size??2}:samples.filter(sample=>sample[series.id]!=null).length===1?{r:2.5}:false}/>;
       })}
     </ComposedChart>
   </ResponsiveContainer></div>;

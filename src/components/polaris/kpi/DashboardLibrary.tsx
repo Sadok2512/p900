@@ -287,7 +287,7 @@ export default function DashboardLibrary({t,english=false,sidebarTabs,pendingKpi
         <table className="dashboard-table w-full whitespace-nowrap text-left text-xs" aria-label={t(categories[category]??categories[0])}>
           <thead className="sticky top-0 bg-surface-2"><tr>{columns.map(column=><th className="px-3 py-2" key={column} scope="col">{t(column)}</th>)}</tr></thead>
           <tbody>{filtered(byCategory(category)).map(item=><tr key={item.id}>
-            <td><Button variant="ghost" className={control} aria-label={t('Favori')+' '+item.name} aria-pressed={favoriteIds.includes(item.id)} onClick={()=>toggleFavorite(item.id)}>{favoriteIds.includes(item.id)?'★':'☆'}</Button></td>
+            <td><Button variant="ghost" size="icon" className="dashboard-favorite" aria-label={t('Favori')+' '+item.name} aria-pressed={favoriteIds.includes(item.id)} onClick={()=>toggleFavorite(item.id)}><Star fill={favoriteIds.includes(item.id)?'currentColor':'none'}/></Button></td>
             <td><Button variant="ghost" className="font-semibold hover:underline" onClick={()=>select(item.id)}>{item.name}</Button></td><td>{item.owner_role===SYSTEM_OWNER?t('Système'):item.owner_role}</td><td>{t(item.visibility==='shared'?'Partagé':'Privé')}</td><td>{item.widget_count}</td><td>{item.owner_role===SYSTEM_OWNER?'—':timestamp(item.updated_at_ns)}</td>
             <td><div className="dashboard-row-actions">
               <Button variant="ghost" size="icon" aria-label={t('Ouvrir')+' '+item.name} title={t('Ouvrir')} onClick={()=>select(item.id)}><FolderOpen/></Button>
