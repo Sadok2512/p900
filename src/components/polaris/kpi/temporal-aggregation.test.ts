@@ -25,7 +25,7 @@ describe('independent temporal aggregation',()=>{
 
 describe('validated server calculation requests',()=>{
   it('sends the actual fifteen-minute interval to KPI queries',async()=>{
-    const fetcher=vi.fn(async()=>new Response(JSON.stringify({data:{points:[]},meta:{}}),{status:200}));vi.stubGlobal('fetch',fetcher);
+    const fetcher=vi.fn(async(_url:string)=>new Response(JSON.stringify({data:{points:[]},meta:{}}),{status:200}));vi.stubGlobal('fetch',fetcher);
     await aggregatedSeries('kpi.sessions.total',range,0,'15m',new AbortController().signal);
     expect(String(fetcher.mock.calls[0]?.[0])).toContain('step=900');
   });
