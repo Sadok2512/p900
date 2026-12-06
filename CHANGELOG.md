@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.60 — 2026-12-06
+
+- Conserve les axes, les grilles et la légende des graphiques lorsque les mesures manquent, avec un état explicite.
+
 ## 2.10.59 — 2026-12-06
 
 - Limite le compteur Live Trace au direct et rend l’historique antérieur accessible à la demande.
