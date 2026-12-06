@@ -45,6 +45,10 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
     } catch { setFavorites([]); }
   }, []);
   const api=useAnalyzerKpis();
+  const userServiceReady=api.users.isSuccess&&Array.isArray(api.users.data?.data);
+  const userServiceStatus=api.users.isPending
+    ? (english?'Checking availability…':'Vérification de la disponibilité…')
+    : (english?'The Analyzer in service does not provide user KPI creation.':'La création de KPI utilisateur nécessite une API disponible sur l’Analyzer en service.');
   const [editor,setEditor]=useState<UserKpi|'new'>();
   const userRecords=Array.isArray(api.users.data?.data)?api.users.data.data:[];
   const groups = [...new Set([...systemGroups,...REFERENCE_GROUPS,...api.definitions.map(kpi=>kpi.group),...(admin?['Probe Health']:[])])];
@@ -89,11 +93,12 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
     ['Propriétaire', userRecord?.owner_role??t('Système')], ['Bibliothèque',t(userRecord?(kpi.group==='mine'?'Mes KPI':'KPI partagés'):'KPI système')], ['Identifiant', kpi.id], ['Version', kpi.ver],
     [english?'Document references':'Références du document',kpi.refs],
   ];
-  if(editor)return <UserKpiEditor key={editor==='new'?'new':editor.id} initial={editor==='new'?undefined:editor} users={userRecords} role={api.role} t={t} close={()=>setEditor(undefined)} add={id=>addToDashboard?.(id)}/>;
+  if(editor&&userServiceReady)return <UserKpiEditor key={editor==='new'?'new':editor.id} initial={editor==='new'?undefined:editor} users={userRecords} role={api.role} t={t} close={()=>setEditor(undefined)} add={id=>addToDashboard?.(id)}/>;
   return <section className="kpi-workspace">
     {leftOpen ? <aside className="kpi-panel kpi-side" style={{ width: leftWidth }} aria-label={t('Catalogue KPI')}>
       {sidebarTabs}
-      <header className="kpi-sidebar-heading"><h2>{t('Catalogue KPI')}</h2>{api.enabled&&<Button size="sm" variant="outline" disabled={!Array.isArray(api.users.data?.data)} onClick={()=>setEditor('new')}>{t('Nouveau KPI')}</Button>}<Button variant="ghost" size="icon" title={t('Masquer le catalogue')} aria-label={t('Masquer le catalogue')} onClick={() => setLeftOpen(false)}><PanelLeftClose/></Button></header>
+      <header className="kpi-sidebar-heading"><h2>{t('Catalogue KPI')}</h2>{api.enabled&&<Button size="sm" variant="outline" disabled={!userServiceReady} aria-describedby={userServiceReady?undefined:'user-kpi-availability'} onClick={()=>setEditor('new')}>{t('Nouveau KPI')}</Button>}<Button variant="ghost" size="icon" title={t('Masquer le catalogue')} aria-label={t('Masquer le catalogue')} onClick={() => setLeftOpen(false)}><PanelLeftClose/></Button></header>
+      {api.enabled&&!userServiceReady&&<p id="user-kpi-availability" role="status" className="px-3 py-1 text-xs text-muted-foreground">{userServiceStatus}</p>}
       <div className="kpi-sidebar-filters">
         <label className="kpi-search"><Search size={16} aria-hidden="true"/><input aria-label={t('Rechercher un KPI')} placeholder={t('Rechercher un KPI…')} value={search} onChange={event => setSearch(event.target.value)} /></label>
         <div className="kpi-filter-line"><select aria-label={t('Technologie')} value={technology} onChange={event => setTechnology(event.target.value)}>
@@ -113,7 +118,7 @@ export default function RealKpiCatalogue({ t, english, admin, definitions, sideb
             return <TreeBranch key={group} label={t(group)} count={items.length} initialOpen={group==='Réseau'||group==='5G SA'} forceOpen={!!search}>{rows(items)}</TreeBranch>;
           })}
         </TreeBranch>
-        {api.enabled&&<>{(['mine','shared'] as const).map(group=>{const items=filtered.filter(item=>item.group===group);return <TreeBranch key={group} label={t(group==='mine'?'Mes KPI':'KPI partagés')} count={items.length} initialOpen forceOpen={!!search}>{rows(items)}</TreeBranch>;})}{api.users.isError&&<p role="status" className="kpi-empty">{t('Service de KPI utilisateur indisponible')}</p>}</>}
+        {api.enabled&&userServiceReady&&<>{(['mine','shared'] as const).map(group=>{const items=filtered.filter(item=>item.group===group);return <TreeBranch key={group} label={t(group==='mine'?'Mes KPI':'KPI partagés')} count={items.length} initialOpen forceOpen={!!search}>{rows(items)}</TreeBranch>;})}</>}
         <TreeBranch label={t('Favoris')} icon={Star} count={filtered.filter(item => favorites.includes(item.id)).length} forceOpen={!!search}>{rows(filtered.filter(item => favorites.includes(item.id)))}</TreeBranch>
         {!filtered.length&&<p className="kpi-empty">{t('Aucun résultat')}</p>}
       </div>

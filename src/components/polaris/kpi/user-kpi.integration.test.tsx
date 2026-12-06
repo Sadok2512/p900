@@ -48,3 +48,24 @@ it('requests the computed catalogue code and leaves non-computed series absent',
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(String(fetcher.mock.calls[0]?.[0])).toContain('kpi=GLB_TOTAL_SESSIONS');
 });
+
+it('explains unavailable user KPI creation without suppressing the system catalogue',async()=>{
+  const {default:RealKpiCatalogue}=await import('./RealKpiCatalogue');
+  const fetcher=vi.fn(async (url:string)=>{
+    if(url.endsWith('/auth/me'))return response({authenticated:true,role:'operator'});
+    if(url.endsWith('/kpi/user'))return new Response(null,{status:404});
+    if(url.endsWith('/kpi/catalog'))return response({sections:[{key:'GLB',name:'Réseau',kpis:[{id:'GLB-1',code:'GLB_TOTAL_SESSIONS',name:'Sessions totales',description:'Sessions',status:'computed'}]}]});
+    return response({points:[]});
+  });
+  vi.stubGlobal('fetch',fetcher);
+  render(provider(<RealKpiCatalogue t={text=>text} english={false} admin={false} definitions={[]} sidebarTabs={null}/>));
+  const notice=await screen.findByText('La création de KPI utilisateur nécessite une API disponible sur l’Analyzer en service.');
+  const action=screen.getByRole('button',{name:'Nouveau KPI'});
+  expect(action).toBeDisabled();
+  expect(action).toHaveAccessibleDescription(notice.textContent);
+  fireEvent.click(action);
+  expect(screen.queryByRole('heading',{name:'Nouveau KPI'})).not.toBeInTheDocument();
+  expect(await screen.findByRole('button',{name:/Sessions totales/})).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(fetcher.mock.calls.some(([url])=>url.includes('/kpi/dimensions'))).toBe(false);
+});

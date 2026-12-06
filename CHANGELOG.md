@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.43 — 2026-12-06
+
+- Désactive la création de KPI utilisateur avec un motif visible si le serveur ne fournit pas son API.
+
 ## 2.10.42 — 2026-12-06
 
 - Raccorde le catalogue et les séries à l’Analyzer, ajoute l’éditeur de KPI utilisateur et leur sélection dans les graphiques.
