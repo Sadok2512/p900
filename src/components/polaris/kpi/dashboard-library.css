@@ -7,8 +7,8 @@
 .dashboard-table td { padding: .375rem .75rem; border-bottom: 1px solid var(--border-subtle); }
 .dashboard-table tr:nth-child(even) td { background: var(--surface-2); }
 .dashboard-table tbody tr:hover td { background: var(--kpi-selected); }
-.dashboard-workspace .dashboard-primary,.visual-editor .dashboard-primary { background: var(--kpi-accent); color: var(--primary-foreground); }
-.dashboard-workspace .dashboard-primary:hover,.visual-editor .dashboard-primary:hover { background: var(--kpi-accent); opacity: .9; }
+.dashboard-workspace .dashboard-primary,.visual-editor .dashboard-primary,.kpi-builder .dashboard-primary { background: var(--kpi-accent); color: var(--primary-foreground); }
+.dashboard-workspace .dashboard-primary:hover,.visual-editor .dashboard-primary:hover,.kpi-builder .dashboard-primary:hover { background: var(--kpi-accent); opacity: .9; }
 .dashboard-workspace button:disabled { opacity: .45; cursor: not-allowed; }
 .dashboard-widget-grid { display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); padding: .375rem; }
 .dashboard-widget { min-width: 0; overflow: auto; margin: .25rem; border: 1px solid var(--border); border-radius: .375rem; }
