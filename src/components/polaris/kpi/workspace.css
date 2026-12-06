@@ -133,6 +133,7 @@
 .query-sidebar .query-filter-toolbar { flex-shrink:0; gap:5px; padding:6px 8px; }
 .query-sidebar .query-filter-toolbar .kpi-search { flex:1 0 100%; }
 .query-sidebar .kpi-filter-line { max-width:100%; min-width:0; }
+.query-sidebar .kpi-filter-line > .kpi-choice { flex:1; width:auto; min-width:0; }
 .query-sidebar .kpi-extra-filters { flex-wrap:wrap; }
 @media (hover:none) {
   .kpi-tree-leaf-actions .kpi-tree-action { opacity:1; }

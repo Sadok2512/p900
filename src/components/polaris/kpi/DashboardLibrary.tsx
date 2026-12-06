@@ -241,7 +241,7 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
       </div></div>}
       {id&&isEditing&&resources==='catalog'&&<GraphResources definitions={definitions} t={t} english={english} onKpi={addKpi}/>}
       {!collapsed&&(!id||!isEditing||resources==='dash')&&<div className="kpi-tree-scroll scroll-thin">{categories.map((label,index)=><TreeBranch key={label} label={t(label)} count={list.data?byCategory(index).length:'—'} icon={[PanelsTopLeft,Star,Layers,Folder,Users][index]??Folder} initialOpen={index!==0&&index===category} storageKey={'polaris-dashboard-library-category:'+index} expandOnSelect={false} forceOpen={!!search&&index===category} active={index===category} onSelect={()=>choose(index)}>
-        {filtered(byCategory(index)).map(item=><TreeLeaf key={item.id} label={item.name} icon={PanelsTopLeft} detail={item.widget_count}
+        {filtered(byCategory(index)).map(item=><TreeLeaf key={item.id} label={item.name} accessibleLabel={item.name} icon={PanelsTopLeft} detail={item.widget_count}
           active={item.id===id} onSelect={()=>select(item.id)}/>)}
       </TreeBranch>)}</div>}
     </nav>}

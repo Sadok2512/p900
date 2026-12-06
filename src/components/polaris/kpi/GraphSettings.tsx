@@ -28,7 +28,7 @@ export function GraphResources({t,english,onKpi,definitions=NETWORK_KPIS}:{t:T;e
   const favoriteKpis=displayed.filter(k=>favorites.includes(k.id));
   const rows=(items:typeof displayed)=>items.map(k=>{
     const label=english?k.en??k.name:k.name;
-    return <TreeLeaf key={k.id} label={label} detail={k.unit} icon={ChartNoAxesCombined} onSelect={onKpi?()=>onKpi(k.id):undefined}
+    return <TreeLeaf key={k.id} label={label} accessibleLabel={label} detail={k.unit} icon={ChartNoAxesCombined} onSelect={onKpi?()=>onKpi(k.id):undefined}
       onDragStart={onKpi?event=>{event.dataTransfer.setData(KPI_DRAG,k.id);event.dataTransfer.effectAllowed='copy';}:undefined}
       action={onKpi&&<Button type="button" variant="ghost" size="icon" className="kpi-tree-action" aria-label={t('Ajouter')+' '+label} onClick={()=>onKpi(k.id)}><Plus size={14}/></Button>}/>;
   });
