@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.45 — 2026-12-06
+
+- Compacte la navigation Administration et rassemble les commandes de sondes dans l’en-tête du tableau.
+
 ## 2.10.44 — 2026-12-06
 
 - Compacte les paramètres et conserve les préférences de thème, de couleur et de langue.

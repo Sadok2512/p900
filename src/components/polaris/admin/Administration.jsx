@@ -43,20 +43,20 @@ function Audit({Card}) {
 }
 
 export default function Administration({Card, nodeManager, hidden, onToggle, onSettings}) {
-  const [tab,setTab] = useState(()=>{ try { return sessionStorage.getItem('polaris-admin-tab') || TABS[0]; } catch { return TABS[0]; } });
+  const [tab,setTab] = useState(()=>{ try { const saved=sessionStorage.getItem('polaris-admin-tab'); return TABS.includes(saved)?saved:TABS[0]; } catch { return TABS[0]; } });
   const pick = x => { setTab(x); try { sessionStorage.setItem('polaris-admin-tab',x); } catch { /* ignore */ } };
   const [probeFocus,setProbeFocus] = useState(null);
   const openProbe = name => { setProbeFocus(name); pick('Node Manager'); };
-  return <div className="flex-1 overflow-auto scroll-thin bg-surface-2">
-    <div className="polaris-content-shell px-8 pt-6 pb-7">
-      <div className="text-[12px] text-muted-foreground">POLARIS</div>
-      <h1 className="text-[28px] font-semibold tracking-[-0.02em] leading-[1.15] text-foreground mt-1">Administration</h1>
-      <div role="tablist" aria-label="Administration" className="flex gap-1 border-b border-border mt-4 mb-5 overflow-x-auto scroll-thin">
-        {TABS.map(x=><button key={x} role="tab" aria-selected={tab===x} onClick={()=>pick(x)} className={`relative shrink-0 h-10 px-3 text-[13.5px] ${tab===x?'text-foreground font-semibold':'text-muted-foreground hover:text-foreground'}`}>{x}{tab===x && <span className="absolute inset-x-3 bottom-0 h-[2px] bg-[var(--app-accent)]"/>}</button>)}
+  return <main className="flex min-h-0 flex-1 flex-col gap-2 bg-surface-2 p-2 text-[13px]">
+    <header className="flex shrink-0 items-center gap-2 rounded-md border border-border bg-card px-2">
+      <h1 className="shrink-0 pr-2 font-semibold">Administration</h1>
+      <div role="tablist" aria-label="Administration" className="flex min-w-0 flex-1 gap-1 overflow-x-auto scroll-thin">
+        {TABS.map((name,index)=><button type="button" key={name} id={'admin-tab-'+index} role="tab" aria-selected={tab===name} aria-controls="admin-panel" onClick={()=>pick(name)}
+          className="h-9 shrink-0 border-b-2 border-transparent px-2 text-muted-foreground hover:bg-surface-2 hover:text-foreground aria-selected:border-brand aria-selected:font-medium aria-selected:text-foreground">{name}</button>)}
       </div>
-      <div role="tabpanel" aria-label={tab}>
-        {tab==='Node Manager' ? (React.isValidElement(nodeManager) && probeFocus ? React.cloneElement(nodeManager,{key:probeFocus,initialOpen:probeFocus}) : nodeManager) : tab==='Network Topology' ? <NetworkTopology onOpenProbe={openProbe}/> : tab==='Modules Visibility' ? <Modules Card={Card} hidden={hidden} onToggle={onToggle}/> : tab==='System Settings' ? <System Card={Card} onSettings={onSettings}/> : <Audit Card={Card}/>}
-      </div>
+    </header>
+    <div id="admin-panel" role="tabpanel" aria-labelledby={'admin-tab-'+TABS.indexOf(tab)} className="min-h-0 flex-1 overflow-auto scroll-thin">
+      {tab==='Node Manager' ? (React.isValidElement(nodeManager) && probeFocus ? React.cloneElement(nodeManager,{key:probeFocus,initialOpen:probeFocus}) : nodeManager) : tab==='Network Topology' ? <NetworkTopology onOpenProbe={openProbe}/> : tab==='Modules Visibility' ? <Modules Card={Card} hidden={hidden} onToggle={onToggle}/> : tab==='System Settings' ? <System Card={Card} onSettings={onSettings}/> : <Audit Card={Card}/>}
     </div>
-  </div>;
+  </main>;
 }

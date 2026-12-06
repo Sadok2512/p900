@@ -1088,12 +1088,11 @@ function Nodes({ initialOpen = null } = {}) {
   const failure = (query,path) => query.isError ? `GET /api/v1${path} → ${query.error?.status ? `HTTP ${query.error.status}` : 'erreur réseau'}` : null;
   if (current) return <ProbeDetails node={current} onBack={()=>setOpen(null)}/>;
   return (
-    <div className="space-y-5">
-      <div className="flex items-center gap-2">
-        <div className="text-[13px] text-muted-foreground">{failure(probes,'/probes') ?? `${nodes.length} sondes enregistrées · POLARIS`}</div>
-        <button type="button" onClick={()=>setRegistering(true)} className="h-8 px-3 rounded-md bg-[var(--app-accent)] text-white text-[12px] font-medium">Ajouter une sonde</button>
-      </div>
-      <Card title="Sondes">
+    <div className="space-y-2">
+      <Card title="Sondes" action={<div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-muted-foreground tabular-nums">{failure(probes,'/probes') ?? `${nodes.length} sondes enregistrées`}</span>
+        <Button type="button" size="sm" onClick={()=>setRegistering(true)}>Ajouter une sonde</Button>
+      </div>}>
         <table className="w-full text-[12.5px]">
           <thead><tr>{['Sonde','Rôle','État','Version servie','CPU','Mémoire','Disque','Dernier contact',''].map(h=><th key={h} className="h-8 px-4 text-left font-medium text-muted-foreground bg-surface-2 border-b border-border-subtle">{h}</th>)}</tr></thead>
           <tbody>
@@ -1116,7 +1115,7 @@ function Nodes({ initialOpen = null } = {}) {
       </Card>
       {registering && <ProbeRegistration backendVersion={version.data?.data?.backend_api} onClose={()=>setRegistering(false)}/>}
       {managing && <ProbeManagement mode={managing.mode} node={managing.node} onClose={()=>setManaging(null)}/>}
-      <div className="text-[11.5px] text-subtle">{demo ? "Données de démo" : "POLARIS"}</div>
+      <div className="text-[11.5px] text-subtle">{demo&&"Données de démo"}</div>
     </div>
   );
 }
