@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.64 — 2026-12-06
+
+- Permet de composer plusieurs graphiques dans le Catalogue KPI, avec des périodes, agrégations et actualisations indépendantes.
+
 ## 2.10.63 — 2026-12-06
 
 - Applique le même ordre de nœuds observés au Ladder de l’Analyzer et aux flèches Live Trace.
