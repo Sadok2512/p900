@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.59 — 2026-12-06
+
+- Limite le compteur Live Trace au direct et rend l’historique antérieur accessible à la demande.
+
 ## 2.10.58 — 2026-12-06
 
 - Affiche les listes 3GPP d’Analyzer 2.58.2 dans les éditeurs de requêtes et de KPI, avec la distinction observé / non observé.
