@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.56 — 2026-12-06
+
+- Ajuste les colonnes de Sessions, les en-têtes et la légende du Ladder ainsi que la recherche dans l’inspecteur.
+
 ## 2.10.55 — 2026-12-06
 
 - Partage le rendu P0 des graphiques et conserve la navigation des espaces POLARIS.
