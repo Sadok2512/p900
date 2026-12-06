@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.44 — 2026-12-06
+
+- Compacte les paramètres et conserve les préférences de thème, de couleur et de langue.
+
 ## 2.10.43 — 2026-12-06
 
 - Désactive la création de KPI utilisateur avec un motif visible si le serveur ne fournit pas son API.

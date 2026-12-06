@@ -1470,74 +1470,59 @@ function QueryEditor({draft,setDraft,dirty,run,save,cancel,sessionRows=[]}) {
 const THEMES = APP_THEMES.map(t => [t.id, t.label, t.hex]);
 function Settings({theme,setTheme,displayMode,setDisplayMode,lang,setLang,onClose}) {
   const version = useVersion();
-  const [sec,setSec]=useState('apparence');
-  const accent = accentOf(theme);
-  const SECS=[['apparence','Apparence','Couleur et thème'],['langue','Langue','Français ou English'],['apropos','À propos','Version et build']];
-  const Card = ({title,desc,children}) => <section className="bg-card rounded-xl border border-border shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-    <div className="px-7 pt-6 pb-5 border-b border-border-subtle"><h2 className="text-[18px] font-semibold tracking-[-0.01em] text-foreground">{title}</h2><p className="mt-1 text-[14px] text-muted-foreground">{desc}</p></div>
-    <div className="p-7">{children}</div></section>;
-  return (
-    <WatermarkedWorkspace>
-      <div className="relative h-36 shrink-0" style={{background:`linear-gradient(120deg, ${accent}, ${accent}CC 60%, ${accent}88)`}}>
-        <svg aria-hidden="true" className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1200 144" preserveAspectRatio="xMidYMid slice">
-          <defs><radialGradient id="polGlow"><stop offset="0" stopColor="#fff" stopOpacity=".9"/><stop offset=".3" stopColor="#cfe8ff" stopOpacity=".35"/><stop offset="1" stopColor="#fff" stopOpacity="0"/></radialGradient></defs>
-          <circle cx="389" cy="22" r="0.6" fill="#fff" opacity="0.39"/><circle cx="643" cy="53" r="0.6" fill="#fff" opacity="0.85"/><circle cx="258" cy="12" r="1.3" fill="#fff" opacity="0.39"/><circle cx="109" cy="61" r="0.6" fill="#fff" opacity="0.87"/><circle cx="757" cy="84" r="0.6" fill="#fff" opacity="0.67"/><circle cx="476" cy="141" r="0.6" fill="#fff" opacity="0.66"/><circle cx="160" cy="60" r="0.6" fill="#fff" opacity="0.66"/><circle cx="672" cy="98" r="0.6" fill="#fff" opacity="0.67"/><circle cx="767" cy="54" r="0.6" fill="#fff" opacity="0.66"/><circle cx="743" cy="71" r="1.3" fill="#fff" opacity="0.78"/><circle cx="559" cy="133" r="1" fill="#fff" opacity="0.51"/><circle cx="953" cy="101" r="0.8" fill="#fff" opacity="0.40"/><circle cx="360" cy="71" r="1" fill="#fff" opacity="0.75"/><circle cx="346" cy="141" r="0.6" fill="#fff" opacity="0.63"/><circle cx="198" cy="49" r="1.3" fill="#fff" opacity="0.58"/><circle cx="1154" cy="11" r="1" fill="#fff" opacity="0.54"/><circle cx="420" cy="72" r="1.3" fill="#fff" opacity="0.39"/><circle cx="112" cy="39" r="0.6" fill="#fff" opacity="0.38"/><circle cx="842" cy="93" r="1.3" fill="#fff" opacity="0.51"/><circle cx="463" cy="96" r="0.6" fill="#fff" opacity="0.87"/><circle cx="427" cy="88" r="1.3" fill="#fff" opacity="0.38"/><circle cx="922" cy="19" r="0.8" fill="#fff" opacity="0.57"/><circle cx="1100" cy="71" r="0.8" fill="#fff" opacity="0.60"/><circle cx="659" cy="127" r="1.3" fill="#fff" opacity="0.83"/><circle cx="334" cy="60" r="1" fill="#fff" opacity="0.73"/><circle cx="457" cy="33" r="0.6" fill="#fff" opacity="0.45"/><circle cx="278" cy="34" r="1.3" fill="#fff" opacity="0.81"/><circle cx="219" cy="41" r="0.8" fill="#fff" opacity="0.58"/><circle cx="443" cy="82" r="0.8" fill="#fff" opacity="0.73"/><circle cx="619" cy="89" r="0.6" fill="#fff" opacity="0.60"/><circle cx="1045" cy="137" r="1.3" fill="#fff" opacity="0.57"/><circle cx="473" cy="69" r="1.3" fill="#fff" opacity="0.38"/><circle cx="81" cy="30" r="0.8" fill="#fff" opacity="0.41"/><circle cx="721" cy="15" r="0.8" fill="#fff" opacity="0.65"/><circle cx="1139" cy="88" r="0.6" fill="#fff" opacity="0.83"/><circle cx="737" cy="21" r="1" fill="#fff" opacity="0.88"/><circle cx="723" cy="68" r="0.6" fill="#fff" opacity="0.82"/><circle cx="1192" cy="67" r="1.3" fill="#fff" opacity="0.52"/><circle cx="173" cy="108" r="1" fill="#fff" opacity="0.61"/><circle cx="830" cy="74" r="0.8" fill="#fff" opacity="0.87"/><circle cx="634" cy="21" r="0.6" fill="#fff" opacity="0.77"/><circle cx="358" cy="93" r="0.6" fill="#fff" opacity="0.73"/><circle cx="313" cy="53" r="0.8" fill="#fff" opacity="0.55"/><circle cx="267" cy="78" r="1" fill="#fff" opacity="0.70"/><circle cx="736" cy="114" r="0.8" fill="#fff" opacity="0.79"/><circle cx="982" cy="107" r="0.8" fill="#fff" opacity="0.46"/><circle cx="591" cy="105" r="0.6" fill="#fff" opacity="0.78"/><circle cx="567" cy="28" r="1" fill="#fff" opacity="0.60"/><circle cx="1124" cy="142" r="1" fill="#fff" opacity="0.39"/><circle cx="123" cy="68" r="1" fill="#fff" opacity="0.46"/><circle cx="749" cy="130" r="0.6" fill="#fff" opacity="0.61"/><circle cx="784" cy="115" r="0.6" fill="#fff" opacity="0.81"/><circle cx="144" cy="56" r="0.8" fill="#fff" opacity="0.61"/><circle cx="214" cy="114" r="1" fill="#fff" opacity="0.40"/><circle cx="1135" cy="104" r="1.3" fill="#fff" opacity="0.57"/><circle cx="1136" cy="104" r="0.8" fill="#fff" opacity="0.90"/><circle cx="33" cy="85" r="1.3" fill="#fff" opacity="0.79"/><circle cx="175" cy="119" r="1.3" fill="#fff" opacity="0.71"/><circle cx="420" cy="79" r="0.8" fill="#fff" opacity="0.36"/><circle cx="959" cy="105" r="0.6" fill="#fff" opacity="0.64"/><circle cx="1120" cy="62" r="0.8" fill="#fff" opacity="0.80"/><circle cx="253" cy="36" r="1" fill="#fff" opacity="0.63"/><circle cx="916" cy="47" r="1.3" fill="#fff" opacity="0.81"/><circle cx="73" cy="107" r="1.3" fill="#fff" opacity="0.71"/><circle cx="978" cy="74" r="0.8" fill="#fff" opacity="0.64"/><circle cx="628" cy="3" r="1.3" fill="#fff" opacity="0.78"/><circle cx="730" cy="112" r="0.8" fill="#fff" opacity="0.44"/><circle cx="568" cy="104" r="0.6" fill="#fff" opacity="0.53"/><circle cx="622" cy="80" r="0.6" fill="#fff" opacity="0.84"/><circle cx="68" cy="28" r="0.6" fill="#fff" opacity="0.77"/>
-          <g opacity=".5" stroke="#fff" strokeWidth=".8" fill="none"><path d="M960 60 L905 78 L862 92 L820 100 L800 124 L752 118 L770 96 L820 100"/></g>
-          {[[905,78],[862,92],[820,100],[800,124],[752,118],[770,96]].map(([x,y],i)=><circle key={i} cx={x} cy={y} r="1.8" fill="#fff"/>)}
-          <circle cx="960" cy="60" r="34" fill="url(#polGlow)"/>
-          <path d="M960 34 L963 57 L986 60 L963 63 L960 86 L957 63 L934 60 L957 57 Z" fill="#fff"/>
-          <path d="M960 48 L962 58 L972 60 L962 62 L960 72 L958 62 L948 60 L958 58 Z" fill="#fff" transform="rotate(45 960 60)" opacity=".8"/>
-          <text x="960" y="104" textAnchor="middle" fill="#fff" fontSize="9" letterSpacing="3" opacity=".75">POLARIS</text>
-        </svg>
-        <button onClick={onClose} className="absolute top-5 left-8 h-9 px-3.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[13px] font-medium backdrop-blur">{t("← Retour")}</button>
-      </div>
-      <div className="polaris-content-shell relative z-10 px-8 -mt-12 pb-16">
-        <div className="flex items-end gap-5 mb-10">
-          <div style={{background:accent}} className="w-24 h-24 rounded-2xl ring-4 ring-white shadow-lg grid place-items-center text-[30px] font-bold text-white">SD</div>
-          <div className="pb-1 pt-14"><h1 className="text-[30px] font-semibold tracking-[-0.02em] leading-[1.15] text-foreground">{t("Paramètres")}</h1><p className="text-[14px] text-muted-foreground">Gérez l’apparence et la langue de POLARIS</p></div>
-        </div>
-        <div className="grid grid-cols-[240px_minmax(0,1fr)] gap-10">
-          <nav className="space-y-1.5">
-            {SECS.map(([k,n,d])=>{const on=sec===k; return (
-              <button key={k} onClick={()=>setSec(k)} className={`w-full text-left px-4 py-3 rounded-lg transition border ${on?'bg-card border-border shadow-sm':'border-transparent hover:bg-white/70'}`}>
-                <div className="flex items-center gap-2.5"><span className="w-1.5 h-5 rounded-full" style={{background:on?accent:'transparent'}}/><div><div className={`text-[14px] ${on?'font-semibold text-foreground':'text-ink-2'}`}>{t(n)}</div><div className="text-[12.5px] text-subtle">{t(d)}</div></div></div>
-              </button>);})}
-          </nav>
-          <div>
-            {sec==='apparence' && <Card title={t("Couleur de l'application")} desc={t("Choisissez la couleur d'accent utilisée dans toute l'interface.")}>
-              <label className="mb-4 flex w-fit items-center gap-3 text-[13px]">
-                {lang==='en'?'Theme':'Thème'}
+  const [section,setSection]=useState('appearance');
+  const label=(fr,en)=>lang==='en'?en:fr;
+  const sections=[
+    ['appearance',label('Apparence','Appearance')],
+    ['language',label('Langue','Language')],
+    ['about',label('À propos','About')],
+  ];
+  return <WatermarkedWorkspace>
+    <div className="relative flex min-h-0 flex-1 flex-col p-2 text-[13px]">
+      <header className="flex shrink-0 items-center gap-2 rounded-md border border-border bg-card px-2 py-1">
+        <Button type="button" size="sm" variant="ghost" onClick={onClose}>{label('← Retour','← Back')}</Button>
+        <h1 className="font-semibold">{label('Paramètres','Settings')}</h1>
+      </header>
+      <div className="mt-2 flex min-h-0 flex-1 gap-2">
+        <nav className="w-40 shrink-0 self-start rounded-md border border-border bg-card p-1" aria-label={label('Sections des paramètres','Settings sections')}>
+          {sections.map(([key,name])=><button type="button" key={key} aria-current={section===key?'page':undefined} onClick={()=>setSection(key)}
+            className="block h-8 w-full truncate rounded-sm border-l-2 border-transparent px-2 text-left text-muted-foreground hover:bg-surface-2 aria-[current=page]:border-brand aria-[current=page]:bg-brand-soft aria-[current=page]:font-medium aria-[current=page]:text-foreground">{name}</button>)}
+        </nav>
+        <div className="min-w-0 flex-1 overflow-auto scroll-thin">
+          <section aria-labelledby="settings-section" className="max-w-3xl rounded-md border border-border bg-card">
+            <h2 id="settings-section" className="border-b border-border px-3 py-2 font-semibold">{sections.find(([key])=>key===section)?.[1]}</h2>
+            {section==='appearance'&&<div className="space-y-3 p-3">
+              <label className="flex items-center justify-between gap-3">
+                {label('Thème','Theme')}
                 <select value={displayMode} onChange={event=>setDisplayMode(event.target.value)} className="h-8 rounded-md border border-border bg-card px-2">
-                  <option value="light">{lang==='en'?'Light':'Clair'}</option>
-                  <option value="dark">{lang==='en'?'Dark':'Sombre'}</option>
+                  <option value="light">{label('Clair','Light')}</option>
+                  <option value="dark">{label('Sombre','Dark')}</option>
                 </select>
               </label>
-              <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">{THEMES.map(([k,n,c])=>{const on=theme===k; return (
-                <button key={k} onClick={()=>setTheme(k)} className={`group text-left rounded-xl border-2 overflow-hidden transition ${on?'shadow-md':'border-border hover:border-border-strong'}`} style={on?{borderColor:c}:{}}>
-                  <div className="h-28 bg-surface-2 p-3 flex flex-col gap-2">
-                    <div className="h-4 rounded flex items-center gap-1.5 px-1.5 bg-card border border-border"><span className="w-2.5 h-2.5 rounded-sm" style={{background:c}}/><span className="h-1 w-8 rounded bg-track"/><span className="ml-auto w-2.5 h-2.5 rounded-full" style={{background:c}}/></div>
-                    <div className="flex-1 rounded bg-card border border-border p-2 space-y-1.5"><span className="block h-1.5 w-3/4 rounded bg-track"/><span className="block h-1.5 w-1/2 rounded bg-track"/><span className="block h-4 w-14 rounded mt-2" style={{background:c}}/></div>
-                  </div>
-                  <div className="px-4 py-3 flex items-center gap-2.5 bg-card"><span className="w-5 h-5 rounded-full" style={{background:c}}/><span className="text-[14px] font-medium">{t(n)}</span><span className="ml-auto font-mono text-[11.5px] text-subtle">{c}</span>
-                    {on && <span className="w-5 h-5 rounded-full grid place-items-center text-white text-[11px]" style={{background:c}}>✓</span>}</div>
-                </button>);})}</div>
-            </Card>}
-            {sec==='langue' && <Card title={t("Langue de l'interface")} desc={t("Choisissez la langue utilisée dans POLARIS.")}>
-              <div className="grid grid-cols-2 gap-5 max-w-[520px]">{[['fr','Français','FR'],['en','English','EN']].map(([k,n,c])=>{const on=lang===k; return (
-                <button key={k} onClick={()=>setLang(k)} className={`rounded-xl border-2 px-5 py-4 flex items-center gap-3 text-left transition ${on?'shadow-md':'border-border hover:border-border-strong'}`} style={on?{borderColor:accent}:{}}>
-                  <span className="w-10 h-10 rounded-lg grid place-items-center text-[13px] font-bold text-white" style={{background:on?accent:'#A3A3A3'}}>{c}</span>
-                  <span className="text-[15px] font-medium">{n}</span>
-                  {on && <span className="ml-auto w-5 h-5 rounded-full grid place-items-center text-white text-[11px]" style={{background:accent}}>✓</span>}
-                </button>);})}</div>
-            </Card>}
-            {sec==='apropos' && <Card title={t("À propos")} desc={t("Versions des composants installés.")}>
-              <div className="grid grid-cols-2 gap-5">{versionComponents(version.data?.data,UI_VERSION).map(([n,v])=>(
-                <div key={n} className="rounded-xl border border-border p-5"><div className="text-[13px] text-muted-foreground">{n}</div><div className="mt-1 text-[26px] font-semibold tracking-tight font-mono" style={{color:accent}}>{v}</div></div>))}</div>
-            </Card>}
-          </div>
+              <fieldset><legend className="mb-1.5">{label('Couleur de l’application','Application accent')}</legend>
+                <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {THEMES.map(([id,name,color])=><Button type="button" variant="outline" size="sm" key={id} aria-pressed={theme===id} onClick={()=>setTheme(id)}
+                    className="justify-start aria-[pressed=true]:border-brand aria-[pressed=true]:bg-brand-soft">
+                    <span className="size-3 rounded-sm border border-border" style={{backgroundColor:color}} aria-hidden="true"/>{t(name)}
+                    {theme===id&&<span className="ml-auto text-brand" aria-hidden="true">✓</span>}
+                  </Button>)}
+                </div>
+              </fieldset>
+            </div>}
+            {section==='language'&&<div className="flex flex-wrap gap-2 p-3">
+              {[['fr','Français'],['en','English']].map(([key,name])=><Button key={key} type="button" variant="outline" size="sm" aria-pressed={lang===key} onClick={()=>setLang(key)}
+                className="aria-[pressed=true]:border-brand aria-[pressed=true]:bg-brand-soft">{name}</Button>)}
+            </div>}
+            {section==='about'&&<dl className="divide-y divide-border">
+              {versionComponents(version.data?.data,UI_VERSION).map(([name,value])=><div key={name} className="flex items-baseline justify-between gap-2 px-3 py-2">
+                <dt className="text-muted-foreground">{name}</dt><dd className="min-w-0 break-all text-right font-mono text-brand">{value}</dd>
+              </div>)}
+            </dl>}
+          </section>
         </div>
       </div>
-    </WatermarkedWorkspace>);
+    </div>
+  </WatermarkedWorkspace>;
 }
 
 /* ---------------- Traffic (flux, santé TCP, applications, congestion) — démo ---------------- */
