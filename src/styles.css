@@ -907,8 +907,8 @@
   .polaris-topbar-tools { gap: 0; }
   .polaris-topbar-secondary, .polaris-topbar-connection { display: none; }
 }
-.topbar-live { border-radius: 6px; border-color: var(--border-subtle); }
-.topbar-live .topbar-status-item { padding-inline: 12px; gap: 8px; border-radius: 5px; }
+.topbar-live { width: 112px; border-radius: 6px; border-color: var(--border-subtle); }
+.topbar-live .topbar-status-item { width: 100%; padding-inline: 12px; gap: 8px; border-radius: 5px; }
 .topbar-live .topbar-status-value { font-size: 11px; letter-spacing: 0; }
 .topbar-live .polaris-live-pulse { animation-duration: 1.8s; }
 .topbar-status-item { --tone: var(--muted-foreground); display: flex; align-items: center; gap: .375rem; height: 100%; padding: 0 .625rem; font-size: 12px; white-space: nowrap; }
@@ -936,4 +936,83 @@ button.topbar-status-item:hover { background: var(--surface-2); }
 
 /* Inter is the workspace face already used by the reference Query Library. */
 .polaris-engineering-workspace { font-family: var(--font-kpi); }
-.polaris-engineering-workspace > :is(.polaris-topbar,.polaris-statusbar) { font-family: var(--font-sans); }
+.polaris-engineering-workspace > .polaris-topbar { font-family: var(--font-sans); }
+
+.polaris-app-shell {
+  --polaris-header-height: 56px;
+  --polaris-statusbar-height: 24px;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+.polaris-app-shell > .polaris-topbar { height: var(--polaris-header-height); }
+.polaris-main-workspace {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.polaris-workspace-notice {
+  position: absolute;
+  z-index: 31;
+  inset: auto 12px 8px auto;
+  max-width: calc(100% - 24px);
+  max-height: 40%;
+  overflow: auto;
+  padding: 6px 12px;
+  border-radius: var(--workspace-control-radius,6px);
+  font-size: 12px;
+}
+.polaris-statusbar {
+  box-sizing: border-box;
+  flex: 0 0 var(--polaris-statusbar-height);
+  height: var(--polaris-statusbar-height);
+  min-height: var(--polaris-statusbar-height);
+  max-height: var(--polaris-statusbar-height);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted-foreground);
+  padding-inline: 16px;
+  font: 400 11.5px/18px var(--font-kpi);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.polaris-statusbar-field {
+  display: grid;
+  min-width: 0;
+  align-items: center;
+}
+.polaris-statusbar-capture { flex: 0 1 156px; grid-template-columns: min(52px, 42%) minmax(0, 1fr); }
+.polaris-statusbar-segments { flex: 0 1 232px; grid-template-columns: min(114px, 57%) minmax(0, 1fr); }
+.polaris-statusbar-field > span, .polaris-statusbar-mode { overflow: hidden; text-overflow: ellipsis; }
+.polaris-statusbar-counter { font-variant-numeric: tabular-nums; }
+.polaris-statusbar-version { flex: none; margin-inline-start: auto; }
+.polaris-statusbar [data-capture-state="CAPTURING"] { color: var(--success); }
+.polaris-statusbar [data-capture-state="CONNECTING"] { color: var(--warning); }
+.polaris-statusbar :is([data-capture-state="DISCONNECTED"],[data-capture-state="ERROR"],[data-capture-state="BLOCKED"]) { color: var(--danger); }
+
+.polaris-topbar-api { position: relative; width: 28px; }
+.polaris-topbar-api-notice {
+  position: absolute;
+  z-index: 35;
+  inset: calc(100% + 15px) 0 auto auto;
+  width: max-content;
+  max-width: min(280px, 42vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--workspace-control-radius,6px);
+  background: var(--card);
+  font-size: 12px;
+}

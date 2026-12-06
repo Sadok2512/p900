@@ -8,6 +8,10 @@ export function DataStatus({ t = (v: string) => v, inline = false }: { t?: (v: s
   // Variante intégrée à la navigation principale : plus de barre intermédiaire ; le libellé n'apparaît que s'il porte une information (connexion en cours ou en erreur).
   // 2.9.3 (cœur #13 7394347496 §3) — jamais de bascule silencieuse : en Démo, « Données de démo » reste affiché.
   // 2.9.3 (cœur #13 7395522501 §2) — pastille d'état, sans texte : verte connectée, orange en connexion, rouge en erreur.
-  if (inline) return <div role="status" title={t(label)} aria-label={t(label)} className="flex items-center gap-2 text-xs text-muted-foreground">{demo && <span className="rounded border border-warning px-1.5 text-warning font-medium">{t('Données de démo')}</span>}{!demo && (health.isPending || health.isError) && <span className={`max-w-[280px] truncate ${health.isError ? 'text-warning' : ''}`} title={t(label)}>{t(label)}</span>}<Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t('Actualiser')} title={t('Actualiser')} onClick={() => client.invalidateQueries({ queryKey: ['polaris'] })}><RefreshCw /></Button></div>;
+  if (inline) return <div role="status" title={t(label)} aria-label={t(label)} className="polaris-topbar-api">
+    {demo && <span className="polaris-topbar-api-notice text-warning">{t('Données de démo')}</span>}
+    {!demo && (health.isPending || health.isError) && <span className={`polaris-topbar-api-notice ${health.isError?'text-warning':''}`} title={t(label)}>{t(label)}</span>}
+    <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={t('Actualiser')} title={t('Actualiser')} onClick={() => client.invalidateQueries({ queryKey: ['polaris'] })}><RefreshCw /></Button>
+  </div>;
   return <div role="status" className="shrink-0 min-h-8 px-4 py-1 border-b border-border bg-muted flex flex-wrap items-center gap-3 text-xs text-muted-foreground"><span>{t(label)}</span><div className="ml-auto flex items-center gap-3"><Button variant="ghost" size="icon" className="h-6 w-6" aria-label={t('Actualiser')} title={t('Actualiser')} onClick={() => client.invalidateQueries({ queryKey: ['polaris'] })}><RefreshCw /></Button></div></div>;
 }

@@ -115,7 +115,8 @@ describe('main screens with simulated REST responses',()=>{
 
   it('2.10.5 Home shows aggregate metrics and hides infrastructure from the standard user', async()=>{
     open('home');
-    await screen.findByText('18');
+    await within(screen.getByRole('main')).findByText('18');
+    expect(within(screen.getByRole('contentinfo',{name:'Barre d’état'})).getByText('18')).toBeInTheDocument();
     expect(screen.getByRole('heading',{name:'Vue d’ensemble'})).toBeInTheDocument();
     expect(screen.getByTestId('capture-stock-percent')).not.toHaveTextContent('%');
     expect(screen.getByTestId('capture-stock-percent')).toHaveTextContent('— Gio / plafond — Gio');

@@ -4,7 +4,7 @@
 .catalogue-panels { flex:1; min-height:0; display:flex; flex-direction:column; padding:10px; }
 .catalogue-chart-panel { flex:1; min-height:170px; min-width:0; display:flex; flex-direction:column; overflow:hidden; background:var(--card); border:1px solid var(--kpi-guide); border-radius:7px; }
 .catalogue-chart-panel[data-active="true"] { border-color:var(--kpi-accent); }
-.catalogue-chart-panel:fullscreen { background:var(--card); padding:12px; }
+.catalogue-chart-panel[data-fullscreen="true"] { position:fixed; z-index:40; inset:var(--polaris-header-height) 0 var(--polaris-statusbar-height); background:var(--card); padding:12px; }
 .catalogue-chart-header { display:flex; align-items:center; gap:4px; flex-shrink:0; padding:6px 8px; border-bottom:1px solid var(--kpi-guide); }
 .catalogue-chart-header h3 { flex:1; min-width:0; font-size:var(--workspace-control-text); font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .catalogue-chart-header button { width:28px; height:28px; padding:0; color:var(--kpi-secondary); }
