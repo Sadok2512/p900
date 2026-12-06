@@ -8,7 +8,7 @@ import { historicalMarker, ladderNodes, showsUncertainLink } from './live-ladder
 
 const META_WIDTH=224;
 
-export default function LiveCallFlow({msgs,selected,onSelect,marks,keyOf,t}) {
+export default function LiveCallFlow({msgs,selected,onSelect,marks,keyOf,t,boundaryIndex=null}) {
   const viewport=useRef(null);
   const [available,setAvailable]=useState(720);
   useEffect(()=>{
@@ -33,7 +33,9 @@ export default function LiveCallFlow({msgs,selected,onSelect,marks,keyOf,t}) {
       <svg width={width} height="32" aria-hidden="true">{nodes.map(name=><CallFlowEntity key={name} x={x(name)} name={name} compact/>)}</svg>
     </div>
     {!msgs.length&&<p className="live-no-data">{t('Aucun message visible.')}</p>}
-    {msgs.map(message=>{
+    {Array.from({length:msgs.length+Number(boundaryIndex!==null)},(_,index)=>{
+      if(index===boundaryIndex)return <div key="trace-start" className="live-trace-start">{t('Début de la trace')}</div>;
+      const message=msgs[index-Number(boundaryIndex!==null&&index>boundaryIndex)];
       const key=keyOf(message),active=selected===key;
       const a=x(message.from),b=x(message.to);
       const full=message.name??'—';
@@ -43,7 +45,7 @@ export default function LiveCallFlow({msgs,selected,onSelect,marks,keyOf,t}) {
       const historical=historicalMarker(message.corr);
       const provenance=historical||(showsUncertainLink(message.corr)?' ·?':'');
       return <button type="button" className="live-ladder-row" key={key} data-live-row={key} data-selected={active}
-        data-marked={marks.includes(key)} aria-pressed={active} onClick={()=>onSelect(key)}
+        data-historical={message.corr==='HISTORIQUE'} data-marked={marks.includes(key)} aria-pressed={active} onClick={()=>onSelect(key)}
         aria-label={`${full} · ${interfaceProtocolLabel(message.ifc,message.proto)}`} title={`${full} · ${message.from} → ${message.to}${provenance}`}>
         <span className="live-ladder-meta"><time title={message.utc}>{message.ts}</time><span><InterfaceBadge name={message.ifc} protocol={message.proto}/>{provenance&&<small>{provenance}</small>}</span></span>
         <svg width={width} height={height} aria-hidden="true">
