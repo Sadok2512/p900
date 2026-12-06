@@ -72,8 +72,8 @@ const detailRequest = { priority: 'detail' as const, timeoutMs: 30_000 };
 // 2.8.14 (lot 28) — le jeu de la ligne accompagne chaque route de détail :
 // un identifiant présent dans deux jeux rend 409 SESSION_AMBIGUOUS sans lui.
 const datasetParams = (dataset?: string | null): QueryParams => dataset ? { dataset_id: dataset } : {};
-export const useSession = (id?: string | number | null, dataset?: string | null) => useResource<Session>(`/sessions/${idPath(id)}`, datasetParams(dataset), id != null, true, detailRequest);
-export const useEvents = (id?: string | number | null, dataset?: string | null) => useResource<Event[]>(`/sessions/${idPath(id)}/events`, datasetParams(dataset), id != null, true, detailRequest);
+export const useSession = (id?: string | number | null, dataset?: string | null) => useResource<Session>(`/sessions/${idPath(id)}`, datasetParams(dataset), id != null, true, {...detailRequest,keepIdentities:true});
+export const useEvents = (id?: string | number | null, dataset?: string | null) => useResource<Event[]>(`/sessions/${idPath(id)}/events`, datasetParams(dataset), id != null, true, {...detailRequest,screenTree:true});
 export const useProcedures = (id?: string | number | null, dataset?: string | null) => useResource<RecordData[]>(`/sessions/${idPath(id)}/procedures`, datasetParams(dataset), id != null, true, detailRequest);
 type CallflowPage = Envelope<RecordData | Event[]>;
 type CallflowPageFetcher = (params: QueryParams) => Promise<CallflowPage>;
@@ -138,7 +138,7 @@ export async function fetchAllCallflowPages(id: string | number, fetchPage: Call
 
 export const useCallflow = (id?: string | number | null, dataset?: string | null) => useQuery({
   queryKey: ['polaris', 'api', `/sessions/${idPath(id)}/callflow`, { limit: 100, ...datasetParams(dataset) }],
-  queryFn: ({ signal }) => fetchAllCallflowPages(id!, (params) => request<RecordData | Event[]>(`/sessions/${idPath(id)}/callflow`, { ...detailRequest, params: { ...params, ...datasetParams(dataset) }, signal })),
+  queryFn: ({ signal }) => fetchAllCallflowPages(id!, (params) => request<RecordData | Event[]>(`/sessions/${idPath(id)}/callflow`, { ...detailRequest, screenTree:true, params: { ...params, ...datasetParams(dataset) }, signal })),
   enabled: id != null,
   retry: false,
   refetchOnWindowFocus: false,
@@ -219,7 +219,7 @@ export async function fetchAllFilteredSessions(body: Record<string, unknown>, fe
 export function useSessionFilter() {
   const { demo } = usePolarisMode(); const client = useQueryClient();
   const [publicationRetrySeconds, setPublicationRetrySeconds] = useState<number | null>(null);
-  const mutation = useMutation({ mutationFn: async (draft: Draft) => { const unsupported = querySupport(draft, demo); if (unsupported) throw new PolarisApiError('UNAVAILABLE', unsupported, 0); return demo ? demoResponse<Session[]>('/sessions/filter') as Envelope<Session[]> : fetchAllFilteredSessions(filterBody(draft), (body) => request<Session[]>('/sessions/filter', { method: 'POST', body, keepIdentities: true, retryHeavyWork: true, onHeavyWorkRetry: setPublicationRetrySeconds })); }, onSuccess: () => { client.invalidateQueries({ queryKey: ['polaris', 'api', '/sessions'] }); } });
+  const mutation = useMutation({ mutationFn: async (draft: Draft) => { const unsupported = draft.storedFilter ? null : querySupport(draft, demo); if (unsupported) throw new PolarisApiError('UNAVAILABLE', unsupported, 0); return demo ? demoResponse<Session[]>('/sessions/filter') as Envelope<Session[]> : fetchAllFilteredSessions(draft.storedFilter ?? filterBody(draft), (body) => request<Session[]>('/sessions/filter', { method: 'POST', body, keepIdentities: true, retryHeavyWork: true, onHeavyWorkRetry: setPublicationRetrySeconds })); }, onSuccess: () => { client.invalidateQueries({ queryKey: ['polaris', 'api', '/sessions'] }); } });
   return { ...mutation, publicationRetrySeconds };
 }
 export function estimateSessionDraft(draft: Draft, signal: AbortSignal) {

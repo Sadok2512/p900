@@ -449,7 +449,7 @@ function normalizeDraft(draft) {
 }
 
 
-export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,save,cancel,storedApplication,onApplication,sessionRows=[]}) {
+export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,save,saving=false,cancel,storedApplication,onApplication,sessionRows=[]}) {
   const d = normalizeDraft(draft);
   const { demo } = usePolarisMode();
   const datasets = useDatasets();
@@ -571,7 +571,7 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
        {summaryDraft&&<><span>{summaryDraft.rat}{summaryDraft.nodes.length?' · '+summaryDraft.nodes.join(' · '):''}</span><span>{summaryPeriod}</span><span>{criteria.length} critère{criteria.length!==1?'s':''} appliqué{criteria.length!==1?'s':''}</span></>}
      </>}>
      <ActionButton type="button" variant="outline" disabled={executing} onClick={cancel}>Annuler</ActionButton>
-     <ActionButton type="button" variant="outline" disabled={!canAct} onClick={()=>save({...applied.snapshot,name:d.name})}>Enregistrer</ActionButton>
+     <ActionButton type="button" variant="outline" disabled={!canAct||saving} onClick={()=>save({...applied.snapshot,name:d.name})}>Enregistrer</ActionButton>
      <ActionButton type="button" disabled={!canAct} onClick={()=>run({...applied.snapshot,name:d.name})} className="query-builder-primary"><Play size={14}/> Exécuter</ActionButton>
    </BuilderFooter>
   </div>;

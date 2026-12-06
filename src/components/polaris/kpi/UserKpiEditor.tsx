@@ -1,3 +1,5 @@
+import { useVersion } from '@/lib/polaris-api';
+import { analyzerAtLeast } from '@/lib/saved-query-api';
 import { criteriaValues, type CriteriaValue } from '../query/criteria-values';
 import { chartRequestError } from './PolarisChart';
 import { ApplyCriteria, BuilderFooter, BuilderName, Card, CriteriaBar, NetworkScope, ProtocolExplorer, catalogMessages, type ProtocolMessage } from '../query/SessionQueryEditor';
@@ -63,7 +65,9 @@ export function UserKpiEditor({initial,users,role,t,close,add,onTabState,english
   const appliedNow=applied!==undefined&&JSON.stringify(applied)===JSON.stringify(draft);
   useEffect(()=>{onTabState?.(draft.name,dirty);},[draft.name,dirty,onTabState]);
   const cancel=()=>{if(!dirty||window.confirm(t('Abandonner les modifications non enregistrées ?')))close();};
-  const localValid=!!draft.name.trim()&&!!draft.interface&&!!draft.message&&(draft.values==null||draft.values.length>0&&draft.values.length<=50);
+  const version=useVersion();
+  const maxValues=analyzerAtLeast(version.data?.data?.backend_api,58,3)?256:50;
+  const localValid=!!draft.name.trim()&&!!draft.interface&&!!draft.message&&(draft.values==null||draft.values.length>0&&draft.values.length<=maxValues);
   const preview=useQuery({
     queryKey:['polaris','user-kpi-preview',role,tested],
     queryFn:({signal})=>{
@@ -119,7 +123,7 @@ export function UserKpiEditor({initial,users,role,t,close,add,onTabState,english
           <Card title={t('Source du KPI')}>
             {dimensions.isError?<p role="alert" className="text-xs text-danger">{dimensions.error.message}</p>:dimensions.isPending?<p role="status" className="text-xs">{t('Chargement du catalogue…')}</p>:
               <ProtocolExplorer d={{rat:'',conds:criterion.length?[criterion]:[]}} up={()=>{}} messages={messages} reserveHeight={170} appliedCriteria={appliedNow&&criterion.length?[criterion]:[]}
-                source={{maxValues:50,...(initial?.message?{initial:{interface:initial.interface,protocol,message:initial.message}}:{}),
+                source={{maxValues,...(initial?.message?{initial:{interface:initial.interface,protocol,message:initial.message}}:{}),
                   onMessage:setSource,
                   valuesOf:(item,path)=>draft.message===item.name&&draft.interface===item.interface&&draft.attribute===path?draft.values??[]:[],
                   onValues:(item,path,values)=>patch({interface:item.interface,message:item.name,attribute:path,values:values.length?values:null,group_by:draft.attribute===path?draft.group_by:'none'}),
@@ -147,7 +151,7 @@ export function UserKpiEditor({initial,users,role,t,close,add,onTabState,english
       <CriteriaBar label={t('Critères sélectionnés')} count={(draft.message?1:0)+' '+t('critère')} actions={<ApplyCriteria disabled={!localValid||appliedNow||busy} onClick={()=>setApplied(structuredClone(draft))} label={t('Appliquer')}/>}>
         {draft.message&&<span className="query-builder-chip"><InterfaceBadge name={draft.interface} protocol={protocol}/><span className="truncate">{draft.message}{draft.attribute?' · '+draft.attribute:''}{draft.values?.length?' = '+draft.values.join(' · '):''}</span><button type="button" aria-label={t('Retirer ce critère')} disabled={!writable||busy} onClick={()=>patch({interface:'',message:'',attribute:null,values:null,group_by:'none'})}>×</button></span>}
       </CriteriaBar>
-      {(error||draft.values&&draft.values.length>50)&&<p role="alert" className="px-3 py-1 text-sm text-danger">{error||t('Sélectionnez au maximum 50 valeurs.')}</p>}
+      {(error||draft.values&&draft.values.length>maxValues)&&<p role="alert" className="px-3 py-1 text-sm text-danger">{error||(english?`Select up to ${maxValues} values.`:`Sélectionnez au maximum ${maxValues} valeurs.`)}</p>}
       {deleting&&record&&<div className="flex items-center gap-2 px-3 py-1 text-sm"><span>{t('Supprimer ce KPI ?')}</span><Button size="sm" variant="outline" onClick={()=>setDeleting(false)}>{t('Annuler')}</Button><Button size="sm" variant="destructive" disabled={busy} onClick={()=>void run(async()=>{await deleteUserKpi(record);await client.invalidateQueries({queryKey:userKey(role)});close();})}>{t('Confirmer la suppression')}</Button></div>}
       <BuilderFooter label={t('Résumé du KPI')} summary={<>
         <span role="status" className={preview.isSuccess?'text-success':appliedNow?'text-foreground':'text-muted-foreground'}>{t(preview.isSuccess?'Définition validée':appliedNow?'Critères appliqués':'Brouillon')}</span>

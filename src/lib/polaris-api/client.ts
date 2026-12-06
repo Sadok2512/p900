@@ -35,7 +35,7 @@ export function apiPath(path: string, params: QueryParams = {}, base = relativeB
 }
 // Remove identity-bearing fields before anything can reach a component or Query cache.
 const privateField = /imsi|supi|suci|guti|tmsi|imei|imeisv|pei|msisdn|gpsi|password|token|secret|^(k|opc)$/i;
-const privateKey = (key: string) => privateField.test(key) && !/pseudonym/i.test(key);
+const privateKey = (key: string) => key==='cleartext' || privateField.test(key) && !/pseudonym/i.test(key);
 export function redact<T>(value: T): T {
   if (typeof value === 'string') return value.replace(/\b\d{14,16}\b/g, 'masqué') as T;
   if (Array.isArray(value)) return value.map(redact) as T;
@@ -62,8 +62,26 @@ export function redactKeepingIdentities<T>(value: T): T {
   }
   return redact(value);
 }
+/** Preserve only explicit 2.59 screen annotations after the normal redaction. */
+export function redactScreenTree<T>(value: T): T {
+  const restore = (source: unknown, clean: unknown): unknown => {
+    if(Array.isArray(source)&&Array.isArray(clean))return source.map((item,index)=>restore(item,clean[index]));
+    if(!source||typeof source!=='object'||!clean||typeof clean!=='object')return clean;
+    const node=source as Record<string,unknown>;
+    const result=Object.fromEntries(Object.entries(clean).filter(([key])=>key!=='cleartext')
+      .map(([key,item])=>[key,restore(node[key],item)]));
+    if(typeof node['value']==='string'&&/^psn-[0-9a-f]{16,64}$/i.test(node['value'])
+      &&typeof node['cleartext']==='string'&&/^\+?[0-9a-f]{5,32}$/i.test(node['cleartext'])) {
+      result['value']=node['value'];
+      result['cleartext']=node['cleartext'];
+    }
+    return result;
+  };
+  return restore(value,redact(value)) as T;
+}
+
 export type RequestPriority = 'detail' | 'normal' | 'background';
-export type RequestOptions = { params?: QueryParams; method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal; clearIdentityResponse?: boolean; keepIdentities?: boolean; timeoutMs?: number; priority?: RequestPriority; retryHeavyWork?: boolean; onHeavyWorkRetry?: (seconds: number | null) => void };
+export type RequestOptions = { params?: QueryParams; method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal; clearIdentityResponse?: boolean; keepIdentities?: boolean; screenTree?: boolean; timeoutMs?: number; priority?: RequestPriority; retryHeavyWork?: boolean; onHeavyWorkRetry?: (seconds: number | null) => void };
 const MAX_CONCURRENT_REQUESTS = 4;
 // Opening one Analyzer session used to start five expensive endpoints at once.
 // Keep capacity for health/navigation and protect the single-CPU analyzer.
@@ -171,7 +189,7 @@ export async function requestFrom<T>(base: string, path: string, options: Reques
   }
   if (!payload || typeof payload !== 'object' || !('data' in payload)) throw new PolarisApiError('INVALID_RESPONSE', `Réponse invalide pour ${method} ${path} (HTTP ${response.status})`, response.status);
   const envelope = payload as { data: T; meta?: unknown };
-  return { data: options.clearIdentityResponse ? envelope.data : options.keepIdentities ? redactKeepingIdentities(envelope.data) : redact(envelope.data), meta: envelope.meta && typeof envelope.meta === 'object' ? redact(envelope.meta) as Envelope<T>['meta'] : {} };
+  return { data: options.clearIdentityResponse ? envelope.data : options.keepIdentities ? redactKeepingIdentities(envelope.data) : options.screenTree ? redactScreenTree(envelope.data) : redact(envelope.data), meta: envelope.meta && typeof envelope.meta === 'object' ? redact(envelope.meta) as Envelope<T>['meta'] : {} };
 }
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<Envelope<T>> {
   return requestFrom<T>(relativeBase(), path, options);
