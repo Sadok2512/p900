@@ -1,6 +1,6 @@
 import { useAnalyzerKpis } from './user-kpi-api';
 import React, { useEffect, useRef, useState } from 'react';
-import { ChartNoAxesCombined, Copy, Download, Folder, FolderOpen, Maximize2, Minimize2, PanelLeftOpen, PanelsTopLeft, Eye, FileJson, Server, UserRound, UsersRound, Settings2, GripVertical, Pencil, Plus, Share2, Star, Trash2 } from 'lucide-react';
+import { Copy, Download, Folder, FolderOpen, Maximize2, Minimize2, PanelLeftOpen, PanelsTopLeft, Eye, FileJson, Server, UserRound, UsersRound, Settings2, GripVertical, Pencil, Plus, Share2, Star, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import ActionMenu from './ActionMenu';
@@ -267,12 +267,11 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
     if(widget.graph){
       const range=dashboardGraphTime({...widget,time_range:widget.graph.time},dashboard.time_range);
       const aggregation=dashboardGraphAggregation({...widget,aggregation:widget.graph.aggregation},dashboard.aggregation);
-      return widget.graph.series.length?<VisualGraphView definitions={definitions} graph={widget.graph} range={range} aggregation={aggregation} now={clock} refresh={0} t={t} english={english}/>
-        :<div className="visual-empty-graph"><ChartNoAxesCombined size={25}/><b>{t(editable?'Glisser un KPI ici':'Aucune série configurée')}</b>{editable&&<span>{t('Ou sélectionner un KPI dans le catalogue')}</span>}</div>;
+      return <VisualGraphView definitions={definitions} graph={widget.graph} range={range} aggregation={aggregation} now={clock} refresh={0} t={t} english={english}
+        emptyLabel={t(editable?'Glisser un KPI ici':'Aucun KPI associé')}/>;
     }
-    const definition=NETWORK_KPIS.find(kpi=>kpi.id===widget.kpi);
-    if(widget.kpi_available===false||!definition)return <p className="p-3 text-xs text-muted-foreground">{t('KPI indisponible')}</p>;
-    return <NetworkKpiView compact showSelector={false} {...(widget.visualization?{visualization:widget.visualization}:{})} id={widget.kpi} t={t} english={english}
+
+    return <NetworkKpiView compact available={widget.kpi_available!==false&&NETWORK_KPIS.some(kpi=>kpi.id===widget.kpi)} showSelector={false} {...(widget.visualization?{visualization:widget.visualization}:{})} id={widget.kpi} t={t} english={english}
       range={dashboardGraphTime(widget,dashboard.time_range)} aggregation={dashboardGraphAggregation(widget,dashboard.aggregation)} now={clock} refresh={0}
       {...(widget.time_range?{}:{step:widget.step_s})}/>;
   };
@@ -338,7 +337,12 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
               ? {...savedWidget,graph:editor.graph,title:editor.title}
               : savedWidget;
             const definition=NETWORK_KPIS.find(k=>k.id===widget.kpi);
-            const title=widget.title||(widget.graph?t('Graphique'):(english?definition?.en:definition?.name)||widget.kpi);
+            const firstSeries=widget.graph?.series[0];
+            const assigned=definitions.find(kpi=>kpi.id===firstSeries?.kpi.split('\0')[0]);
+            const defaultTitle=firstSeries?.alias||(english?assigned?.en:undefined)||assigned?.name||firstSeries?.kpi||t('Graphique');
+            const title=widget.graph
+              ? widget.title&&!/^(?:Graphique|Graph)(?: \d+)?$/i.test(widget.title.trim())?widget.title:defaultTitle
+              : widget.title||(english?definition?.en:definition?.name)||widget.kpi;
             const graphId=widget.graph?.id??String(index);
             const editable=!!draft&&!preview;
             const start=(event:React.PointerEvent<HTMLElement>,mode:DragMode)=>{

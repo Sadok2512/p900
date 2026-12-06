@@ -1,12 +1,11 @@
 import { KPI_SERIES_PALETTE } from './visual-graph';
-import {ChartLegend} from './PolarisChart';
+import {ChartLegend, chartRequestError, missingMeasurements} from './PolarisChart';
 import PolarisCartesian from './PolarisCartesian';
 import {useEffect,useRef,useState} from 'react';
 import {useQueries} from '@tanstack/react-query';
 import {Maximize2,Minimize2,Settings2,Table2,Trash2,X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {DropdownMenuItem} from '@/components/ui/dropdown-menu';
-import {PolarisApiError} from '@/lib/polaris-api/client';
 import {healthKpi,useResource} from '@/lib/polaris-api';
 import type {Metrics,Safety} from '@/lib/polaris-api/types';
 import ActionMenu from './ActionMenu';
@@ -31,7 +30,7 @@ export default function CatalogueChartPanel(p:Props) {
   const queries=useQueries({queries:graph.series.map(series=>({queryKey:['polaris','kpi-series',series.id,params,aggregation,refresh],queryFn:({signal}:{signal:AbortSignal})=>aggregatedSeries(series.id,range,now,aggregation,signal),enabled:canQueryCatalogueKpi(definitions.find(d=>d.id===series.id)),retry:false,staleTime:60000,refetchOnWindowFocus:false}))});
   const entries=graph.series.map((series,index)=>({series,definition:definitions.find(d=>d.id===series.id),query:queries[index]}));
   const name=(id:string)=>{const [key,label]=id.split('\0');const k=definitions.find(d=>d.id===key);return [(english?k?.en:undefined)??k?.name??key,label].filter(Boolean).join(' · ');};
-  const title=graph.series.length===1?name(graph.series[0]?.id??''):L('Graphique','Graph')+' '+graph.id;
+  const title=graph.series.length?graph.series.map(series=>name(series.id)).join(' · '):L('Graphique','Graph')+' '+graph.id;
   useEffect(()=>{const changed=()=>setFullscreen(document.fullscreenElement===panel.current);document.addEventListener('fullscreenchange',changed);return()=>document.removeEventListener('fullscreenchange',changed);},[]);
   const toggleFullscreen=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await panel.current?.requestFullscreen();}catch{setFullscreen(false);}};
   const retention=entries.map(e=>retentionFrom(e.query?.data?.data.retention??e.query?.data?.meta['retention'])).filter(r=>r!=null).reduce<{from?:number;to?:number}>((out,r)=>({...out,...(r.from==null?{}:{from:Math.max(out.from??r.from,r.from)}),...(r.to==null?{}:{to:Math.min(out.to??r.to,r.to)})}),{});
@@ -43,7 +42,17 @@ export default function CatalogueChartPanel(p:Props) {
     return response?.series?response.series.map((group,groupIndex)=>({...base,id:base.id+'\0'+group.value,color:colors[(index+groupIndex)%colors.length]!,points:group.points})):[{...base,points:response?.points??[]}];
   });
   const visible=seriesData.filter(series=>!hidden.includes(series.id));
-  const anyPoints=seriesData.some(s=>s.points.length),anyValue=seriesData.some(s=>s.points.some(point=>measuredValue(point.value,s.unit)!=null));
+  const anyPoints=seriesData.some(s=>s.points.length);
+  const anyValue=visible.some(s=>s.points.some(point=>measuredValue(point.value,s.unit)!=null));
+  const failed=errors[0];
+  const outsideRetention=rangeValidation(range,now,retained?retention:undefined)==='retention';
+  const status=outsideRetention?{error:true,text:L('Période hors de l’historique disponible','Range outside available history')}
+    :failed?{...chartRequestError(failed.query?.error,english),partial:anyValue}
+    :!entries.length?{text:L('Aucun KPI associé','No KPI assigned')}
+    :entries.every(e=>!canQueryCatalogueKpi(e.definition))?{text:L('Série indisponible','Series unavailable')}
+    :!visible.length?{text:L('Aucune série visible','No visible series')}
+    :!anyValue&&entries.some(e=>canQueryCatalogueKpi(e.definition)&&e.query?.isPending)?{text:L('Chargement du KPI…','Loading KPI…')}
+    :!anyValue?{text:missingMeasurements(english)}:undefined;
   const causes=entries[0]?.query?.data?.data.causes;
   const stamps=[...new Set(seriesData.flatMap(s=>s.points.map(point=>point.t_ns)))].sort((a,b)=>Number(a)-Number(b));
   const numeric=(value:unknown,unit:string)=>{const n=measuredValue(value,unit);return n==null?'—':new Intl.NumberFormat(english?'en-GB':'fr-FR',{maximumFractionDigits:2}).format(n);};
@@ -68,19 +77,14 @@ export default function CatalogueChartPanel(p:Props) {
     </div>:<div className="catalogue-plot-body">
       {graph.time.mode!=='global'&&<p className="catalogue-plot-bounds" title={formatTimestamp(bounds.from,range.zone,english)+' → '+formatTimestamp(bounds.to,range.zone,english)}>{L('Période personnalisée','Custom range')} · {aggregationLabel(aggregation)}</p>}
       {step!==undefined&&step!==requestedStep&&<p className="text-xs text-muted-foreground">{adjustedKpiStepLabel(step,english)}</p>}
-      {errors.map(e=>{const error=e.query?.error;const service=error instanceof PolarisApiError&&(error.status===0||error.status===404||error.status>=500);return <p key={e.series.id} role="alert" className="text-xs text-danger">{name(e.series.id)} · {service?L('Service indisponible','Service unavailable'):L('Erreur de requête','Query error')}{error instanceof PolarisApiError?' · '+error.code:''}</p>;})}
-      {entries.some(e=>e.definition&&!canQueryCatalogueKpi(e.definition)&&!e.definition.id.startsWith('kpi.probe.'))&&<p className="text-xs text-muted-foreground">{entries.filter(e=>e.definition&&!canQueryCatalogueKpi(e.definition)&&!e.definition.id.startsWith('kpi.probe.')).map(e=>name(e.series.id)).join(' · ')} · {entries.some(e=>e.definition?.source==='reference')?L('Non raccordé au serveur','Not connected to the server'):L('Série indisponible','Series unavailable')}</p>}
-      {!graph.series.length?<p className="catalogue-chart-status">{L('Aucune série','No series')}</p>
-        :entries.every(e=>e.definition?.source==='reference')?<p role="status" className="catalogue-chart-status"><span className="block text-center text-2xl">—</span>{L('Mesures indisponibles','Measurements unavailable')}</p>
-        :graph.series[0]?.id.startsWith('kpi.probe.')?<ProbeValue id={graph.series[0].id} unit={definitions.find(d=>d.id===graph.series[0]?.id)?.unit??''} english={english}/>
-        :rangeValidation(range,now,retained?retention:undefined)==='retention'?<p role="alert" className="catalogue-chart-status text-warning">{L('Période hors de l’historique disponible','Range outside available history')}</p>
+      {graph.series[0]?.id.startsWith('kpi.probe.')?<ProbeValue id={graph.series[0].id} unit={definitions.find(d=>d.id===graph.series[0]?.id)?.unit??''} english={english}/>
         :causes?.length?<div className="flex-1 overflow-auto"><table className="catalogue-table"><thead><tr><th>{L('Cause','Cause')}</th><th>{L('Sessions','Sessions')}</th></tr></thead><tbody>{causes.map(c=><tr key={c.domain+':'+c.value}><td>{c.domain} · {c.value}</td><td>{numeric(c.sessions,'sessions')}</td></tr>)}</tbody></table></div>
         :table&&anyPoints?<div className="flex-1 overflow-auto"><table className="catalogue-table"><thead><tr><th>{L('Date et heure','Date and time')}</th>{seriesData.map(s=><th key={s.id}>{name(s.id)} · {s.unit}</th>)}</tr></thead><tbody>{stamps.map(stamp=><tr key={stamp}><td>{formatTimestamp(Number(stamp)/1e6,range.zone,english)}</td>{seriesData.map(s=><td key={s.id}>{numeric(s.points.find(point=>point.t_ns===stamp)?.value,s.unit)}</td>)}</tr>)}</tbody></table></div>
-        :anyValue&&visible.length?<PolarisCartesian data={visible.map(series=>({...series,name:name(series.id),kind:series.style,
+        :<PolarisCartesian status={status} axisUnits={{left:entries.find(e=>e.series.axis==='left')?.definition?.unit??'',right:entries.find(e=>e.series.axis==='right')?.definition?.unit??''}}
+          data={visible.map(series=>({...series,name:name(series.id),kind:series.style,
           ...(step?{intervalMs:step*1000}:{}),points:series.points.map(point=>({time:Number(point.t_ns)/1e6,value:measuredValue(point.value,series.unit)}))}))}
           bounds={bounds} zone={range.zone} english={english} label={L('Série chronologique du KPI','KPI time series')}
-          onZoom={(from,to)=>{const interval=zoomRange(from,to,range.zone);if(interval)p.onTime(interval);}}/>:anyValue?<p className="catalogue-chart-status">{L('Aucune série visible','No visible series')}</p>
-        :<p role="status" className="catalogue-chart-status">{entries.some(e=>canQueryCatalogueKpi(e.definition)&&e.query?.isPending)?L('Chargement du KPI…','Loading KPI…'):errors.length?L('Mesures indisponibles','Measurements unavailable'):anyPoints?L('Mesures manquantes','Missing measurements'):L('Aucune observation pour cette période','No observations for this period')}</p>}
+          onZoom={(from,to)=>{const interval=zoomRange(from,to,range.zone);if(interval)p.onTime(interval);}}/>}
       <ChartLegend items={seriesData.map(series=>({id:series.id,name:name(series.id),color:series.color,visible:!hidden.includes(series.id)}))} onToggle={id=>{
         p.onKpi(id.split('\0')[0]!);
         setHidden(ids=>ids.includes(id)?ids.filter(item=>item!==id):[...ids,id]);

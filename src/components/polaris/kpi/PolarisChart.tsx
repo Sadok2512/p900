@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+import { PolarisApiError } from '@/lib/polaris-api/client';
 import type { TimeRange } from './time-range';
 
 export function chartStep(span:number,integer:boolean,density=4) {
@@ -30,16 +32,20 @@ export function chartTimeFormat(span:number,zone:TimeRange['zone'],english:boole
   return new Intl.DateTimeFormat(english?'en-GB':'fr-FR',{...fields,...(zone==='UTC'?{timeZone:'UTC'}:{})});
 }
 
-export function PolarisYAxis({side,left,right,title,ticks,y,format,grid,top=16,bottom}:{
+export function PolarisYAxis({side,left,right,title,ticks,y,format,grid,top=16,bottom,unscaled=false}:{
   side:'left'|'right';left:number;right:number;top?:number;bottom?:number;title?:string|undefined;ticks:number[];
-  y:(value:number)=>number;format:(value:number)=>string;grid:boolean;
+  y:(value:number)=>number;format:(value:number)=>string;grid:boolean;unscaled?:boolean;
 }) {
   const primary=side==='left';
   return <g className="polaris-chart-axis" fill="var(--polaris-chart-label,var(--kpi-secondary,var(--muted-foreground)))" fontSize="11">
     {bottom!=null&&<line className="polaris-chart-baseline" x1={primary?left:right} x2={primary?left:right} y1={top} y2={bottom}/>}
     {title&&<text x={primary?left:right} y="11" textAnchor={primary?'start':'end'}>{title}</text>}
+    {grid&&unscaled&&bottom!=null&&[1,2,3,4].map(position=>{
+      const y=top+(bottom-top)*position/5;
+      return <line key={position} x1={left} x2={right} y1={y} y2={y} className="polaris-chart-grid"/>;
+    })}
     {ticks.map(value=><g key={value}>
-      {grid&&<line x1={left} x2={right} y1={y(value)} y2={y(value)} className="polaris-chart-grid"/>}
+      {grid&&!unscaled&&<line x1={left} x2={right} y1={y(value)} y2={y(value)} className="polaris-chart-grid"/>}
       <line className="polaris-chart-baseline" x1={primary?left-4:right} x2={primary?left:right+4} y1={y(value)} y2={y(value)}/>
       <text x={primary?left-8:right+8} y={y(value)+4} textAnchor={primary?'end':'start'}>{format(value)}</text>
     </g>)}
@@ -74,5 +80,26 @@ export function ChartLegend({items,onToggle}:{items:{id:string;name:string;color
     {items.map(item=><button type="button" key={item.id} aria-pressed={item.visible} title={item.name} onClick={()=>onToggle(item.id)}>
       <i aria-hidden="true" style={{background:item.color}}/>{item.name}
     </button>)}
+  </div>;
+}
+
+export type ChartStatus = { text:string; error?:boolean; partial?:boolean; detail?:string };
+
+export const missingMeasurements=(english:boolean)=>english
+  ? 'No measurements available for the selected period.'
+  : 'Aucune mesure disponible sur la période sélectionnée.';
+
+export function chartRequestError(error:unknown,english:boolean):ChartStatus {
+  const code=error instanceof PolarisApiError?error.code:undefined;
+  const calculation=!!code&&/CALCUL|COMPUT/.test(code);
+  const text=english?(calculation?'Calculation error':'KPI request failed'):(calculation?'Erreur de calcul':'Échec de la requête KPI');
+  return {text,error:true,...(code?{detail:code}:{})};
+}
+
+export function ChartStatusOverlay({status,style}:{status:ChartStatus;style?:CSSProperties}) {
+  return <div className="polaris-chart-status" data-partial={status.partial||undefined} style={style}>
+    <p role={status.error?'alert':'status'} className={status.error?'text-danger':undefined}>
+      {status.text}{status.detail&&<small>{status.detail}</small>}
+    </p>
   </div>;
 }

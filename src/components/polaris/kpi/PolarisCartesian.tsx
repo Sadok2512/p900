@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { chartStep, chartTimeFormat, chartTimeTicks, countUnit, linearChartTicks, PolarisXAxis, PolarisYAxis, ChartTooltip } from './PolarisChart';
+import { chartStep, chartTimeFormat, chartTimeTicks, countUnit, linearChartTicks, PolarisXAxis, PolarisYAxis, ChartTooltip, ChartStatusOverlay, missingMeasurements, type ChartStatus } from './PolarisChart';
 import { formatTimestamp, type TimeRange } from './time-range';
 import './polaris-chart.css';
 
@@ -11,7 +11,7 @@ export type ChartSeries={
 };
 type Domain={from:number;to:number};
 type Props={
-  data:ChartSeries[];bounds:Domain;label:string;zone?:TimeRange['zone'];english?:boolean;
+  data:ChartSeries[];bounds:Domain;label:string;status?:ChartStatus|undefined;axisUnits?:Partial<Record<'left'|'right',string>>|undefined;zone?:TimeRange['zone'];english?:boolean;
   axes?:Partial<Record<'left'|'right',ChartAxis>>;grid?:boolean;xGrid?:boolean;xLabels?:boolean;tooltip?:boolean;crosshair?:boolean;
   xTicks?:number;timeOnly?:boolean;timeLabel?:(value:number)=>string;tooltipLabel?:(value:number)=>string;
   xValues?:number[];barSpan?:number;onZoom?:(from:number,to:number)=>void;showNames?:boolean;showCurrent?:boolean;
@@ -21,7 +21,7 @@ const sides=['left','right'] as const;
 const dashPattern=(value?:string)=>value==='dashed'?'6 4':value==='dotted'?'2 3':undefined;
 const isValue=(p:ChartPoint):p is {time:number;value:number}=>p.value!=null&&Number.isFinite(p.value)&&Number.isFinite(p.time);
 
-export default function PolarisCartesian({data,bounds,label,zone='UTC',english=false,axes,grid=true,xGrid=true,xLabels=true,tooltip=true,crosshair=true,xTicks,timeOnly,timeLabel,tooltipLabel,xValues,barSpan,onZoom,showNames,showCurrent,thresholds=[]}:Props) {
+export default function PolarisCartesian({data,bounds,label,status,axisUnits,zone='UTC',english=false,axes,grid=true,xGrid=true,xLabels=true,tooltip=true,crosshair=true,xTicks,timeOnly,timeLabel,tooltipLabel,xValues,barSpan,onZoom,showNames,showCurrent,thresholds=[]}:Props) {
   const box=useRef<HTMLDivElement>(null);
   const [dimensions,setDimensions]=useState({width:560,height:210});
   const [pointer,setPointer]=useState<{x:number;y:number}>();
@@ -39,7 +39,7 @@ export default function PolarisCartesian({data,bounds,label,zone='UTC',english=f
   useEffect(()=>{setStart(undefined);},[bounds.from,bounds.to]);
 
   const {width,height}=dimensions;
-  const left=width<250?34:49,right=width-(data.some(series=>series.axis==='right')||axes?.right?.enabled===true?left:14);
+  const left=width<250?34:49,right=width-(data.some(series=>series.axis==='right')||!!axisUnits?.right||axes?.right?.enabled===true?left:14);
   const top=18,bottom=height-25,span=Math.max(1,bounds.to-bounds.from),plotWidth=Math.max(1,right-left);
   const x=useCallback((value:number)=>left+(value-bounds.from)/span*plotWidth,[left,bounds.from,span,plotWidth]);
   const time=(position:number)=>bounds.from+(position-left)/plotWidth*span;
@@ -49,10 +49,12 @@ export default function PolarisCartesian({data,bounds,label,zone='UTC',english=f
   const scales=useMemo(()=>{
   const scale=(side:'left'|'right')=>{
     const settings=axes?.[side],series=data.filter(item=>item.axis===side);
-    const unit=series[0]?.unit??'';
+    const unit=series[0]?.unit||axisUnits?.[side]||'';
     const log=settings?.logarithmic===true;
     let low=log?Infinity:0,high=log?0:0;
+    let measured=false;
     for(const item of series)for(const point of item.points)if(isValue(point)&&(!log||point.value>0)){
+      measured=true;
       low=Math.min(low,point.value);high=Math.max(high,point.value);
     }
     if(!Number.isFinite(low))low=1;
@@ -63,19 +65,20 @@ export default function PolarisCartesian({data,bounds,label,zone='UTC',english=f
     const min=settings?.min??(log?low:Math.floor(lower/step)*step);
     const max=Math.max(settings?.max??(log?high:Math.ceil(upper/step)*step),min+1e-10);
     const logarithmic=log&&min>0;
-    const ticks=logarithmic?[0,1,2,3].map(i=>Math.exp(Math.log(min)+(Math.log(max)-Math.log(min))*i/3)):linearChartTicks(min,max,step);
-    const y=(value:number)=>bottom-(logarithmic?Math.log(value/min)/Math.log(max/min):(value-min)/(max-min))*(bottom-top);
-    const magnitude=Math.max(Math.abs(low),Math.abs(high));
+    const unscaled=!measured&&(settings?.min==null||settings.max==null);
+    const ticks=unscaled?(settings?.min!=null?[settings.min]:settings?.max!=null?[settings.max]:[]):logarithmic?[0,1,2,3].map(i=>Math.exp(Math.log(min)+(Math.log(max)-Math.log(min))*i/3)):linearChartTicks(min,max,step);
+    const y=(value:number)=>unscaled?(settings?.min!=null?bottom:top):bottom-(logarithmic?Math.log(value/min)/Math.log(max/min):(value-min)/(max-min))*(bottom-top);
+    const magnitude=Math.max(Math.abs(min),Math.abs(max));
     const rate=/^(?:Mb\/s|Mbps)$/.test(unit);
-    const factor=rate?(magnitude>=1000?1000:magnitude<1?.001:1):unit==='ms'&&magnitude>=1000?1000:1;
-    const axisUnit=rate?(factor===1000?'Gbps':factor===.001?'kbps':'Mbps'):unit==='ms'&&factor===1000?'s':unit;
+    const factor=unscaled?1:rate?(magnitude>=1000?1000:magnitude<1?.001:1):unit==='ms'&&magnitude>=1000?1000:1;
+    const axisUnit=unscaled?unit:rate?(factor===1000?'Gbps':factor===.001?'kbps':'Mbps'):unit==='ms'&&factor===1000?'s':unit;
     const locale=english?'en-GB':'fr-FR';
     const tickFormat=new Intl.NumberFormat(locale,{maximumFractionDigits:countUnit(unit)?0:Math.min(9,Math.max(settings?.decimals??2,Math.ceil(-Math.log10(step/factor))+1))});
-    return {y,logarithmic,ticks,baseline:y(Math.max(min,Math.min(max,0))),series,settings,title:settings?.title||axisUnit,
+    return {y,logarithmic,ticks,unscaled,measured,baseline:y(Math.max(min,Math.min(max,0))),series,settings,title:settings?.title||axisUnit,
       format:(value:number)=>tickFormat.format(value/factor)+(unit==='%'?' %':'')};
   };
   return {left:scale('left'),right:scale('right')};
-  },[axes,data,bottom,top,english]);
+  },[axes,axisUnits,data,bottom,top,english]);
   const tickCount=Math.max(2,Math.min(xTicks??Math.floor(plotWidth/104)+1,Math.floor(plotWidth/65)+1,8));
   const numericTickStride = Math.max(1, Math.ceil((xValues?.length ?? 0) / Math.max(2, Math.floor(plotWidth / 98))));
   const ticks=xValues?.filter((_,index)=>index===xValues.length-1||index%numericTickStride===0)??chartTimeTicks(bounds.from,bounds.to,tickCount);
@@ -89,7 +92,13 @@ export default function PolarisCartesian({data,bounds,label,zone='UTC',english=f
   const hovered=nearest==null?[]:axesFor.map(item=>({...item,value:item.byTime.get(nearest)}));
   const formatValue=useMemo(()=>new Intl.NumberFormat(english?'en-GB':'fr-FR',{maximumSignificantDigits:15}),[english]);
   const barSlot=barSpan?barSpan/span*plotWidth:Math.min(54,plotWidth/Math.max(2,timestamps.length)*.8)/Math.max(1,bars.length);
-  const ready=data.some(series=>series.points.some(isValue));
+  const ready=scales.left.measured||scales.right.measured;
+  const partial=ready&&data.some(series=>!series.points.length||series.points.some(point=>!isValue(point)));
+  const overlay=status??(!ready?{text:missingMeasurements(english)}
+    :partial?{text:english?'Partial measurements':'Mesures partielles',partial:true}:undefined);
+  const showRight=axes?.right?.enabled!==false&&(!!scales.right.series.length||!!axisUnits?.right||axes?.right?.enabled===true);
+  const showLeft=axes?.left?.enabled!==false||!showRight;
+  const gridSide=showRight&&(!showLeft||scales.left.unscaled&&!scales.right.unscaled)?'right':'left';
   const seriesShapes=useMemo(()=>data.map(series=>{
         const s=scales[series.axis];
         const runs:{time:number;value:number}[][]=[];
@@ -133,28 +142,29 @@ export default function PolarisCartesian({data,bounds,label,zone='UTC',english=f
         </g>;
       }),[data,scales,barSlot,barSpan,bars,x,right,top,showNames,showCurrent,formatValue]);
   return <div ref={box} className="polaris-cartesian">
-    {ready&&<svg viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" role="img" aria-label={label}
+    <svg viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" role="img" aria-label={label}
       onPointerMove={event=>setPointer(local(event))} onPointerLeave={()=>setPointer(undefined)}
       onPointerCancel={()=>setStart(undefined)}
       onPointerDown={event=>{if(!onZoom||event.button!==0)return;event.currentTarget.setPointerCapture?.(event.pointerId);setStart(local(event).x);}}
       onPointerUp={event=>{const end=local(event).x;if(onZoom&&start!=null&&Math.abs(start-end)>5)onZoom(time(Math.min(start,end)),time(Math.max(start,end)));setStart(undefined);}}>
-      {sides.map(side=>{const s=scales[side];return (s.series.length||s.settings?.enabled)&&s.settings?.enabled!==false?
+      {sides.map(side=>{const s=scales[side];return (side==='left'?showLeft:showRight)?
         <PolarisYAxis key={side} side={side} left={left} right={right} top={top} bottom={bottom} ticks={s.ticks} y={s.y}
-          title={s.title} format={s.format} grid={grid&&(side==='left'||!scales.left.series.length||axes?.left?.enabled===false)}/>:null;})}
+          title={s.title} format={s.format} unscaled={s.unscaled} grid={grid&&side===gridSide}/>:null;})}
       <PolarisXAxis ticks={ticks} x={x} top={top} bottom={bottom} left={left} right={right} format={formatX} grid={xGrid} labels={xLabels}/>
       <svg aria-hidden="true" x={left} y={top} width={plotWidth} height={bottom-top} overflow="hidden"><g transform={`translate(${-left},${-top})`}>
-      {thresholds.map((line,index)=>{const s=scales[line.axis];return s.series.length&&(!s.logarithmic||line.value>0)?
+      {thresholds.map((line,index)=>{const s=scales[line.axis];return !s.unscaled&&s.series.length&&(!s.logarithmic||line.value>0)?
         <g key={index}><line x1={left} x2={right} y1={s.y(line.value)} y2={s.y(line.value)} stroke={line.color} strokeDasharray={dashPattern(line.dash)}/><text x={right-4} y={s.y(line.value)-3} textAnchor="end" fill={line.color} fontSize="11">{line.label}</text></g>:null;})}
       {seriesShapes}
       {start!=null&&pointer&&<rect x={Math.min(start,pointer.x)} y={top} width={Math.abs(start-pointer.x)} height={bottom-top} fill="var(--kpi-selected)" opacity=".7"/>}
-      {nearest!=null&&pointer&&start==null&&crosshair&&<g className="polaris-chart-crosshair">
+      {ready&&nearest!=null&&pointer&&start==null&&crosshair&&<g className="polaris-chart-crosshair">
         <line x1={x(nearest)} x2={x(nearest)} y1={top} y2={bottom}/>
         <line x1={left} x2={right} y1={pointer.y} y2={pointer.y}/>
         {hovered.map(({series,value})=>value!=null&&(!scales[series.axis].logarithmic||value>0)&&<circle key={series.id} cx={x(nearest)} cy={scales[series.axis].y(value)} r="3" fill={series.color}/>)}
       </g>}
       </g></svg>
-    </svg>}
-    {nearest!=null&&start==null&&tooltip&&<ChartTooltip title={tooltipLabel?.(nearest)??formatTimestamp(nearest,zone,english)} atEnd={x(nearest)>width/2}
+    </svg>
+    {overlay&&<ChartStatusOverlay status={overlay} style={{inset:`${top/height*100}% ${(width-right)/width*100}% ${(height-bottom)/height*100}% ${left/width*100}%`}}/>}
+    {ready&&nearest!=null&&start==null&&tooltip&&<ChartTooltip title={tooltipLabel?.(nearest)??formatTimestamp(nearest,zone,english)} atEnd={x(nearest)>width/2}
       rows={hovered.map(({series,value})=>({id:series.id,name:series.name,color:series.color,value:value==null?'—':formatValue.format(value)+(series.unit?' '+series.unit:'')}))}/>}
   </div>;
 }

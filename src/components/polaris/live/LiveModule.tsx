@@ -60,7 +60,7 @@ const statusTone = status => ['Trouvé','ACTIVE'].includes(status) ? 'Success'
 const fmtRate = (v) => v>=1000?(v/1000).toFixed(2)+' Gb/s':v>=1?v.toFixed(1)+' Mb/s':(v*1000).toFixed(0)+' kb/s';
 const messageRowKey = (m) => m.renderKey||m.liveKey||m.eventId||`${m.cap}-${m.seq}`;
 
-export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
+export default function LiveModule({ t, english=false, setPage, onOpenTraceCallflow }) {
   const { demo } = usePolarisMode();
   const liveData = useLiveDemo(); const DIR = liveData.directory;
   const [ttype, setTtype] = useState('pseudonym');
@@ -414,7 +414,7 @@ export default function LiveModule({ t, setPage, onOpenTraceCallflow }) {
               <Procedures t={t} msgs={msgs} tracking={tracking} now={sseClock} onGo={p=>{const keys=p.messages.map(messageRowKey);setProcedureKeys(keys);setSel(keys[0]);setFq('');setHide([]);setInterfaceFilter('');setProtocolFilter('');atEnd.current=false;requestAnimationFrame(()=>{const box=sigBox.current;if(box)box.scrollTop=0;});}}/>
             </div>
             <div className="live-tab-content" role="tabpanel" id="live-panel-kpi" aria-labelledby="live-tab-kpi" hidden={rightTab!=='kpi'}>
-              <LiveKpiPanel data={thr} running={running} tracking={tracking} visible={rightTab==='kpi'&&rightOpen&&full!=='sig'} t={t}/>
+              <LiveKpiPanel english={english} data={thr} running={running} tracking={tracking} visible={rightTab==='kpi'&&rightOpen&&full!=='sig'} t={t}/>
             </div>
           </aside>
         {(!rightOpen||full==='sig')&&<div className="live-detail-rail"><Button variant="ghost" size="icon" aria-label={t('Afficher le panneau UE')} title={t('Afficher le panneau UE')} onClick={()=>{setRightOpen(true);setFull(null);}}><PanelRightOpen/></Button></div>}

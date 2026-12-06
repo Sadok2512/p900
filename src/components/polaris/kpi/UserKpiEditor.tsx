@@ -1,3 +1,4 @@
+import { chartRequestError } from './PolarisChart';
 import { ApplyCriteria, BuilderFooter, BuilderName, Card, CriteriaBar, NetworkScope, ProtocolExplorer, catalogMessages, type ProtocolMessage } from '../query/SessionQueryEditor';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
 import { LibraryResizeHandle } from '../LibraryControls';
@@ -166,10 +167,12 @@ export function UserKpiEditor({initial,users,role,t,close,add,onTabState,english
           <p className="my-2">{formula}</p>
           {appliedTestStep!==undefined&&appliedTestStep!==requestedTestStep&&<p className="text-xs text-muted-foreground">{adjustedKpiStepLabel(appliedTestStep,english)}</p>}
           <Button size="sm" variant="outline" disabled={!appliedNow||preview.isFetching} onClick={()=>{if(applied)setTested({definition:applied,now:Date.now(),range,aggregation});}}><FlaskConical/>{t('Exécuter le test')}</Button>
-        {preview.isFetching?<p role="status" className="kpi-chart-empty">{t('Calcul en cours…')}</p>:preview.isError?<p role="alert" className="kpi-chart-empty text-danger">{preview.error instanceof PolarisApiError?preview.error.code:preview.error.message}</p>:!tested?<p className="kpi-chart-empty">{t('Testez la définition pour afficher les résultats.')}</p>:
+        {!tested?<p className="kpi-chart-empty">{t('Testez la définition pour afficher les résultats.')}</p>:
           <><div className="kpi-segment kpi-preview-modes"><Button size="sm" variant="ghost" aria-pressed={previewMode==='chart'} onClick={()=>setPreviewMode('chart')}><ChartNoAxesCombined/>{t('Graphique')}</Button><Button size="sm" variant="ghost" aria-pressed={previewMode==='table'} onClick={()=>setPreviewMode('table')}><Table2/>{t('Tableau')}</Button></div>
-          {previewMode==='chart'&&preview.data?<VisualGraphView graph={chart} range={tested.range} aggregation={tested.aggregation} now={tested.now} refresh={0} t={t} english={english}
-            definitions={[{id:'user:preview',name:draft.name,group:'',unit:draft.divided_by?'%':draft.count==='sessions'?'sessions':'messages'}]} previewData={preview.data.data}/>
+          {previewMode==='chart'?<VisualGraphView graph={chart} range={tested.range} aggregation={tested.aggregation} now={tested.now} refresh={0} t={t} english={english}
+            definitions={[{id:'user:preview',name:draft.name,group:'',unit:draft.divided_by?'%':draft.count==='sessions'?'sessions':'messages'}]} previewData={preview.data?.data} previewStatus={preview.isError?chartRequestError(preview.error,english):preview.isFetching?{text:t('Calcul en cours…')}:undefined}/>
+          :preview.isError?<p role="alert" className="kpi-chart-empty text-danger">{chartRequestError(preview.error,english).text}</p>
+          :preview.isFetching?<p role="status" className="kpi-chart-empty">{t('Calcul en cours…')}</p>
           :!series.length?<p className="kpi-chart-empty">{t('Aucune observation')}</p>:
             <div className="kpi-builder-results"><table className="w-full text-left tabular-nums"><thead><tr><th>UTC</th><th>{t('Série')}</th><th>{t('Valeur')}</th></tr></thead><tbody>{series.flatMap(item=>item.points.map(point=><tr key={JSON.stringify([item.value,point.t_ns])}><td>{new Date(Number(point.t_ns)/1e6).toISOString().slice(11,19)}</td><td>{item.value}</td><td>{point.value==null?'—':draft.divided_by?(point.value*100).toLocaleString(undefined,{maximumFractionDigits:2})+' %':point.value}</td></tr>))}</tbody></table></div>}
           </>}
