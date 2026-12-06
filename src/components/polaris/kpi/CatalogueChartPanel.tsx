@@ -1,6 +1,7 @@
 import { KPI_SERIES_PALETTE } from './visual-graph';
-import {PolarisYAxis,chartStep,chartTimeFormat,countUnit,linearChartTicks} from './PolarisChart';
-import {useEffect,useId,useRef,useState} from 'react';
+import {ChartLegend} from './PolarisChart';
+import PolarisCartesian from './PolarisCartesian';
+import {useEffect,useRef,useState} from 'react';
 import {useQueries} from '@tanstack/react-query';
 import {Maximize2,Minimize2,Settings2,Table2,Trash2,X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
@@ -11,9 +12,8 @@ import type {Metrics,Safety} from '@/lib/polaris-api/types';
 import ActionMenu from './ActionMenu';
 import TimeRangeSelector,{AggregationControl,TimeNavigation} from './TimeRangeSelector';
 import {catalogueRange,measuredValue,setSeriesAxis,type CatalogueGraph,type CatalogueKpi} from './catalogue-charts';
-import {formatTimestamp,rangeValidation,retentionFrom,timeBounds,timeRequest,zoomRange,zoneLabel,type TimeRange} from './time-range';
-import {aggregatedSeries,aggregationLabel,effectiveAggregation,type TemporalAggregation} from './temporal-aggregation';
-import type {NetworkSeries} from './network-kpis';
+import {formatTimestamp,rangeValidation,retentionFrom,timeBounds,timeRequest,zoomRange,type TimeRange} from './time-range';
+import {aggregatedSeries,aggregationLabel,effectiveAggregation,fixedAggregationStep,type TemporalAggregation} from './temporal-aggregation';
 import {canQueryCatalogueKpi} from './reference-catalogue';
 
 type Props={graph:CatalogueGraph;global:TimeRange;aggregation?:TemporalAggregation;now:number;refresh:number;definitions:readonly CatalogueKpi[];active:boolean;english:boolean;onSelect:()=>void;onKpi:(id:string)=>void;onChange:(graph:CatalogueGraph)=>void;onClose:()=>void;onTime:(range:TimeRange)=>void;onReset:()=>void;onDrop:(id:string)=>void};
@@ -26,6 +26,7 @@ export default function CatalogueChartPanel(p:Props) {
   const panel=useRef<HTMLElement>(null);
   const range=catalogueRange(graph,global),params=timeRequest(range,now),bounds=timeBounds(range,now);
   const aggregation=effectiveAggregation(p.aggregation??'15m',graph.aggregation);
+  const step=fixedAggregationStep(aggregation);
   const queries=useQueries({queries:graph.series.map(series=>({queryKey:['polaris','kpi-series',series.id,params,aggregation,refresh],queryFn:({signal}:{signal:AbortSignal})=>aggregatedSeries(series.id,range,now,aggregation,signal),enabled:canQueryCatalogueKpi(definitions.find(d=>d.id===series.id)),retry:false,staleTime:60000,refetchOnWindowFocus:false}))});
   const entries=graph.series.map((series,index)=>({series,definition:definitions.find(d=>d.id===series.id),query:queries[index]}));
   const name=(id:string)=>{const [key,label]=id.split('\0');const k=definitions.find(d=>d.id===key);return [(english?k?.en:undefined)??k?.name??key,label].filter(Boolean).join(' · ');};
@@ -73,12 +74,15 @@ export default function CatalogueChartPanel(p:Props) {
         :rangeValidation(range,now,retained?retention:undefined)==='retention'?<p role="alert" className="catalogue-chart-status text-warning">{L('Période hors de l’historique disponible','Range outside available history')}</p>
         :causes?.length?<div className="flex-1 overflow-auto"><table className="catalogue-table"><thead><tr><th>{L('Cause','Cause')}</th><th>{L('Sessions','Sessions')}</th></tr></thead><tbody>{causes.map(c=><tr key={c.domain+':'+c.value}><td>{c.domain} · {c.value}</td><td>{numeric(c.sessions,'sessions')}</td></tr>)}</tbody></table></div>
         :table&&anyPoints?<div className="flex-1 overflow-auto"><table className="catalogue-table"><thead><tr><th>{L('Date et heure','Date and time')}</th>{seriesData.map(s=><th key={s.id}>{name(s.id)} · {s.unit}</th>)}</tr></thead><tbody>{stamps.map(stamp=><tr key={stamp}><td>{formatTimestamp(Number(stamp)/1e6,range.zone,english)}</td>{seriesData.map(s=><td key={s.id}>{numeric(s.points.find(point=>point.t_ns===stamp)?.value,s.unit)}</td>)}</tr>)}</tbody></table></div>
-        :anyValue&&visible.length?<CataloguePlot data={visible} bounds={bounds} zone={range.zone} english={english} onZoom={p.onTime} name={name}/>:anyValue?<p className="catalogue-chart-status">{L('Aucune série visible','No visible series')}</p>
+        :anyValue&&visible.length?<PolarisCartesian data={visible.map(series=>({...series,name:name(series.id),kind:series.style,
+          ...(step?{intervalMs:step*1000}:{}),points:series.points.map(point=>({time:Number(point.t_ns)/1e6,value:measuredValue(point.value,series.unit)}))}))}
+          bounds={bounds} zone={range.zone} english={english} label={L('Série chronologique du KPI','KPI time series')}
+          onZoom={(from,to)=>{const interval=zoomRange(from,to,range.zone);if(interval)p.onTime(interval);}}/>:anyValue?<p className="catalogue-chart-status">{L('Aucune série visible','No visible series')}</p>
         :<p role="status" className="catalogue-chart-status">{entries.some(e=>canQueryCatalogueKpi(e.definition)&&e.query?.isPending)?L('Chargement du KPI…','Loading KPI…'):errors.length?L('Mesures indisponibles','Measurements unavailable'):anyPoints?L('Mesures manquantes','Missing measurements'):L('Aucune observation pour cette période','No observations for this period')}</p>}
-      <div className="catalogue-legend">{seriesData.map((series,index)=><Button key={series.id} variant="ghost" aria-pressed={!hidden.includes(series.id)} title={name(series.id)} onClick={()=>{
-        p.onKpi(series.id.split('\0')[0]!);
-        setHidden(ids=>ids.includes(series.id)?ids.filter(id=>id!==series.id):[...ids,series.id]);
-      }}><svg viewBox="0 0 20 8" aria-hidden="true"><line x1="0" x2="20" y1="4" y2="4" stroke={series.color??colors[index%colors.length]} strokeWidth="2"/></svg>{name(series.id)}</Button>)}</div>
+      <ChartLegend items={seriesData.map(series=>({id:series.id,name:name(series.id),color:series.color,visible:!hidden.includes(series.id)}))} onToggle={id=>{
+        p.onKpi(id.split('\0')[0]!);
+        setHidden(ids=>ids.includes(id)?ids.filter(item=>item!==id):[...ids,id]);
+      }}/>
     </div>}
   </article>;
 }
@@ -89,40 +93,4 @@ function ProbeValue({id,unit,english}:{id:string;unit:string;english:boolean}) {
   const query=id==='kpi.probe.disk'?storage:metrics;
   const value=healthKpi(id,metrics.data?.data,storage.data?.data);
   return <p role="status" className="catalogue-chart-status">{value!=null?<strong className="text-2xl kpi-technical">{Number(value).toFixed(unit==='%'?1:0)} {unit==='count'?'':unit}</strong>:query.isPending?(english?'Loading…':'Chargement…'):query.isError?(english?'Monitoring service unavailable':'Service de supervision indisponible'):'—'}</p>;
-}
-
-type PlotSeries={id:string;axis:'left'|'right';style:'line'|'bar'|'points';unit:string;color?:string;points:NonNullable<NetworkSeries['points']>};
-function CataloguePlot({data,bounds,zone,english,onZoom,name}:{name:(id:string)=>string;data:PlotSeries[];bounds:{from:number;to:number};zone:TimeRange['zone'];english:boolean;onZoom:(range:TimeRange)=>void}) {
-  const [hover,setHover]=useState<number>();
-  const clipId=useId().replaceAll(':','');
-  const ref=useRef<HTMLDivElement>(null);const [size,setSize]=useState({width:600,height:240});const [selection,setSelection]=useState<{start:number;end:number}>();
-  useEffect(()=>{if(!ref.current)return;const observer=new ResizeObserver(([entry])=>{if(entry)setSize({width:Math.max(180,entry.contentRect.width),height:Math.max(90,entry.contentRect.height)});});observer.observe(ref.current);return()=>observer.disconnect();},[]);
-  const left=44,right=data.some(s=>s.axis==='right')?44:12,top=18,bottom=24,w=size.width-left-right,h=Math.max(30,size.height-top-bottom);
-  const scale=(side:'left'|'right')=>{
-    const series=data.filter(item=>item.axis===side);
-    const values=series.flatMap(item=>item.points.flatMap(point=>{const value=measuredValue(point.value,item.unit);return value==null?[]:[value];}));
-    const min=Math.min(0,...values),max=Math.max(1,...values);
-    const unit=series[0]?.unit;
-    const step=chartStep(max-min,countUnit(unit));
-    const lower=Math.floor(min/step)*step,upper=Math.ceil(max/step)*step;
-    return {unit,ticks:linearChartTicks(lower,upper,step),y:(value:number)=>top+h-(value-lower)/(upper-lower)*h};
-  };
-  const scales={left:scale('left'),right:scale('right')};
-  const x=(ms:number)=>left+(ms-bounds.from)/Math.max(1,bounds.to-bounds.from)*w;
-  const y=(value:number,axis:'left'|'right')=>scales[axis].y(value);
-  const tickLabel=chartTimeFormat(bounds.to-bounds.from,zone,english);
-  const position=(event:React.PointerEvent<SVGSVGElement>)=>Math.max(left,Math.min(left+w,event.clientX-event.currentTarget.getBoundingClientRect().left));
-  const hoveredTime=hover==null?undefined:bounds.from+(hover-left)/Math.max(1,w)*(bounds.to-bounds.from);
-  const nearest=hoveredTime==null?undefined:data.flatMap(series=>series.points.map(point=>Number(point.t_ns)/1e6)).reduce<number|undefined>((best,stamp)=>best==null||Math.abs(stamp-hoveredTime)<Math.abs(best-hoveredTime)?stamp:best,undefined);
-  return <div className="catalogue-plot" ref={ref}><svg viewBox={`0 0 ${size.width} ${size.height}`} role="img" aria-label={english?'KPI time series':'Série chronologique du KPI'} onPointerDown={event=>{if(event.button!==0)return;event.currentTarget.setPointerCapture(event.pointerId);const start=position(event);setSelection({start,end:start});}} onPointerMove={event=>{const cursor=position(event);setHover(cursor);if(selection)setSelection({...selection,end:cursor});}} onPointerLeave={()=>setHover(undefined)} onPointerCancel={()=>setSelection(undefined)} onPointerUp={event=>{if(selection&&Math.abs(position(event)-selection.start)>4){const range=zoomRange(bounds.from+(selection.start-left)/w*(bounds.to-bounds.from),bounds.from+(position(event)-left)/w*(bounds.to-bounds.from),zone);if(range)onZoom(range);}setSelection(undefined);}}>
-    <defs><clipPath id={clipId}><rect x={left} y={top} width={w} height={h}/></clipPath></defs>
-    {(['left','right'] as const).map(side=>data.some(item=>item.axis===side)&&
-      <PolarisYAxis key={side} side={side} left={left} right={left+w} title={scales[side].unit} ticks={scales[side].ticks} y={scales[side].y}
-        grid={side==='left'||!data.some(item=>item.axis==='left')} format={value=>value.toLocaleString(english?'en-GB':'fr-FR',{maximumFractionDigits:2})}/>)}
-    {Array.from({length:Math.max(2,Math.min(7,Math.floor(w/105)))}).map((_,index,all)=>index/(all.length-1)).map(t=>
-      <text key={t} x={left+w*t} y={size.height-6} textAnchor={t===0?'start':t===1?'end':'middle'} fill="var(--kpi-secondary)" fontSize="11">{tickLabel.format(bounds.from+(bounds.to-bounds.from)*t)}</text>)}
-    <g clipPath={`url(#${clipId})`}>{data.map((series,index)=>{const color=series.color??colors[index%colors.length];const runs:string[][]=[];let run:string[]|undefined;series.points.forEach(point=>{const value=measuredValue(point.value,series.unit);if(value==null){run=undefined;return;}if(!run){run=[];runs.push(run);}run.push(`${x(Number(point.t_ns)/1e6)},${y(value,series.axis)}`);});return <g key={series.id}>{series.style==='line'?runs.map((r,i)=>{const [cx,cy]=r[0]!.split(',');return r.length===1?<circle key={i} cx={cx} cy={cy} r="2.5" fill={color}/>:<polyline key={i} points={r.join(' ')} fill="none" stroke={color} strokeWidth="1.65"/>;}):series.points.map(point=>{const value=measuredValue(point.value,series.unit);if(value==null)return null;const px=x(Number(point.t_ns)/1e6),py=y(value,series.axis);return series.style==='points'?<circle key={point.t_ns} cx={px} cy={py} r="2.5" fill={color}><title>{value} {series.unit}</title></circle>:<rect key={point.t_ns} x={px-2} y={Math.min(y(0,series.axis),py)} width={Math.max(2,Math.min(12,w/series.points.length*.6))} height={Math.abs(y(0,series.axis)-py)} rx="1" fill={color}><title>{value} {series.unit}</title></rect>;})}</g>;})}</g>
-    {nearest!=null&&!selection&&<line x1={x(nearest)} x2={x(nearest)} y1={top} y2={top+h} stroke="var(--kpi-secondary)" strokeDasharray="2 3"/>}
-    {selection&&<rect x={Math.min(selection.start,selection.end)} y={top} width={Math.abs(selection.end-selection.start)} height={h} fill="var(--kpi-selected)" stroke="var(--kpi-accent)" opacity=".7"/>}
-  </svg>{nearest!=null&&!selection&&<div className="visual-plot-tooltip"><strong>{formatTimestamp(nearest,zone,english)}</strong>{data.map(series=>{const value=measuredValue(series.points.find(point=>Number(point.t_ns)/1e6===nearest)?.value,series.unit);return <div key={series.id}>{name(series.id)} · {value==null?'—':value.toLocaleString(english?'en-GB':'fr-FR',{maximumFractionDigits:2})+' '+series.unit}</div>;})}</div>}</div>;
 }

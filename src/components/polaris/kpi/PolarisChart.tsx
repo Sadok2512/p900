@@ -1,17 +1,27 @@
 import type { TimeRange } from './time-range';
 
-export function chartStep(span:number,integer:boolean) {
-  const scale=10**Math.floor(Math.log10(Math.max(span/4,Number.MIN_VALUE)));
-  const normalized=span/4/scale;
+export function chartStep(span:number,integer:boolean,density=4) {
+  const scale=10**Math.floor(Math.log10(Math.max(span/density,1e-300)));
+  const normalized=span/density/scale;
   const step=([1,2,2.5,5,10].find(value=>value>=normalized)??10)*scale;
   return integer?Math.max(1,Math.ceil(step)):step;
 }
 
-export const countUnit=(unit?:string)=>/^(count|sessions?|messages?|events?|événements?|paquets?|packets?)$/i.test(unit??'');
+export const countUnit=(unit?:string)=>/^(count|sessions?|messages?|events?|événements?|paquets?|packets?|tranches?|buckets?)$/i.test(unit??'');
 
 export function linearChartTicks(min:number,max:number,step:number) {
   const start=Math.ceil(min/step-1e-8),end=Math.floor(max/step+1e-8);
   return Array.from({length:Math.max(0,Math.min(12,end-start+1))},(_,index)=>(start+index)*step);
+}
+
+export function chartTimeTicks(from:number,to:number,count:number) {
+  const minimum=(to-from)/Math.max(1,count-1);
+  const steps=[1,2,5,10,15,30,60,120,300,600,900,1800,3600,7200,10800,21600,43200,86400,172800,604800,1209600,2419200];
+  const step=(steps.find(value=>value*1000>=minimum)??Math.ceil(minimum/86_400_000)*86400)*1000;
+  if(step<=0)return [from,to];
+  const aligned=Math.ceil(from/step)*step;
+  const ticks=Array.from({length:Math.max(0,Math.floor((to-aligned)/step)+1)},(_,index)=>aligned+index*step);
+  return ticks.length>1?ticks:[from,to];
 }
 
 export function chartTimeFormat(span:number,zone:TimeRange['zone'],english:boolean,timeOnly=false) {
@@ -20,16 +30,49 @@ export function chartTimeFormat(span:number,zone:TimeRange['zone'],english:boole
   return new Intl.DateTimeFormat(english?'en-GB':'fr-FR',{...fields,...(zone==='UTC'?{timeZone:'UTC'}:{})});
 }
 
-export function PolarisYAxis({side,left,right,title,ticks,y,format,grid}:{
-  side:'left'|'right';left:number;right:number;title?:string|undefined;ticks:number[];
+export function PolarisYAxis({side,left,right,title,ticks,y,format,grid,top=16,bottom}:{
+  side:'left'|'right';left:number;right:number;top?:number;bottom?:number;title?:string|undefined;ticks:number[];
   y:(value:number)=>number;format:(value:number)=>string;grid:boolean;
 }) {
   const primary=side==='left';
-  return <g className="polaris-chart-axis" fill="var(--kpi-secondary)" fontSize="11">
+  return <g className="polaris-chart-axis" fill="var(--polaris-chart-label,var(--kpi-secondary,var(--muted-foreground)))" fontSize="11">
+    {bottom!=null&&<line className="polaris-chart-baseline" x1={primary?left:right} x2={primary?left:right} y1={top} y2={bottom}/>}
     {title&&<text x={primary?left:right} y="11" textAnchor={primary?'start':'end'}>{title}</text>}
     {ticks.map(value=><g key={value}>
-      {grid&&<line x1={left} x2={right} y1={y(value)} y2={y(value)} stroke="var(--kpi-grid)"/>}
-      <text x={primary?left-6:right+6} y={y(value)+4} textAnchor={primary?'end':'start'}>{format(value)}</text>
+      {grid&&<line x1={left} x2={right} y1={y(value)} y2={y(value)} className="polaris-chart-grid"/>}
+      <line className="polaris-chart-baseline" x1={primary?left-4:right} x2={primary?left:right+4} y1={y(value)} y2={y(value)}/>
+      <text x={primary?left-8:right+8} y={y(value)+4} textAnchor={primary?'end':'start'}>{format(value)}</text>
     </g>)}
   </g>;
+}
+
+export function PolarisXAxis({ticks,x,top,bottom,left,right,format,grid,labels}:{
+  ticks:number[];x:(value:number)=>number;top:number;bottom:number;left:number;right:number;
+  format:(value:number)=>string;grid:boolean;labels:boolean;
+}) {
+  return <g className="polaris-chart-axis" fill="var(--polaris-chart-label,var(--kpi-secondary,var(--muted-foreground)))" fontSize="11">
+    <line className="polaris-chart-baseline" x1={left} x2={right} y1={bottom} y2={bottom}/>
+    {ticks.map((value,index)=><g key={value}>
+      {grid&&<line className="polaris-chart-grid" x1={x(value)} x2={x(value)} y1={top} y2={bottom}/>}
+      <line className="polaris-chart-baseline" x1={x(value)} x2={x(value)} y1={bottom} y2={bottom+4}/>
+      {labels&&<text x={x(value)} y={bottom+17} textAnchor={index===0?'start':index===ticks.length-1?'end':'middle'}>{format(value)}</text>}
+    </g>)}
+  </g>;
+}
+
+export function ChartTooltip({title,rows,atEnd=false}:{
+  title:string;rows:{id:string;name:string;color:string;value:string}[];atEnd?:boolean;
+}) {
+  return <div className="polaris-chart-tooltip" data-end={atEnd}>
+    <strong>{title}</strong>
+    {rows.map(row=><div key={row.id}><i style={{background:row.color}} aria-hidden="true"/><span>{row.name}</span><b>{row.value}</b></div>)}
+  </div>;
+}
+
+export function ChartLegend({items,onToggle}:{items:{id:string;name:string;color:string;visible:boolean}[];onToggle:(id:string)=>void}) {
+  return <div className="polaris-chart-legend">
+    {items.map(item=><button type="button" key={item.id} aria-pressed={item.visible} title={item.name} onClick={()=>onToggle(item.id)}>
+      <i aria-hidden="true" style={{background:item.color}}/>{item.name}
+    </button>)}
+  </div>;
 }
