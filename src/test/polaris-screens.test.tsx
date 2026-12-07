@@ -39,10 +39,10 @@ async function executeQuery() {
   expectReadyQuery();
   fireEvent.click(screen.getByRole('button',{name:/^Exécuter$/}));
 }
-function open(hash: string) {
+function open(hash: string, initialAuth=payloads['/auth/me']) {
   window.history.replaceState({},'', '/#'+hash);
   const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
-  client.setQueryData(['polaris','api','/auth/me',{}],{data:payloads['/auth/me'],meta:{}},{updatedAt:1});
+  client.setQueryData(['polaris','api','/auth/me',{}],{data:initialAuth,meta:{}},{updatedAt:1});
   return render(<QueryClientProvider client={client}><PolarisDataProvider><PolarisApp/></PolarisDataProvider></QueryClientProvider>);
 }
 describe('main screens with simulated REST responses',()=>{
@@ -1273,7 +1273,7 @@ describe('main screens with simulated REST responses',()=>{
       if(url==='/api/v1/kpi/dimensions')return Promise.resolve(respond({interfaces:[]}));
       return fallback(url,options);
     });
-    open('kpi');
+    open('kpi',{authenticated:true,role:'operator'});
     const plus=await screen.findByRole('button',{name:'Nouvel onglet KPI'});
     fireEvent.click(await screen.findByRole('button',{name:'Nouveau KPI'}));
     fireEvent.change(screen.getByRole('textbox',{name:'Nom du KPI'}),{target:{value:'Premier brouillon'}});
