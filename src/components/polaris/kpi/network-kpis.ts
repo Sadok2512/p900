@@ -21,7 +21,10 @@ export type NetworkSeries = {
   retention?: {from_ns?:string;to_ns?:string};
   points?: {t_ns:string;value:number|null;numerator?:number;denominator?:number}[];
   causes?: {domain:string;value:string;sessions:number}[];
-  series?: {value:string;points:NonNullable<NetworkSeries['points']>}[];
+  dimensions?:string[];
+  additive?:boolean;
+  partial?:boolean;
+  series?: {id?:string;value:string;points:NonNullable<NetworkSeries['points']>}[];
 };
 
 export function kpiWindow(minutes:number,step:number,now:number) {

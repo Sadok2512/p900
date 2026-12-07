@@ -2,7 +2,7 @@ import { canQueryCatalogueKpi } from './reference-catalogue';
 import { ChartLegend, ChartStatusOverlay, chartRequestError, chartStep, linearChartTicks, missingMeasurements, type ChartStatus } from './PolarisChart';
 import PolarisCartesian, { type ChartPoint } from './PolarisCartesian';
 import type { CatalogueKpi } from './catalogue-charts';
-import { graphColor, KPI_SERIES_PALETTE } from './visual-graph';
+import { graphColor, KPI_SERIES_PALETTE, SERIES_COLORS } from './visual-graph';
 import { useEffect, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { request } from '@/lib/polaris-api/client';
@@ -11,6 +11,12 @@ import { aggregatedSeries, fixedAggregationStep, type TemporalAggregation } from
 import { adjustedKpiStepLabel, boundedKpiStep, formatTimestamp, timeBounds, timeRequest, zoomRange, type TimeRange } from './time-range';
 import { NETWORK_KPIS } from './network-kpis';
 import { numericXOptions, unitFor, type AxisSide, type Graph, type GraphSeries } from './visual-graph';
+
+function groupColor(id:string) {
+  let hash=0;
+  for(const char of id)hash=(Math.imul(hash,31)+char.codePointAt(0)!)>>>0;
+  return SERIES_COLORS[hash%SERIES_COLORS.length]!;
+}
 
 const number=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
 
@@ -22,7 +28,7 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,pr
   const seriesName=(series:GraphSeries,english:boolean)=>{
     const [key,group]=series.kpi.split('\0');
     const kpi=definitions.find(item=>item.id===key);
-    return [series.alias||(english?kpi?.en:undefined)||kpi?.name||key,group].filter(Boolean).join(' · ');
+    return group&&graph.dimensions?.length?group:[series.alias||(english?kpi?.en:undefined)||kpi?.name||key,group].filter(Boolean).join(' · ');
   };
   const bounds=timeBounds(active,now);
   const seriesKey=(series:GraphSeries)=>series.kpi+'|'+(series.aggregation??aggregation)+'|'+(series.aggregation?'':graph.legacyStep??'');
@@ -32,34 +38,81 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,pr
     const definition=definitions.find(item=>item.id===id);
     return definition?canQueryCatalogueKpi(definition):!id.startsWith('user:')&&!id.startsWith('kpi.probe.');
   };
+  const grouping=graph.dimensions?.join(',');
+  const dimensionMode=grouping?graph.dimensionDisplay??'line':undefined;
+  const stack=dimensionMode==='stacked-area'||dimensionMode==='stacked-bars'||dimensionMode==='percent-bars';
+  const percent=dimensionMode==='percent-bars';
+  const groupKind:GraphSeries['kind']=dimensionMode==='stacked-area'?'area':
+    dimensionMode==='grouped-bars'||dimensionMode==='stacked-bars'||percent?'bar':
+    dimensionMode==='line-points'||dimensionMode==='area'?dimensionMode:'line';
   const queries=useQueries({queries:keys.map(series=>{
     const interval=series.aggregation??aggregation;
     const step=series.aggregation?undefined:graph.legacyStep;
     return {
-      queryKey:['polaris','visual-kpi',series.kpi,bounds.from,bounds.to,interval,step,refresh],
-      queryFn:({signal}:{signal:AbortSignal})=>step?request<NetworkSeries>('/kpi/series',{params:{kpi:series.kpi,...timeRequest(active,now,step)},signal}):aggregatedSeries(series.kpi,active,now,interval,signal),
+      queryKey:['polaris','visual-kpi',series.kpi,bounds.from,bounds.to,interval,step,refresh,grouping],
+      queryFn:({signal}:{signal:AbortSignal})=>grouping?request<NetworkSeries>('/kpi/series',{params:{
+        kpi:series.kpi,from:String(BigInt(Math.trunc(bounds.from))*1_000_000n),
+        to:String(BigInt(Math.trunc(bounds.to))*1_000_000n),granularity:interval,dimensions:grouping,
+      },signal}):step?request<NetworkSeries>('/kpi/series',{params:{kpi:series.kpi,...timeRequest(active,now,step)},signal}):aggregatedSeries(series.kpi,active,now,interval,signal),
       enabled:queryEnabled&&!previewData&&!previewStatus&&canMeasure(series.kpi),
       staleTime:60_000,retry:false,refetchOnWindowFocus:false,
     };
   })});
   const numericSource=numericXOptions(graph).find(series=>series.id===graph.xSeries);
+  const groupedData=grouping?queries[0]?.data?.data:undefined;
+  const rawTotals=new Map(groupedData?.points?.flatMap(point=>
+    number(point.value)?[[point.t_ns,point.value] as const]:[])??[]);
+  const sums=new Map<string,number>();
+  let validGroups=true;
+  const groupIds=new Set<string>();
+  for(const group of groupedData?.series??[]){
+    const id=group.id??group.value;
+    if(groupIds.has(id))validGroups=false;
+    groupIds.add(id);
+    const stamps=new Set<string>();
+    for(const point of group.points){
+      if(stamps.has(point.t_ns)||!number(point.value)||!Number.isSafeInteger(point.value)||point.value<0||!rawTotals.has(point.t_ns)){
+        validGroups=false;
+        continue;
+      }
+      stamps.add(point.t_ns);
+      sums.set(point.t_ns,(sums.get(point.t_ns)??0)+point.value);
+    }
+    if(stamps.size!==rawTotals.size)validGroups=false;
+  }
+  const stackVerified=groupedData?.additive===true&&groupedData.partial!==true&&validGroups&&
+    groupedData.dimensions?.join(',')===grouping&&rawTotals.size===(groupedData.points?.length??0)&&
+    [...rawTotals].every(([key,total])=>Number.isSafeInteger(total)&&total>=0&&(sums.get(key)??0)===total);
+  const stackInvalid=!!groupedData&&stack&&!stackVerified;
+  const totalByTime=new Map([...rawTotals].map(([key,value])=>[Number(key)/1e6,value]));
   const measured=graph.series.filter(s=>s.id===numericSource?.id||s.visible&&!hidden.includes(s.id)).flatMap(series=>{
     const query=queries[keys.findIndex(key=>seriesKey(key)===seriesKey(series))];
     const available=canMeasure(series.kpi);
     const payload=previewData??(available?query?.data?.data:undefined);
-    const unit=payload?.ratio?'%':unitFor(series.kpi,definitions);
+    const unit=grouping?'messages':payload?.ratio?'%':unitFor(series.kpi,definitions);
     const points=(items:NonNullable<NetworkSeries['points']>)=>items.map(p=>({key:p.t_ns,time:Number(p.t_ns)/1e6,value:number(p.value)?p.value*(unit==='%'?100:1):null}));
-    if(payload?.series?.length)return payload.series.map((group,index)=>({series:{...series,id:series.id+'\0'+group.value,kpi:series.kpi+'\0'+group.value,color:index?('chart-'+((index-1)%5+1)):series.color},query,unit,points:points(group.points),causes:[]}));
+    if(payload?.series&&grouping||payload?.series?.length){
+      return [...(payload.series??[])].sort((a,b)=>(a.id??a.value).localeCompare(b.id??b.value)).map(group=>{
+        const id=group.id??group.value;
+        const values=points(group.points);
+        return {series:{...series,id:series.id+'\0'+id,kpi:series.kpi+'\0'+group.value,color:groupColor(id),
+          ...(grouping?{kind:groupKind}:{})},query,unit,points:values,causes:[]};
+      });
+    }
     return [{series,query,unit,points:points(payload?.points??[]),causes:payload?.causes??[]}];
   });
   const xData=measured.find(item=>item.series.id===numericSource?.id);
-  const visible=measured.filter(item=>item.series.id!==numericSource?.id);
+  const visible=measured.filter(item=>item.series.id!==numericSource?.id&&!hidden.includes(item.series.id));
   const pointTimes=[...new Set(visible.flatMap(s=>s.points.map(p=>p.time)))].sort((a,b)=>a-b);
   const valueText=(value:number|null|undefined,side:AxisSide)=>value==null?'—':new Intl.NumberFormat(english?'en-GB':'fr-FR',{maximumFractionDigits:graph.axes[side].decimals}).format(value);
   const plotSeries=visible.map(({series,unit,points})=>{
     const requested=configuredStep(series);
     const step=requested===undefined?undefined:boundedKpiStep(bounds,requested);
-    return {...series,unit:unit??'',points,name:seriesName(series,english),color:graphColor(series.color),bucket:String(series.aggregation??aggregation)+'|'+String(step??''),...(step?{intervalMs:step*1000}:{})};
+    const plotted=percent?points.map(point=>{
+      const total=rawTotals.get(point.key);
+      return {...point,raw:point.value,value:point.value==null||!total?null:point.value/total*100};
+    }):points;
+    return {...series,unit:percent?'%':unit??'',points:plotted,name:seriesName(series,english),color:graphColor(series.color),bucket:String(series.aggregation??aggregation)+'|'+String(step??''),...(step?{intervalMs:step*1000}:{})};
   });
   const adjustedSteps=[...new Set(visible.flatMap(({series})=>{
     const requested=configuredStep(series);
@@ -127,23 +180,30 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,pr
   let angle=-Math.PI/2;
   const ready=graph.kind==='pie'||graph.kind==='donut'?total>0:graph.kind==='histogram'?observations>0:numericSource?numericSpan!=null:visible.some(s=>s.points.some(p=>p.value!=null)||s.causes.length>0);
   const failed=measured.find(series=>series.query?.isError);
-  const apiStatus=failed?chartRequestError(failed.query?.error,english):undefined;
-  const status=previewStatus??(apiStatus?{...apiStatus,partial:ready}
+  const groupQuery=grouping?queries[0]:undefined;
+  const apiStatus=groupQuery?.isError?chartRequestError(groupQuery.error,english):failed?chartRequestError(failed.query?.error,english):undefined;
+  const groupMissing=!visible.length&&grouping&&groupedData?.series?.length===0;
+  const status=previewStatus??(stackInvalid?{
+    text:english?'Stack unavailable: bucket totals could not be verified':'Empilement indisponible : les totaux par tranche ne sont pas vérifiables',error:true,
+  }:apiStatus?{...apiStatus,partial:ready}
     :!graph.series.length?{text:emptyLabel??(english?'No KPI assigned':'Aucun KPI associé')}
+    :grouping&&groupQuery?.isFetching&&!groupedData?{text:english?'Loading KPI…':'Chargement du KPI…'}
+    :groupedData?.partial===true&&ready?{text:english?'Partial measurements':'Mesures partielles',partial:true}
+    :groupMissing?{text:missingMeasurements(english)}
     :!visible.length?{text:english?'No visible series':'Aucune série visible'}
     :!ready?{text:measured.some(s=>s.query?.isFetching)?(english?'Loading KPI…':'Chargement du KPI…')
       :visible.every(s=>!canMeasure(s.series.kpi.split('\0')[0]!))?(english?'KPI unavailable':'KPI indisponible')
       :missingMeasurements(english)}:undefined);
   const axisUnits={
-    left:unitFor(graph.series.find(series=>series.id!==numericSource?.id&&series.axis==='left')?.kpi??'',definitions)??'',
+    left:percent?'%':unitFor(graph.series.find(series=>series.id!==numericSource?.id&&series.axis==='left')?.kpi??'',definitions)??'',
     right:unitFor(graph.series.find(series=>series.id!==numericSource?.id&&series.axis==='right')?.kpi??'',definitions)??'',
   };
   return <div className="visual-graph-view" data-background={graph.background??'panel'}>
     {adjustedSteps.map(step=><p key={step} className="text-xs text-muted-foreground">{adjustedKpiStepLabel(step,english)}</p>)}
     <div className="visual-plot">
     {status&&graph.kind!=='cartesian'&&graph.kind!=='histogram'&&<ChartStatusOverlay status={status}/>}
-    {(ready||pointTimes.length>0)&&graph.kind==='table'&&<div className="h-full overflow-auto"><table className="w-full text-xs"><thead><tr><th>{t(pie.length?'Cause':'Date')}</th>{visible.map(s=><th key={s.series.id}>{seriesName(s.series,english)}</th>)}</tr></thead><tbody>
-      {pie.length?pie.map((p,i)=><tr key={i}><td>{p.domain} · {p.value}</td><td>{p.sessions}</td></tr>):pointTimes.map(time=><tr key={time}><td>{formatTimestamp(time,active.zone,english)}</td>{visible.map(s=><td key={s.series.id}>{valueText(s.points.find(p=>p.time===time)?.value,s.series.axis)}</td>)}</tr>)}
+    {(ready||pointTimes.length>0)&&graph.kind==='table'&&<div className="h-full overflow-auto"><table className="w-full text-xs"><thead><tr><th>{t(pie.length?'Cause':'Date')}</th>{visible.map(s=><th key={s.series.id}>{seriesName(s.series,english)}</th>)}{grouping&&<th>Total</th>}</tr></thead><tbody>
+      {pie.length?pie.map((p,i)=><tr key={i}><td>{p.domain} · {p.value}</td><td>{p.sessions}</td></tr>):pointTimes.map(time=><tr key={time}><td>{formatTimestamp(time,active.zone,english)}</td>{visible.map(s=><td key={s.series.id}>{valueText(s.points.find(p=>p.time===time)?.value,s.series.axis)}</td>)}{grouping&&<td>{valueText(totalByTime.get(time),'left')}</td>}</tr>)}
     </tbody></table></div>}
     {ready&&(graph.kind==='card'||graph.kind==='gauge')&&<div className="m-auto text-center" role="img" aria-label={t('Dernière valeur')}>
       {graph.kind==='gauge'&&newest!=null&&<meter min={0} max={100} value={newest} aria-label={seriesName(first!.series,english)}/>}
@@ -161,13 +221,15 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,pr
       axes={{left:{...graph.axes.left,title:graph.axes.left.title||t(config?.percent?'Fréquence':'Effectif')}}} barSpan={binWidth}
       data={observations&&first?[{id:first.series.id,name:seriesName(first.series,english),color:graphColor(first.series.color),axis:'left',kind:'bar',unit:config?.percent?'%':t('tranches'),
         points:bins.map((count,i)=>({time:binMin+(i+.5)*binWidth,value:config?.percent?count/observations*100:count}))}]:[]}/>}
-    {graph.kind==='cartesian'&&<PolarisCartesian status={status} axisUnits={axisUnits} data={cartesianData} bounds={numericSource?numericBounds:categorical?{from:-.5,to:Math.max(.5,categories.length-.5)}:bounds} zone={active.zone} english={english} label={t('Graphique multi-KPI')}
-      axes={graph.axes} stackBars={graph.stackBars===true} xTitle={numericSource?[graph.xTitle||seriesName(numericSource,english),xData?.unit].filter(Boolean).join(' · '):graph.xTitle} grid={graph.grid} xGrid={graph.xGrid!==false} xLabels={graph.xLabels!==false&&(!numericSource||numericScale)&&(!categorical||categories.length>0)} tooltip={graph.tooltip} crosshair={graph.crosshair??graph.tooltip}
+    {graph.kind==='cartesian'&&<PolarisCartesian status={status} axisUnits={axisUnits} data={stackInvalid?[]:cartesianData} bounds={numericSource?numericBounds:categorical?{from:-.5,to:Math.max(.5,categories.length-.5)}:bounds} zone={active.zone} english={english} label={t('Graphique multi-KPI')}
+      axes={stack?{left:{...graph.axes.left,logarithmic:false,min:0,max:percent?100:null},right:{...graph.axes.right,logarithmic:false,min:0,max:percent?100:null}}:graph.axes} stackBars={!!stackVerified&&stack&&dimensionMode!=='stacked-area'} stackArea={!!stackVerified&&dimensionMode==='stacked-area'} totals={grouping?totalByTime:undefined} xTitle={numericSource?[graph.xTitle||seriesName(numericSource,english),xData?.unit].filter(Boolean).join(' · '):graph.xTitle} grid={graph.grid} xGrid={graph.xGrid!==false} xLabels={graph.xLabels!==false&&(!numericSource||numericScale)&&(!categorical||categories.length>0)} tooltip={graph.tooltip} crosshair={graph.crosshair??graph.tooltip}
       {...(graph.xTicks!=null?{xTicks:graph.xTicks}:{})} {...(numericSource?{xValues:numericTicks,timeLabel:numericLabel,tooltipLabel:value=>numericLabel(value,true)}:categorical?{xValues:categories.length?categories.map(item=>item.index):[0],timeLabel:value=>{const label=categoryLabel(value);return label.length>16?label.slice(0,15)+'…':label;},tooltipLabel:categoryLabel}: {})} timeOnly={graph.xFormat==='time'} showNames={graph.seriesLabels===true} showCurrent={graph.showCurrent===true}
       thresholds={graph.showThresholds===false?[]:graph.thresholds.map(item=>({...item,color:graphColor(item.color)}))}
       {...(numericSource||categorical?{}:{onZoom:(from:number,to:number)=>setZoom(zoomRange(from,to,active.zone)??undefined)})}/>}
     </div>
-    {graph.legend&&<ChartLegend items={graph.series.filter(s=>s.visible&&s.id!==numericSource?.id).map(s=>({id:s.id,name:seriesName(s,english),color:graphColor(s.color),...(graph.kind==='cartesian'?{kind:s.kind}:{}),visible:!hidden.includes(s.id)}))}
+    {graph.legend&&<ChartLegend items={grouping?measured.filter(item=>item.series.id.includes('\0')).map(({series:s})=>({
+        id:s.id,name:seriesName(s,english),color:graphColor(s.color),kind:s.kind,visible:!hidden.includes(s.id),
+      })):graph.series.filter(s=>s.visible&&s.id!==numericSource?.id).map(s=>({id:s.id,name:seriesName(s,english),color:graphColor(s.color),...(graph.kind==='cartesian'?{kind:s.kind}:{}),visible:!hidden.includes(s.id)}))}
       onToggle={id=>setHidden(items=>items.includes(id)?items.filter(item=>item!==id):[...items,id])}/>}
     {zoom&&<div className="visual-legend"><button type="button" onClick={()=>setZoom(undefined)}>{t('Réinitialiser le zoom')}</button></div>}
   </div>;

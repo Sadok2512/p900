@@ -67,12 +67,13 @@ export function PolarisXAxis({ticks,x,top,bottom,left,right,format,grid,labels}:
   </g>;
 }
 
-export function ChartTooltip({title,rows,atEnd=false}:{
-  title:string;rows:{id:string;name:string;color:string;value:string}[];atEnd?:boolean;
+export function ChartTooltip({title,rows,total,atEnd=false}:{
+  title:string;total?:string|undefined;rows:{id:string;name:string;color:string;value:string}[];atEnd?:boolean;
 }) {
   return <div className="polaris-chart-tooltip" data-end={atEnd}>
     <strong>{title}</strong>
     {rows.map(row=><div key={row.id}><i style={{background:row.color}} aria-hidden="true"/><span>{row.name}</span><b>{row.value}</b></div>)}
+    {total!=null&&<div><span aria-hidden="true"/><strong>Total</strong><b>{total}</b></div>}
   </div>;
 }
 

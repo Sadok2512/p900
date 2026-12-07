@@ -4,7 +4,7 @@ import { formatTimestamp, type TimeRange } from './time-range';
 import type { GraphSeries, SeriesKind } from './visual-graph';
 import './polaris-chart.css';
 
-export type ChartPoint={key?:string;time:number;value:number|null};
+export type ChartPoint={key?:string;time:number;value:number|null;raw?:number|null};
 export type ChartAxis={title?:string;min?:number|null;max?:number|null;decimals?:number;logarithmic?:boolean;enabled?:boolean};
 export type ChartSeries={
   id:string;name:string;unit:string;axis:'left'|'right';kind:SeriesKind;
@@ -15,7 +15,7 @@ type Props={
   data:ChartSeries[];bounds:Domain;label:string;status?:ChartStatus|undefined;axisUnits?:Partial<Record<'left'|'right',string>>|undefined;zone?:TimeRange['zone'];english?:boolean;
   axes?:Partial<Record<'left'|'right',ChartAxis>>;grid?:boolean;xGrid?:boolean;xLabels?:boolean;tooltip?:boolean;crosshair?:boolean;
   xTitle?:string|undefined;xTicks?:number;timeOnly?:boolean;timeLabel?:(value:number)=>string;tooltipLabel?:(value:number)=>string;
-  stackBars?:boolean; xValues?:number[];barSpan?:number;onZoom?:(from:number,to:number)=>void;showNames?:boolean;showCurrent?:boolean;
+  stackBars?:boolean; stackArea?:boolean; totals?:ReadonlyMap<number,number>|undefined; xValues?:number[];barSpan?:number;onZoom?:(from:number,to:number)=>void;showNames?:boolean;showCurrent?:boolean;
   thresholds?:{value:number;axis:'left'|'right';color:string;dash:string;label:string}[];
 };
 const sides=['left','right'] as const;
@@ -23,7 +23,7 @@ const dashPattern=(value?:string)=>value==='dashed'?'6 4':value==='dotted'?'2 3'
 const stackKey=(series:ChartSeries)=>[series.axis,series.unit,series.bucket??series.intervalMs].join('|');
 const isValue=(p:ChartPoint):p is {time:number;value:number}=>p.value!=null&&Number.isFinite(p.value)&&Number.isFinite(p.time);
 
-export default function PolarisCartesian({data,bounds,label,status,axisUnits,zone='UTC',english=false,axes,grid=true,xGrid=true,xLabels=true,tooltip=true,crosshair=true,xTitle,xTicks,timeOnly,timeLabel,tooltipLabel,xValues,barSpan,stackBars=false,onZoom,showNames,showCurrent,thresholds=[]}:Props) {
+export default function PolarisCartesian({data,bounds,label,status,axisUnits,zone='UTC',english=false,axes,grid=true,xGrid=true,xLabels=true,tooltip=true,crosshair=true,xTitle,xTicks,timeOnly,timeLabel,tooltipLabel,xValues,barSpan,stackBars=false,stackArea=false,totals,onZoom,showNames,showCurrent,thresholds=[]}:Props) {
   const box=useRef<HTMLDivElement>(null);
   const [dimensions,setDimensions]=useState({width:560,height:210});
   const [pointer,setPointer]=useState<{x:number;y:number}>();
@@ -52,8 +52,8 @@ export default function PolarisCartesian({data,bounds,label,status,axisUnits,zon
   const stacked=useMemo(()=>{
     const groups=new Map<string,Map<number,[number,number]>>();
     const segments=new Map<string,Map<number,[number,number]>>();
-    if(!stackBars)return segments;
-    for(const series of bars){
+    if(!stackBars&&!stackArea)return segments;
+    for(const series of stackArea?data.filter(item=>item.kind==='area'):bars){
       if(axes?.[series.axis]?.logarithmic)continue;
       const group=stackKey(series);
       const totals=groups.get(group)??new Map<number,[number,number]>();
@@ -72,7 +72,7 @@ export default function PolarisCartesian({data,bounds,label,status,axisUnits,zon
       segments.set(series.id,positions);
     }
     return segments;
-  },[axes,bars,stackBars]);
+  },[axes,bars,data,stackBars,stackArea]);
   const axesFor=useMemo(()=>data.map(series=>{
     const byTime=new Map<number,ChartPoint[]>();
     for(const point of series.points){
@@ -128,7 +128,7 @@ export default function PolarisCartesian({data,bounds,label,status,axisUnits,zon
   const nearest=pointer&&timestamps.length?nearestStamp(timestamps,time(pointer.x)):undefined;
   const hovered=nearest==null?[]:axesFor.flatMap(({series,byTime})=>{
     const matches=byTime.get(nearest);
-    return matches?.map((point,index)=>({series,id:series.id+':'+index,value:point.value}))??[{series,id:series.id,value:null}];
+    return matches?.map((point,index)=>({series,id:series.id+':'+index,value:point.value,raw:point.raw}))??[{series,id:series.id,value:null,raw:undefined}];
   });
   const formatValue=useMemo(()=>new Intl.NumberFormat(english?'en-GB':'fr-FR',{maximumSignificantDigits:15}),[english]);
   const barSlot=barSpan?barSpan/span*plotWidth:Math.min(54,plotWidth/Math.max(2,timestamps.length)*.8)/Math.max(1,barGroups.length);
@@ -156,8 +156,11 @@ export default function PolarisCartesian({data,bounds,label,status,axisUnits,zon
         const pointSize=series.pointSize??4;
         return <g key={series.id} stroke={series.color} fill={series.color} opacity={series.opacity??1}>
           {runs.map((part,index)=>{
+            const position=(point:ChartPoint & {value:number})=>s.y(stacked.get(series.id)?.get(point.time)?.[1]??point.value);
+            const baseline=stackArea?[...part].reverse().map(point=>`${x(point.time)},${s.y(stacked.get(series.id)?.get(point.time)?.[0]??0)}`).join(' ')
+              :`${x(part.at(-1)!.time)},${s.baseline} ${x(part[0]!.time)},${s.baseline}`;
             const coordinates=part.flatMap((point,i)=>{
-              const current=`${x(point.time)},${s.y(point.value)}`;
+              const current=`${x(point.time)},${position(point)}`;
               const previous=part[i-1];
               return series.kind==='step'&&previous?[`${x(point.time)},${s.y(previous.value)}`,current]:[current];
             }).join(' ');
@@ -165,8 +168,8 @@ export default function PolarisCartesian({data,bounds,label,status,axisUnits,zon
             const markers=series.kind==='line-points'||series.kind==='area-points';
             if(series.kind==='bar'||series.kind==='points')return null;
             return <g key={index}>
-              {area&&part.length>1&&<polygon fill={series.areaColor??series.color} opacity={series.areaOpacity??.12} stroke="none" points={`${x(part[0]!.time)},${s.baseline} ${coordinates} ${x(part.at(-1)!.time)},${s.baseline}`}/>}
-              {part.length>1?(!area||series.areaBorder!==false)&&<polyline fill="none" strokeWidth={series.width??2} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashPattern(series.dash)} points={coordinates}/>:!markers&&<circle cx={x(part[0]!.time)} cy={s.y(part[0]!.value)} r="2.75" stroke="none"/>}
+              {area&&part.length>1&&<polygon fill={series.areaColor??series.color} opacity={series.areaOpacity??(stackArea?.45:.12)} stroke="none" points={`${coordinates} ${baseline}`}/>}
+              {part.length>1?(!area||series.areaBorder!==false)&&<polyline fill="none" strokeWidth={series.width??2} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={dashPattern(series.dash)} points={coordinates}/>:!markers&&<circle cx={x(part[0]!.time)} cy={position(part[0]!)} r="2.75" stroke="none"/>}
             </g>;
           })}
           {runs.flatMap(part=>part.map(point=>{
@@ -189,7 +192,7 @@ export default function PolarisCartesian({data,bounds,label,status,axisUnits,zon
           }))}
           {last&&(showNames||showCurrent)&&<text x={Math.min(right-5,x(last.time))} y={Math.max(top+11,s.y(last.value)-6)} textAnchor="end" stroke="none" fontSize="11">{[showNames?series.name:'',showCurrent?formatValue.format(last.value):''].filter(Boolean).join(' · ')}</text>}
         </g>;
-      }),[data,scales,barSlot,barSpan,barGroups,stacked,x,right,top,showNames,showCurrent,formatValue]);
+      }),[data,scales,barSlot,barSpan,barGroups,stacked,x,right,top,showNames,showCurrent,formatValue,stackArea]);
   return <div ref={box} className="polaris-cartesian">
     <svg viewBox={`0 0 ${width} ${height}`} width="100%" height="100%" role="img" aria-label={label}
       onPointerMove={event=>setPointer(local(event))} onPointerLeave={()=>setPointer(undefined)}
@@ -215,7 +218,10 @@ export default function PolarisCartesian({data,bounds,label,status,axisUnits,zon
     </svg>
     {overlay&&<ChartStatusOverlay status={overlay} style={{inset:`${top/height*100}% ${(width-right)/width*100}% ${(height-bottom)/height*100}% ${left/width*100}%`}}/>}
     {ready&&nearest!=null&&start==null&&tooltip&&<ChartTooltip title={tooltipLabel?.(nearest)??formatTimestamp(nearest,zone,english)} atEnd={x(nearest)>width/2}
-      rows={hovered.map(({series,id,value})=>({id,name:series.name,color:series.color,value:value==null?'—':formatValue.format(value)+(series.unit?' '+series.unit:'')}))}/>}
+      total={totals?.has(nearest)?formatValue.format(totals.get(nearest)!):undefined}
+      rows={hovered.map(({series,id,value,raw})=>({id,name:series.name,color:series.color,value:value==null?'—':
+        raw!=null?formatValue.format(raw)+' · '+new Intl.NumberFormat(english?'en-GB':'fr-FR',{maximumFractionDigits:2}).format(value)+' %':
+        formatValue.format(value)+(series.unit?' '+series.unit:'')}))}/>}
   </div>;
 }
 

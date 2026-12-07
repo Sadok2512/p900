@@ -11,7 +11,7 @@ import { TreeBranch, TreeLeaf } from './WorkspaceTree';
 import TimeRangeSelector from './TimeRangeSelector';
 import { AGGREGATIONS, type TemporalAggregation } from './temporal-aggregation';
 import { NETWORK_KPIS, NETWORK_KPI_FAVORITES_KEY } from './network-kpis';
-import { accepts, graphColor, graphKinds, graphSeries, KPI_DRAG, newGraphId, numericXOptions, SERIES_COLORS, unitFor, type AxisSide, type Graph, type GraphSeries } from './visual-graph';
+import { accepts, graphColor, graphKinds, graphSeries, KPI_DRAG, newGraphId, numericXOptions, KPI_DIMENSIONS, SERIES_COLORS, type DimensionDisplay, type KpiDimension, unitFor, type AxisSide, type Graph, type GraphSeries } from './visual-graph';
 import type { TimeRange } from './time-range';
 
 type T=(text:string)=>string;
@@ -66,6 +66,18 @@ function SeriesColor({value,onChange,label}:{value:string;onChange:(value:string
 
 const kinds={cartesian:'Cartesian',pie:'Pie',donut:'Donut',card:'Single Value',gauge:'Gauge',table:'Table',histogram:'Histogram'} as const;
 const seriesModes={line:'Line',bar:'Vertical bars',points:'Scatter',area:'Area','line-points':'Line + Points','area-points':'Area + Points',step:'Step line'} as const;
+const dimensionModes:Record<DimensionDisplay,[string,string]>={
+  line:['Line','Courbe'],'line-points':['Line with points','Courbe avec points'],area:['Area','Aire'],
+  'stacked-area':['Stacked area','Aire empilée'],'grouped-bars':['Grouped bars','Barres groupées'],
+  'stacked-bars':['Stacked bars','Barres empilées'],'percent-bars':['100% stacked bars','Barres empilées à 100 %'],
+  table:['Table','Tableau'],
+};
+const dimensionLabels:Record<KpiDimension,[string,string]>={
+  cause:['Cause','Cause'],cell_id:['Cell ID','Identifiant de cellule'],
+  registration_type:['Registration type','Type d’enregistrement'],attach_type:['Attach type','Type d’attachement'],
+  update_type:['Update type','Type de mise à jour'],rrc_establishment_cause:['RRC establishment cause','Cause d’établissement RRC'],
+  pdu_session_type:['PDU session type','Type de session PDU'],
+};
 const kindIcons={cartesian:ChartLine,pie:ChartPie,donut:CircleDot,card:Hash,gauge:Gauge,histogram:ChartColumn,table:Table2};
 const tabIcons={Data:Clock3,Display:Palette,Axes:Axis3D,Series:SlidersHorizontal};
 const seriesDrag='application/x-polaris-series';
@@ -94,10 +106,17 @@ export default function GraphSettings({definitions=NETWORK_KPIS,userKpis=[],grap
   const series=graph.series.find(s=>s.id===active);
   const xOptions=numericXOptions(graph);
   const scatterX=graph.kind==='cartesian'&&!!graph.xSeries;
-  const showSeriesType=graph.kind==='cartesian'&&series?.id!==graph.xSeries;
+  const grouping=graph.dimensions??[];
+  const groupingKpi=graph.series.length===1?userKpis.find(kpi=>'user:'+kpi.id===graph.series[0]?.kpi):undefined;
+  const canGroup=groupingKpi?.count==='messages'&&!groupingKpi.divided_by;
+  const showSeriesType=!grouping.length&&graph.kind==='cartesian'&&series?.id!==graph.xSeries;
   const set=(change:Partial<Graph>)=>{
     const next={...graph,...change};
     if(change.time||change.aggregation)delete next.legacyStep;
+    if(next.series.length!==1){
+      delete next.dimensions;
+      delete next.dimensionDisplay;
+    }
     if(next.kind!=='cartesian'||!next.series.some(item=>item.id===next.xSeries)||next.series.length<2)delete next.xSeries;
     onGraph(next);
   };
@@ -128,6 +147,17 @@ export default function GraphSettings({definitions=NETWORK_KPIS,userKpis=[],grap
       {choice(english?'Automatic refresh':'Actualisation automatique',String(graph.refreshSeconds??0),[
         {value:'0',label:english?'Off':'Désactivée'},{value:'60',label:'60 s'},{value:'300',label:'5 min'},
       ],value=>{const next={...graph};if(value==='0')delete next.refreshSeconds;else next.refreshSeconds=Number(value);onGraph(next);})}
+      {canGroup&&<KpiSection title={t('Grouper par')} initialOpen>
+        {KPI_DIMENSIONS.map(field=><KpiCheck key={field} checked={grouping.includes(field)}
+          disabled={!grouping.includes(field)&&grouping.length>=2} onChange={checked=>{
+            const dimensions=checked?[...grouping,field]:grouping.filter(item=>item!==field);
+            if(dimensions.length)set({dimensions,kind:'cartesian'});
+            else{
+              const {dimensions:_dimensions,dimensionDisplay:_display,...next}=graph;
+              onGraph(next);
+            }
+          }}>{dimensionLabels[field][english?0:1]}</KpiCheck>)}
+      </KpiSection>}
       {userKpis.filter(kpi=>graph.series.some(item=>item.kpi==='user:'+kpi.id)).map(kpi=><KpiSection key={kpi.id} title={kpi.name}>
         <dl className="dashboard-kpi-source">
           <dt>{t('Dimensions')}</dt><dd>{[kpi.interface,kpi.message,kpi.attribute].filter(Boolean).join(' · ')}</dd>
@@ -143,7 +173,7 @@ export default function GraphSettings({definitions=NETWORK_KPIS,userKpis=[],grap
         <span className="visual-series-mode">{t(seriesModes[s.kind])} · {s.axis==='left'?t('Y gauche'):t('Y droit')}</span>
         <Button type="button" size="icon" variant="ghost" aria-label={t('Visible')} aria-pressed={s.visible} onClick={()=>set({series:graph.series.map(item=>item.id===s.id?{...item,visible:!item.visible}:item)})}>{s.visible?<Eye/>:<EyeOff/>}</Button>
         <ActionMenu label={t('Actions de la série')}>
-          <DropdownMenuItem disabled={graph.series.length>=12||s.kpi==='kpi.causes.top'} onSelect={()=>{const copy={...s,id:newGraphId()};set({series:[...graph.series,copy],kind:'cartesian'});setActive(copy.id);}}><Copy/>{t('Dupliquer')}</DropdownMenuItem>
+          <DropdownMenuItem disabled={graph.series.length>=12||!!grouping.length||s.kpi==='kpi.causes.top'} onSelect={()=>{const copy={...s,id:newGraphId()};set({series:[...graph.series,copy],kind:'cartesian'});setActive(copy.id);}}><Copy/>{t('Dupliquer')}</DropdownMenuItem>
           <DropdownMenuItem onSelect={()=>{const next={...graph,series:graph.series.filter(item=>item.id!==s.id)};const compatible=graphKinds(next,definitions);set({series:next.series,kind:compatible.includes(next.kind)?next.kind:compatible[0]!});if(active===s.id)setActive(undefined);}}><Trash2/>{t('Retirer')}</DropdownMenuItem>
         </ActionMenu>
       </div>
@@ -243,17 +273,18 @@ export default function GraphSettings({definitions=NETWORK_KPIS,userKpis=[],grap
     </>}
     {tab==='Display'&&<>
       <label>{t('Nom')}<input value={title} maxLength={80} onChange={e=>onTitle(e.target.value)}/></label>
+      {grouping.length>0?choice(t('Visualization'),graph.dimensionDisplay??'line',
+        Object.entries(dimensionModes).map(([value,label])=>({value,label:label[english?0:1]})),
+        value=>set({dimensionDisplay:value as DimensionDisplay,kind:value==='table'?'table':'cartesian'})):
       <div role="group" aria-label={t('Visualization')} className="kpi-chart-types">{Object.entries(kinds).map(([key,title])=>{
         const kind=key as Graph['kind'],Icon=kindIcons[kind];
         return <Button key={kind} type="button" variant="outline" disabled={!graphKinds(graph,definitions).includes(kind)}
           aria-pressed={graph.kind===kind} onClick={()=>set({kind})}><Icon/>{t(title)}</Button>;
-      })}</div>
+      })}</div>}
       <KpiSection title={t('Options avancées')}>
       {choice(t('Background'),graph.background??'panel',[{value:'panel',label:t('Panneau')},{value:'workspace',label:t('Espace de travail')}],background=>set({background:background as 'panel'|'workspace'}))}
       </KpiSection>
       {graph.kind==='cartesian'&&<>
-      {(['left','right'] as const).some(side=>!graph.axes[side].logarithmic&&graph.series.filter(item=>item.kind==='bar'&&item.axis===side).length>1)&&
-        <KpiCheck checked={graph.stackBars??false} onChange={stackBars=>set({stackBars})}>{t('Stack compatible bars')}</KpiCheck>}
       <KpiSection title={t('Seuils')}><Button variant="ghost" disabled={graph.thresholds.length>=8} onClick={()=>set({thresholds:[...graph.thresholds,{value:0,label:'',color:'kpi-accent',axis:'left',dash:'dashed'}]})}><Plus size={14}/>{t('Threshold')}</Button>
       {graph.thresholds.map((threshold,index)=>{const change=(patch:Partial<typeof threshold>)=>set({thresholds:graph.thresholds.map((item,i)=>i===index?{...item,...patch}:item)});return <fieldset key={index}><legend>{t('Threshold')} {index+1}</legend>
         <label>{t('Threshold value')}<input type="number" value={threshold.value} onChange={e=>{if(Number.isFinite(e.target.valueAsNumber))change({value:e.target.valueAsNumber});}}/></label>

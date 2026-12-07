@@ -26,7 +26,11 @@ export type GraphSeries = {
   aggregation?:TemporalAggregation; dash:'solid'|'dashed'|'dotted'; width:number; opacity:number; pointSize:number; pointShape:'circle'|'square'; barWidth:number;
   areaOpacity?:number; areaColor?:string; areaBorder?:boolean; barRadius?:number; maxBarWidth?:number; barLabels?:boolean;
 };
+export const KPI_DIMENSIONS=['cause','cell_id','registration_type','attach_type','update_type','rrc_establishment_cause','pdu_session_type'] as const;
+export type KpiDimension=typeof KPI_DIMENSIONS[number];
+export type DimensionDisplay='line'|'line-points'|'area'|'stacked-area'|'grouped-bars'|'stacked-bars'|'percent-bars'|'table';
 export type Graph = {
+  dimensions?:KpiDimension[]; dimensionDisplay?:DimensionDisplay;
   id:string; legacyStep?:number; refreshSeconds?:number; series:GraphSeries[]; kind:GraphKind; axes:Record<AxisSide,Axis>;
   time:GraphTimeRange; aggregation:GraphAggregation; showTitle:boolean; legend:boolean; grid:boolean; tooltip:boolean;
   xSeries?:string; xMin?:number; xMax?:number; xDecimals?:number; xCategorySort?:'observed'|'alphabetical'; xTitle?:string; xLabels?:boolean; xTicks?:number; xFormat?:'date-time'|'time'; background?:'panel'|'workspace';
@@ -56,11 +60,13 @@ export function accepts(graph:Graph,kpi:string,side:AxisSide,except?:string,defi
   const unit=unitFor(kpi,definitions);
   if(!unit)return false;
   const others=graph.series.filter(s=>s.id!==except);
+  if(graph.dimensions?.length&&others.length)return false;
   const discrete=(id:string)=>id==='kpi.causes.top'||id.startsWith('kpi.probe.');
   if(discrete(kpi)||others.some(s=>discrete(s.kpi)))return others.length===0;
   return others.every(s=>s.axis!==side||unitFor(s.kpi,definitions)===unit);
 }
 export function graphKinds(graph:Graph,definitions:readonly CatalogueKpi[]=[]):GraphKind[] {
+  if(graph.dimensions?.length)return ['cartesian','table'];
   if(graph.series.length===0)return ['cartesian','table'];
   if(graph.series[0]?.kpi==='kpi.causes.top')return ['pie','donut','table','cartesian'];
   if(graph.series.length===1)return unitFor(graph.series[0]!.kpi,definitions)==='%'?['cartesian','card','gauge','histogram','table']:['cartesian','card','histogram','table'];
