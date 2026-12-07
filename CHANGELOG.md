@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.66 — 2026-12-07
+
+- Raccorde les requêtes enregistrées et les contrats d’affichage de l’Analyzer 2.59.
+
 ## 2.10.65 — 2026-12-07
 
 - Simplifie les critères et les périodes du constructeur de requêtes Analyzer.
