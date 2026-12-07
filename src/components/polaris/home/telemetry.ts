@@ -21,7 +21,7 @@ export function captureStock(metrics: Telemetry, health: Telemetry) {
   const usedBytes = nonNegative(metrics?.['capture_owned_bytes'] ?? continuous?.['owned_bytes']);
   const rawLimit = nonNegative(metrics?.['capture_owned_bytes_limit'] ?? continuous?.['owned_bytes_limit']);
   const limitBytes = rawLimit !== null && rawLimit > 0 ? rawLimit : null;
-  const exceeded = limitBytes !== null && (usedBytes !== null ? usedBytes > limitBytes : percent !== null && percent > 100);
+  const exceeded = (percent !== null && percent > 100) || limitBytes !== null && (usedBytes !== null ? usedBytes > limitBytes : percent !== null && percent > 100);
   return { percent: exceeded || (percent !== null && percent > 100) ? null : percent, usedBytes, limitBytes, exceeded };
 }
 
