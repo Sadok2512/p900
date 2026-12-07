@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.74 — 2026-12-07
+
+- Harmonise l’Accueil, la grille du Catalogue KPI et les réglages partagés.
+- Ouvre les dashboards dans des onglets indépendants et ajoute les widgets mixtes avec le contrat Analyzer correspondant.
+
 ## 2.10.73 — 2026-12-07
 
 - Requêtes : deux valeurs du même attribut choisies séparément forment un seul critère « dans » au lieu de deux critères joints par ET.

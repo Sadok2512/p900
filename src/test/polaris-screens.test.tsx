@@ -117,7 +117,7 @@ describe('main screens with simulated REST responses',()=>{
     open('home');
     await within(screen.getByRole('main')).findByText('18');
     expect(within(screen.getByRole('contentinfo',{name:'Barre d’état'})).getByText('18')).toBeInTheDocument();
-    expect(screen.getByRole('heading',{name:'Bienvenue sur POLARIS'})).toBeInTheDocument();
+    expect(screen.getByRole('heading',{name:'Bienvenue'})).toBeInTheDocument();
     expect(screen.getByTestId('capture-stock-percent')).not.toHaveTextContent('%');
     expect(screen.getByTestId('capture-stock-percent')).toHaveTextContent('—');
     expect(screen.getByTestId('quarantine-count')).toHaveTextContent('1');
@@ -146,7 +146,7 @@ describe('main screens with simulated REST responses',()=>{
 
   it('2.10.5 a standard user cannot open Nodes through the hash', async()=>{
     open('nodes');
-    await screen.findByRole('heading',{name:'Bienvenue sur POLARIS'});
+    await screen.findByRole('heading',{name:'Bienvenue'});
     expect(screen.queryByRole('tab',{name:'Node Manager'})).not.toBeInTheDocument();
     expect(fetcher.mock.calls.some(([url])=>String(url).startsWith('/api/v1/probes'))).toBe(false);
   });
@@ -1331,7 +1331,8 @@ describe('main screens with simulated REST responses',()=>{
     expect(screen.queryByRole('complementary',{name:settingsName})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'Édition'}));
     expect(within(screen.getByRole('complementary',{name:settingsName})).getByLabelText('Nom')).toHaveValue('Dashboard proof');
-    fireEvent.click(screen.getByRole('button',{name:'Ajouter un graphique'}));
+    fireEvent.keyDown(screen.getByRole('button',{name:'Ajouter un widget'}),{key:'Enter'});
+    fireEvent.click(await screen.findByRole('menuitem',{name:/^Graphique$/}));
     expect(screen.getByText('Glisser un KPI ici')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const settings=screen.getByRole('complementary',{name:settingsName});

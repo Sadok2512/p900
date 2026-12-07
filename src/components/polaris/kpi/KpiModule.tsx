@@ -215,12 +215,28 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
     setKpiEditors(items=>items.filter(item=>item.key!==key));
     setTab(value=>value===key?'catalog':value);
   };
+  const [dashboardTabs,setDashboardTabs]=useState([]);
+  const openDashboard=(id,name,edit)=>{
+    setDashboardTabs(items=>items.some(item=>item.id===id)?items:[...items,{id,name,edit,dirty:false}]);
+    setTab('dashboard-'+id);
+  };
+  const closeDashboard=(item)=>{
+    if(item.dirty&&!window.confirm(workspaceText('Abandonner les modifications non enregistrées ?')))return;
+    setDashboardTabs(items=>items.filter(dashboard=>dashboard.id!==item.id));
+    if(tab==='dashboard-'+item.id)setTab('dash');
+  };
   const userRecords=Array.isArray(userKpis.users.data?.data)?userKpis.users.data.data:[];
   const workspaceText = label => lang === 'en' ? (WORKSPACE_EN[label] ?? t(label)) : t(label);
-  useEffect(() => { if (!demo && tab !== 'catalog' && tab !== 'dash' && !kpiEditors.some(item=>item.key===tab)) setTab('catalog'); }, [demo, tab, kpiEditors]);
+  useEffect(() => { if (!demo && tab !== 'catalog' && tab !== 'dash' && !kpiEditors.some(item=>item.key===tab)&&!dashboardTabs.some(item=>'dashboard-'+item.id===tab)) setTab('catalog'); }, [demo, tab, kpiEditors, dashboardTabs]);
   return (
     <div className="kpi-module flex-1 min-h-0 flex flex-col">
       <WorkspaceTabs value={tab} onChange={value=>{setTab(value);setOpenDash(null);}} t={workspaceText} demo={demo}>
+        {!demo&&dashboardTabs.map(item=><div key={item.id} className={workspaceTabClass(tab==='dashboard-'+item.id)}>
+          <button type="button" className="max-w-52 truncate" aria-current={tab==='dashboard-'+item.id?'page':undefined} onClick={()=>setTab('dashboard-'+item.id)}>{item.name}</button>
+          {item.dirty&&<span className="size-1.5 rounded-full bg-warning" title={workspaceText('Modifications non enregistrées')}/>}
+          <button type="button" className="w-5 h-5 grid place-items-center rounded hover:bg-muted hover:text-danger"
+            aria-label={(lang==='en'?'Close dashboard ':'Fermer le tableau de bord ')+item.name} onClick={()=>closeDashboard(item)}><CloseTabIcon size={12}/></button>
+        </div>)}
         {!demo&&kpiEditors.map(editor=><div key={editor.key} className={workspaceTabClass(tab===editor.key)}>
           <button type="button" className="max-w-52 truncate" aria-current={tab===editor.key?'page':undefined} onClick={()=>setTab(editor.key)}>{editor.name||workspaceText('Nouveau KPI')}</button>
           <span className="text-[11px] text-muted-foreground">{workspaceText('Édition')}</span>
@@ -232,7 +248,16 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
         {!demo&&userKpis.enabled&&userKpis.users.isSuccess&&<button type="button" className="h-8 w-8 shrink-0 grid place-items-center text-muted-foreground hover:text-foreground" aria-label={workspaceText('Nouvel onglet KPI')} onClick={()=>openKpiEditor()}><NewTabIcon size={16}/></button>}
       </WorkspaceTabs>
       {!demo ? <>
-        {tab==='dash'&&<DashboardLibrary pendingKpi={dashboardKpi} clearPendingKpi={()=>setDashboardKpi(undefined)} t={workspaceText} english={lang === 'en'}/>}
+        {tab==='dash'&&<DashboardLibrary onOpenTab={openDashboard} pendingKpi={dashboardKpi} clearPendingKpi={()=>setDashboardKpi(undefined)} t={workspaceText} english={lang === 'en'}/>}
+        {dashboardTabs.map(item=>{
+          const active=tab==='dashboard-'+item.id;
+          return <div key={item.id} hidden={!active} className={active?'flex flex-1 min-h-0':'hidden'}>
+            <DashboardLibrary initialId={item.id} initialEdit={item.edit} active={active} onOpenTab={openDashboard} onLibrary={()=>setTab('dash')}
+              pendingKpi={active?dashboardKpi:undefined} clearPendingKpi={()=>setDashboardKpi(undefined)} t={workspaceText} english={lang==='en'}
+              onTabState={(name,dirty)=>setDashboardTabs(items=>items.some(value=>value.id===item.id&&(value.name!==name||value.dirty!==dirty))
+                ?items.map(value=>value.id===item.id?{...value,name,dirty}:value):items)}/>
+          </div>;
+        })}
         <div hidden={tab!=='catalog'} className={tab==='catalog'?'flex flex-col flex-1 min-h-0':'hidden'}>
           <RealKpiCatalogue visible={tab==='catalog'} openEditor={openKpiEditor} t={workspaceText} english={lang === 'en'} admin={admin} definitions={KPIS}/>
         </div>
