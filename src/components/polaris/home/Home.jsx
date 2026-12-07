@@ -59,7 +59,7 @@ function CaptureActivityChart({metrics,error,pending,lang,L,number}) {
       <PolarisCartesian label={label} english={lang==='en'} zone="UTC" status={status}
         bounds={{from:days[0].time-DAY_MS/2,to:today.time+DAY_MS/2}}
         xValues={days.map(day=>day.time)} timeLabel={time=>dateFormat.format(time)+(time===today.time?'*':'')}
-        tooltipLabel={describe} barSpan={DAY_MS} axes={{left:{title:L('Événements UE','UE events'),min:0}}}
+        tooltipLabel={describe} barSpan={DAY_MS} axes={{left:{min:0}}}
         data={visible?[{id:'capture-daily',name,unit:L('événements','events'),color,kind:'bar',axis:'left',barWidth:.45,points:days}]:[]}/>
     </div>
     <ChartLegend items={[{id:'capture-daily',name:name+' · UTC',color,kind:'bar',visible}]} onToggle={()=>setVisible(value=>!value)}/>
@@ -130,10 +130,8 @@ export default function Home({setPage,onNew,hidden,admin,demo,metrics,health,saf
             return <button type="button" className="home-module" disabled={restricted||!isVisible(hidden,key)} onClick={()=>setPage(key)} key={key}>
               <span className="home-module-heading">
                 <span className="home-module-icon"><Icon aria-hidden="true" strokeWidth={1.6}/></span>
-                <span>
-                  <span className="home-module-name">{name}</span>
-                  {restricted&&<span className="home-module-role">{L('ADMINISTRATEUR','ADMINISTRATOR')}</span>}
-                </span>
+                <span className="home-module-name">{name}</span>
+                {restricted&&<span className="home-module-role">{L('ADMINISTRATEUR','ADMINISTRATOR')}</span>}
               </span>
               <span className="home-module-description">{L(fr,en).map(line=><span key={line}>{line}</span>)}</span>
               <span className="home-module-open"><ArrowRight aria-hidden="true"/></span>

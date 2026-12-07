@@ -719,7 +719,8 @@
 .home-heading { padding-block: 4px; }
 .home-heading h1 { font-size: 22px; font-weight: 600; line-height: 1.25; }
 .home-heading p { margin-top: 5px; color: var(--muted-foreground); font-size: 13px; }
-.home-primary { height: var(--workspace-control-height); font-size: var(--workspace-control-text); }
+.home-primary { height: var(--workspace-control-height); font-size: var(--workspace-control-text); background: var(--polaris-teal); color: white; }
+.home-primary:hover { background: color-mix(in oklab,var(--polaris-teal) 90%,black); }
 .home-primary svg, .home-module-open svg { width: 15px; height: 15px; }
 .home-shell :is(button,[tabindex]):focus-visible {
   outline: 2px solid var(--home-brand-ink);
