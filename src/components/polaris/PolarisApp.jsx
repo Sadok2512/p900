@@ -16,7 +16,7 @@ import { Modal as LibModal, Menu as LibMenu, btn as libBtn, btnP as libBtnP, inp
 import { ConditionBadge } from './ui/ConditionBadge';
 import { LibraryDataTable, LibraryFavorite, LibraryOwner, LibraryRatBadge, LibraryTechnologyFilter } from './LibraryDataTable';
 import LiveModule from './live/LiveModule';
-import { useHealth, useAuthMe, useVersion, useMetrics, useLiveMetrics, useInterfaceRuntime, useStorageSafety, useSessions, useSessionBundle, useLiveTraceCallflow, useProbes, useProbeResources, useDatasets, useAvailableCauses, useTrafficDemo, useKpiCatalogue, useDemoLibrary, usePolarisMode, useSessionFilter, useSessionIdentities, useEvent, useProvenance, usePackets, usePacketDecoded, useCorrelationRules, useQueryCatalog, useQueryCatalogSearch, useSessionColumns, supportsQueryApi, apiPath, records, useCaptureAction, TRAFFIC_ENABLED, UI_VERSION, toLegacySession, toLegacyCallflow, callflowExportPath, toLegacyProbe, available, querySupport, filterSessionRows, versionComponents, decoderVersions, topBarLiveIndicator, identityValue, identityProofs, observedIdentity } from '@/lib/polaris-api';
+import { useHealth, useAuthMe, useVersion, useMetrics, useLiveMetrics, useInterfaceRuntime, useStorageSafety, useSessions, useSessionBundle, useLiveTraceCallflow, useProbes, useProbeResources, useDatasets, useAvailableCauses, useTrafficDemo, useKpiCatalogue, useDemoLibrary, usePolarisMode, useSessionFilter, useSessionIdentities, useEvent, useProvenance, usePackets, usePacketDecoded, useCorrelationRules, useQueryCatalog, useQueryCatalogSearch, useSessionColumns, supportsQueryApi, apiPath, records, useCaptureAction, TRAFFIC_ENABLED, UI_VERSION, toLegacySession, toLegacyCallflow, callflowExportPath, toLegacyProbe, available, querySupport, filterSessionRows, versionComponents, decoderVersions, topBarLiveIndicator, identityValue, identityProofs, observedIdentity, screenIdentityValue } from '@/lib/polaris-api';
 import { decodedViewState } from '@/lib/polaris-ui/decoded';
 import { cellFromTree } from '@/lib/polaris-ui/ie-tree';
 import DecodeTree from './ui/DecodeTree';
@@ -25,6 +25,7 @@ import { CallFlowArrow, CallFlowEntity, CallFlowLifeline } from './ui/CallFlowPr
 import { ladderLabel, ladderLabelSpace } from '@/lib/polaris-ui/ladder-label';
 import { LAYOUT_DEFAULTS, LAYOUT_KEY, loadLayout } from '@/lib/polaris-ui/layout';
 import { loadSavedQueries, saveSavedQueries, saveSavedMeta, savedListWithMeta, SAVED_META_KEY } from '@/lib/saved-queries';
+import { analyzerAtLeast, useServerSavedQueries, serverQueryDraft, savedQueryFilter, writeServerSavedQuery, deleteServerSavedQuery, equalSavedFilter, editedSavedQueryFilter } from '@/lib/saved-query-api';
 import { realLibraryUser } from '@/lib/library-user';
 import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
@@ -398,6 +399,8 @@ const readSessionColumns = () => {
 };
 const isGridPseudonym = value => /^psn-[0-9a-f]{32}$/i.test(String(value ?? ''));
 const gridIdentity = (identities,kind) => {
+  const clear=screenIdentityValue(identities,kind);
+  if(clear)return clear;
   const value = observedIdentity(identities,kind);
   return value==='non observé'||isGridPseudonym(value)?value:'masqué';
 };
@@ -414,7 +417,7 @@ const GRID_COLS = [
   {k:'res',l:'Résultat',g:'session',w:96,v:sessionOutcome},
   {k:'dur',l:'Durée',g:'session',w:112,v:r=>{if(r.multiCapture) return 'multi-sonde'; const d=durOf(r);return d==null?(r.dur??'—'):fmtDuration(d);},sort:r=>durOf(r)??-1},
   {k:'ue',l:'UE',g:'session',w:96,v:r=>r.ue,mono:true},
-  {k:'sub',l:'Abonné',g:'session',w:140,required:true,v:r=>identityValue(r.identities,'subscriber') ?? r.subscriber_imsi ?? r.subscriber_pseudonym ?? '—',mono:true},
+  {k:'sub',l:'Abonné',g:'session',w:140,required:true,v:r=>screenIdentityValue(r.identities,'subscriber') ?? identityValue(r.identities,'subscriber') ?? r.subscriber_imsi ?? r.subscriber_pseudonym ?? '—',mono:true},
   {k:'rat',l:'RAT',g:'session',w:64,v:r=>r.rat},
   {k:'proc',l:'Procédure',g:'session',w:130,v:r=>r.proc},
   {k:'imsi',l:'IMSI / SUPI',g:'nas',w:164,v:r=>observedIdentity(r.identities,'subscriber'),identity:true,kind:'subscriber',mono:true},
@@ -1367,7 +1370,7 @@ function queryResultCount(value) {
   const count = typeof value==='string'&&/^\d+$/.test(value) ? Number(value) : value;
   return Number.isSafeInteger(count)&&count>=0 ? count : null;
 }
-const queryKey = query => `${query.sys?'system':'saved'}:${query.n}`;
+const queryKey = query => query.server?.id ? 'server:'+query.server.id : `${query.sys?'system':'saved'}:${query.n}`;
 
 
 function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onDelete,onTogglePub,onDuplicate,onRename,user,flt:fltProp,setFlt:setFltProp,onDisplayAll,executing=null,lang}) {
@@ -1407,9 +1410,9 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
     ? onNew(mkDraft({tpl:'Parcourir',conds:x.c.map(y=>[y[0],y[1],'=']),name:x.n+L(' (copie)',' (copy)')}),x.n+L(' (copie)',' (copy)'))
     : (onDuplicate||edit)(x);
   const actions = x => {
-    const own = mine(x);
+    const own = x.canWrite ?? mine(x);
     return [
-      (onEdit||onOpen)&&[L('Modifier','Edit'),()=>x.sys?dup(x):edit(x)],
+      (onEdit||onOpen)&&x.canWrite!==false&&[L('Modifier','Edit'),()=>x.sys?dup(x):edit(x)],
       own&&onRename&&[L('Renommer','Rename'),()=>setModal({k:'rename',x,name:x.n})],
       [L('Dupliquer','Duplicate'),()=>dup(x)],
       own&&onTogglePub&&[x.pub?L('Rendre privée','Make private'):L('Partager (rendre publique)','Share publicly'),()=>onTogglePub(x)],
@@ -1477,7 +1480,7 @@ function QueryLibrary({saved,system=[],onNew,onOpen,onRun,onEdit,onToggleFav,onD
               // Only values the store/API actually serves; otherwise « — ».
               const failures = queryResultCount(x.failures);
               const modified = dateOfExecution(x.updated_at ?? x.modified);
-              const owner = x.sys?L('Système','System'):mine(x)?L('Vous','You'):userName(x.owner);
+              const owner = x.sys?L('Système','System'):mine(x)?L('Vous','You'):x.server?L(x.owner==='administrator'?'Administrateur':'Opérateur',x.owner==='administrator'?'Administrator':'Operator'):userName(x.owner);
               const visibility = x.pub?L('Partagée','Shared'):L('Privée','Private');
               return <tr key={key} aria-selected={sel===key} aria-busy={running||undefined} onClick={()=>setSel(key)} onDoubleClick={()=>run(x)}>
                 <td><LibraryFavorite active={!!x.fav} disabled={!onToggleFav} onToggle={()=>onToggleFav?.(x)}
@@ -1547,7 +1550,7 @@ function QueryEditor({draft,setDraft,dirty,run,save,cancel,sessionRows=[]}) {
   const count = sessionRows.filter(s=>matchQ(s,draft.conds,draft.join)).length;
   const idField = x => x==='UE' || x==='IMSI';
   const exec = () => {
-    const unsupported = querySupport(draft,demo); if (unsupported) return setErr(unsupported);
+    const unsupported = q.server ? null : querySupport(draft,demo); if (unsupported) return setErr(unsupported);
     if (draft.tpl==='Trace' && !draft.conds.some(c=>c[0]==='UE')) return setErr('Le gabarit Trace exige une condition UE.');
     setErr(''); run();
   };
@@ -1803,7 +1806,64 @@ function App() {
   const user = demo ? demoUser : realLibraryUser(authMe.data?.data);
   const setUser = demo ? setDemoUser : undefined;
   // 2.9.3 (d) — « Résultats » et « Dernière exécution » viennent de la dernière exécution réelle.
-  const savedList = savedListWithMeta([...saved,...demoLibrary.saved.filter(x=>!saved.some(y=>y.n===x.n))],savedMeta).map(x=>{ const owner=demo?(x.owner||DEMO_OWNERS[x.n]||'u1'):user.id; return {...x,owner,pub:savedMeta[x.n]?.pub ?? !!x.shared,fav:savedMeta[user.id+'|'+x.n]?.fav ?? (demo?(owner===user.id&&user.id==='u1'?!!x.fav:false):!!x.fav)}; }).filter(x=>x.owner===user.id||x.pub);
+  const localSavedList = savedListWithMeta([...saved,...demoLibrary.saved.filter(x=>!saved.some(y=>y.n===x.n))],savedMeta).map(x=>{ const owner=demo?(x.owner||DEMO_OWNERS[x.n]||'u1'):user.id; return {...x,owner,pub:savedMeta[x.n]?.pub ?? !!x.shared,fav:savedMeta[user.id+'|'+x.n]?.fav ?? (demo?(owner===user.id&&user.id==='u1'?!!x.fav:false):!!x.fav)}; }).filter(x=>x.owner===user.id||x.pub);
+  const scope = authMe.data?.data?.role ?? '';
+  const serverEnabled = !demo && analyzerAtLeast(version.data?.data?.backend_api,59,0) && ['administrator','operator'].includes(scope);
+  const serverSaved = useServerSavedQueries(serverEnabled,scope);
+  const [savingServer,setSavingServer] = useState(false);
+  const serverWrite = useRef(false);
+  const serverRows = (Array.isArray(serverSaved.data?.data) ? serverSaved.data.data : []).map(row=>{
+    const draft=serverQueryDraft(row.query);
+    const meta=savedMeta['server:'+row.id]??{};
+    const updated=row.updated_at_ns ? new Date(Number(row.updated_at_ns)/1e6) : null;
+    return {n:row.name,desc:row.description,c:draft.conds,draft,server:row,
+      owner:row.owner_role===scope?user.id:row.owner_role,canWrite:row.owner_role===scope||scope==='administrator',
+      pub:row.visibility==='shared',fav:savedMeta[user.id+'|server:'+row.id]?.fav??false,
+      r:meta.r,last:meta.last,updated_at:updated&&Number.isFinite(updated.getTime())?updated.toISOString():undefined};
+  });
+  const savedList = serverEnabled ? [...serverRows,...localSavedList] : localSavedList;
+  const mutateSaved = async (operation,onSuccess) => {
+    if(serverWrite.current)return;
+    serverWrite.current=true;
+    setSavingServer(true);
+    setRequestError('');
+    try {
+      const result=await operation();
+      onSuccess?.(result.data);
+      await serverSaved.refetch();
+    } catch(error) {
+      setRequestError(error.message);
+      await serverSaved.refetch();
+    } finally {serverWrite.current=false;setSavingServer(false);}
+  };
+  const changeServerQuery = (q,changes) => mutateSaved(()=>writeServerSavedQuery({
+    name:q.server.name,description:q.server.description,visibility:q.server.visibility,query:q.server.query,...changes,
+  },q.server));
+  const migrationAttempt = useRef(new Set());
+  useEffect(()=>{
+    if(!serverEnabled||!serverSaved.isSuccess||!localSavedList.length||migrationAttempt.current.has(scope)||serverWrite.current)return;
+    migrationAttempt.current.add(scope);
+    const candidates=[...localSavedList];
+    void mutateSaved(async()=>{
+      let failures=0;
+      for(const local of candidates) {
+        try {
+          const draft=local.draft??mkDraft({conds:local.c,rat:local.c.find(c=>c[0]==='RAT')?.[1]??'',period:''});
+          const unsupported=querySupport(draft,false);
+          if(unsupported)throw new Error(unsupported);
+          const query=savedQueryFilter({...draft,timeAnchorMs:draft.timeAnchorMs??Date.now()});
+          const visibility=local.pub?'shared':'private';
+          const prior=serverRows.find(row=>row.server.owner_role===scope&&row.n===local.n&&row.server.visibility===visibility
+            &&row.desc===(local.desc||undefined)&&equalSavedFilter(row.server.query,query));
+          const id=prior?.server.id??(await writeServerSavedQuery({name:local.n,description:local.desc||undefined,visibility,query})).data.id;
+          setSaved(current=>current.filter(item=>item.n!==local.n));
+          setSavedMeta(current=>({...current,['server:'+id]:current[local.n],[user.id+'|server:'+id]:{fav:local.fav}}));
+        } catch { failures++; }
+      }
+      if(failures)setRequestError(lang==='en'?'Some local queries could not be migrated and remain in this browser.':'Certaines requêtes locales n’ont pas pu être transférées et restent dans ce navigateur.');
+      return {};
+    });
+  },[serverEnabled,serverSaved.isSuccess,scope,localSavedList.length]);
   const recordRun = (name,response) => {
     if(demo||!name) return;
     const total = response?.meta?.total;
@@ -1823,9 +1883,9 @@ function App() {
     libraryExecution.current = null;
     setExecuting(null);
   };
-  const toggleFav = q => setSavedMeta(m=>({...m,[user.id+'|'+q.n]:{fav:!q.fav}}));
-  const togglePub = q => setSavedMeta(m=>({...m,[q.n]:{...m[q.n],pub:!q.pub}}));
-  const deleteSaved = q => { setSaved(sv=>sv.filter(x=>x.n!==q.n)); setSavedMeta(m=>({...m,[q.n]:{...m[q.n],deleted:true}})); };
+  const toggleFav = q => setSavedMeta(m=>({...m,[user.id+'|'+(q.server?'server:'+q.server.id:q.n)]:{fav:!q.fav}}));
+  const togglePub = q => q.server ? changeServerQuery(q,{visibility:q.pub?'private':'shared'}) : setSavedMeta(m=>({...m,[q.n]:{...m[q.n],pub:!q.pub}}));
+  const deleteSaved = q => { if(q.server){mutateSaved(()=>deleteServerSavedQuery(q.server));return;} setSaved(sv=>sv.filter(x=>x.n!==q.n)); setSavedMeta(m=>({...m,[q.n]:{...m[q.n],deleted:true}})); };
   const [aview,setAview] = useState('queries');
   const active = tabs.find(x=>x.id===tabId);
   const view = aview==='queries' || !active ? 'library' : (active.mode==='edit' ? 'edit' : 'results');
@@ -1855,25 +1915,30 @@ function App() {
   const nameOf = c => `${c.length?c.map(x=>x[1]).join(' · '):'Toutes les sessions'}${demo ? ' · run 482' : ''}`;
   const patch = (id,o) => setTabs(ts=>ts.map(x=>x.id===id?{...x,...o}:x));
   const newTab = (draft=mkDraft(),title) => { const id='q'+Date.now(); setTabs(ts=>[...ts,{id,k:'Requête',n:title||'Nouvelle requête',conds:[],mode:'edit',draft,dirty:!!title,demoOnly:demo}]); setTabId(id); setAview('tab'); };
-  const openSaved = q => { const id='q'+Date.now(); const c=q.c.map(y=>[y[0],y[1],y[2]||'=',...y.slice(3)]); const draft=q.draft?mkDraft({...q.draft,conds:c,name:q.n}):mkDraft({tpl:q.g,scope:q.p,conds:c,name:q.n}); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:c,join:draft.join||'ET',mode:demo?'results':'edit',draft,demoOnly:demo}]); setTabId(id); setAview('tab'); };
+  const openSaved = q => { const id='q'+Date.now(); const c=q.c.map(y=>[y[0],y[1],y[2]||'=',...y.slice(3)]); const draft=q.draft?mkDraft({...q.draft,conds:c,name:q.n}):mkDraft({tpl:q.g,scope:q.p,conds:c,name:q.n}); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:c,join:draft.join||'ET',mode:demo?'results':'edit',draft,serverQuery:q.server,demoOnly:demo}]); setTabId(id); setAview('tab'); };
   const savedDraft = q => { const c=q.c.map(y=>[y[0],y[1],y[2]||'=',...y.slice(3)]); return q.draft?mkDraft({...q.draft,conds:c,name:q.n}):mkDraft({tpl:'Parcourir',scope:'',conds:c,name:q.n,rat:c.find(y=>y[0]==='RAT')?.[1]||'5G SA'}); };
-  const editSaved = q => { const id='q'+Date.now(); const draft=savedDraft(q); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'edit',draft,demoOnly:demo}]); setTabId(id); setAview('tab'); };
+  const editSaved = q => { const id='q'+Date.now(); const draft=savedDraft(q); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'edit',draft,serverQuery:q.server,demoOnly:demo}]); setTabId(id); setAview('tab'); };
+  const sessionRequestError = error => setRequestError(error.code==='SESSION_FILTER_CACHE_WARMING'
+    ? (lang==='en'?'The index is rebuilding. Try again in a minute.':'Index en cours de reconstruction. Réessayez dans une minute.')
+    : error.message);
   const runSaved = q => {
     if(libraryExecution.current!==null||sessionFilter.isPending) return;
     const id='q'+Date.now(); const draft={...savedDraft(q),timeAnchorMs:Date.now()}; setRequestError('');
     // 2.9.3 (b) — ce que l'Analyzer ne sait pas faire, ou un IMSI masqué à ressaisir : l'éditeur s'ouvre avec la raison.
-    const unsupported = querySupport(draft,demo); if (unsupported) { editSaved(q); setRequestError(unsupported); return; }
+    const unsupported = q.server ? null : querySupport(draft,demo); if (unsupported) { editSaved(q); setRequestError(unsupported); return; }
     if(!beginLibraryExecution(queryKey(q))) return;
-    sessionFilter.mutate(draft,{onSuccess:response=>{ recordRun(q.n,response); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'results',ran:true,draft,dirty:false,demoOnly:demo,apiRows:demo?undefined:records(response.data,'sessions')}]); setTabId(id); setAview('tab'); },onError:e=>setRequestError(e.message),onSettled:endLibraryExecution}); };
+    sessionFilter.mutate(q.server?{...draft,storedFilter:q.server.query}:draft,{onSuccess:response=>{ recordRun(q.server?'server:'+q.server.id:q.n,response); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'results',ran:true,draft,serverQuery:q.server,dirty:false,demoOnly:demo,apiRows:demo?undefined:records(response.data,'sessions')}]); setTabId(id); setAview('tab'); },onError:sessionRequestError,onSettled:endLibraryExecution}); };
   const systemQueries = [{n:'Toutes les sessions',desc:'Sans critère : toutes les sessions du périmètre et de la période',c:[],all:true},...STARTERS.map(([n,desc,c])=>({n,desc,c}))].map(x=>({...x,sys:true,owner:'system',pub:true,last:savedMeta[x.n]?.last,r:savedMeta[x.n]?.r,fav:!!savedMeta[user.id+'|'+x.n]?.fav}));
-  const renameSaved = (q,n) => { setSaved(sv=>[{n,desc:q.desc,g:q.g,p:q.p,c:q.c,draft:q.draft?{...q.draft,name:n}:undefined,owner:q.owner,last:q.last,r:q.r,shared:q.pub},...sv.filter(x=>x.n!==q.n&&x.n!==n)]); setSavedMeta(m=>({...m,[q.n]:{...m[q.n],deleted:true},[n]:{...m[n],deleted:false,pub:q.pub},[user.id+'|'+n]:{fav:q.fav}})); };
-  const duplicateSaved = q => editSaved({...q,n:q.n+' (copie)'});
+  const renameSaved = (q,n) => { if(q.server){changeServerQuery(q,{name:n});return;} setSaved(sv=>[{n,desc:q.desc,g:q.g,p:q.p,c:q.c,draft:q.draft?{...q.draft,name:n}:undefined,owner:q.owner,last:q.last,r:q.r,shared:q.pub},...sv.filter(x=>x.n!==q.n&&x.n!==n)]); setSavedMeta(m=>({...m,[q.n]:{...m[q.n],deleted:true},[n]:{...m[n],deleted:false,pub:q.pub},[user.id+'|'+n]:{fav:q.fav}})); };
+  const duplicateSaved = q => q.server ? mutateSaved(()=>writeServerSavedQuery({
+    name:q.n+' (copie)',description:q.desc,query:q.server.query,visibility:'private',
+  })) : editSaved({...q,n:q.n+' (copie)'});
   const editActive = () => { if (!active) return; patch(active.id,{mode:'edit',draft:active.draft||mkDraft({conds:active.conds,name:active.n,join:active.join||'ET'})}); };
   const setDraft = d => patch(active.id,{draft:d,dirty:true,n:d.name||'Nouvelle requête'});
   const runQuery = d => { const id=active.id;
     if(libraryExecution.current!==null||sessionFilter.isPending) return;
     setRequestError('');
-    sessionFilter.mutate(d,{onSuccess:response=>{ if (saved.some(x=>x.n===d.name)) recordRun(d.name,response); patch(id,{conds:d.conds,join:d.join,n:d.name||[d.rat,d.periodMode==='run'?d.scope:d.period].filter(Boolean).join(' · ')||nameOf(d.conds),mode:'results',ran:true,draft:d,apiRows:demo?undefined:records(response.data,'sessions')}); },onError:e=>setRequestError(e.message)});
+    sessionFilter.mutate(active.serverQuery?{...d,storedFilter:editedSavedQueryFilter(d,active.serverQuery.query)}:d,{onSuccess:response=>{ if(active.serverQuery)recordRun('server:'+active.serverQuery.id,response); else if(saved.some(x=>x.n===d.name))recordRun(d.name,response); patch(id,{conds:d.conds,join:d.join,n:d.name||[d.rat,d.periodMode==='run'?d.scope:d.period].filter(Boolean).join(' · ')||nameOf(d.conds),mode:'results',ran:true,draft:d,apiRows:demo?undefined:records(response.data,'sessions')}); },onError:sessionRequestError});
   };
   const displayAllSessions = () => {
     const id='q'+Date.now(); const draft=mkDraft({name:'Toutes les sessions',legacyColumns:true});
@@ -1883,10 +1948,24 @@ function App() {
       recordRun(draft.name,response);
       setTabs(ts=>[...ts,{id,k:'Requête',n:'Toutes les sessions',conds:[],join:'ET',mode:'results',ran:true,draft,dirty:false,demoOnly:demo,apiRows:demo?undefined:records(response.data,'sessions')}]);
       setTabId(id); setAview('tab');
-    },onError:e=>setRequestError(e.message),onSettled:endLibraryExecution});
+    },onError:sessionRequestError,onSettled:endLibraryExecution});
   };
   const saveQuery = d => { const n=d.name||nameOf(d.conds);
     const existing=savedList.find(query=>query.n===n);
+    if(serverEnabled) {
+      const id=active.id;
+      const original=active.serverQuery??existing?.server;
+      if(original&&original.owner_role!==scope&&scope!=='administrator')return;
+      if(original && original.id!==active.serverQuery?.id && (!existing.canWrite||!window.confirm('Remplacer la requête enregistrée « '+n+' » ?'))) return;
+      mutateSaved(()=>writeServerSavedQuery({
+        name:n,description:original?.description,visibility:original?.visibility??(existing?.pub?'shared':'private'),
+        query:savedQueryFilter(d,original?.query),
+      },original),row=>{
+        if(!original&&existing&&!existing.server)setSaved(current=>current.filter(item=>item.n!==n));
+        patch(id,{dirty:false,n,draft:{...d,name:n},serverQuery:row});
+      });
+      return;
+    }
     if(existing&&(existing.owner!==user.id||!window.confirm('Remplacer la requête enregistrée « '+n+' » ?'))) return;
     setSaved(sv=>[{...sv.find(query=>query.n===n),n,g:d.tpl,p:d.scope,c:d.conds,draft:d,owner:user.id},...sv.filter(x=>x.n!==n)]);
     setSavedMeta(m=>({...m,[n]:{...m[n],deleted:false}}));
@@ -1963,10 +2042,10 @@ function App() {
       <div className="polaris-main-workspace">
         {sessionFilter.publicationRetrySeconds != null
           ? <div role="status" className="polaris-workspace-notice border border-warning-line bg-warning-soft text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div>
-          : requestError&&<div role="alert" className="polaris-workspace-notice border border-warning-line bg-warning-soft text-warning">{requestError}</div>}
+          : (requestError||(serverEnabled&&view==='library'&&serverSaved.error?.message))&&<div role="alert" className="polaris-workspace-notice border border-warning-line bg-warning-soft text-warning">{requestError||serverSaved.error?.message}</div>}
       {page==='settings' ? <Settings theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} admin={admin} demo={demo} metrics={metrics} health={health} safety={storageSafety} alerts={homeAlerts} lang={lang} alertFocus={alertFocus} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} admin={admin} lang={lang} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} english={lang==='en'} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
       {!full && <Tabs tabs={tabs} active={view==='library'?null:tabId} home={view==='library'} onPick={pickTab} onClose={closeTab} onHome={()=>setAview('queries')} onNew={()=>newTab()}/>}
-      {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} english={lang==='en'} saved={saved.some(query=>query.n===active.draft?.name)} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className={`analyzer-workspace polaris-engineering-workspace relative flex-1 flex min-h-0 p-2 bg-surface-2 ${geoFocus && !full ? "geo-workspace-focus" : ""}`}>
+      {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} english={lang==='en'} saved={savedList.some(query=>query.n===active.draft?.name)} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} saving={savingServer||Boolean(active.serverQuery&&active.serverQuery.owner_role!==scope&&scope!=='administrator')} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className={`analyzer-workspace polaris-engineering-workspace relative flex-1 flex min-h-0 p-2 bg-surface-2 ${geoFocus && !full ? "geo-workspace-focus" : ""}`}>
         <main inert={geoActive && geoFullscreen && !full ? true : undefined} ref={mainRef} className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
           {!full && !gridHidden && <>
             <Grid key={active?.id} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})}/>

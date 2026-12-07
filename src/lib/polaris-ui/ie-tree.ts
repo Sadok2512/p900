@@ -24,7 +24,7 @@ export function normalizeIeTree(input: unknown, nestedFields = false): unknown {
           continue;
         }
         const v = Object.prototype.hasOwnProperty.call(item, 'value') ? item.value : item;
-        out[key] = (v && typeof v === 'object') ? normalizeIeTree(v, nestedFields) : v;
+        out[key] = screenLeaf(v,item.cleartext) ?? ((v && typeof v === 'object') ? normalizeIeTree(v, nestedFields) : v);
       } else {
         out[`entry ${Object.keys(out).length}`] = (item && typeof item === 'object') ? normalizeIeTree(item, nestedFields) : item;
       }
@@ -42,7 +42,14 @@ export function normalizeIeTree(input: unknown, nestedFields = false): unknown {
 }
 
 /** Feuille affichée : son étiquette, avec la valeur brute en info-bulle. */
-export type DisplayLeaf = { __display: string; __raw: string };
+export type DisplayLeaf = { __display: string; __raw: string; __screenIdentity?: true };
+function screenLeaf(value: unknown, clear: unknown): DisplayLeaf | undefined {
+  if(typeof value==='string'&&/^psn-[0-9a-f]{16,64}$/i.test(value)&&typeof clear==='string'&&/^\+?[0-9a-f]{5,32}$/i.test(clear)) {
+    return {__display:clear,__raw:value,__screenIdentity:true};
+  }
+  return undefined;
+}
+
 
 export function isDisplayLeaf(value: unknown): value is DisplayLeaf {
   return !!value && typeof value === 'object' && typeof (value as DisplayLeaf).__display === 'string';
@@ -53,7 +60,7 @@ function fieldsNode(fields: unknown[], nestedFields: boolean): Record<string, un
   const counts: Record<string, number> = {};
   for (const field of fields) {
     if (!field || typeof field !== 'object') continue;
-    const { name, value, label, fields: children } = field as { name?: unknown; value?: unknown; label?: unknown; fields?: unknown };
+    const { name, value, label, cleartext, fields: children } = field as { name?: unknown; value?: unknown; label?: unknown; cleartext?: unknown; fields?: unknown };
     const base = String(name ?? `champ ${Object.keys(out).length}`);
     counts[base] = (counts[base] ?? 0) + 1;
     const key = counts[base] === 1 ? base : `${base} (${counts[base]})`;
@@ -62,7 +69,7 @@ function fieldsNode(fields: unknown[], nestedFields: boolean): Record<string, un
       continue;
     }
     const raw = value == null ? '' : String(value);
-    out[key] = typeof label === 'string' && label !== raw ? { __display: label, __raw: raw } : raw;
+    out[key] = screenLeaf(value,cleartext) ?? (typeof label === 'string' && label !== raw ? { __display: label, __raw: raw } : raw);
   }
   return out;
 }

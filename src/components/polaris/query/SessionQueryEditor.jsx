@@ -500,7 +500,7 @@ function normalizeDraft(draft) {
 }
 
 
-export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,save,cancel,sessionRows=[],english=false,saved=false}) {
+export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,save,saving=false,cancel,sessionRows=[],english=false,saved=false}) {
   const d = normalizeDraft(draft);
   const { demo } = usePolarisMode();
   const L=(fr,en)=>english?en:fr;
@@ -635,7 +635,7 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
          {executing?L('Exécution…','Running…'):`${saved&&!dirty?L('Enregistrée','Saved'):L('Brouillon','Draft')} · ${validation||L('Prête à exécuter','Ready to run')}`}
        </span>}>
        <ActionButton type="button" variant="outline" disabled={executing} onClick={cancel}>{L('Annuler','Cancel')}</ActionButton>
-       <ActionButton type="button" variant="outline" disabled={!canAct} onClick={()=>save(snapshot())}>{L('Enregistrer','Save')}</ActionButton>
+       <ActionButton type="button" variant="outline" disabled={!canAct||saving} onClick={()=>save(snapshot())}>{L('Enregistrer','Save')}</ActionButton>
        <ActionButton type="button" disabled={!canAct} onClick={()=>run(snapshot())} className="query-builder-primary"><Play size={14}/> {L('Exécuter','Run')}</ActionButton>
      </BuilderFooter>
    </div>

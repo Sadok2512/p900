@@ -20,6 +20,15 @@ const aliases: Record<IdentityKind, string[]> = {
   directory: ['msisdn', 'gpsi'],
 };
 
+const displayKeys: Record<IdentityKind, string> = {
+  subscriber:'imsi_cleartext', temporary:'tmsi_cleartext', s_tmsi:'s_tmsi_cleartext',
+  m_tmsi:'m_tmsi_cleartext', equipment:'imei_cleartext', directory:'msisdn_cleartext',
+};
+export function screenIdentityValue(identities: SessionIdentities | Record<string, unknown> | null | undefined, kind: IdentityKind): string | null {
+  const value=latest(identities?.[displayKeys[kind]]);
+  return typeof value==='string' && /^\+?[0-9a-f]{5,32}$/i.test(value) ? value : null;
+}
+
 export function identityValue(identities: SessionIdentities | Record<string, unknown> | null | undefined, kind: IdentityKind): string | null {
   if (!identities) return null;
   for (const key of aliases[kind]) {
@@ -39,4 +48,4 @@ export function identityProofs(identities: SessionIdentities | undefined, kind: 
   return [];
 }
 
-export const observedIdentity = (identities: SessionIdentities | Record<string, unknown> | null | undefined, kind: IdentityKind) => identityValue(identities,kind) ?? 'non observé';
+export const observedIdentity = (identities: SessionIdentities | Record<string, unknown> | null | undefined, kind: IdentityKind) => screenIdentityValue(identities,kind) ?? identityValue(identities,kind) ?? 'non observé';

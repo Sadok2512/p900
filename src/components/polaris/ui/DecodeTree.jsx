@@ -15,7 +15,7 @@ function DecodeNode({k,v,path,open,expanded,toggle,q,selected,onSelect,copyDispl
   const hit = q && (String(k).toLowerCase().includes(q) || text.toLowerCase().includes(q) || inspector&&String(raw).toLowerCase().includes(q));
   const copy = async e => {
     e.stopPropagation();
-    const textToCopy=leaf?`${k}: ${raw}${labelled?` (${text})`:''}`:`${k}: ${JSON.stringify(v)}`;
+    const textToCopy=leaf?`${k}: ${raw}${labelled&&!v.__screenIdentity?` (${text})`:''}`:`${k}: ${JSON.stringify(v,(_key,value)=>value?.__screenIdentity?value.__raw:value)}`;
     if(copyDisplayed||inspector)onCopy(await copyDisplayedText(textToCopy));
     else try { await navigator.clipboard?.writeText(textToCopy); } catch {}
   };

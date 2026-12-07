@@ -1,5 +1,5 @@
-import { redact } from '@/lib/polaris-api/client';
-import { identityValue, type IdentityKind } from '@/lib/polaris-api/identities';
+import { redactScreenTree } from '@/lib/polaris-api/client';
+import { identityValue, screenIdentityValue, type IdentityKind } from '@/lib/polaris-api/identities';
 
 /** SSE timestamps come from the captured event. A missing timestamp stays unknown. */
 export function liveTimestampUtc(timestamp: {seconds?: number; nanoseconds?: number} | null | undefined): string {
@@ -37,13 +37,15 @@ export function liveDecodedTree(tree: unknown): unknown {
     return fields.length ? [{ name: 'session_identifiers', source: 'session_identifiers', fields }] : [];
   });
   const served = screenNodes(tree);
-  return served.length ? removeMaskedLabels(redact(served)) : null;
+  return served.length ? removeMaskedLabels(redactScreenTree(served)) : null;
 }
 
 const opaqueIdentity = /^(?:psn-[0-9a-f]{16,64}|ue-[0-9a-f]{4}|evt-[0-9a-f]{16,64})$/i;
 
 /** UE Info may show the observed IMSI/SUPI. Other identity rows only show pseudonyms. */
 export function liveObservedIdentity(identities: Record<string, unknown>, kind: IdentityKind): string {
+  const clear=screenIdentityValue(identities,kind);
+  if(clear)return clear;
   const value = identityValue(identities, kind);
   return value && (kind === 'subscriber' || opaqueIdentity.test(value)) ? value : 'non observé';
 }

@@ -161,6 +161,7 @@ export type Draft = {
   search?: string;
   timeAnchorMs?: number;
   legacyColumns?: boolean;
+  storedFilter?: Record<string, unknown>;
 };
 /** 2.9.3 (CLAUDE1 OIRAN-POLARIS #13 7392868443 §1) — types d'identité que
  * l'Analyzer sait chercher. */
