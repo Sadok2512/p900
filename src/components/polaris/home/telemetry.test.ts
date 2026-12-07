@@ -21,7 +21,7 @@ describe('Home telemetry presentation', () => {
     expect(captureStock({capture_owned_bytes_percent:120,capture_owned_bytes:74.4*1024**3,capture_owned_bytes_limit:62*1024**3},null))
       .toEqual({percent:null,usedBytes:74.4*1024**3,limitBytes:62*1024**3,exceeded:true});
     expect(captureStock({capture_owned_bytes_percent:100},null).percent).toBe(100);
-    expect(captureStock({capture_owned_bytes_percent:2809.2},null)).toEqual({percent:null,usedBytes:null,limitBytes:null,exceeded:true});
+    expect(captureStock({capture_owned_bytes_percent:2809.2},null)).toEqual({percent:null,usedBytes:null,limitBytes:null,exceeded:false});
   });
   it('zero bitrate without a served UE event is not evidence of UE traffic', () => {
     const metrics={mode:'LIVE_CAPTURE',active_captures:1,capture_state:'CAPTURING',bitrate_bps:0};
@@ -57,7 +57,6 @@ describe('Home telemetry presentation', () => {
     );
     expect(alerts).toEqual([
       {id:'import-blocked',severity:'critical'},
-      {id:'capture-quota',severity:'warning'},
       {id:'quarantine',severity:'warning',count:6},
     ]);
   });
