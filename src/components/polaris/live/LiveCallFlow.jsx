@@ -5,11 +5,12 @@ import { interfaceInk } from '@/lib/polaris-ui/interfaceColors';
 import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import { orderLadderNodes } from '@/lib/polaris-ui/ladder-nodes';
 import { ladderLabel, ladderLabelSpace } from '@/lib/polaris-ui/ladder-label';
+import { highlightLiveRow } from './live-row-highlight';
 import { historicalMarker, showsUncertainLink } from './live-ladder';
 
 const META_WIDTH=224;
 
-export default function LiveCallFlow({msgs,selected,onSelect,marks,keyOf,t,boundaryIndex=null}) {
+export default function LiveCallFlow({msgs,source=msgs,selected,onSelect,marks,keyOf,t,boundaryIndex=null}) {
   const viewport=useRef(null);
   const [available,setAvailable]=useState(720);
   useEffect(()=>{
@@ -21,7 +22,7 @@ export default function LiveCallFlow({msgs,selected,onSelect,marks,keyOf,t,bound
     observer.observe(target.parentElement);
     return ()=>observer.disconnect();
   },[]);
-  const nodes=orderLadderNodes(msgs.flatMap(({from,to})=>[from,to]).filter(node=>node&&node!=='—'));
+  const nodes=orderLadderNodes(source.flatMap(({from,to})=>[from,to]).filter(node=>node&&node!=='—'));
   const steps=Math.max(1,nodes.length-1);
   const width=Math.max(360,available-META_WIDTH,120+steps*105);
   const spacing=Math.min(nodes.length<=3?170:190,(width-110)/steps);
@@ -45,7 +46,7 @@ export default function LiveCallFlow({msgs,selected,onSelect,marks,keyOf,t,bound
       const y=height-7;
       const historical=historicalMarker(message.corr);
       const provenance=historical||(showsUncertainLink(message.corr)?' ·?':'');
-      return <button type="button" className="live-ladder-row" key={key} data-live-row={key} data-selected={active}
+      return <button type="button" className="live-ladder-row" key={key} ref={node=>highlightLiveRow(node,message.receivedAt)} data-live-row={key} data-selected={active}
         data-historical={message.corr==='HISTORIQUE'} data-marked={marks.includes(key)} aria-pressed={active} onClick={()=>onSelect(key)}
         aria-label={`${full} · ${interfaceProtocolLabel(message.ifc,message.proto)}`} title={`${full} · ${message.from} → ${message.to}${provenance}`}>
         <span className="live-ladder-meta"><time title={message.utc}>{message.ts}</time><span><InterfaceBadge name={message.ifc} protocol={message.proto}/>{provenance&&<small>{provenance}</small>}</span></span>

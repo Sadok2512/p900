@@ -68,7 +68,7 @@ export default function LiveKpiPanel({data,tracking,running,visible,t,english=fa
   const matching=LIVE_KPIS.filter(kpi=>kpi.name.toLowerCase().includes(search.trim().toLowerCase()));
   return <div className="live-kpi-panel">
     <div className="live-kpi-toolbar"><Button variant="outline" size="sm" aria-expanded={selector} onClick={()=>setSelector(!selector)}><Plus/>{t('Sélectionner KPI')}</Button>
-      <span className="live-kpi-status">{t(!tracking?'Aucun UE suivi':!running?'En pause':data.length?'En direct':'En attente de mesures')}</span>
+      <span className="live-kpi-status">{t(!tracking?'Aucun UE suivi':!running?'En pause':data.length?'LIVE':'En attente de mesures')}</span>
     </div>
     {selector&&<div className="live-kpi-selector"><label className="live-search"><Search/><input aria-label={t('Rechercher un KPI Live')} placeholder={t('Rechercher un KPI…')} value={search} onChange={event=>setSearch(event.target.value)}/></label>
       <TreeBranch label="User Plane" count={matching.length} initialOpen forceOpen={!!search}><TreeBranch label="Throughput" count={matching.length} initialOpen forceOpen={!!search}>

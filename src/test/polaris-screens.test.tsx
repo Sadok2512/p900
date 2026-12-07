@@ -979,7 +979,7 @@ describe('main screens with simulated REST responses',()=>{
       expect(await screen.findAllByText('NGAP message')).not.toHaveLength(0);
       expect(await screen.findAllByText('Registration Request')).not.toHaveLength(0);
       fireEvent.click(screen.getByRole('button',{name:'Lignes'}));
-      const nasCell=screen.getAllByText('Registration Request').find((element)=>element.tagName==='TD'&&element.classList.contains('text-foreground'))!;
+      const nasCell=screen.getByRole('cell',{name:'Registration Request'});
       fireEvent.click(nasCell);
       await waitFor(()=>expect(screen.getAllByText('Registration Request').some((element)=>element.tagName==='B')).toBe(true));
       expect(screen.getAllByText('NGAP message').some((element)=>element.tagName==='B')).toBe(false);
@@ -1045,6 +1045,8 @@ describe('main screens with simulated REST responses',()=>{
       fireEvent.click(screen.getByRole('button',{name:mode}));
       const items=Array.from(flow().querySelectorAll('[data-live-row], .live-trace-start'));
       expect(items.slice(0,2).every(row=>row.getAttribute('data-historical')==='true')).toBe(true);
+      expect(items.slice(0,2).every(row=>!row.hasAttribute('data-live-highlight'))).toBe(true);
+      expect(items[3]).toHaveAttribute('data-live-highlight','true');
       expect(items[2]?.textContent).toBe('Début de la trace');
       expect(items[3]?.textContent).toContain('Current message');
       expect(counter()).toBe('Messages 1');
@@ -1064,11 +1066,24 @@ describe('main screens with simulated REST responses',()=>{
     expect(within(nas).getByText('N2: NGAP · NAS')).toBeInTheDocument();
     const unknown = screen.getAllByRole('row').find(row=>row.textContent?.includes('No reported interface'))!;
     expect(within(unknown).getByText('NAS',{exact:true})).toBeInTheDocument();
-    fireEvent.change(screen.getByRole('combobox',{name:'Interface'}),{target:{value:'N2'}});
-    fireEvent.change(screen.getByRole('combobox',{name:'Protocole'}),{target:{value:'NAS'}});
-    expect(screen.queryByRole('cell',{name:'PFCP sample'})).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:'Filtrer'}));
+    const filters=screen.getByRole('dialog');
+    const interfaces=within(filters).getByRole('group',{name:'Interfaces'});
+    const protocols=within(filters).getByRole('group',{name:'Protocoles'});
+    fireEvent.click(within(interfaces).getByRole('button',{name:'Tout désélectionner'}));
+    fireEvent.click(within(interfaces).getByRole('checkbox',{name:'N2: NGAP'}));
+    fireEvent.click(within(interfaces).getByRole('checkbox',{name:'N4: PFCP'}));
+    fireEvent.click(within(protocols).getByRole('button',{name:'Tout désélectionner'}));
+    fireEvent.click(within(protocols).getByRole('checkbox',{name:'NAS'}));
+    fireEvent.click(within(protocols).getByRole('checkbox',{name:'PFCP'}));
+    fireEvent.click(within(filters).getByRole('button',{name:'Appliquer'}));
+    expect(screen.getByRole('cell',{name:'PFCP sample'})).toBeInTheDocument();
     expect(screen.queryByRole('cell',{name:'No reported interface'})).not.toBeInTheDocument();
     expect(screen.getByRole('cell',{name:'Nested NAS sample'})).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button',{name:/^Filtrer/}));
+    fireEvent.click(screen.getByRole('button',{name:'Réinitialiser'}));
+    fireEvent.click(screen.getByRole('button',{name:'Appliquer'}));
+    expect(screen.getByRole('cell',{name:'No reported interface'})).toBeInTheDocument();
   });
   it('Live decoding displays the server pseudonym but excludes raw session identifiers', async()=>{
     const send = await openLiveDesignTrace({imsi:clearSubscriber,tmsi:clearTemporary,imei:'raw-device-identifier'});
@@ -1088,9 +1103,9 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.click(screen.getByRole('button',{name:'Lignes'}));
     fireEvent.click(screen.getByRole('cell',{name:'Identity guard sample'}));
     const detail = screen.getByRole('complementary',{name:'Détail du message'});
-    expect(within(detail).getByRole('button',{name:'Replier session_identifiers'})).toHaveAttribute('aria-expanded','true');
+    expect(within(detail).getByRole('button',{name:'session_identifiers'})).toHaveAttribute('aria-expanded','true');
     expect(within(detail).getByText('psn-approved')).toBeInTheDocument();
-    expect(within(detail).getByRole('button',{name:'Replier Equipment'})).toBeInTheDocument();
+    expect(within(detail).getByRole('button',{name:'Equipment'})).toBeInTheDocument();
     expect(detail).not.toHaveTextContent(/raw-unflagged-field|raw-string-flag|raw-unflagged-flat|raw-session-field|raw-equipment-field|raw-equipment-label|raw-top-level-field/);
     fireEvent.click(screen.getByRole('tab',{name:'UE Info'}));
     expect(screen.getByText(clearSubscriber,{exact:true})).toBeInTheDocument();

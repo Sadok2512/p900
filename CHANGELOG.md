@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.75 — 2026-12-07
+
+- Live Trace : surbrillance temporaire des nouveaux messages dans les deux vues, filtre multiple, défilement auto contrôlé et inspecteur de décodage compact.
+
 ## 2.10.73 — 2026-12-07
 
 - Requêtes : deux valeurs du même attribut choisies séparément forment un seul critère « dans » au lieu de deux critères joints par ET.

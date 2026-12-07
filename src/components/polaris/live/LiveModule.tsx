@@ -9,8 +9,11 @@ import './live-trace.css';
 import LiveCallFlow from './LiveCallFlow';
 import ActionMenu from '../kpi/ActionMenu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { DropdownMenuCheckboxItem, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { copyDisplayedText } from '@/lib/polaris-ui/copy-text';
+import { LibraryResizeHandle } from '../LibraryControls';
+import LiveTraceFilters, { liveProtocol, noLiveFilters } from './LiveTraceFilters';
+import { highlightLiveRow } from './live-row-highlight';
 import { PayloadValue } from '../ui/PayloadValue';
 import { useLiveDemo, usePolarisMode } from '@/lib/polaris-api';
 import { apiPath, request } from '@/lib/polaris-api/client';
@@ -102,8 +105,10 @@ export default function LiveModule({ t, english=false, setPage, onOpenTraceCallf
   const [mode, setMode] = useStore('polaris-live-mode', 'ladder');
   const [sel, setSel] = useState(null);
   const [hide, setHide] = useState([]); const [fq, setFq] = useState('');
-  const [interfaceFilter, setInterfaceFilter] = useState('');
-  const [protocolFilter, setProtocolFilter] = useState('');
+  const [filters, setFilters] = useState(noLiveFilters);
+  const [technicalColumns, setTechnicalColumns] = useStore('polaris-live-technical-columns', []);
+  const [columnWidths, setColumnWidths] = useStore('polaris-live-column-widths', {});
+  const [following, setFollowing] = useState(true);
   const [rightW, setRightW] = useStore('polaris-live-right-width', 35);
   const split = useRef(null);
   const [rightOpen, setRightOpen] = useStore('polaris-live-right', true);
@@ -118,7 +123,17 @@ export default function LiveModule({ t, english=false, setPage, onOpenTraceCallf
   const seq = useRef(0);
   const runningRef = useRef(true);
   const sigBox = useRef(null); const atEnd = useRef(true); const resumePosition = useRef(null);
-  const onSigScroll = (e) => { const b = e.currentTarget; atEnd.current = b.scrollTop + b.clientHeight >= b.scrollHeight - 40; };
+  const onSigScroll = event => {
+    const box = event.currentTarget;
+    if (box.scrollTop + box.clientHeight < box.scrollHeight - 40) {
+      atEnd.current = false;
+      setFollowing(false);
+    }
+  };
+  const toggleFollowing = () => {
+    atEnd.current = !following;
+    setFollowing(!following);
+  };
   const ue = demo ? (res?.ue && DIR[res.ue]) : realUe;
   const tech = liveTechnology(ue?.tech, msgs);
   const tracking = demo ? !!(ue && (res?.st === 'Trouvé' || res?.st === 'OUVERT')) : !!traceId;
@@ -137,21 +152,20 @@ export default function LiveModule({ t, english=false, setPage, onOpenTraceCallf
   useEffect(() => { if (!tracking || !demo) return; const script = liveData.scripts[tech]; const t0 = Date.now();
     const id = setInterval(() => {
       const s = script[seq.current % script.length]; seq.current++;
-      const m = { cap: ue.cap, seq: 1200 + seq.current, ts: new Date().toLocaleTimeString('fr-FR'), utc: new Date().toISOString().replace('T',' ').slice(0,-1), rel: ((Date.now()-t0)/1000).toFixed(3), ifc:s[0], proto:s[1], from:s[2], to:s[3], name:s[4], proc:s[5], res:s[6], cause:s[7], kind:s[8], corr: res.st==='Trouvé'?'EXACT':'OUVERT' };
+      const m = { receivedAt: Date.now(), cap: ue.cap, seq: 1200 + seq.current, ts: new Date().toLocaleTimeString('fr-FR'), utc: new Date().toISOString().replace('T',' ').slice(0,-1), rel: ((Date.now()-t0)/1000).toFixed(3), ifc:s[0], proto:s[1], from:s[2], to:s[3], name:s[4], proc:s[5], res:s[6], cause:s[7], kind:s[8], corr: res.st==='Trouvé'?'EXACT':'OUVERT' };
       const now = Date.now(); const k = now/4000; const p = { ts: now, dl: Math.max(0, 42 + Math.sin(k)*14 + (Math.random()-0.5)*10), ul: Math.max(0, 6 + Math.cos(k/1.3)*2 + (Math.random()-0.5)*2) };
       if (running) { setMsgs(x => [...x, m].slice(-400)); setThr(x => [...x, p].filter(z => now - z.ts < 30*60000)); }
       else { setBuf(b => [...b, { m, p }]); }
       setDelay(2 + Math.round(Math.random()*4)); setTtl(v => Math.max(0, v-1));
     }, 1000); return () => clearInterval(id); }, [tracking, running, tech, res?.st]);
-  const pause = () => { runningRef.current=false; atEnd.current=false; setRunning(false); };
+  const pause = () => { runningRef.current=false; setRunning(false); };
   const resume = () => {
     const box = sigBox.current;
-    if (box) {
+    if (box && !atEnd.current) {
       const top = box.getBoundingClientRect().top;
       const anchor = [...box.querySelectorAll('[data-live-row]')].find(row => row.getBoundingClientRect().bottom > top + 28);
       resumePosition.current = { x:box.scrollLeft, y:box.scrollTop, key:anchor?.dataset.liveRow, offset:anchor ? anchor.getBoundingClientRect().top - top : 0 };
     }
-    atEnd.current=false;
     setMsgs(x => buf.filter(b=>b.m).reduce((rows,b)=>upsertLiveMessage(rows,b.m,b.action||'append',LIVE_BUFFER_MAX),x)); setThr(x => buf.filter(b=>b.p).reduce((points,b)=>appendLiveThroughputPoint(points,b.p),x)); setBuf([]); runningRef.current=true; setRunning(true); };
 
   useEffect(()=>{ if(demo||!traceId)return;
@@ -180,7 +194,7 @@ export default function LiveModule({ t, english=false, setPage, onOpenTraceCallf
           if(!historical)lastOrderKey.current={captureId:data.capture_id,seq:data.packet_number};
           if(revisions.current.size>LIVE_BUFFER_MAX*2)revisions.current=new Map(Array.from(revisions.current).slice(-LIVE_BUFFER_MAX));
           const utc=liveTimestampUtc(data.timestamp);
-          const m={cap:data.capture_id,seq:data.packet_number,eventId:data.event_id,liveKey:decision.key,revision:decision.revision,renderKey:historical&&decision.key?'history:'+decision.key:decision.key||`${String(data.capture_id??'')}\u0000${String(data.packet_number??'')}\u0000${String(data.event_id??'')}\u0000${Date.now()}-${Math.random()}`,ts:utc==='—'?utc:utc.slice(11),utc,rel:'—',ifc:data.interface,proto:data.protocol,from:endpointLabel(data.source),to:endpointLabel(data.destination),name:data.message_name,proc:data.procedure,res:data.result||'—',cause:data.cause||'',kind:data.phase||'message',corr:liveMessageCorrelation(historical?'history':kind),decoded:liveDecodedTree(data.decoded_ie_tree)};
+          const m={receivedAt:!historical&&decision.action==='append'?Date.now():undefined,cap:data.capture_id,seq:data.packet_number,eventId:data.event_id,liveKey:decision.key,revision:decision.revision,renderKey:historical&&decision.key?'history:'+decision.key:decision.key||`${String(data.capture_id??'')}\u0000${String(data.packet_number??'')}\u0000${String(data.event_id??'')}\u0000${Date.now()}-${Math.random()}`,ts:utc==='—'?utc:utc.slice(11),utc,rel:'—',ifc:data.interface,proto:data.protocol,from:endpointLabel(data.source),to:endpointLabel(data.destination),name:data.message_name,proc:data.procedure,res:data.result||'—',cause:data.cause||'',kind:data.phase||'message',corr:liveMessageCorrelation(historical?'history':kind),decoded:liveDecodedTree(data.decoded_ie_tree)};
           if(historical)setHistory(x=>upsertLiveMessage(x,m,decision.action,LIVE_BUFFER_MAX));
           else if(runningRef.current)setMsgs(x=>upsertLiveMessage(x,m,decision.action,LIVE_BUFFER_MAX));else setBuf(x=>[...x,{m,action:decision.action}].slice(-LIVE_BUFFER_MAX));
         }else if(kind==='throughput'){const p=liveThroughputPoint(data);if(!p)return;if(runningRef.current)setThr(x=>appendLiveThroughputPoint(x,p));else setBuf(x=>[...x,{p}].slice(-LIVE_BUFFER_MAX));}else if(kind==='ue_info'){setRealUe({tech:data.technology||'5G',info:data});}else if(kind==='status'){setTtl(Math.max(0,Number(data.expires_at||0)-Math.floor(Date.now()/1000)));}else if(kind==='stats'){setTraceStats(data);}
@@ -264,10 +278,10 @@ export default function LiveModule({ t, english=false, setPage, onOpenTraceCallf
 
   const visibleSource=useMemo(()=>showHistory?[...history,...msgs]:msgs,[showHistory,history,msgs]);
   const shown = useMemo(() => visibleSource.filter(m => (!procedureKeys||procedureKeys.includes(messageRowKey(m))) && !hide.includes(m.ifc)
-    && (!interfaceFilter || m.ifc === interfaceFilter)
-    && (!protocolFilter || m.proto === protocolFilter)
+    && (filters.interfaces === null || filters.interfaces.includes(m.ifc))
+    && (filters.protocols === null || filters.protocols.includes(liveProtocol(m)))
     && (!fq.trim() || (interfaceSearchText(m.ifc,m.proto)+' '+m.name+' '+m.proc+' '+m.cause+' '+m.proto).toLowerCase().includes(fq.trim().toLowerCase()))),
-  [visibleSource, hide, fq, interfaceFilter, protocolFilter, procedureKeys]);
+  [visibleSource, hide, fq, filters, procedureKeys]);
   const observedInterfaces = useMemo(() => {
     const byName = new Map();
     for (const {ifc, proto} of visibleSource) {
@@ -279,7 +293,6 @@ export default function LiveModule({ t, english=false, setPage, onOpenTraceCallf
   }, [visibleSource]);
   const ifcs = [...observedInterfaces.keys()];
   const observedProtocol = name => observedInterfaces.get(name)?.size===1 ? [...observedInterfaces.get(name)][0] : undefined;
-  const protocols = [...new Set(visibleSource.filter(m=>!interfaceFilter || m.ifc === interfaceFilter).map(m=>m.proto).filter(Boolean))];
   useLayoutEffect(() => {
     const box = sigBox.current;
     if (!box) return;
@@ -290,7 +303,7 @@ export default function LiveModule({ t, english=false, setPage, onOpenTraceCallf
       box.scrollTop = anchor ? box.scrollTop + anchor.getBoundingClientRect().top - box.getBoundingClientRect().top - offset : y;
       box.scrollLeft = x;
     } else if (running && atEnd.current) box.scrollTop = box.scrollHeight;
-  }, [shown, mode, running]);
+  }, [shown, mode, running, following]);
   const selM = visibleSource.find(m => messageRowKey(m) === sel);
   const detailWidth = value => Number.isFinite(value)?Math.max(24, Math.min(65, value)):35;
   const drag = e => {
@@ -306,10 +319,9 @@ export default function LiveModule({ t, english=false, setPage, onOpenTraceCallf
   const toggleHistory=()=>{
     if(showHistory){
       if(selM?.corr==='HISTORIQUE')setSel(null);
-      if(interfaceFilter&&!msgs.some(message=>message.ifc===interfaceFilter))setInterfaceFilter('');
-      if(protocolFilter&&!msgs.some(message=>message.proto===protocolFilter&&(!interfaceFilter||message.ifc===interfaceFilter)))setProtocolFilter('');
     }
     atEnd.current=false;
+    setFollowing(false);
     setShowHistory(!showHistory);
     if(sigBox.current)sigBox.current.scrollTop=0;
   };
@@ -317,30 +329,60 @@ export default function LiveModule({ t, english=false, setPage, onOpenTraceCallf
   const boundaryIndex=shown.filter(message=>message.corr==='HISTORIQUE').length;
   const exportCsv = () => { const h='capture_id,seq,t_rel,interface,protocol,message,src,dst,procedure,result,cause\n'; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([h+shown.filter(message=>message.corr!=='HISTORIQUE').map(m=>[m.cap,m.seq,m.rel,m.ifc,m.proto,m.name,m.from,m.to,m.proc,m.res,m.cause].map(x=>`"${x}"`).join(',')).join('\n')],{type:'text/csv'})); a.download='live-'+res.ue+'.csv'; a.click(); };
 
+  const columns = [
+    ['Début UTC', 174, 'live-trace-utc', m=>m.utc],
+    ['Interface : protocole', 132, 'live-trace-ifc', m=><><InterfaceBadge name={m.ifc} protocol={m.proto}/>{historicalMarker(m.corr)}</>],
+    ['Message', 310, '', m=>m.name],
+    ['Source', 92, '', m=>m.from], ['Destination', 100, '', m=>m.to],
+    ['Procédure', 144, '', m=>m.proc], ['Résultat', 90, '', m=><Tag tone={resultTone(m.res)}>{m.res}</Tag>],
+    ['Cause', 128, 'text-danger', m=>m.cause],
+    ['Capture', 180, 'font-mono', m=>m.cap], ['Seq', 80, 'font-mono', m=>m.seq],
+    ['t (s)', 76, 'font-mono', m=>m.rel],
+  ].filter(([label])=>!['Capture','Seq'].includes(label)||technicalColumns.includes(label));
+  const widthOf = ([label, width]) => columnWidths[label] ?? width;
   const sig = <div className="live-callflow" aria-label={t('Call Flow')}>
     <div className="live-flow-toolbar">
       <div className="flex rounded-md border border-border p-0.5 bg-surface-2">{[['ladder','Flèches'],['table','Lignes']].map(([k,n])=><Button variant="ghost" size="sm" key={k} aria-pressed={mode===k} onClick={()=>setMode(k)} className={mode===k?'live-mode-active':''}>{t(n)}</Button>)}</div>
-      <select aria-label={t('Interface')} value={interfaceFilter} onChange={event=>{setInterfaceFilter(event.target.value);setProtocolFilter('');}} className="h-7 max-w-36 rounded border border-border bg-card px-1 text-[12px]">
-        <option value="">{t('Toutes interfaces')}</option>{ifcs.map(name=><option value={name} key={name}>{interfaceProtocolLabel(name,observedProtocol(name))}</option>)}
-      </select>
-      <select aria-label={t('Protocole')} value={protocolFilter} onChange={event=>setProtocolFilter(event.target.value)} className="h-7 max-w-40 rounded border border-border bg-card px-1 text-[12px]">
-        <option value="">{t('Tous protocoles')}</option>{protocols.map(protocol=><option key={protocol} value={protocol}>{[...new Set(visibleSource.filter(m=>m.proto===protocol&&(!interfaceFilter||m.ifc===interfaceFilter)).map(m=>interfaceProtocolLabel(m.ifc,protocol)))].join(' · ')}</option>)}
-      </select>
-      <input aria-label={t('Filtrer messages…')} value={fq} onChange={e=>setFq(e.target.value)} placeholder={t('Filtrer messages…')} className="h-7 w-44 px-2.5 rounded-md border border-border text-[12px] outline-none focus:border-[var(--app-accent)]"/>
+      <LiveTraceFilters messages={visibleSource} value={filters} onApply={setFilters} t={t}/>
+      <input type="search" aria-label={t('Rechercher un message')} value={fq} onChange={event=>setFq(event.target.value)} placeholder={t('Rechercher un message')} className="live-flow-search"/>
+      <Button variant="ghost" size="sm" aria-pressed={following} onClick={toggleFollowing}>{t('Défilement auto')}</Button>
+      {mode==='table'&&<ActionMenu label={t('Gérer les colonnes')}>
+        {['Capture','Seq'].map(label=><DropdownMenuCheckboxItem key={label} checked={technicalColumns.includes(label)}
+          onSelect={event=>event.preventDefault()} onCheckedChange={checked=>setTechnicalColumns(list=>checked?[...list,label]:list.filter(item=>item!==label))}>{t(label)}</DropdownMenuCheckboxItem>)}
+        <DropdownMenuItem onSelect={()=>{setColumnWidths({});setTechnicalColumns([]);}}>{t('Réinitialiser')}</DropdownMenuItem>
+      </ActionMenu>}
       <span className="ml-auto text-[11px] text-subtle tabular-nums">{shown.length}/{visibleSource.length}</span>
       <Button variant="ghost" size="icon" title={t('Plein écran')} aria-label={t('Plein écran Call Flow')} onClick={()=>setFull(full==='sig'?null:'sig')}>{full==='sig'?<Minimize2/>:<Maximize2/>}</Button>
     </div>
     <div ref={sigBox} onScroll={onSigScroll} className="live-trace-scroll scroll-thin">
-      {!tracking ? <Empty t={t} demo={demo} res={res}/> : mode==='ladder' ? <LiveCallFlow t={t} msgs={shown} selected={sel} onSelect={selectMessage} keyOf={messageRowKey} marks={marks} boundaryIndex={showBoundary?boundaryIndex:null}/> :
-        <table className="live-trace-table w-full text-[12px]"><thead><tr className="text-left text-[11px] text-subtle">{['Début UTC','Interface : protocole','Capture','Seq','t (s)','Message','Source','Destination','Procédure','Résultat','Cause',''].map(h=><th key={h} scope="col" className={`px-2 py-1.5 font-semibold text-ink-2 border-b border-border whitespace-nowrap ${h==='Début UTC'?'live-trace-utc':h==='Interface : protocole'?'live-trace-ifc':''}`}>{t(h)}</th>)}</tr></thead>
+      {!tracking ? <Empty t={t} demo={demo} res={res}/> : mode==='ladder' ? <LiveCallFlow t={t} msgs={shown} source={visibleSource} selected={sel} onSelect={selectMessage} keyOf={messageRowKey} marks={marks} boundaryIndex={showBoundary?boundaryIndex:null}/> :
+        <table className="live-trace-table text-[12px]" style={{width:columns.reduce((total,column)=>total+widthOf(column),0),'--live-utc-width':widthOf(columns[0])+'px'}}>
+          <colgroup>{columns.map(column=><col key={column[0]} style={{width:widthOf(column)}}/>)}</colgroup>
+          <thead><tr>{columns.map(column=>{
+            const [label, defaultWidth, css]=column;
+            return <th key={label} scope="col" aria-label={t(label)} className={css}>
+              <span>{t(label)}</span>
+              <LibraryResizeHandle label={t('Largeur de la colonne')+' '+t(label)} value={widthOf(column)} min={56} max={640}
+                onChange={width=>setColumnWidths(previous=>({...previous,[label]:width}))}
+                onReset={()=>setColumnWidths(previous=>({...previous,[label]:defaultWidth}))}/>
+            </th>;
+          })}</tr></thead>
           <tbody>{Array.from({length:shown.length+Number(showBoundary)},(_,index)=>{
-            if(showBoundary&&index===boundaryIndex)return <tr key="trace-start" className="live-trace-start"><td colSpan={12}>{t('Début de la trace')}</td></tr>;
+            if(showBoundary&&index===boundaryIndex)return <tr key="trace-start" className="live-trace-start"><td colSpan={columns.length}>{t('Début de la trace')}</td></tr>;
             const m=shown[index-Number(showBoundary&&index>boundaryIndex)];
-            return <tr key={messageRowKey(m)} data-live-row={messageRowKey(m)} data-historical={m.corr==='HISTORIQUE'} aria-selected={sel===messageRowKey(m)} data-marked={marks.includes(messageRowKey(m))} tabIndex={0} onKeyDown={e=>{if(e.target===e.currentTarget && (e.key==='Enter'||e.key===' ')){e.preventDefault();selectMessage(messageRowKey(m));}}} onClick={()=>selectMessage(messageRowKey(m))} className="cursor-pointer whitespace-nowrap border-b border-border-subtle focus-visible:outline focus-visible:outline-brand">
-            <td className="live-trace-utc px-2 py-1 font-mono tabular-nums text-ink-2">{m.utc}</td>
-            <td className="live-trace-ifc px-2"><InterfaceBadge name={m.ifc} protocol={m.proto}/>{historicalMarker(m.corr)}</td>
-            <td className="px-2 py-1 font-mono text-subtle">{m.cap}</td><td className="px-2.5 font-mono">{m.seq}</td><td className="px-2.5 font-mono text-subtle">{m.rel}</td><td className="px-2.5 text-foreground">{m.name}</td><td className="px-2.5">{m.from}</td><td className="px-2.5">{m.to}</td><td className="px-2.5 text-muted-foreground">{m.proc}</td><td className="px-2.5"><Tag tone={resultTone(m.res)}>{m.res}</Tag></td><td className="px-2.5 text-danger">{m.cause}</td>
-            <td className="px-2.5"><button onClick={e=>{e.stopPropagation();selectMessage(messageRowKey(m));setMode('ladder');}} className="text-[11px] text-brand">{t('→ ladder')}</button></td></tr>;})}</tbody></table>}
+            const key=messageRowKey(m);
+            return <tr key={key} ref={node=>highlightLiveRow(node,m.receivedAt)} data-live-row={key} data-historical={m.corr==='HISTORIQUE'}
+              aria-selected={sel===key} data-marked={marks.includes(key)} tabIndex={0}
+              onKeyDown={event=>{if(event.target===event.currentTarget&&(event.key==='Enter'||event.key===' ')){event.preventDefault();selectMessage(key);}}}
+              onClick={()=>selectMessage(key)}>
+              {columns.map(([label,,css,render])=>{
+                const content=render(m);
+                return <td key={label} className={css}><span title={typeof content==='string'?content:undefined}>{content}</span></td>;
+              })}
+            </tr>;
+          })}</tbody>
+        </table>}
+
     </div>
     {<div aria-label="Légende des interfaces" className="flex shrink-0 gap-1 overflow-x-auto scroll-thin border-t border-border px-3 py-1">
       {!ifcs.length&&<span className="text-xs text-muted-foreground">{t('Interfaces')} · —</span>}
@@ -357,19 +399,25 @@ export default function LiveModule({ t, english=false, setPage, onOpenTraceCallf
     <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2 text-[12px]">
       <b className="text-[13px]">{selM.name}</b>
       <InterfaceBadge name={selM.ifc} protocol={selM.proto}/>
-      <Tag tone={resultTone(selM.res)}>{selM.res}</Tag>
-      <Tag tone={selM.corr==='EXACT'?'Success':'Warning'}>{selM.corr}</Tag>
-      {selM.cause && <Tag tone={resultTone(selM.res)==='Failure'?'Failure':'Neutral'}>{selM.cause}</Tag>}
-      <Button variant="ghost" size="icon" type="button" aria-label={t('Fermer le détail')} onClick={()=>setSel(null)} className="ml-auto px-2 text-muted-foreground hover:text-foreground">×</Button>
+      <span className="text-muted-foreground">{selM.from} → {selM.to}</span>
+      {!selM.decoded&&<span className="text-muted-foreground">{t('Décodage indisponible')}</span>}
+      <div className="ml-auto flex items-center">
+        <ActionMenu label={t('Actions du message')}>
+          <DropdownMenuItem onSelect={()=>setMode('ladder')}>{t('Flèches')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={openEvidence}>{t('Décodage complet')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={openEvidence}>{t('Preuves')}</DropdownMenuItem>
+        </ActionMenu>
+        <Button variant="ghost" size="icon" type="button" aria-label={t('Fermer le détail')} onClick={()=>setSel(null)}>×</Button>
+      </div>
     </div>
     <div className="space-y-2 px-3 py-2">
-      <div className="flex flex-wrap gap-x-3 text-[11px] text-ink-2">
-        <span>UTC <PayloadValue value={selM.utc}/></span><span>capture_id <PayloadValue value={selM.cap}/></span><span>seq <PayloadValue value={selM.seq}/></span>
-        <span><PayloadValue value={`${selM.from} → ${selM.to}`}/></span>
-        <span>{t(selM.decoded?'Décodage disponible':'Décodage indisponible')}</span>
-      </div>
-      {selM.decoded ? <div className="live-payload-tree"><DecodeTree key={messageRowKey(selM)} tree={selM.decoded} defaultExpanded filterMatches copyDisplayed/></div> : <p className="text-[12px] text-muted-foreground">{t('Arbre de décodage indisponible')}</p>}
-      <div className="flex gap-2"><Btn onClick={openEvidence}>{t('Décodage complet')} →</Btn><Btn onClick={openEvidence}>{t('Preuves')} →</Btn></div>
+      {selM.decoded ? <div className="live-payload-tree"><DecodeTree key={messageRowKey(selM)} tree={selM.decoded} defaultExpanded inspector translate={t} filterMatches copyDisplayed/></div> : <p className="text-[12px] text-muted-foreground">{t('Arbre de décodage indisponible')}</p>}
+      <details className="live-payload-technical" key={messageRowKey(selM)}>
+        <summary>{t('Détails techniques')}</summary>
+        <dl><dt>UTC</dt><dd><PayloadValue value={selM.utc}/></dd>
+        <dt>capture_id</dt><dd><PayloadValue value={selM.cap}/></dd>
+        <dt>seq</dt><dd><PayloadValue value={selM.seq}/></dd></dl>
+      </details>
     </div>
   </aside> : <p className="live-no-data">{t('Sélectionnez un message pour afficher son décodage.')}</p>;
 
@@ -391,7 +439,7 @@ export default function LiveModule({ t, english=false, setPage, onOpenTraceCallf
           <div className="live-toolbar-actions">
             <span role="status" aria-label={t('État du flux')} className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
               <span className={`w-[7px] h-[7px] rounded-full ${tracking&&!running?'bg-warning':liveState==='ACTIVE'||(tracking&&demo)?'bg-success':'bg-track'}`}/>
-              {tracking&&ttl<=0?t('Expirée'):tracking&&!running?t('En pause'):streamError?t('Erreur de flux'):liveState==='ACTIVE'||(tracking&&demo)?t('En direct'):t(traceId?liveState:'ARRÊTÉE')}
+              {tracking&&ttl<=0?t('Expirée'):tracking&&!running?t('En pause'):streamError?t('Erreur de flux'):liveState==='ACTIVE'||(tracking&&demo)?'LIVE':t(traceId?liveState:'ARRÊTÉE')}
             </span>
             {tracking && demo && <span className="text-[12px] text-warning bg-warning-soft border border-warning-line rounded px-1.5 h-6 grid place-items-center">{t('Retard import')} {delay} s</span>}
             <Btn disabled={!tracking} onClick={()=>running?pause():resume()}>{running?<Pause/>:<Play/>}{running?t('Pause'):t('Reprendre')+(buf.length?` (+${buf.length})`:'')}</Btn>
@@ -439,7 +487,7 @@ export default function LiveModule({ t, english=false, setPage, onOpenTraceCallf
             </div>
             <div className="live-tab-content" role="tabpanel" id="live-panel-procedures" aria-labelledby="live-tab-procedures" hidden={rightTab!=='procedures'}>
               {procedureKeys&&<Btn onClick={()=>setProcedureKeys(null)}>{t('Tous les messages')}</Btn>}
-              <Procedures t={t} msgs={msgs} tracking={tracking} now={sseClock} onGo={p=>{const keys=p.messages.map(messageRowKey);setProcedureKeys(keys);setSel(keys[0]);setFq('');setHide([]);setInterfaceFilter('');setProtocolFilter('');atEnd.current=false;requestAnimationFrame(()=>{const box=sigBox.current;if(box)box.scrollTop=0;});}}/>
+              <Procedures t={t} msgs={msgs} tracking={tracking} now={sseClock} onGo={p=>{const keys=p.messages.map(messageRowKey);setProcedureKeys(keys);setSel(keys[0]);setFq('');setHide([]);setFilters(noLiveFilters);atEnd.current=false;setFollowing(false);requestAnimationFrame(()=>{const box=sigBox.current;if(box)box.scrollTop=0;});}}/>
             </div>
             <div className="live-tab-content" role="tabpanel" id="live-panel-kpi" aria-labelledby="live-tab-kpi" hidden={rightTab!=='kpi'}>
               <LiveKpiPanel english={english} data={thr} running={running} tracking={tracking} visible={rightTab==='kpi'&&rightOpen&&full!=='sig'} t={t}/>

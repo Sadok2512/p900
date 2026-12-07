@@ -78,6 +78,9 @@ Object.assign(EN,{
   'Début UTC':'Start UTC', 'Type d’identifiant':'Identity type', 'État du flux':'Stream status',
   'En pause':'Paused', 'En direct':'Live', 'EN DIRECT':'LIVE', 'BLOQUÉ':'BLOCKED', 'RETARD':'DELAYED', 'HORS LIGNE':'OFFLINE', 'Sondes':'Probes', 'Retard d’import':'Import delay', 'Segments en attente d’import':'Segments awaiting import', 'Bibliothèque':'Library', 'Toutes interfaces':'All interfaces', 'Tous protocoles':'All protocols',
   'Protocole':'Protocol', 'Détail du message':'Message detail', 'Fermer le détail':'Close message detail',
+  'Rechercher dans les filtres':'Search filters', 'Rechercher un message':'Search messages',
+  'Défilement auto':'Auto-scroll', 'Actions du message':'Message actions', 'Détails techniques':'Technical details',
+  'Protocoles':'Protocols', 'Décodage indisponible':'Decoding unavailable',
   'Largeur du détail':'Detail width', 'Arbre de décodage indisponible':'Decoded tree unavailable',
 });
 Object.assign(EN, {
