@@ -15,5 +15,5 @@ export function proxyAccess(rawUrl?: string, method?: string, headers?: Record<s
 export function forwardedHeaders(headers: Record<string, string>, target: ProxyTarget, method?: string, options?: {operatorAuthenticated?: boolean; tokenOverride?: string}): Record<string, string>;
 export function pipeEventStream(upstreamResponse: NodeJS.ReadableStream, response: NodeJS.WritableStream & { writableEnded?: boolean; destroyed?: boolean }): void;
 
-export function createServer(options?: {multiUser?: boolean; trustedProxyAddress?: string; resolveTarget?: (url?:string)=>ProxyTarget|null}): import("node:http").Server;
+export function createServer(options?: {multiUser?: boolean; allowInsecureAuth?: boolean; httpsOrigin?: string; sessionPolicy?: {idleSeconds?:number;absoluteSeconds?:number;rememberSeconds?:number;now?:()=>number}; trustedProxyAddress?: string; resolveTarget?: (url?:string)=>ProxyTarget|null}): import("node:http").Server;
 export function securityHeaders(headers?: Record<string, string>): Record<string, string>;

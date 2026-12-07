@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { orderLadderNodes } from '@/lib/polaris-ui/ladder-nodes';
 import StatusBar from './ui/StatusBar';
 import { LibraryDensity, LibraryResizeHandle, LibrarySearch, LibrarySidebarHeading, libraryWidth, workspaceTabClass, workspaceTabsClass } from './LibraryControls';
@@ -27,6 +28,7 @@ import { LAYOUT_DEFAULTS, LAYOUT_KEY, loadLayout } from '@/lib/polaris-ui/layout
 import { loadSavedQueries, saveSavedQueries, saveSavedMeta, savedListWithMeta, SAVED_META_KEY } from '@/lib/saved-queries';
 import { analyzerAtLeast, useServerSavedQueries, serverQueryDraft, savedQueryFilter, writeServerSavedQuery, deleteServerSavedQuery, equalSavedFilter, editedSavedQueryFilter } from '@/lib/saved-query-api';
 import { LoginScreen, PasswordPanel, UserAdministration, roleLabel } from './AuthWorkspace';
+import { PolarisBrand } from './ui/PolarisBrand';
 import { request } from '@/lib/polaris-api/client';
 import { realLibraryUser } from '@/lib/library-user';
 import { DataStatus } from '@/lib/polaris-api/status';
@@ -214,7 +216,7 @@ function TopBarLive({metrics,health,demo,onOpen}) {
 function TopBarVersion({version}) {
   const data=version.data?.data;
   const title=`backend_api: ${available(data?.backend_api)}\nsession_engine: ${available(data?.session_engine)}\ncorrelation_engine: ${available(data?.correlation_engine)}\nevent_schema: ${available(data?.event_schema)}\ndecoders: ${decoderVersions(data?.decoders)}`;
-  return <div title={title} className="flex flex-col justify-center leading-none whitespace-nowrap"><span className="text-[17px] font-semibold tracking-tight text-foreground leading-[20px]">POLARIS</span><span className="text-[10.5px] text-muted-foreground font-mono leading-[14px] mt-0.5">{UI_VERSION}</span></div>;
+  return <PolarisBrand title={title}/>;
 }
 
 // Comptes fictifs de démonstration : l'application n'a pas encore de comptes côté serveur.
@@ -255,10 +257,7 @@ function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,health,versio
   const themeAction = dark ? (LANG==='en'?'Switch to light theme':'Activer le thème clair') : (LANG==='en'?'Switch to dark theme':'Activer le thème sombre');
   return (
     <header className="polaris-topbar h-14 shrink-0 bg-card border-b border-border flex items-center px-3 lg:px-5 gap-2 lg:gap-4 min-w-0">
-      <div className="flex items-center gap-2.5 shrink-0">
-        <div style={{background:POLARIS_TEAL}} className="w-8 h-8 rounded-[7px] grid place-items-center"><svg viewBox="0 0 24 24" className="w-[18px] h-[18px]"><title>POLARIS</title><path d="M12.00 2.00 L12.88 9.88 L16.67 7.33 L14.12 11.12 L22.00 12.00 L14.12 12.88 L16.67 16.67 L12.88 14.12 L12.00 22.00 L11.12 14.12 L7.33 16.67 L9.88 12.88 L2.00 12.00 L9.88 11.12 L7.33 7.33 L11.12 9.88Z" fill="#fff"/></svg></div>
-        <TopBarVersion version={version}/>
-      </div>
+      <TopBarVersion version={version}/>
       <OverflowNavigation page={page} items={[['home','Accueil'],['sessions','Analyzer'],['kpi','KPI'],['live','Live'],...(TRAFFIC_ENABLED && demo ? [['trafic','Traffic']] : [])].filter(([k])=>isVisible(hidden,k)).map(([key,label])=>({key,label:t(label)}))} onSelect={key=>{setPage(key);if(key==='sessions')onAnalyzer?.();}}/>
       <div className="polaris-topbar-tools ml-auto shrink-0 flex items-center gap-1 lg:gap-2 text-[13px]">
         <div className="polaris-topbar-connection"><DataStatus t={t} inline/></div>
@@ -2121,6 +2120,7 @@ function App({account}) {
 export default function AuthenticatedWorkspace() {
   const {demo}=usePolarisMode();
   const auth=useAuthMe(!demo,true);
+  const queryClient=useQueryClient();
   const lastAccount=useRef();
   const data=auth.data?.data;
   const account=data?.multi_user===true?data.user:null;
@@ -2128,15 +2128,44 @@ export default function AuthenticatedWorkspace() {
   const changed=lastAccount.current!==undefined&&lastAccount.current!==identity;
   useEffect(()=>{
     if(data?.multi_user!==true)return;
-    if(changed)location.reload();
-    else lastAccount.current=identity;
-  },[data?.multi_user,identity,changed]);
+    if(changed&&identity)location.reload();
+    else if(changed) {
+      const protectedQueries={predicate:query=>query.queryKey[2]!=='/auth/me'};
+      void queryClient.cancelQueries(protectedQueries);
+      queryClient.removeQueries(protectedQueries);
+    } else if(identity)lastAccount.current=identity;
+  },[data?.multi_user,identity,changed,queryClient]);
+  const refetchAuth=auth.refetch;
+  useEffect(()=>{
+    if(data?.multi_user!==true)return;
+    const verify=()=>void refetchAuth();
+    const restore=event=>{if(event.persisted)location.reload();};
+    window.addEventListener('polaris-session-expired',verify);
+    window.addEventListener('pageshow',restore);
+    return ()=>{
+      window.removeEventListener('polaris-session-expired',verify);
+      window.removeEventListener('pageshow',restore);
+    };
+  },[data?.multi_user,refetchAuth]);
+  useEffect(()=>{
+    if(!identity)return;
+    let last=0;
+    const activity=event=>{
+      if(!event.isTrusted||Date.now()-last<15000)return;
+      last=Date.now();
+      void request('/auth/activity',{method:'POST'}).catch(()=>{});
+    };
+    window.addEventListener('pointerdown',activity,{passive:true});
+    window.addEventListener('keydown',activity);
+    return ()=>{
+      window.removeEventListener('pointerdown',activity);
+      window.removeEventListener('keydown',activity);
+    };
+  },[identity]);
   if(!demo&&auth.isPending)return <main className="grid min-h-dvh place-items-center bg-surface-2" role="status">POLARIS</main>;
-  if(changed)return null;
+  if(changed&&identity)return null;
   if(!demo&&(auth.isError||data?.multi_user===true&&!account)){
-    let english=false;
-    try{english=localStorage.getItem('polaris-lang')==='en';}catch{}
-    return <LoginScreen english={english} unavailable={auth.isError||data?.service_unavailable===true}/>;
+    return <LoginScreen expired={data?.session_expired===true||Boolean(lastAccount.current)} unavailable={auth.isError||data?.service_unavailable===true}/>;
   }
   return <App key={identity??'legacy'} account={account}/>;
 }

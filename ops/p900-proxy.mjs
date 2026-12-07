@@ -2,7 +2,7 @@ import http from 'node:http';
 import { readFileSync, readdirSync, statfsSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { accountRequest, authPath, clientAddress, isAccount, limitedJsonBody, loginSession, readSessionCookie, requestScheme, sessionCookie, wrongOrigin } from './p900-session.mjs';
+import { accountRequest, authPath, clientAddress, gatewaySessions, isAccount, limitedJsonBody, loginSession, readSessionCookie, requestScheme, sessionCookie, wrongOrigin } from './p900-session.mjs';
 
 const listenHost = process.env.P900_PROXY_HOST ?? '127.0.0.1';
 const listenPort = Number(process.env.P900_PROXY_PORT ?? 8091);
@@ -197,7 +197,7 @@ export function pipeEventStream(upstreamResponse,response) {
   upstreamResponse.pipe(response);
 }
 
-function proxy(request,response,target,operatorAuthenticated,{token,privateResponse=false}={}) {
+function proxy(request,response,target,operatorAuthenticated,{token,privateResponse=false,session}={}) {
   const upstream=http.request({host:target.host,port:target.port,method:request.method,path:target.path,headers:forwardedHeaders(request.headers,target,request.method,{operatorAuthenticated,tokenOverride:token})}, upstreamResponse=>{
     const pathname=parsedUrl(request.url)?.pathname ?? '/';
     const transform=target.scope==='polaris'||pathname==='/api/v1/probes';
@@ -209,8 +209,17 @@ function proxy(request,response,target,operatorAuthenticated,{token,privateRespo
         headers['x-accel-buffering']='no'; headers['cache-control']='no-cache, no-transform';
         response.socket?.setNoDelay(true);
       }
+      if(session&&!session.active){
+        upstreamResponse.destroy();
+        return sendJson(response,401,authenticationRequired,{'x-polaris-session-expired':'1'});
+      }
       response.writeHead(upstreamResponse.statusCode??502,securityHeaders(headers));
-      if(String(headers['content-type']??'').startsWith('text/event-stream')) pipeEventStream(upstreamResponse,response);
+      if(String(headers['content-type']??'').startsWith('text/event-stream')) {
+        const close=()=>{upstreamResponse.destroy();response.end();};
+        session?.streams.add(close);
+        response.once('close',()=>{session?.streams.delete(close);upstreamResponse.destroy();});
+        pipeEventStream(upstreamResponse,response);
+      }
       else upstreamResponse.pipe(response);
       return;
     }
@@ -232,7 +241,13 @@ export function createServer({
   multiUser=process.env.P900_MULTI_USER_AUTH==='1',
   trustedProxyAddress=process.env.P900_TRUSTED_PROXY_IP,
   resolveTarget=targetFor,
+  allowInsecureAuth=process.env.P900_ALLOW_INSECURE_AUTH==='1',
+  httpsOrigin=process.env.P900_HTTPS_ORIGIN,
+  sessionPolicy,
 }={}) {
+  const sessions=gatewaySessions(sessionPolicy);
+  const redirectBase=httpsOrigin?new URL(httpsOrigin):null;
+  if(redirectBase&&redirectBase.protocol!=='https:')throw new Error('P900_HTTPS_ORIGIN must use HTTPS');
   const anonymous={data:{multi_user:true,authenticated:false,role:'viewer',user:null},meta:{}};
   const getAccount=async token=>{
     if(!token)return null;
@@ -255,12 +270,22 @@ export function createServer({
     if(!target)return sendJson(response,400,{error:{code:'INVALID_URL'}});
     let canonical=null;
     try{canonical=decodeURIComponent(pathname).replace(/\/+$/,'');}catch{}
-    const accountRoute=canonical===authPath+'/login'||canonical===authPath+'/logout'||canonical===authPath+'/me/password'
+    const accountRoute=canonical===authPath+'/login'||canonical===authPath+'/logout'||canonical===authPath+'/me/password'||canonical===authPath+'/activity'||canonical===authPath+'/sso'
       || /^\/api\/v1\/users(?:\/|$)/.test(canonical??'');
     if(accountRoute&&(!multiUser||canonical!==pathname))return sendJson(response,404,{error:{code:'ROUTE_UNAVAILABLE',message:'Route unavailable'}});
-    let token;
+    let token, session;
+    const scheme=requestScheme(request,trustedProxyAddress);
+    if(multiUser&&!allowInsecureAuth&&scheme==='http') {
+      if(redirectBase&&(request.method==='GET'||request.method==='HEAD')){
+        const to=new URL(redirectBase.origin);
+        to.pathname=pathname;
+        to.search=parsed.search;
+        response.writeHead(308,securityHeaders({location:to.href,'cache-control':'no-store'}));
+        return response.end();
+      }
+      return sendJson(response,403,{error:{code:'HTTPS_REQUIRED',message:'HTTPS required'}});
+    }
     if(multiUser&&target.scope!=='ui') {
-      const scheme=requestScheme(request,trustedProxyAddress);
       const clear={'set-cookie':sessionCookie('',0,scheme)};
       token=readSessionCookie(request.headers.cookie);
       if(!SAFE_METHODS.has(request.method)&&wrongOrigin(request,scheme))return sendJson(response,403,{error:{code:'ORIGIN_REJECTED',message:'Request origin rejected'}});
@@ -269,7 +294,11 @@ export function createServer({
           if(request.method!=='POST')return sendJson(response,405,{error:{code:'METHOD_NOT_ALLOWED'}});
           let body;
           try{body=await limitedJsonBody(request);}catch{return sendJson(response,400,{error:{code:'INVALID_REQUEST',message:'Invalid login request'}});}
-          const result=await accountRequest(resolveTarget(authPath+'/login'),{method:'POST',address:clientAddress(request,trustedProxyAddress),body});
+          if(!body||typeof body.login!=='string'||typeof body.password!=='string')return sendJson(response,400,{error:{code:'INVALID_REQUEST'}});
+          const remember=body.remember_me===true;
+          const result=await accountRequest(resolveTarget(authPath+'/login'),{
+            method:'POST',address:clientAddress(request,trustedProxyAddress),body:JSON.stringify({login:body.login,password:body.password}),
+          });
           if(result.status!==200) {
             const code=result.payload?.error?.code;
             const publicCode=['INVALID_CREDENTIALS','TOO_MANY_ATTEMPTS','LOGIN_BUSY'].includes(code)?code:result.status===429?'TOO_MANY_ATTEMPTS':result.status===401?'INVALID_CREDENTIALS':'AUTH_SERVICE_UNAVAILABLE';
@@ -278,8 +307,16 @@ export function createServer({
           }
           const session=loginSession(result.payload);
           if(!session)return sendJson(response,502,authUnavailable);
-          if(token&&token!==session.token) await accountRequest(resolveTarget(authPath+'/logout'),{method:'POST',token}).catch(()=>{});
-          return sendJson(response,200,{data:{user:session.user},meta:{}},{'set-cookie':sessionCookie(session.token,session.seconds,scheme)});
+          const lifetime=sessions.add(session.token,session.seconds,remember);
+          if(lifetime===null){
+            await accountRequest(resolveTarget(authPath+'/logout'),{method:'POST',token:session.token}).catch(()=>{});
+            return sendJson(response,503,authUnavailable);
+          }
+          if(token&&token!==session.token){
+            sessions.revoke(token);
+            await accountRequest(resolveTarget(authPath+'/logout'),{method:'POST',token}).catch(()=>{});
+          }
+          return sendJson(response,200,{data:{user:session.user},meta:{}},{'set-cookie':sessionCookie(session.token,remember?lifetime:null,scheme)});
         }
         if(pathname===authPath+'/logout'){
           if(request.method!=='POST')return sendJson(response,405,{error:{code:'METHOD_NOT_ALLOWED'}});
@@ -287,14 +324,25 @@ export function createServer({
             const result=await accountRequest(target,{method:'POST',token});
             if(result.status!==200&&result.status!==401)return sendJson(response,502,authUnavailable);
           }
+          sessions.revoke(token);
           return sendJson(response,200,{data:{logged_out:true},meta:{}},clear);
         }
         if(pathname==='/api/v1/version'&&request.method==='GET')return proxy(request,response,target,false,{privateResponse:true});
-        const data=await getAccount(token);
+        session=sessions.get(token);
+        if(pathname===authPath+'/sso')return sendJson(response,501,{error:{code:'SSO_NOT_CONFIGURED'}});
+        const data=session?await getAccount(token):null;
+        if(!data&&token)sessions.revoke(token);
+        if(!sessions.get(token))session=null;
         if(pathname===authPath+'/me'&&request.method==='GET'){
-          return data?sendJson(response,200,{data,meta:{}}):sendJson(response,200,anonymous,token?clear:{});
+          return data&&session?sendJson(response,200,{data,meta:{}})
+            :sendJson(response,200,token?{...anonymous,data:{...anonymous.data,session_expired:true}}:anonymous,token?clear:{});
         }
-        if(!data)return sendJson(response,401,authenticationRequired,token?clear:{});
+        if(!data||!session)return sendJson(response,401,authenticationRequired,{'x-polaris-session-expired':'1'});
+        if(pathname===authPath+'/activity'){
+          if(request.method!=='POST')return sendJson(response,405,{error:{code:'METHOD_NOT_ALLOWED'}});
+          session.activity=(sessionPolicy?.now??Date.now)();
+          return sendJson(response,200,{data:{active:true},meta:{}});
+        }
         if(/^\/api\/v1\/users(?:\/|$)/.test(pathname)&&data.user.role!=='administrator')
           return sendJson(response,403,{error:{code:'ADMINISTRATOR_REQUIRED',message:'Administrator access required'}});
         if(target.scope==='polaris'&&!SAFE_METHODS.has(request.method))
@@ -310,8 +358,12 @@ export function createServer({
       if (request.method!=='GET') return sendJson(response,405,{error:{code:'METHOD_NOT_ALLOWED',message:'GET required'}});
       return sendJson(response,200,{data:dumpcapRuntime(),meta:{observed_at:new Date().toISOString()}});
     }
-    return proxy(request,response,target,multiUser?Boolean(token&&target.scope==='oiran'):access.authenticated,{token,privateResponse:multiUser});
+    return proxy(request,response,target,multiUser?Boolean(token&&target.scope==='oiran'):access.authenticated,{token,privateResponse:multiUser,session});
   });
+  if(multiUser){
+    const sweep=setInterval(sessions.clean,10000).unref();
+    server.once('close',()=>clearInterval(sweep));
+  }
   server.on('upgrade',(request,socket,head)=>{
     if(multiUser){socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return;}
     const access=proxyAccess(request.url,request.method,request.headers);
