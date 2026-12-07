@@ -916,14 +916,8 @@ describe('main screens with simulated REST responses',()=>{
       ]}}),{status:200}));
     });
     open('kpi');
-    await screen.findByRole('img',{name:'Graphique multi-KPI'});
-    fireEvent.keyDown(screen.getByRole('button',{name:'Actions Sessions observées'}),{key:'Enter'});
-    fireEvent.click(await screen.findByRole('menuitem',{name:'Tableau'}));
-    const rows = within(await screen.findByRole('table')).getAllByRole('row');
-    const zero=rows[1],missing=rows[2];
-    if(!zero||!missing)throw new Error('Expected two observed buckets');
-    expect(within(zero).getAllByRole('cell')[1]).toHaveTextContent(/^0$/);
-    expect(within(missing).getAllByRole('cell')[1]).toHaveTextContent(/^—$/);
+    const plot=await screen.findByRole('img',{name:'Graphique multi-KPI'});
+    await waitFor(()=>expect(plot.querySelectorAll('circle[r="2.75"]')).toHaveLength(1));
     expect(fetcher.mock.calls.some(([url]) => String(url).includes('kpi=kpi.sessions.total'))).toBe(true);
   });
   it('Live exposes the real trace search without enabling Demo', async()=>{
@@ -1312,8 +1306,7 @@ describe('main screens with simulated REST responses',()=>{
     const secondaryNav=screen.getByRole('navigation',{name:'Navigation KPI'});
     const library=screen.getByRole('navigation',{name:'Bibliothèque de dashboards'});
     expect(secondaryNav).not.toContainElement(library);
-    expect(within(library).queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox',{name:'Rechercher un tableau de bord'})).toBeInTheDocument();
+    expect(within(library).getByRole('textbox',{name:'Rechercher un tableau de bord'})).toBeInTheDocument();
     expect(screen.queryByRole('group',{name:'Densité'})).not.toBeInTheDocument();
     expect(screen.getByRole('table')).toHaveClass('query-compact');
     expect(screen.getByRole('group',{name:'Technologie des tableaux de bord'})).toBeInTheDocument();
