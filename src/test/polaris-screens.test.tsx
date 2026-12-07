@@ -42,6 +42,7 @@ async function executeQuery() {
 function open(hash: string) {
   window.history.replaceState({},'', '/#'+hash);
   const client=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  client.setQueryData(['polaris','api','/auth/me',{}],{data:payloads['/auth/me'],meta:{}},{updatedAt:1});
   return render(<QueryClientProvider client={client}><PolarisDataProvider><PolarisApp/></PolarisDataProvider></QueryClientProvider>);
 }
 describe('main screens with simulated REST responses',()=>{

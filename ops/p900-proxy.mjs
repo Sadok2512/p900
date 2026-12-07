@@ -2,6 +2,7 @@ import http from 'node:http';
 import { readFileSync, readdirSync, statfsSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { accountRequest, authPath, clientAddress, isAccount, limitedJsonBody, loginSession, readSessionCookie, requestScheme, sessionCookie, wrongOrigin } from './p900-session.mjs';
 
 const listenHost = process.env.P900_PROXY_HOST ?? '127.0.0.1';
 const listenPort = Number(process.env.P900_PROXY_PORT ?? 8091);
@@ -112,6 +113,8 @@ export function forwardedHeaders(headers, target, method = 'GET', options = {}) 
   const forwarded = { ...headers };
   delete forwarded.authorization;
   delete forwarded['x-csrf-token'];
+  delete forwarded['x-oiran-client-address'];
+  delete forwarded.cookie;
   // Transformed responses are buffered and parsed as JSON below. Asking the
   // upstream for gzip/br would make JSON.parse receive compressed bytes.
   delete forwarded['accept-encoding'];
@@ -178,7 +181,7 @@ function captureDisk() {
   try { const stat=statfsSync(process.env.OIRAN_DISK_PATH??'/'), total=Number(stat.blocks)*Number(stat.bsize), free=Number(stat.bavail)*Number(stat.bsize); return {disk_usage_percent:total>0?(total-free)/total*100:null,disk_free_bytes:free}; } catch { return {}; }
 }
 
-function sendJson(response,status,payload) { response.writeHead(status,securityHeaders({'content-type':'application/json; charset=utf-8','cache-control':'no-store'})); response.end(JSON.stringify(payload)); }
+function sendJson(response,status,payload,headers={}) { response.writeHead(status,securityHeaders({'content-type':'application/json; charset=utf-8','cache-control':'no-store',...headers})); response.end(JSON.stringify(payload)); }
 
 // A restarted upstream may emit `aborted`/`close` without `end`. Node's
 // default pipe then leaves the browser response open forever: EventSource
@@ -194,12 +197,13 @@ export function pipeEventStream(upstreamResponse,response) {
   upstreamResponse.pipe(response);
 }
 
-function proxy(request,response,target,operatorAuthenticated) {
-  const upstream=http.request({host:target.host,port:target.port,method:request.method,path:target.path,headers:forwardedHeaders(request.headers,target,request.method,{operatorAuthenticated})}, upstreamResponse=>{
+function proxy(request,response,target,operatorAuthenticated,{token,privateResponse=false}={}) {
+  const upstream=http.request({host:target.host,port:target.port,method:request.method,path:target.path,headers:forwardedHeaders(request.headers,target,request.method,{operatorAuthenticated,tokenOverride:token})}, upstreamResponse=>{
     const pathname=parsedUrl(request.url)?.pathname ?? '/';
     const transform=target.scope==='polaris'||pathname==='/api/v1/probes';
     if (!transform) {
       const headers={...upstreamResponse.headers};
+      if(privateResponse){delete headers['set-cookie'];headers['cache-control']='no-store';}
       if(String(headers['content-type']??'').startsWith('text/event-stream')) {
         delete headers['content-encoding']; delete headers['content-length'];
         headers['x-accel-buffering']='no'; headers['cache-control']='no-cache, no-transform';
@@ -221,21 +225,95 @@ function proxy(request,response,target,operatorAuthenticated) {
   request.pipe(upstream);
 }
 
-export function createServer() {
-  const server=http.createServer((request,response)=>{
+const authenticationRequired={error:{code:'AUTHENTICATION_REQUIRED',message:'Sign in to continue'}};
+const authUnavailable={error:{code:'AUTH_SERVICE_UNAVAILABLE',message:'Authentication service unavailable'}};
+
+export function createServer({
+  multiUser=process.env.P900_MULTI_USER_AUTH==='1',
+  trustedProxyAddress=process.env.P900_TRUSTED_PROXY_IP,
+  resolveTarget=targetFor,
+}={}) {
+  const anonymous={data:{multi_user:true,authenticated:false,role:'viewer',user:null},meta:{}};
+  const getAccount=async token=>{
+    if(!token)return null;
+    const result=await accountRequest(resolveTarget(authPath+'/me'),{token});
+    if(result.status===401)return null;
+    if(result.status!==200||!result.payload?.data)throw new Error('Account lookup failed');
+    const data=result.payload.data;
+    if(!isAccount(data.user))return null;
+    const {user_id,login,display_name,role}=data.user;
+    return {user:{user_id,login,display_name,role},role,multi_user:true,authenticated:true,
+      permissions:data.permissions,capture_control:data.capture_control,capture_execution_enabled:data.capture_execution_enabled};
+  };
+  const server=http.createServer(async(request,response)=>{
     const parsed=parsedUrl(request.url);
     if(!parsed) return sendJson(response,400,{error:{code:'INVALID_URL',message:'Invalid request target'}});
+    const pathname=parsed.pathname;
     const access=proxyAccess(request.url,request.method,request.headers);
     if(access.status===410) return sendJson(response,410,{error:{code:'DISSECT_DISABLED_SECURITY',message:'Packet dissection is disabled for security (authentication vectors)'}});
-    if(access.status===403) return sendJson(response,403,{error:{code:'ACCESS_RESTRICTED',message:'Open access is disabled for this request'}});
-    const pathname=parsed.pathname;
+    const target=resolveTarget(request.url);
+    if(!target)return sendJson(response,400,{error:{code:'INVALID_URL'}});
+    let canonical=null;
+    try{canonical=decodeURIComponent(pathname).replace(/\/+$/,'');}catch{}
+    const accountRoute=canonical===authPath+'/login'||canonical===authPath+'/logout'||canonical===authPath+'/me/password'
+      || /^\/api\/v1\/users(?:\/|$)/.test(canonical??'');
+    if(accountRoute&&(!multiUser||canonical!==pathname))return sendJson(response,404,{error:{code:'ROUTE_UNAVAILABLE',message:'Route unavailable'}});
+    let token;
+    if(multiUser&&target.scope!=='ui') {
+      const scheme=requestScheme(request,trustedProxyAddress);
+      const clear={'set-cookie':sessionCookie('',0,scheme)};
+      token=readSessionCookie(request.headers.cookie);
+      if(!SAFE_METHODS.has(request.method)&&wrongOrigin(request,scheme))return sendJson(response,403,{error:{code:'ORIGIN_REJECTED',message:'Request origin rejected'}});
+      try {
+        if(pathname===authPath+'/login'){
+          if(request.method!=='POST')return sendJson(response,405,{error:{code:'METHOD_NOT_ALLOWED'}});
+          let body;
+          try{body=await limitedJsonBody(request);}catch{return sendJson(response,400,{error:{code:'INVALID_REQUEST',message:'Invalid login request'}});}
+          const result=await accountRequest(resolveTarget(authPath+'/login'),{method:'POST',address:clientAddress(request,trustedProxyAddress),body});
+          if(result.status!==200) {
+            const code=result.payload?.error?.code;
+            const publicCode=['INVALID_CREDENTIALS','TOO_MANY_ATTEMPTS','LOGIN_BUSY'].includes(code)?code:result.status===429?'TOO_MANY_ATTEMPTS':result.status===401?'INVALID_CREDENTIALS':'AUTH_SERVICE_UNAVAILABLE';
+            return sendJson(response,result.status,{error:{code:publicCode}},
+              /^\d+$/.test(result.retryAfter??'')?{'retry-after':result.retryAfter}:{});
+          }
+          const session=loginSession(result.payload);
+          if(!session)return sendJson(response,502,authUnavailable);
+          if(token&&token!==session.token) await accountRequest(resolveTarget(authPath+'/logout'),{method:'POST',token}).catch(()=>{});
+          return sendJson(response,200,{data:{user:session.user},meta:{}},{'set-cookie':sessionCookie(session.token,session.seconds,scheme)});
+        }
+        if(pathname===authPath+'/logout'){
+          if(request.method!=='POST')return sendJson(response,405,{error:{code:'METHOD_NOT_ALLOWED'}});
+          if(token){
+            const result=await accountRequest(target,{method:'POST',token});
+            if(result.status!==200&&result.status!==401)return sendJson(response,502,authUnavailable);
+          }
+          return sendJson(response,200,{data:{logged_out:true},meta:{}},clear);
+        }
+        if(pathname==='/api/v1/version'&&request.method==='GET')return proxy(request,response,target,false,{privateResponse:true});
+        const data=await getAccount(token);
+        if(pathname===authPath+'/me'&&request.method==='GET'){
+          return data?sendJson(response,200,{data,meta:{}}):sendJson(response,200,anonymous,token?clear:{});
+        }
+        if(!data)return sendJson(response,401,authenticationRequired,token?clear:{});
+        if(/^\/api\/v1\/users(?:\/|$)/.test(pathname)&&data.user.role!=='administrator')
+          return sendJson(response,403,{error:{code:'ADMINISTRATOR_REQUIRED',message:'Administrator access required'}});
+        if(target.scope==='polaris'&&!SAFE_METHODS.has(request.method))
+          return sendJson(response,403,{error:{code:'ACCESS_RESTRICTED',message:'Account writes are available through Analyzer'}});
+      } catch {
+        if(pathname===authPath+'/me')return sendJson(response,200,{...anonymous,data:{...anonymous.data,service_unavailable:true}});
+        return sendJson(response,502,authUnavailable);
+      }
+    } else if(access.status===403) {
+      return sendJson(response,403,{error:{code:'ACCESS_RESTRICTED',message:'Open access is disabled for this request'}});
+    }
     if (pathname==='/api/v1/interfaces/runtime') {
       if (request.method!=='GET') return sendJson(response,405,{error:{code:'METHOD_NOT_ALLOWED',message:'GET required'}});
       return sendJson(response,200,{data:dumpcapRuntime(),meta:{observed_at:new Date().toISOString()}});
     }
-    proxy(request,response,targetFor(request.url),access.authenticated);
+    return proxy(request,response,target,multiUser?Boolean(token&&target.scope==='oiran'):access.authenticated,{token,privateResponse:multiUser});
   });
   server.on('upgrade',(request,socket,head)=>{
+    if(multiUser){socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');return;}
     const access=proxyAccess(request.url,request.method,request.headers);
     if(access.status!==200) { socket.end(`HTTP/1.1 ${access.status} ${access.status===410?'Gone':'Forbidden'}\r\nConnection: close\r\n\r\n`); return; }
     const target=targetFor(request.url);

@@ -26,6 +26,8 @@ import { ladderLabel, ladderLabelSpace } from '@/lib/polaris-ui/ladder-label';
 import { LAYOUT_DEFAULTS, LAYOUT_KEY, loadLayout } from '@/lib/polaris-ui/layout';
 import { loadSavedQueries, saveSavedQueries, saveSavedMeta, savedListWithMeta, SAVED_META_KEY } from '@/lib/saved-queries';
 import { analyzerAtLeast, useServerSavedQueries, serverQueryDraft, savedQueryFilter, writeServerSavedQuery, deleteServerSavedQuery, equalSavedFilter, editedSavedQueryFilter } from '@/lib/saved-query-api';
+import { LoginScreen, PasswordPanel, UserAdministration, roleLabel } from './AuthWorkspace';
+import { request } from '@/lib/polaris-api/client';
 import { realLibraryUser } from '@/lib/library-user';
 import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
@@ -223,7 +225,7 @@ const DEMO_USERS = [
 ];
 const DEMO_OWNERS = {'Sessions passant par N4':'u2','Erreurs S6a':'u3'};
 const userName = id => DEMO_USERS.find(u=>u.id===id)?.name || 'Utilisateur';
-function AccountMenu({user,onSwitch,onMine,onSettings,accent}) {
+function AccountMenu({user,onSwitch,onMine,onSettings,onLogout,accent}) {
   const [open,setOpen] = useState(false); const box = useRef(null);
   useEffect(()=>{ if(!open) return; const close=e=>{ if(box.current && !box.current.contains(e.target)) setOpen(false); }; const esc=e=>{ if(e.key==='Escape') setOpen(false); }; document.addEventListener('mousedown',close); document.addEventListener('keydown',esc); return ()=>{ document.removeEventListener('mousedown',close); document.removeEventListener('keydown',esc); }; },[open]);
   const item='w-full h-9 px-3 flex items-center gap-2.5 text-left text-[13px] text-foreground hover:bg-surface-2 outline-none focus-visible:bg-surface-2';
@@ -231,7 +233,7 @@ function AccountMenu({user,onSwitch,onMine,onSettings,accent}) {
     <div ref={box} className="relative">
       <button type="button" onClick={()=>setOpen(o=>!o)} aria-haspopup="menu" aria-expanded={open} aria-label={`Compte : ${user.name}`} className="h-9 pl-1 pr-2 flex items-center gap-2 rounded-md hover:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]">
         <span style={{background:accent}} className="w-7 h-7 rounded-full grid place-items-center text-white text-[11px] font-semibold tracking-wide">{user.initials}</span>
-        <span className="hidden lg:flex flex-col items-start leading-none"><span className="text-[12.5px] font-semibold text-foreground">{user.name}</span></span>
+        <span className="hidden lg:flex flex-col items-start leading-none"><span className="max-w-40 truncate text-[12.5px] font-semibold text-foreground">{user.name}</span>{user.accountRole&&<span className="text-[10px] text-muted-foreground">{user.accountRole}</span>}</span>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5 text-muted-foreground"><path d="m6 9 6 6 6-6"/></svg>
       </button>
       {open && <div role="menu" className="absolute right-0 top-11 z-50 w-[260px] rounded-xl border border-border bg-card shadow-lg overflow-hidden">
@@ -241,13 +243,13 @@ function AccountMenu({user,onSwitch,onMine,onSettings,accent}) {
         {/* 2.9.3 (cœur #13 7394347496 §3) — changement de compte en Démo seulement : sans onSwitch (mode réel), aucun compte fictif. */}
         {onSwitch && <><div className="px-3 pt-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground border-t border-border-subtle">Changer de compte (démo)</div>
         {DEMO_USERS.map(u=><button key={u.id} role="menuitemradio" aria-checked={u.id===user.id} type="button" className={item} onClick={()=>{ setOpen(false); onSwitch?.(u); }}><span className="w-6 h-6 rounded-full bg-surface-2 border border-border grid place-items-center text-[10px] font-semibold text-ink-2">{u.initials}</span><span className="flex-1 truncate">{u.name}</span>{u.id===user.id && <span className="text-[11px] text-brand font-semibold">actif</span>}</button>)}</>}
-        <div className="h-9 px-3 flex items-center text-[13px] text-muted-foreground border-t border-border-subtle" title="Inactif dans la démonstration">Se déconnecter</div>
+        {onLogout&&<button role="menuitem" type="button" className={item} onClick={()=>{setOpen(false);void onLogout();}}>{LANG==='en'?'Sign out':'Se déconnecter'}</button>}
       </div>}
     </div>
   );
 }
 
-function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,health,version,demo,hidden=[],user,onSwitchUser,onMine,alertCount,onOpenAlerts,displayMode,onToggleDisplayMode}) {
+function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,health,version,demo,hidden=[],user,onSwitchUser,onMine,alertCount,onOpenAlerts,displayMode,onToggleDisplayMode,onLogout}) {
   const dark = displayMode==='dark';
   const ThemeIcon = dark ? Sun : Moon;
   const themeAction = dark ? (LANG==='en'?'Switch to light theme':'Activer le thème clair') : (LANG==='en'?'Switch to dark theme':'Activer le thème sombre');
@@ -268,7 +270,7 @@ function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,health,versio
         <button type="button" onClick={onToggleDisplayMode} title={themeAction} aria-label={themeAction} className="polaris-topbar-secondary w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--app-accent-ink)]">
           <ThemeIcon size={18} aria-hidden="true"/>
         </button>
-        {user && <><span className="w-px h-6 bg-border"/><AccountMenu user={user} onSwitch={onSwitchUser} onMine={onMine} onSettings={onSettings} accent={accent}/></>}
+        {user && <><span className="w-px h-6 bg-border"/><AccountMenu user={user} onSwitch={onSwitchUser} onMine={onMine} onSettings={onSettings} accent={accent} onLogout={onLogout}/></>}
       </div>
     </header>
   );
@@ -1599,13 +1601,15 @@ function QueryEditor({draft,setDraft,dirty,run,save,cancel,sessionRows=[]}) {
 }
 
 const THEMES = APP_THEMES.map(t => [t.id, t.label, t.hex]);
-function Settings({theme,setTheme,displayMode,setDisplayMode,lang,setLang,onClose}) {
+function Settings({theme,setTheme,displayMode,setDisplayMode,lang,setLang,onClose,account}) {
   const version = useVersion();
   const [section,setSection]=useState('appearance');
   const label=(fr,en)=>lang==='en'?en:fr;
   const sections=[
     ['appearance',label('Apparence','Appearance')],
     ['language',label('Langue','Language')],
+    ...(account?[['security',label('Mot de passe','Password')]]:[]),
+    ...(account?.role==='administrator'?[['users',label('Utilisateurs','Users')]]:[]),
     ['about',label('À propos','About')],
   ];
   return <WatermarkedWorkspace>
@@ -1644,6 +1648,8 @@ function Settings({theme,setTheme,displayMode,setDisplayMode,lang,setLang,onClos
               {[['fr','Français'],['en','English']].map(([key,name])=><Button key={key} type="button" variant="outline" size="sm" aria-pressed={lang===key} onClick={()=>setLang(key)}
                 className="aria-[pressed=true]:border-brand aria-[pressed=true]:bg-brand-soft">{name}</Button>)}
             </div>}
+            {section==='security'&&account&&<PasswordPanel english={lang==='en'}/>}
+            {section==='users'&&account?.role==='administrator'&&<UserAdministration account={account} english={lang==='en'}/>}
             {section==='about'&&<dl className="divide-y divide-border">
               {versionComponents(version.data?.data,UI_VERSION).map(([name,value])=><div key={name} className="flex items-baseline justify-between gap-2 px-3 py-2">
                 <dt className="text-muted-foreground">{name}</dt><dd className="min-w-0 break-all text-right font-mono text-brand">{value}</dd>
@@ -1733,7 +1739,7 @@ function MockChart({data,unit}){
   </svg>;
 }
 
-function App() {
+function App({account}) {
   const { demo } = usePolarisMode();
   const version = useVersion(), metrics = useLiveMetrics();
   const kpis = useKpiCatalogue(); const demoLibrary = useDemoLibrary(); const sessionFilter = useSessionFilter();
@@ -1794,22 +1800,33 @@ function App() {
     }
   },[demo]);
   const [tabId,setTabId] = useState('t1');
-  const [saved,setSaved] = useState(()=>loadSavedQueries());
+  const scopedStorage=account?{
+    getItem:key=>localStorage.getItem(key+':'+account.user_id),
+    setItem:(key,value)=>localStorage.setItem(key+':'+account.user_id,value),
+  }:undefined;
+  const [saved,setSaved] = useState(()=>loadSavedQueries(scopedStorage));
   // 2.9.3 (partie 1, CLAUDE1 7392876127) — écriture masquée des requêtes.
-  useEffect(()=>{saveSavedQueries(saved);},[saved]);
-  const [savedMeta,setSavedMeta] = useState(()=>{ try { return JSON.parse(localStorage.getItem(SAVED_META_KEY))||{}; } catch(e) { return {}; } });
+  useEffect(()=>{saveSavedQueries(saved,scopedStorage);},[saved]);
+  const [savedMeta,setSavedMeta] = useState(()=>{ try { return JSON.parse((scopedStorage??localStorage).getItem(SAVED_META_KEY))||{}; } catch(e) { return {}; } });
   // 2.9.3 (c) — écrit sans identité, clés comprises (saveSavedMeta).
-  useEffect(()=>{ try { saveSavedMeta(savedMeta); } catch(e) {} },[savedMeta]);
+  useEffect(()=>{ try { saveSavedMeta(savedMeta,scopedStorage); } catch(e) {} },[savedMeta]);
   // 2.9.3 (cœur #13 7394347496 §3) — les comptes fictifs n'existent qu'en Démo. En mode réel,
   // l'utilisateur vient du proxy d'authentification (lecture seule) : aucune autorité locale.
   const [demoUser,setDemoUser] = useState(DEMO_USERS[0]); const [libFilter,setLibFilter] = useState('all');
-  const user = demo ? demoUser : realLibraryUser(authMe.data?.data);
+  const user = demo ? demoUser : account ? {
+    id:account.user_id,name:account.display_name||account.login,accountRole:roleLabel(account.role,lang==='en'),
+    initials:(account.display_name||account.login).slice(0,2).toUpperCase(),
+  } : realLibraryUser(authMe.data?.data);
+  const logout=account?async()=>{
+    try {await request('/auth/logout',{method:'POST'});location.reload();}
+    catch {setRequestError(lang==='en'?'Sign-out failed. Try again.':'Déconnexion impossible. Réessayez.');}
+  }:undefined;
   const setUser = demo ? setDemoUser : undefined;
   // 2.9.3 (d) — « Résultats » et « Dernière exécution » viennent de la dernière exécution réelle.
   const localSavedList = savedListWithMeta([...saved,...demoLibrary.saved.filter(x=>!saved.some(y=>y.n===x.n))],savedMeta).map(x=>{ const owner=demo?(x.owner||DEMO_OWNERS[x.n]||'u1'):user.id; return {...x,owner,pub:savedMeta[x.n]?.pub ?? !!x.shared,fav:savedMeta[user.id+'|'+x.n]?.fav ?? (demo?(owner===user.id&&user.id==='u1'?!!x.fav:false):!!x.fav)}; }).filter(x=>x.owner===user.id||x.pub);
   const scope = authMe.data?.data?.role ?? '';
   const serverEnabled = !demo && analyzerAtLeast(version.data?.data?.backend_api,59,0) && ['administrator','operator'].includes(scope);
-  const serverSaved = useServerSavedQueries(serverEnabled,scope);
+  const serverSaved = useServerSavedQueries(serverEnabled,account?.user_id??scope);
   const [savingServer,setSavingServer] = useState(false);
   const serverWrite = useRef(false);
   const serverRows = (Array.isArray(serverSaved.data?.data) ? serverSaved.data.data : []).map(row=>{
@@ -2038,12 +2055,12 @@ function App() {
   useEffect(()=>{ setMsg(0); setLens(null); },[s?.id]);
   return (
     <div style={{"--app-accent":accent}} className={`${['home','live','nodes','settings'].includes(page)?'polaris-engineering-workspace':''} polaris-app-shell bg-surface-2 text-foreground text-base`}>
-      <TopBar page={page} setPage={setPage} onAnalyzer={()=>setAview('queries')} accent={accent} onSettings={()=>setPage('settings')} metrics={metrics} health={health} version={version} demo={demo} hidden={navHidden} user={user} onSwitchUser={setUser} displayMode={displayMode} onToggleDisplayMode={()=>setDisplayMode(mode=>mode==='dark'?'light':'dark')} alertCount={homeAlerts.length} onOpenAlerts={()=>{setPage('home');setAlertFocus(value=>value+1);}} onMine={()=>{ setPage('sessions'); setAview('queries'); setLibFilter('my'); }}/>
+      <TopBar onLogout={logout} page={page} setPage={setPage} onAnalyzer={()=>setAview('queries')} accent={accent} onSettings={()=>setPage('settings')} metrics={metrics} health={health} version={version} demo={demo} hidden={navHidden} user={user} onSwitchUser={setUser} displayMode={displayMode} onToggleDisplayMode={()=>setDisplayMode(mode=>mode==='dark'?'light':'dark')} alertCount={homeAlerts.length} onOpenAlerts={()=>{setPage('home');setAlertFocus(value=>value+1);}} onMine={()=>{ setPage('sessions'); setAview('queries'); setLibFilter('my'); }}/>
       <div className="polaris-main-workspace">
         {sessionFilter.publicationRetrySeconds != null
           ? <div role="status" className="polaris-workspace-notice border border-warning-line bg-warning-soft text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div>
           : (requestError||(serverEnabled&&view==='library'&&serverSaved.error?.message))&&<div role="alert" className="polaris-workspace-notice border border-warning-line bg-warning-soft text-warning">{requestError||serverSaved.error?.message}</div>}
-      {page==='settings' ? <Settings theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} admin={admin} demo={demo} metrics={metrics} health={health} safety={storageSafety} alerts={homeAlerts} lang={lang} alertFocus={alertFocus} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} admin={admin} lang={lang} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} english={lang==='en'} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
+      {page==='settings' ? <Settings account={account} theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} admin={admin} demo={demo} metrics={metrics} health={health} safety={storageSafety} alerts={homeAlerts} lang={lang} alertFocus={alertFocus} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} admin={admin} lang={lang} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} english={lang==='en'} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
       {!full && <Tabs tabs={tabs} active={view==='library'?null:tabId} home={view==='library'} onPick={pickTab} onClose={closeTab} onHome={()=>setAview('queries')} onNew={()=>newTab()}/>}
       {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} english={lang==='en'} saved={savedList.some(query=>query.n===active.draft?.name)} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} saving={savingServer||Boolean(active.serverQuery&&active.serverQuery.owner_role!==scope&&scope!=='administrator')} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className={`analyzer-workspace polaris-engineering-workspace relative flex-1 flex min-h-0 p-2 bg-surface-2 ${geoFocus && !full ? "geo-workspace-focus" : ""}`}>
         <main inert={geoActive && geoFullscreen && !full ? true : undefined} ref={mainRef} className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
@@ -2101,4 +2118,25 @@ function App() {
     </div>
   );
 }
-export default App;
+export default function AuthenticatedWorkspace() {
+  const {demo}=usePolarisMode();
+  const auth=useAuthMe(!demo,true);
+  const lastAccount=useRef();
+  const data=auth.data?.data;
+  const account=data?.multi_user===true?data.user:null;
+  const identity=account?.user_id??null;
+  const changed=lastAccount.current!==undefined&&lastAccount.current!==identity;
+  useEffect(()=>{
+    if(data?.multi_user!==true)return;
+    if(changed)location.reload();
+    else lastAccount.current=identity;
+  },[data?.multi_user,identity,changed]);
+  if(!demo&&auth.isPending)return <main className="grid min-h-dvh place-items-center bg-surface-2" role="status">POLARIS</main>;
+  if(changed)return null;
+  if(!demo&&(auth.isError||data?.multi_user===true&&!account)){
+    let english=false;
+    try{english=localStorage.getItem('polaris-lang')==='en';}catch{}
+    return <LoginScreen english={english} unavailable={auth.isError||data?.service_unavailable===true}/>;
+  }
+  return <App key={identity??'legacy'} account={account}/>;
+}

@@ -21,12 +21,12 @@ const systemGroups = ['Réseau', 'LTE', '5G NSA', '5G SA', 'User Plane'];
 export default function RealKpiCatalogue(props:Props) {
   const api=useAnalyzerKpis();
   if(api.authPending)return <p role="status" className="p-3 text-xs text-muted-foreground">{props.english?'Loading…':'Chargement…'}</p>;
-  return <CatalogueLibrary key={api.role??'public'} {...props} api={api}/>;
+  return <CatalogueLibrary key={api.accountId??api.role??'public'} {...props} api={api}/>;
 }
 
 function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=true}:Props & {api:ReturnType<typeof useAnalyzerKpis>}) {
   const [search, setSearch] = useState('');
-  const {workspace,patch}=useCatalogueWorkspace(api.role??'public');
+  const {workspace,patch}=useCatalogueWorkspace(api.accountId??api.role??'public');
   const {widgets,selected:activeGraph,editor,sheet:rightOpen,panelWidth}=workspace;
   const [fullGraph,setFullGraph]=useState<string>();
   const [clock]=useState(()=>Math.floor(Date.now()/60_000)*60_000);

@@ -53,5 +53,7 @@ export function useAnalyzerKpis() {
       ...(row.formula?.numerator?{num:row.formula.numerator}:{}), ...(row.formula?.denominator?{den:row.formula.denominator}:{}),status:row.status,
     }];
   })) : [];
-  return {role,enabled,authPending:auth.isPending,users,catalog,definitions,personal:(Array.isArray(users.data?.data)?users.data.data:[]).map(kpi=>userDefinition(kpi,role))};
+  const user=auth.data?.data?.['user'] as {user_id?:string}|undefined;
+  const accountId=typeof user?.user_id==='string'?user.user_id:undefined;
+  return {role,accountId,enabled,authPending:auth.isPending,users,catalog,definitions,personal:(Array.isArray(users.data?.data)?users.data.data:[]).map(kpi=>userDefinition(kpi,role))};
 }
