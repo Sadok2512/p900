@@ -62,3 +62,15 @@ describe('Home telemetry presentation', () => {
     ]);
   });
 });
+
+it('keeps all four served UTC totals when the browser clock disagrees with the metrics snapshot',()=>{
+  const metrics={observed_at_epoch_s:Date.parse('2026-12-07T17:44:39Z')/1000,capture_activity_daily:[
+    {date:'2026-12-02',ue_events:4},{date:'2026-12-03',ue_events:70},
+    {date:'2026-12-05',ue_events:4},{date:'2026-12-06',ue_events:17},
+  ]};
+  const days=dailyCaptureActivity(metrics,Date.parse('2026-12-15T00:00:00Z'));
+  expect(days.map(day=>[day.date,day.value])).toEqual([
+    ['2026-12-01',null],['2026-12-02',4],['2026-12-03',70],['2026-12-04',null],
+    ['2026-12-05',4],['2026-12-06',17],['2026-12-07',null],
+  ]);
+});
