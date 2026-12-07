@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.68 — 2026-12-07
+
+- Ajoute les réglages avancés par série et conserve le panneau ouvert après application.
+
 ## 2.10.67 — 2026-12-07
 
 - Ajoute la connexion, la gestion du mot de passe, les sessions et l’administration des comptes POLARIS.
