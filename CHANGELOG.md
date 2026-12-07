@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.67 — 2026-12-07
+
+- Ajoute la connexion, la gestion du mot de passe, les sessions et l’administration des comptes POLARIS.
+
 ## 2.10.66 — 2026-12-07
 
 - Raccorde les requêtes enregistrées et les contrats d’affichage de l’Analyzer 2.59.
