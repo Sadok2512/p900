@@ -121,7 +121,7 @@ export function UserAdministration({english,account}:{english:boolean;account:Ac
       <label className="grid gap-1 text-xs">{tr(english,'Identifiant','Login')}<input name="login" className={field} required maxLength={64} autoComplete="off"/></label>
       <label className="grid gap-1 text-xs">{tr(english,'Nom affiché','Display name')}<input name="name" className={field} maxLength={80}/></label>
       <label className="grid gap-1 text-xs">{tr(english,'Mot de passe initial','Initial password')}<input name="password" type="password" className={field} required minLength={12} maxLength={256} autoComplete="new-password"/></label>
-      <label className="grid gap-1 text-xs">{tr(english,'Rôle','Role')}<select name="role" className={field} defaultValue="viewer">{roles.map(role=><option key={role} value={role}>{roleLabel(role,english)}</option>)}</select></label>
+      <label className="grid gap-1 text-xs">{tr(english,'Rôle','Role')}<select name="role" aria-label={tr(english,'Rôle','Role')} className={field} defaultValue="viewer">{roles.map(role=><option key={role} value={role}>{roleLabel(role,english)}</option>)}</select></label>
       <div className="flex gap-2"><Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>setCreating(false)}>{tr(english,'Annuler','Cancel')}</Button><Button type="submit" size="sm" className="query-primary" disabled={busy}>{tr(english,'Créer','Create')}</Button></div>
     </form>}
     {error&&<p role="alert" className="text-xs text-danger">{error}</p>}
