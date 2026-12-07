@@ -450,7 +450,7 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
         if(action==='duplicate'){
           const migrated=prepareDashboardEdit(saved);
           const widgets=migrated.widgets.map(widget=>widget.graph?{...widget,graph:cloneGraph(widget.graph)}:widget);
-          return dashboardWrite({...fields,visibility:'private',widgets,columns:migrated.columns});
+          return dashboardWrite({...fields,visibility:'private',widgets,...(migrated.columns?{columns:migrated.columns}:{})});
         }
         const patched={...saved,...(action==='rename'?{name:fields.name}:action==='share'?{visibility:fields.visibility}:{})};
         return dashboardWrite(patched,saved);
