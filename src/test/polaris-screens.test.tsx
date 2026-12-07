@@ -24,7 +24,7 @@ const payloads: Record<string,unknown> = {
 let fetcher: ReturnType<typeof vi.fn<(url: string, options?: RequestInit) => Promise<Response>>>;
 beforeEach(()=>{
   localStorage.clear();
-  vi.stubGlobal('ResizeObserver', class { observe(){} disconnect(){} });
+  vi.stubGlobal('ResizeObserver', class { observe(){} unobserve(){} disconnect(){} });
   fetcher = vi.fn(async (url: string, _options?: RequestInit) => { const path=url.replace('/api/v1','').split('?')[0] ?? ''; const operatorEnvelope=/\/identities$|^\/identities$|^\/events\/|^\/packets\/.*\/dissect$/.test(path); return new Response(JSON.stringify({data:payloads[path] ?? [],meta:{total:1,...(operatorEnvelope?{identity_access:'operator'}:{})}}),{headers:{'Content-Type':'application/json'}}); });
   vi.stubGlobal('fetch',fetcher);
 });
