@@ -63,7 +63,11 @@ export const useSessionColumns = (enabled = false) => useMutation({
 export const useMetrics = () => useResource<Metrics>('/metrics');
 /** 2.9.3 (cœur OIRAN-POLARIS #13 7394347496 §3) — l'utilisateur vu par le proxy
  * d'authentification, en lecture seule ; jamais de fixture de démo. */
-export const useAuthMe = (enabled = true) => useResource<Record<string, unknown>>('/auth/me', {}, enabled, false);
+export const useAuthMe = (enabled = true, watchSession = false) => useQuery({
+  ...resourceOptions<Record<string,unknown>>('/auth/me'), enabled,
+  refetchOnWindowFocus: watchSession ? query=>query.state.data?.data?.['multi_user']===true : false,
+  refetchInterval: watchSession ? query=>query.state.data?.data?.['multi_user']===true ? 30000 : false : false,
+});
 export const useLiveMetrics = () => useQuery({ ...resourceOptions<Metrics>('/metrics', {}, false), refetchInterval: BACKGROUND_POLL_MS, refetchIntervalInBackground: false });
 export const useStorageSafety = () => useQuery({ ...resourceOptions<Safety>('/storage/safety', {}, false), refetchInterval: 30_000, refetchIntervalInBackground: false });
 export const useSessions = (params: QueryParams = {}, enabled = true) => useResource<Session[]>('/sessions', params, enabled, true, { keepIdentities: true });
