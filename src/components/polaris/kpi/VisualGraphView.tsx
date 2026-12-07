@@ -8,7 +8,7 @@ import { useQueries } from '@tanstack/react-query';
 import { request } from '@/lib/polaris-api/client';
 import type { NetworkSeries } from './network-kpis';
 import { aggregatedSeries, fixedAggregationStep, type TemporalAggregation } from './temporal-aggregation';
-import { adjustedKpiStepLabel, boundedKpiStep, formatTimestamp, timeBounds, timeRequest, zoomRange, type TimeRange } from './time-range';
+import { adjustedKpiStepLabel, boundedKpiStep, formatTimestamp, minuteAlignedBounds, timeBounds, timeRequest, zoomRange, type TimeRange } from './time-range';
 import { NETWORK_KPIS } from './network-kpis';
 import { numericXOptions, unitFor, type AxisSide, type Graph, type GraphSeries } from './visual-graph';
 
@@ -51,8 +51,8 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,pr
     return {
       queryKey:['polaris','visual-kpi',series.kpi,bounds.from,bounds.to,interval,step,refresh,grouping],
       queryFn:({signal}:{signal:AbortSignal})=>grouping?request<NetworkSeries>('/kpi/series',{params:{
-        kpi:series.kpi,from:String(BigInt(Math.trunc(bounds.from))*1_000_000n),
-        to:String(BigInt(Math.trunc(bounds.to))*1_000_000n),granularity:interval,dimensions:grouping,
+        kpi:series.kpi,from:String(BigInt(minuteAlignedBounds(bounds).from)*1_000_000n),
+        to:String(BigInt(minuteAlignedBounds(bounds).to)*1_000_000n),granularity:interval,dimensions:grouping,
       },signal}):step?request<NetworkSeries>('/kpi/series',{params:{kpi:series.kpi,...timeRequest(active,now,step)},signal}):aggregatedSeries(series.kpi,active,now,interval,signal),
       enabled:queryEnabled&&!previewData&&!previewStatus&&canMeasure(series.kpi),
       staleTime:60_000,retry:false,refetchOnWindowFocus:false,

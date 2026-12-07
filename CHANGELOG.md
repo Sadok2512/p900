@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.71 — 2026-12-07
+
+- Aligne à la minute les bornes des séries KPI groupées en fenêtre relative, que l’Analyzer refusait en 400 (`KPI_DIMENSIONS_MINUTE_ALIGNMENT`).
+
 ## 2.10.70 — 2026-12-07
 
 - Ajoute les séries KPI agrégées par tranche et dimension, dont Cause + Cell ID, avec empilements contrôlés.

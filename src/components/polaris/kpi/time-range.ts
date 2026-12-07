@@ -13,6 +13,11 @@ export function timeBounds(range:TimeRange,now:number):TimeBounds {
   const to=Math.floor(now/1000)*1000;
   return {from:to-range.minutes*60_000,to};
 }
+/** Grouped KPI series require whole-minute bounds; flooring both ends keeps the window length. */
+export function minuteAlignedBounds(bounds:TimeBounds):TimeBounds {
+  const minute=(value:number)=>Math.floor(value/60_000)*60_000;
+  return {from:minute(bounds.from),to:minute(bounds.to)};
+}
 export function rangeValidation(range:TimeRange,now:number,retention?:Retention):'invalid'|'order'|'retention'|null {
   const {from,to}=timeBounds(range,now);
   if(!Number.isFinite(from)||!Number.isFinite(to)||range.mode==='relative'&&(!Number.isFinite(range.minutes)||range.minutes<=0))return 'invalid';

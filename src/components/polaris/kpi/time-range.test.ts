@@ -1,9 +1,19 @@
 import { describe,expect,it } from 'vitest';
-import { DEFAULT_TIME_RANGE, QUICK_RANGES, canAutoRefresh, effectiveRange, rangeStep, rangeValidation, shiftRange, timeBounds, timeRequest, wallTimestamp, zoomRange, type TimeRange } from './time-range';
+import { DEFAULT_TIME_RANGE, QUICK_RANGES, canAutoRefresh, effectiveRange, minuteAlignedBounds, rangeStep, rangeValidation, shiftRange, timeBounds, timeRequest, wallTimestamp, zoomRange, type TimeRange } from './time-range';
 
 const now=Date.parse('2026-12-04T23:55:30Z');
 const absolute:TimeRange={mode:'absolute',from:'2026-12-04T10:00:03.000Z',to:'2026-12-04T11:00:07.000Z',zone:'UTC'};
 describe('KPI time range rules',()=>{
+  it('aligns relative grouped-series bounds to whole minutes without changing the window length',()=>{
+    const relative=timeBounds({mode:'relative',minutes:15,zone:'UTC'},now);
+    expect(relative.to%60_000).not.toBe(0);
+    const aligned=minuteAlignedBounds(relative);
+    expect(aligned.from%60_000).toBe(0);expect(aligned.to%60_000).toBe(0);
+    expect(aligned.to-aligned.from).toBe(15*60_000);
+    expect(aligned.to).toBe(Date.parse('2026-12-04T23:55:00Z'));
+    const exact={from:Date.parse('2026-12-04T10:00:00Z'),to:Date.parse('2026-12-04T11:00:00Z')};
+    expect(minuteAlignedBounds(exact)).toEqual(exact);
+  });
   it('offers all eleven requested relative durations',()=>{expect(QUICK_RANGES).toEqual([1,5,15,30,60,180,360,720,1440,10080,43200]);});
   it('defaults to UTC',()=>{expect(DEFAULT_TIME_RANGE.zone).toBe('UTC');});
   it('sends exact start/end seconds in UTC nanoseconds',()=>{expect(timeRequest(absolute,now)).toMatchObject({from:'1796378403000000000',to:'1796382007000000000'});});
