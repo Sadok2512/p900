@@ -1,3 +1,4 @@
+import { queryPeriodStart } from '../query-period';
 import { orderLadderNodes } from '@/lib/polaris-ui/ladder-nodes';
 export { ladderNodeRank, orderLadderNodes } from '@/lib/polaris-ui/ladder-nodes';
 import type { RecordData, Session, Event, Correlation, Probe, Metrics, Safety } from './types';
@@ -202,6 +203,7 @@ export function identitySearchValue(kind: string, raw: string): string | null {
   return null;
 }
 export function querySupport(d: Draft, demo: boolean): string | null {
+  if (d.conds.some(c => c[0]==='Paramètre' && c[8]==='pending')) return 'Sélectionnez une valeur pour chaque attribut.';
   if (demo) return null;
   if (d.conds.some(c => !['Message','Paramètre'].includes(c[0] ?? '') && c[2] === '≠')) return 'Non disponible : opérateur ≠ hors critère protocolaire';
   // 2.9.3 (CLAUDE1 #13 7392868443 §2) — sur un Message, l'API ne compare que son nom : l'opérateur est ignoré.
@@ -254,10 +256,8 @@ export function filterBody(d: Draft) {
   if (!d.legacyColumns && d.nodes?.length) body['network_elements'] = d.nodes;
   if (!d.legacyColumns && d.periodMode === 'run' && d.scope) body['run_id'] = d.scope;
   if (!d.legacyColumns && d.periodMode !== 'run' && d.period) {
-    const windows: Record<string, number> = { '15 min': 15 * 60_000, '1 h': 60 * 60_000, '24 h': 24 * 60 * 60_000 };
-    const periodWindow = d.period ? windows[d.period] : undefined;
     const anchorMs = d.timeAnchorMs ?? Date.now();
-    const fromMs = d.period === 'personnalisée' && d.from ? Date.parse(d.from) : periodWindow !== undefined ? anchorMs - periodWindow : NaN;
+    const fromMs = d.period === 'personnalisée' && d.from ? Date.parse(d.from) : (queryPeriodStart(d.period,anchorMs) ?? NaN);
     const toMs = d.period === 'personnalisée' && d.to ? Date.parse(d.to) : anchorMs;
     if (Number.isFinite(fromMs) || Number.isFinite(toMs)) body['time_window'] = {
       ...(Number.isFinite(fromMs) ? { from: (BigInt(Math.trunc(fromMs)) * 1_000_000n).toString() } : {}),
@@ -270,9 +270,7 @@ export function filterBody(d: Draft) {
 
 export function filterSessionRows<T extends RecordData>(draft: Draft, rows: T[], now = Date.now()): T[] {
   const d = draft ?? { conds: [] };
-  const windows: Record<string, number> = { '15 min': 15 * 60_000, '1 h': 60 * 60_000, '24 h': 24 * 60 * 60_000 };
-  const periodWindow = d.period ? windows[d.period] : undefined;
-  const from = d.period === 'personnalisée' && d.from ? Date.parse(d.from) : periodWindow != null ? now - periodWindow : null;
+  const from = d.period === 'personnalisée' && d.from ? Date.parse(d.from) : (queryPeriodStart(d.period,now) ?? null);
   const to = d.period === 'personnalisée' && d.to ? Date.parse(d.to) : null;
   return rows.filter(row => {
     const technology = String(row['technology'] ?? row['rat'] ?? '');

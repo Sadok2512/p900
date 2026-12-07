@@ -93,3 +93,35 @@
   color: white;
 }
 .query-builder-primary:hover { background: color-mix(in oklab, var(--app-accent) 90%, var(--card)); }
+
+.query-footer-summary {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  flex: 0 0 36px;
+  padding-inline: .5rem;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+}
+.query-compact-action-bar { flex: 0 0 auto; min-width: 0; }
+.query-compact-action-bar .query-builder-actions { flex-wrap: nowrap; white-space: nowrap; }
+.query-criteria-popover {
+  display: grid;
+  gap: .25rem;
+  width: min(32rem, var(--radix-popover-content-available-width));
+  max-height: min(24rem, var(--radix-popover-content-available-height));
+  overflow: auto;
+}
+.query-criterion-row {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  min-width: 0;
+  padding: .2rem .4rem;
+  border-bottom: 1px solid var(--border);
+  font-size: .75rem;
+}
+.query-criterion-row > :not(.flex-1) { flex-shrink: 0; }
+.query-criterion-row button { padding-inline: .4rem; }

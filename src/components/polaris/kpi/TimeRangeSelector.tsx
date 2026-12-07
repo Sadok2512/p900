@@ -1,14 +1,15 @@
+import { QUERY_PERIODS, queryPeriodStart } from '@/lib/query-period';
 import { useEffect, useState } from 'react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Clock3, RotateCcw } from 'lucide-react';
 import { enGB, fr } from 'date-fns/locale';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { DEFAULT_TIME_RANGE, QUICK_RANGES, formatTimestamp, rangeLabel, rangeValidation, relativeLabel, shiftRange, timeBounds, wallFields, wallTimestamp, type Retention, type TimeRange } from './time-range';
+import { DEFAULT_TIME_RANGE, QUICK_RANGES, formatTimestamp, rangeLabel, rangeValidation, relativeLabel, zoneLabel, shiftRange, timeBounds, wallFields, wallTimestamp, type Retention, type TimeRange } from './time-range';
 import { AGGREGATIONS, DEFAULT_AGGREGATION, aggregationLabel, type TemporalAggregation } from './temporal-aggregation';
 import './time-range.css';
 
-type Props={onDraftValidity?:(valid:boolean)=>void;sessionSearch?:boolean;inline?:boolean;value:TimeRange;onChange:(range:TimeRange,aggregation:TemporalAggregation)=>void;aggregation?:TemporalAggregation;english?:boolean;now:number;retention?:Retention;label?:string};
+type Props={onDraftValidity?:(valid:boolean)=>void;sessionSearch?:boolean;inline?:boolean;value:TimeRange;onChange:(range:TimeRange,aggregation:TemporalAggregation)=>void;aggregation?:TemporalAggregation;english?:boolean;now:number;retention?:Retention;label?:string;triggerText?:string|undefined};
 type Fields={date:string;time:string};
 
 function DateField({label,value,onChange,english}:{label:string;value:string;onChange:(value:string)=>void;english:boolean}) {
@@ -22,7 +23,7 @@ function DateField({label,value,onChange,english}:{label:string;value:string;onC
   </div>;
 }
 
-export default function TimeRangeSelector({value,onChange,english=false,now,retention,label,aggregation=DEFAULT_AGGREGATION,inline=false,sessionSearch=false,onDraftValidity}:Props) {
+export default function TimeRangeSelector({value,onChange,english=false,now,retention,label,triggerText,aggregation=DEFAULT_AGGREGATION,inline=false,sessionSearch=false,onDraftValidity}:Props) {
   const L=(fr:string,en:string)=>english?en:fr;
   const [open,setOpen]=useState(false);
   const [draft,setDraft]=useState<TimeRange>(value);
@@ -33,6 +34,7 @@ export default function TimeRangeSelector({value,onChange,english=false,now,rete
   const zone=draft.zone;
   const snapshot=(range:TimeRange)=>{
     const bounds=timeBounds(range,now);
+    if(sessionSearch&&range.mode==='relative'&&range.minutes===QUERY_PERIODS['6 mois'][0])bounds.from=queryPeriodStart('6 mois',bounds.to)??bounds.from;
     setDraft(range);setStart(wallFields(bounds.from,range.zone));setEnd(wallFields(bounds.to,range.zone));setCustom(range.mode==='absolute');
   };
   const from=wallTimestamp(start.date,start.time,zone),to=wallTimestamp(end.date,end.time,zone);
@@ -45,11 +47,19 @@ export default function TimeRangeSelector({value,onChange,english=false,now,rete
     onDraftValidity(!validation);
     if(candidate&&!validation&&(draftKey!==JSON.stringify(value)||draftAggregation!==aggregation))onChange(candidate,draftAggregation);
   },[draftKey,draftAggregation,validation]);
-  const selectedLabel=rangeLabel(value,english);
-  const fields=<>      <div className="kpi-time-body">
-        <div className="kpi-time-quick" aria-label={L('Périodes rapides','Quick ranges')}>{(sessionSearch?[15,60,1440]:QUICK_RANGES).map(minutes=><Button variant="ghost" type="button" key={minutes} aria-pressed={!custom&&draft.mode==='relative'&&draft.minutes===minutes} onClick={()=>snapshot({mode:'relative',minutes,zone})}>{relativeLabel(minutes,english)}</Button>)}</div>
+  const queryOptions=Object.values(QUERY_PERIODS);
+  const selectedLabel=sessionSearch&&value.mode==='relative'
+    ? queryOptions.find(option=>option[0]===value.minutes)?.[english?2:1]??rangeLabel(value,english)
+    : rangeLabel(value,english);
+  const choices=sessionSearch?queryOptions.map(option=>[option[0],option[english?2:1]] as const)
+    : QUICK_RANGES.map(minutes=>[minutes,relativeLabel(minutes,english)] as const);
+  const quick=<div className="kpi-time-quick" aria-label={L('Périodes rapides','Quick ranges')}>{choices.map(([minutes,text])=><Button variant="ghost" type="button" key={minutes} aria-pressed={!custom&&draft.mode==='relative'&&draft.minutes===minutes} onClick={()=>snapshot({mode:'relative',minutes,zone})}>{text}</Button>)}</div>;
+  const fields=<> <div className={sessionSearch?"kpi-time-body kpi-time-body-session":"kpi-time-body"}>
+        {!sessionSearch&&quick}
         <div className="kpi-time-custom">
           <div className="kpi-time-modes" role="group" aria-label={L('Mode de période','Time range mode')}><Button variant="ghost" type="button" aria-pressed={!custom} onClick={()=>{setCustom(false);if(draft.mode==='absolute')setDraft({...DEFAULT_TIME_RANGE,zone});}}><Clock3/>{L('Relative','Relative')}</Button><Button variant="ghost" type="button" aria-pressed={custom} onClick={()=>setCustom(true)}><CalendarDays/>{L('Absolue','Absolute')}</Button></div>
+          {sessionSearch&&!custom&&quick}
+          {sessionSearch&&custom&&<p className="text-xs text-muted-foreground">{L("Fuseau horaire","Time zone")} · {zoneLabel(zone)}</p>}
           {custom&&<div className="kpi-time-fields">
             <label><span>{L('Date de début','Start date')}</span><DateField label={L('Date de début','Start date')} value={start.date} english={english} onChange={date=>{setStart({...start,date});setCustom(true);}}/></label>
             <label><span>{L('Heure de début','Start time')}</span><div className="kpi-time-date-line"><input type="text" inputMode="numeric" autoComplete="off" placeholder="HH:mm:ss" className="kpi-time-input" aria-label={L('Heure de début','Start time')} value={start.time} onChange={event=>{setStart({...start,time:event.target.value});setCustom(true);}}/><Clock3 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true"/></div></label>
@@ -64,7 +74,7 @@ export default function TimeRangeSelector({value,onChange,english=false,now,rete
   </>;
   if(inline)return <div className="visual-time-fields">{fields}</div>;
   return <Popover open={open} onOpenChange={next=>{if(next){snapshot(value);setDraftAggregation(aggregation);}setOpen(next);}}>
-    <PopoverTrigger asChild><Button variant="ghost" type="button" className="kpi-control kpi-time-trigger" aria-label={label??L('Période','Time range')} title={selectedLabel}>{value.mode==='absolute'?<CalendarDays/>:<Clock3/>}<span>{selectedLabel}{!sessionSearch&&` · ${aggregationLabel(aggregation)}`}</span><ChevronDown className="size-3.5"/></Button></PopoverTrigger>
+    <PopoverTrigger asChild><Button variant="ghost" type="button" className="kpi-control kpi-time-trigger" aria-label={label??L('Période','Time range')} title={selectedLabel}>{value.mode==='absolute'?<CalendarDays/>:<Clock3/>}<span>{triggerText??selectedLabel}{!sessionSearch&&` · ${aggregationLabel(aggregation)}`}</span><ChevronDown className="size-3.5"/></Button></PopoverTrigger>
     <PopoverContent align="start" side="bottom" collisionPadding={12} className="kpi-module kpi-time-popover pointer-events-auto" aria-label={L('Sélection de période','Time range selection')}>
       {fields}
     </PopoverContent>

@@ -43,3 +43,6 @@
 .kpi-aggregation-options > button + button { border-left: 1px solid var(--kpi-guide); }
 .kpi-aggregation-options > button[aria-pressed="true"] { color: var(--kpi-accent); background: var(--kpi-selected); font-weight: 600; }
 @media (max-width: 540px) { .kpi-time-fields { grid-template-columns: minmax(0,1fr) minmax(0,1fr); } }
+
+.kpi-time-body-session { grid-template-columns: minmax(0, 1fr); }
+.kpi-time-body-session .kpi-time-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 0; padding: 4px 0; }

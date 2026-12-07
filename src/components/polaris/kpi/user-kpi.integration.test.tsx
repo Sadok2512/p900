@@ -28,7 +28,7 @@ it('tests an observed grouped KPI without writing, invalidates a changed draft a
   await screen.findByRole('button',{name:'UEContextReleaseRequest'}).then(fireEvent.click);
   fireEvent.click(screen.getByRole('button',{name:/cause/}));
   expect(await screen.findByRole('checkbox',{name:'cause = radio-connection-with-ue-lost'})).toBeInTheDocument();
-  expect(screen.getByRole('button',{name:'Tout cocher'})).toBeDisabled();
+  expect(screen.getByRole('checkbox',{name:'Tout cocher'})).toBeDisabled();
   fireEvent.click(screen.getByRole('checkbox',{name:'Utiliser cet attribut'}));
   fireEvent.click(screen.getByText('Groupement par attribut'));
   fireEvent.click(screen.getByRole('checkbox',{name:'Grouper par valeur'}));
@@ -82,7 +82,7 @@ it('lists a 2.58.2 unobserved decoder source and saves the raw normalized KPI va
   fireEvent.click(screen.getByRole('button',{name:/cause.*Non observé/}));
   const value=await screen.findByRole('checkbox',{name:'cause = radioNetwork · user-inactivity (20)'});
   expect(screen.getAllByRole('checkbox',{name:/^cause =/})).toHaveLength(51);
-  expect(screen.getByRole('button',{name:'Tout cocher'})).toBeDisabled();
+  expect(screen.getByRole('checkbox',{name:'Tout cocher'})).toBeDisabled();
   fireEvent.click(value);
   fireEvent.click(screen.getByRole('button',{name:'Appliquer'}));
   fireEvent.click(screen.getByRole('button',{name:'Tester le KPI'}));
