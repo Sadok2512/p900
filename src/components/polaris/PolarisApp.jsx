@@ -2164,7 +2164,7 @@ export default function AuthenticatedWorkspace() {
   },[identity]);
   if(!demo&&auth.isPending)return <main className="grid min-h-dvh place-items-center bg-surface-2" role="status">POLARIS</main>;
   if(changed&&identity)return null;
-  if(!demo&&(auth.isError||data?.multi_user===true&&!account)){
+  if(!demo&&(data?.multi_user===true&&!account||auth.isError&&(!data||data.multi_user===true))){
     return <LoginScreen expired={data?.session_expired===true||Boolean(lastAccount.current)} unavailable={auth.isError||data?.service_unavailable===true}/>;
   }
   return <App key={identity??'legacy'} account={account}/>;
