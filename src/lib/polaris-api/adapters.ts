@@ -261,8 +261,9 @@ export function filterBody(d: Draft) {
     first['values'] = [...new Set([...previous, ...values])];
   }
   criteria.splice(0, criteria.length, ...merged as typeof criteria);
-  // Une condition « Interface » est un critère sans message ni chemin : n'importe quel message de l'interface.
-  for (const c of d.conds) if (c[0] === 'Interface' && c[1]) (criteria as Record<string, unknown>[]).push({ interface: c[1], op: 'eq' });
+  // Une condition « Interface » est un critère à message vide et sans chemin : n'importe quel message de l'interface.
+  // `message` est obligatoire dans le contrat de l'Analyzer ; vide, il vaut tout message.
+  for (const c of d.conds) if (c[0] === 'Interface' && c[1]) (criteria as Record<string, unknown>[]).push({ interface: c[1], message: '', op: 'eq' });
   const causes = d.conds.filter(c => c[0] === 'Cause' && c[1]).map(c => ({ value: c[1] }));
   const identity = d.conds.find(c => c[0] === 'IMSI' && c[1]);
   if (criteria.length) { body['criteria'] = criteria; body['combinator'] = d.join === 'OU' ? 'or' : 'and'; }

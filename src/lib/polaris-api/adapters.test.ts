@@ -243,7 +243,7 @@ describe('POLARIS data rules', () => {
     // Deux attributs différents restent deux critères.
     expect((filterBody({conds:[rrc('rrc_establishment_cause=3'),['Paramètre','InitialUEMessage','=','N2','Paramètre','Cause','NGAP','0']],join:'ET'})['criteria'] as unknown[]).length).toBe(2);
     // D3 : une condition Interface est envoyée comme critère, une condition RAT comme technologie.
-    expect(filterBody({conds:[['Interface','N4','=']]})).toEqual({criteria:[{interface:'N4',op:'eq'}],combinator:'and'});
+    expect(filterBody({conds:[['Interface','N4','=']]})).toEqual({criteria:[{interface:'N4',message:'',op:'eq'}],combinator:'and'});
     expect(filterBody({conds:[['RAT','LTE','=']]})).toEqual({technologies:['LTE']});
     expect(filterBody({conds:[['RAT','LTE','=']],rat:'5G SA'})['technologies']).toEqual(['5G SA']);
     const now=Date.parse('2026-11-16T10:00:00Z');

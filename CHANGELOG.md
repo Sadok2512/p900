@@ -3,7 +3,7 @@
 ## 2.10.73 — 2026-12-07
 
 - Requêtes : deux valeurs du même attribut choisies séparément forment un seul critère « dans » au lieu de deux critères joints par ET.
-- Requêtes : les conditions Interface et RAT sont réellement envoyées à l’Analyzer au lieu d’être ignorées.
+- Requêtes : les conditions Interface et RAT sont réellement envoyées à l’Analyzer au lieu d’être ignorées ; la condition Interface part avec un message vide, obligatoire dans le contrat, qui vaut tout message.
 
 ## 2.10.72 — 2026-12-07
 
