@@ -235,6 +235,17 @@ describe('POLARIS data rules', () => {
       search:'001010000000201',
       failures_only:true,
     });
+    // D2 : deux valeurs du même attribut, choisies séparément, forment un seul critère « in ».
+    const rrc=(value:string)=>['Paramètre','InitialUEMessage','=','N2','Paramètre','RRCEstablishmentCause','NGAP',value];
+    expect(filterBody({conds:[rrc('rrc_establishment_cause=3'),rrc('rrc_establishment_cause=4')],join:'ET'})['criteria']).toEqual([
+      {message:'InitialUEMessage',interface:'N2',protocol:'NGAP',param_path:'RRCEstablishmentCause',op:'in',values:['rrc_establishment_cause=3','rrc_establishment_cause=4']},
+    ]);
+    // Deux attributs différents restent deux critères.
+    expect((filterBody({conds:[rrc('rrc_establishment_cause=3'),['Paramètre','InitialUEMessage','=','N2','Paramètre','Cause','NGAP','0']],join:'ET'})['criteria'] as unknown[]).length).toBe(2);
+    // D3 : une condition Interface est envoyée comme critère, une condition RAT comme technologie.
+    expect(filterBody({conds:[['Interface','N4','=']]})).toEqual({criteria:[{interface:'N4',op:'eq'}],combinator:'and'});
+    expect(filterBody({conds:[['RAT','LTE','=']]})).toEqual({technologies:['LTE']});
+    expect(filterBody({conds:[['RAT','LTE','=']],rat:'5G SA'})['technologies']).toEqual(['5G SA']);
     const now=Date.parse('2026-11-16T10:00:00Z');
     expect(filterSessionRows({conds:[],rat:'5G SA',period:'1 h'},[
       {session_id:'recent',technology:'5G SA',start_timestamp:`${now/1000-60}.123Z`},

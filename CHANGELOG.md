@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.73 — 2026-12-07
+
+- Requêtes : deux valeurs du même attribut choisies séparément forment un seul critère « dans » au lieu de deux critères joints par ET.
+- Requêtes : les conditions Interface et RAT sont réellement envoyées à l’Analyzer au lieu d’être ignorées.
+
 ## 2.10.72 — 2026-12-07
 
 - Réunit la 2.10.71 (séries groupées Cause + Cell ID, activité de capture) et la 2.10.69 (refonte de l’Accueil, indicateurs LIVE et CAPTURING) en une seule version à poser.

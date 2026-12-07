@@ -243,6 +243,26 @@ export function filterBody(d: Draft) {
         : { value: c[7] }
       : {}),
   }));
+  // Deux valeurs du même attribut choisies séparément ne peuvent pas être vraies ensemble :
+  // elles deviennent un seul critère « in » au lieu de deux critères joints par ET.
+  const mergeKey = (c: Record<string, unknown>) => c['param_path'] && (c['op'] === 'eq' || c['op'] === 'in') && (c['value'] !== undefined || c['values'] !== undefined)
+    ? [c['message'], c['interface'] ?? '', c['protocol'] ?? '', c['param_path']].join('\u0000') : null;
+  const merged: Record<string, unknown>[] = [];
+  const byKey = new Map<string, Record<string, unknown>>();
+  for (const criterion of criteria as Record<string, unknown>[]) {
+    const key = mergeKey(criterion);
+    const values = criterion['values'] !== undefined ? criterion['values'] as string[] : [String(criterion['value'])];
+    const first = key === null ? undefined : byKey.get(key);
+    if (key === null) { merged.push(criterion); continue; }
+    if (!first) { byKey.set(key, criterion); merged.push(criterion); continue; }
+    const previous = first['values'] !== undefined ? first['values'] as string[] : [String(first['value'])];
+    delete first['value'];
+    first['op'] = 'in';
+    first['values'] = [...new Set([...previous, ...values])];
+  }
+  criteria.splice(0, criteria.length, ...merged as typeof criteria);
+  // Une condition « Interface » est un critère sans message ni chemin : n'importe quel message de l'interface.
+  for (const c of d.conds) if (c[0] === 'Interface' && c[1]) (criteria as Record<string, unknown>[]).push({ interface: c[1], op: 'eq' });
   const causes = d.conds.filter(c => c[0] === 'Cause' && c[1]).map(c => ({ value: c[1] }));
   const identity = d.conds.find(c => c[0] === 'IMSI' && c[1]);
   if (criteria.length) { body['criteria'] = criteria; body['combinator'] = d.join === 'OU' ? 'or' : 'and'; }
@@ -253,7 +273,10 @@ export function filterBody(d: Draft) {
   const apiValue = apiIdentity ? identitySearchValue(apiIdentity[0] ?? '', apiIdentity[1] ?? '') : null;
   if (apiIdentity && apiValue) body['identity'] = { kind: IDENTITY_API_KINDS[apiIdentity[0] ?? ''], value: apiValue };
   else if (d.search?.trim()) body['search'] = d.search.trim();
+  // Une condition « RAT » vaut le périmètre technologie quand celui-ci n'est pas déjà fixé.
+  const ratCondition = d.conds.find(c => c[0] === 'RAT' && c[1])?.[1];
   if (!d.legacyColumns && d.rat) body['technologies'] = [d.rat];
+  else if (ratCondition) body['technologies'] = [ratCondition];
   if (!d.legacyColumns && d.nodes?.length) body['network_elements'] = d.nodes;
   if (!d.legacyColumns && d.periodMode === 'run' && d.scope) body['run_id'] = d.scope;
   if (!d.legacyColumns && d.periodMode !== 'run' && d.period) {
