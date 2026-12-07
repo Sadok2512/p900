@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.72 — 2026-12-07
+
+- Réunit la 2.10.71 (séries groupées Cause + Cell ID, activité de capture) et la 2.10.69 (refonte de l’Accueil, indicateurs LIVE et CAPTURING) en une seule version à poser.
+
 ## 2.10.71 — 2026-12-07
 
 - Aligne à la minute les bornes des séries KPI groupées en fenêtre relative, que l’Analyzer refusait en 400 (`KPI_DIMENSIONS_MINUTE_ALIGNMENT`).
@@ -8,6 +12,10 @@
 
 - Ajoute les séries KPI agrégées par tranche et dimension, dont Cause + Cell ID, avec empilements contrôlés.
 - Aligne les sept jours UTC de l’activité de capture sur l’horodatage des métriques Analyzer.
+
+## 2.10.69 — 2026-12-07
+
+- Réorganise l’Accueil, mutualise son graphique de capture et sépare les indicateurs LIVE et CAPTURING.
 
 ## 2.10.68 — 2026-12-07
 

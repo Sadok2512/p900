@@ -117,19 +117,19 @@ describe('main screens with simulated REST responses',()=>{
     open('home');
     await within(screen.getByRole('main')).findByText('18');
     expect(within(screen.getByRole('contentinfo',{name:'Barre d’état'})).getByText('18')).toBeInTheDocument();
-    expect(screen.getByRole('heading',{name:'Vue d’ensemble'})).toBeInTheDocument();
+    expect(screen.getByRole('heading',{name:'Bienvenue sur POLARIS'})).toBeInTheDocument();
     expect(screen.getByTestId('capture-stock-percent')).not.toHaveTextContent('%');
-    expect(screen.getByTestId('capture-stock-percent')).toHaveTextContent('— Gio / plafond — Gio');
+    expect(screen.getByTestId('capture-stock-percent')).toHaveTextContent('—');
     expect(screen.getByTestId('quarantine-count')).toHaveTextContent('1');
-    const modules = within(screen.getByRole('region',{name:'Modules POLARIS'}));
+    const modules = within(screen.getByRole('region',{name:'Modules principaux'}));
     expect(modules.getAllByRole('button')).toHaveLength(4);
-    const nodes = modules.getByRole('button',{name:/POLARIS Nodes/});
+    const nodes = modules.getByRole('button',{name:/^Nodes/});
     expect(nodes).toBeDisabled();
     expect(nodes).toHaveTextContent('ADMINISTRATEUR');
     fireEvent.click(nodes);
     expect(screen.queryByText('N2-00042.pcapng')).not.toBeInTheDocument();
     expect(fetcher.mock.calls.some(([url])=>String(url).startsWith('/api/v1/probes'))).toBe(false);
-    expect(screen.getByRole('button',{name:'2 alertes actives'})).toBeInTheDocument();
+    expect(screen.getByRole('button',{name:'1 alerte active'})).toBeInTheDocument();
   });
 
   it('2.10.7 allows the verified administrator to open the Nodes card', async()=>{
@@ -137,7 +137,7 @@ describe('main screens with simulated REST responses',()=>{
     payloads['/auth/me'] = {role:'administrator',authenticated:true};
     try {
       open('home');
-      const nodes = await screen.findByRole('button',{name:/POLARIS Nodes/});
+      const nodes = await screen.findByRole('button',{name:/^Nodes/});
       await waitFor(()=>expect(nodes).toBeEnabled());
       fireEvent.click(nodes);
       expect(await screen.findByRole('tab',{name:'Node Manager'})).toBeInTheDocument();
@@ -146,7 +146,7 @@ describe('main screens with simulated REST responses',()=>{
 
   it('2.10.5 a standard user cannot open Nodes through the hash', async()=>{
     open('nodes');
-    await screen.findByRole('heading',{name:'Vue d’ensemble'});
+    await screen.findByRole('heading',{name:'Bienvenue sur POLARIS'});
     expect(screen.queryByRole('tab',{name:'Node Manager'})).not.toBeInTheDocument();
     expect(fetcher.mock.calls.some(([url])=>String(url).startsWith('/api/v1/probes'))).toBe(false);
   });

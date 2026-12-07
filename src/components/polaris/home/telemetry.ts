@@ -19,9 +19,10 @@ export function captureStock(metrics: Telemetry, health: Telemetry) {
   const continuous = record(health?.['continuous_import']);
   const percent = nonNegative(metrics?.['capture_owned_bytes_percent'] ?? continuous?.['owned_bytes_percent']);
   const usedBytes = nonNegative(metrics?.['capture_owned_bytes'] ?? continuous?.['owned_bytes']);
-  const limitBytes = nonNegative(metrics?.['capture_owned_bytes_limit'] ?? continuous?.['owned_bytes_limit']);
-  const exceeded = (percent !== null && percent > 100) || (usedBytes !== null && limitBytes !== null && usedBytes > limitBytes);
-  return { percent: exceeded ? null : percent, usedBytes, limitBytes, exceeded };
+  const rawLimit = nonNegative(metrics?.['capture_owned_bytes_limit'] ?? continuous?.['owned_bytes_limit']);
+  const limitBytes = rawLimit !== null && rawLimit > 0 ? rawLimit : null;
+  const exceeded = limitBytes !== null && (usedBytes !== null ? usedBytes > limitBytes : percent !== null && percent > 100);
+  return { percent: exceeded || (percent !== null && percent > 100) ? null : percent, usedBytes, limitBytes, exceeded };
 }
 
 export function captureTraffic(metrics: Telemetry, health: Telemetry) {
@@ -85,8 +86,7 @@ export function visibleHomeAlerts(metrics: Telemetry, health: Telemetry, safety:
   } else if (!diskImportStop && usage !== null && information !== null && usage >= information) {
     alerts.push({ id: 'disk', severity: 'information' });
   }
-  const stock = nonNegative(metrics?.['capture_owned_bytes_percent']);
-  if (stock !== null && stock > 100) alerts.push({ id: 'capture-quota', severity: 'warning' });
+  if (captureStock(metrics,health).exceeded) alerts.push({ id: 'capture-quota', severity: 'warning' });
   const quarantine = nonNegative(record(health?.['quarantined_segments'])?.['count']);
   if (quarantine !== null && quarantine > 0) alerts.push({ id: 'quarantine', severity: 'warning', count: quarantine });
 

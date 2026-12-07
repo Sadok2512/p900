@@ -1,9 +1,10 @@
+import StatusIndicator from './ui/StatusIndicator';
 import { useQueryClient } from '@tanstack/react-query';
 import { orderLadderNodes } from '@/lib/polaris-ui/ladder-nodes';
 import StatusBar from './ui/StatusBar';
 import { LibraryDensity, LibraryResizeHandle, LibrarySearch, LibrarySidebarHeading, libraryWidth, workspaceTabClass, workspaceTabsClass } from './LibraryControls';
 import Home from './home/Home';
-import { visibleHomeAlerts, captureTraffic } from './home/telemetry';
+import { visibleHomeAlerts } from './home/telemetry';
 import OverflowNavigation from './ui/OverflowNavigation';
 import { Button } from '@/components/ui/button';
 import { ChevronDown, ChevronRight, EllipsisVertical, Layers, LoaderCircle, Moon, Sun, PanelLeftOpen, Play, Plus, Search, Server, Star, UserRound, UsersRound, X } from 'lucide-react';
@@ -192,7 +193,7 @@ const Stat = ({s}) => {
 };
 const Lbl = ({children}) => <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-[0.06em] mb-1.5">{children}</div>;
 
-function TopBarLive({metrics,health,demo,onOpen}) {
+function TopBarLive({metrics,demo,onOpen}) {
   const [pendingHistory,setPendingHistory] = useState([]);
   const lastSample = useRef(0);
   useEffect(()=>{
@@ -203,13 +204,14 @@ function TopBarLive({metrics,health,demo,onOpen}) {
     setPendingHistory(history=>[...history,pending].slice(-4));
   },[demo,metrics.dataUpdatedAt,metrics.data?.data?.pending_segments]);
   const data=metrics.data?.data;
-  const baseIndicator=topBarLiveIndicator({demo,apiReachable:!(metrics.isError||metrics.isRefetchError)&&!!data,captureState:data?.capture_state,pendingHistory});
-  const traffic=captureTraffic(data,health.data?.data);
-  const indicator=baseIndicator.state==='live'&&traffic.noUeTraffic?{...baseIndicator,label:'En direct · aucun trafic UE',tone:'warning',pulse:false}:baseIndicator;
-  const sampledAt=metrics.dataUpdatedAt ? new Date(metrics.dataUpdatedAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}) : '—';
-  const title=`capture_state: ${available(data?.capture_state)}\nsegments ingérés: ${available(data?.segments_ingested)}\npending: ${available(data?.pending_segments)}\ndernier relevé: ${sampledAt}`;
-  return <div role="group" aria-label={t('État de la plateforme')} className="topbar-status topbar-live">
-    <Button variant="ghost" onClick={onOpen} title={`${t(indicator.label)}\n${title}`} aria-label={`${t('Capture')} : ${t(indicator.label)}`} className="topbar-status-item" data-tone={indicator.tone}><span aria-hidden="true" className={`topbar-status-dot ${baseIndicator.state==='live'?'polaris-live-pulse':''}`}/><span className="topbar-status-value">{t(baseIndicator.label)}</span></Button>
+  const indicator=topBarLiveIndicator({demo,apiReachable:!(metrics.isError||metrics.isRefetchError)&&!!data,pendingHistory});
+  const sampledAt=metrics.dataUpdatedAt ? new Date(metrics.dataUpdatedAt).toLocaleTimeString(LANG==='en'?'en-GB':'fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}) : '—';
+  const label=indicator.state==='live'
+    ?(LANG==='en'?'Live connection available':'Connexion Live disponible'):t(indicator.label);
+  return <div role="group" aria-label={t('État de la plateforme')} className="topbar-live">
+    <Button variant="ghost" onClick={onOpen} title={`${label} · ${sampledAt}`} aria-label={`LIVE · ${label}`} className="topbar-status-item">
+      <StatusIndicator tone={indicator.tone} active={indicator.pulse}>LIVE</StatusIndicator>
+    </Button>
   </div>;
 }
 
@@ -227,7 +229,7 @@ const DEMO_USERS = [
 ];
 const DEMO_OWNERS = {'Sessions passant par N4':'u2','Erreurs S6a':'u3'};
 const userName = id => DEMO_USERS.find(u=>u.id===id)?.name || 'Utilisateur';
-function AccountMenu({user,onSwitch,onMine,onSettings,onLogout,accent}) {
+function AccountMenu({user,onSwitch,onMine,onSettings,onAdministration,onLogout,accent}) {
   const [open,setOpen] = useState(false); const box = useRef(null);
   useEffect(()=>{ if(!open) return; const close=e=>{ if(box.current && !box.current.contains(e.target)) setOpen(false); }; const esc=e=>{ if(e.key==='Escape') setOpen(false); }; document.addEventListener('mousedown',close); document.addEventListener('keydown',esc); return ()=>{ document.removeEventListener('mousedown',close); document.removeEventListener('keydown',esc); }; },[open]);
   const item='w-full h-9 px-3 flex items-center gap-2.5 text-left text-[13px] text-foreground hover:bg-surface-2 outline-none focus-visible:bg-surface-2';
@@ -242,6 +244,7 @@ function AccountMenu({user,onSwitch,onMine,onSettings,onLogout,accent}) {
         <div className="px-3 py-3 flex items-center gap-2.5 border-b border-border-subtle"><span style={{background:accent}} className="w-9 h-9 rounded-full grid place-items-center text-white text-[12px] font-semibold">{user.initials}</span><span className="min-w-0"><span className="block truncate text-[13.5px] font-semibold text-foreground">{user.name}</span></span></div>
         <button role="menuitem" type="button" className={item} onClick={()=>{ setOpen(false); onMine?.(); }}>Mes requêtes</button>
         <button role="menuitem" type="button" className={item} onClick={()=>{ setOpen(false); onSettings?.(); }}>Paramètres</button>
+        {onAdministration&&<button role="menuitem" type="button" className={item} onClick={()=>{setOpen(false);onAdministration();}}>Administration</button>}
         {/* 2.9.3 (cœur #13 7394347496 §3) — changement de compte en Démo seulement : sans onSwitch (mode réel), aucun compte fictif. */}
         {onSwitch && <><div className="px-3 pt-2.5 pb-1 text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground border-t border-border-subtle">Changer de compte (démo)</div>
         {DEMO_USERS.map(u=><button key={u.id} role="menuitemradio" aria-checked={u.id===user.id} type="button" className={item} onClick={()=>{ setOpen(false); onSwitch?.(u); }}><span className="w-6 h-6 rounded-full bg-surface-2 border border-border grid place-items-center text-[10px] font-semibold text-ink-2">{u.initials}</span><span className="flex-1 truncate">{u.name}</span>{u.id===user.id && <span className="text-[11px] text-brand font-semibold">actif</span>}</button>)}</>}
@@ -251,7 +254,7 @@ function AccountMenu({user,onSwitch,onMine,onSettings,onLogout,accent}) {
   );
 }
 
-function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,health,version,demo,hidden=[],user,onSwitchUser,onMine,alertCount,onOpenAlerts,displayMode,onToggleDisplayMode,onLogout}) {
+function TopBar({page,setPage,onAnalyzer,accent,onSettings,onAdministration,metrics,version,demo,hidden=[],user,onSwitchUser,onMine,alertCount,onOpenAlerts,displayMode,onToggleDisplayMode,onLogout}) {
   const dark = displayMode==='dark';
   const ThemeIcon = dark ? Sun : Moon;
   const themeAction = dark ? (LANG==='en'?'Switch to light theme':'Activer le thème clair') : (LANG==='en'?'Switch to dark theme':'Activer le thème sombre');
@@ -261,7 +264,7 @@ function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,health,versio
       <OverflowNavigation page={page} items={[['home','Accueil'],['sessions','Analyzer'],['kpi','KPI'],['live','Live'],...(TRAFFIC_ENABLED && demo ? [['trafic','Traffic']] : [])].filter(([k])=>isVisible(hidden,k)).map(([key,label])=>({key,label:t(label)}))} onSelect={key=>{setPage(key);if(key==='sessions')onAnalyzer?.();}}/>
       <div className="polaris-topbar-tools ml-auto shrink-0 flex items-center gap-1 lg:gap-2 text-[13px]">
         <div className="polaris-topbar-connection"><DataStatus t={t} inline/></div>
-        <TopBarLive metrics={metrics} health={health} demo={demo} onOpen={()=>setPage('live')}/>
+        <TopBarLive metrics={metrics} demo={demo} onOpen={()=>setPage('live')}/>
         <button type="button" onClick={onOpenAlerts} title={t("Notifications")} aria-label={alertCount?(LANG==='en'?`${alertCount} active alert${alertCount===1?'':'s'}`:`${alertCount} alerte${alertCount===1?'':'s'} active${alertCount===1?'':'s'}`):t("Notifications")} className="polaris-topbar-secondary relative w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground">
           <I d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0" c="w-[18px] h-[18px]"/>
           {alertCount>0&&<span className="home-bell-count" aria-hidden="true">{alertCount}</span>}
@@ -269,7 +272,7 @@ function TopBar({page,setPage,onAnalyzer,accent,onSettings,metrics,health,versio
         <button type="button" onClick={onToggleDisplayMode} title={themeAction} aria-label={themeAction} className="polaris-topbar-secondary w-9 h-9 rounded-md grid place-items-center text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--app-accent-ink)]">
           <ThemeIcon size={18} aria-hidden="true"/>
         </button>
-        {user && <><span className="w-px h-6 bg-border"/><AccountMenu user={user} onSwitch={onSwitchUser} onMine={onMine} onSettings={onSettings} accent={accent} onLogout={onLogout}/></>}
+        {user && <><span className="w-px h-6 bg-border"/><AccountMenu user={user} onSwitch={onSwitchUser} onMine={onMine} onSettings={onSettings} onAdministration={onAdministration} accent={accent} onLogout={onLogout}/></>}
       </div>
     </header>
   );
@@ -2054,7 +2057,7 @@ function App({account}) {
   useEffect(()=>{ setMsg(0); setLens(null); },[s?.id]);
   return (
     <div style={{"--app-accent":accent}} className={`${['home','live','nodes','settings'].includes(page)?'polaris-engineering-workspace':''} polaris-app-shell bg-surface-2 text-foreground text-base`}>
-      <TopBar onLogout={logout} page={page} setPage={setPage} onAnalyzer={()=>setAview('queries')} accent={accent} onSettings={()=>setPage('settings')} metrics={metrics} health={health} version={version} demo={demo} hidden={navHidden} user={user} onSwitchUser={setUser} displayMode={displayMode} onToggleDisplayMode={()=>setDisplayMode(mode=>mode==='dark'?'light':'dark')} alertCount={homeAlerts.length} onOpenAlerts={()=>{setPage('home');setAlertFocus(value=>value+1);}} onMine={()=>{ setPage('sessions'); setAview('queries'); setLibFilter('my'); }}/>
+      <TopBar onLogout={logout} page={page} setPage={setPage} onAnalyzer={()=>setAview('queries')} accent={accent} onSettings={()=>setPage('settings')} onAdministration={admin&&isVisible(navHidden,'nodes')?()=>setPage('nodes'):undefined} metrics={metrics} version={version} demo={demo} hidden={navHidden} user={user} onSwitchUser={setUser} displayMode={displayMode} onToggleDisplayMode={()=>setDisplayMode(mode=>mode==='dark'?'light':'dark')} alertCount={homeAlerts.length} onOpenAlerts={()=>{setPage('home');setAlertFocus(value=>value+1);}} onMine={()=>{ setPage('sessions'); setAview('queries'); setLibFilter('my'); }}/>
       <div className="polaris-main-workspace">
         {sessionFilter.publicationRetrySeconds != null
           ? <div role="status" className="polaris-workspace-notice border border-warning-line bg-warning-soft text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div>

@@ -1,49 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { topBarLiveIndicator } from "./live-status";
 
-describe("top bar live indicator", () => {
+describe("top bar live connection", () => {
   it.each([
-    [
-      "CAPTURING devient EN DIRECT",
-      { demo: false, apiReachable: true, captureState: "CAPTURING", pendingHistory: [4, 4, 3, 3] },
-      "live",
-      "EN DIRECT",
-      true,
-    ],
-    [
-      "BLOCKED devient BLOQUÉ",
-      { demo: false, apiReachable: true, captureState: "BLOCKED", pendingHistory: [4, 4, 4, 4] },
-      "blocked",
-      "BLOQUÉ",
-      false,
-    ],
-    [
-      "trois hausses deviennent RETARD",
-      { demo: false, apiReachable: true, captureState: "CAPTURING", pendingHistory: [4, 5, 6, 7] },
-      "delayed",
-      "RETARD",
-      false,
-    ],
-    [
-      "API en échec devient HORS LIGNE",
-      { demo: false, apiReachable: false, captureState: "CAPTURING", pendingHistory: [] },
-      "offline",
-      "HORS LIGNE",
-      false,
-    ],
-    [
-      "Démo reste grise et ne devient jamais EN DIRECT",
-      { demo: true, apiReachable: true, captureState: "CAPTURING", pendingHistory: [4, 4, 4, 4] },
-      "demo",
-      "DÉMO",
-      false,
-    ],
-  ] as const)("%s", (_name, input, state, label, pulse) => {
-    expect(topBarLiveIndicator(input)).toMatchObject({
-      state,
-      label,
-      pulse,
-      tone: state === "live" ? "success" : state === "blocked" ? "danger" : state === "delayed" ? "warning" : "muted",
-    });
+    ["reachable", {demo:false,apiReachable:true,pendingHistory:[4,4,3,3]}, "live", "LIVE", "success", true],
+    ["degraded", {demo:false,apiReachable:true,pendingHistory:[4,5,6,7]}, "delayed", "RETARD", "warning", false],
+    ["offline", {demo:false,apiReachable:false}, "offline", "HORS LIGNE", "danger", false],
+    ["demo", {demo:true,apiReachable:true}, "demo", "DÉMO", "muted", false],
+  ] as const)("%s", (_name,input,state,label,tone,pulse) => {
+    expect(topBarLiveIndicator(input)).toEqual({state,label,tone,pulse});
   });
 });
