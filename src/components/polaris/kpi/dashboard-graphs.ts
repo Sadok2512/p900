@@ -38,6 +38,10 @@ export function prepareDashboardEdit(dashboard:Dashboard):Dashboard {
 export function validateGraphDraft(graph:Graph,now:number,definitions:readonly CatalogueKpi[]=[]):string|undefined {
   if(graph.time.mode==='global'||graph.aggregation==='global'||rangeValidation(graph.time,now))return 'La période du graphique est invalide.';
   if(!graphKinds(graph,definitions).includes(graph.kind)||graph.series.some(series=>!accepts(graph,series.kpi,series.axis,series.id,definitions)))return 'Les séries ou les axes sont incompatibles.';
+  if(graph.dimensions?.length&&graph.time.mode==='absolute'&&
+    [graph.time.from,graph.time.to].some(value=>Date.parse(value)%60_000!==0)){
+    return 'Les bornes d’un graphique groupé doivent tomber sur une minute entière.';
+  }
   if(graph.kind==='cartesian'&&graph.xSeries&&(!numericXOptions(graph).some(series=>series.id===graph.xSeries)||
     graph.series.some(series=>series.id!==graph.xSeries&&series.kind!=='points')))return 'Le nuage de points exige des tranches communes et des séries Y en mode points.';
   if(graph.xMin!=null&&graph.xMax!=null&&graph.xMin>=graph.xMax)return 'Les limites de l’axe sont invalides.';

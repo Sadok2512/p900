@@ -27,3 +27,11 @@ it('rejects invalid limits before committing graph changes',()=>{
   graph.axes.left.max=10;
   expect(validateGraphDraft(graph,Date.now())).toMatch(/limites/);
 });
+
+it('rejects sub-minute bounds for a dimensioned chart',()=>{
+  const graph=createGraph();
+  graph.dimensions=['cause','cell_id'];
+  graph.time={mode:'absolute',from:'2026-01-01T10:00:15.000Z',to:'2026-01-01T11:00:00.000Z',zone:'UTC'};
+  graph.aggregation='15m';
+  expect(validateGraphDraft(graph,Date.parse('2026-01-02T00:00:00Z'))).toMatch(/minute entière/);
+});

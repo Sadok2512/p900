@@ -65,7 +65,11 @@ export default function DashboardGraphEditor({ definitions, userKpis, graph, tit
 
   return <SettingsPanel {...panel} localWorkspace={localWorkspace} title={title||panel.t('Graphique')} error={error} onApply={()=>{
     const message=timeValid?validateGraphDraft(graph,now,definitions):'La période du graphique est invalide.';
-    if(message){setError(message);return;}
+    if(message){
+      setError(english&&message==='Les bornes d’un graphique groupé doivent tomber sur une minute entière.'
+        ?'Grouped charts require start and end times on whole minutes.':message);
+      return;
+    }
     onApply(graph,title.trim());
   }}>
     <GraphSettings definitions={definitions} userKpis={userKpis} graph={graph} title={title} range={graph.time}
