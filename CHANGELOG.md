@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.65 — 2026-12-07
+
+- Simplifie les critères et les périodes du constructeur de requêtes Analyzer.
+
 ## 2.10.64 — 2026-12-06
 
 - Permet de composer plusieurs graphiques dans le Catalogue KPI, avec des périodes, agrégations et actualisations indépendantes.
