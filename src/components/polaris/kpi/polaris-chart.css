@@ -38,3 +38,8 @@
 .polaris-chart-status p { max-width:100%; margin:0; padding:3px 7px; border:1px solid var(--border-subtle); border-radius:var(--workspace-control-radius,6px); background:var(--card); color:var(--muted-foreground); overflow-wrap:anywhere; font:12px/1.5 var(--font-kpi); }
 .polaris-chart-status p[role=alert] { color:var(--destructive,var(--danger)); }
 .polaris-chart-status small { display:block; font-size:11px; }
+
+.polaris-chart-legend i:is([data-series-kind="line"],[data-series-kind="step"],[data-series-kind="line-points"]) { width: 14px; height: 2px; }
+.polaris-chart-legend i[data-series-kind="points"] { width: 6px; height: 6px; border-radius: 50%; }
+.polaris-chart-legend i[data-series-kind="bar"] { width: 6px; height: 10px; }
+.polaris-chart-legend i:is([data-series-kind="area"],[data-series-kind="area-points"]) { width: 12px; height: 7px; opacity: .7; }

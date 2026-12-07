@@ -8,7 +8,7 @@ import DashboardGrid from './DashboardGrid';
 import DashboardGraphEditor, { GraphContextPanel } from './DashboardGraphEditor';
 import { catalogueWidget, placeCatalogueWidget, useCatalogueWorkspace } from './catalogue-workspace';
 import { nextLayout } from './dashboard-api';
-import { accepts, cloneGraph, graphKinds, graphSeries, KPI_DRAG } from './visual-graph';
+import { accepts, cloneGraph, graphKinds, graphSeries, numericXOptions, KPI_DRAG } from './visual-graph';
 import './dashboard-library.css';
 import { NETWORK_KPIS, NETWORK_KPI_FAVORITES_KEY as favoriteKey } from './network-kpis';
 import {REFERENCE_GROUPS,REFERENCE_KPIS,canQueryCatalogueKpi} from './reference-catalogue';
@@ -82,7 +82,10 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
     if(graph.series.length>=12){graphError('Limite de douze séries par graphique atteinte.','Limit of twelve series per graph reached.');return;}
     const axis=accepts(graph,id,'left',undefined,all)?'left':accepts(graph,id,'right',undefined,all)?'right':undefined;
     if(!axis){graphError('Unités incompatibles avec les axes de ce graphique.','Units are incompatible with this graph’s axes.');return;}
-    const updated={...graph,series:[...graph.series,graphSeries(id,graph.series.length,axis)]};
+    const series=graphSeries(id,graph.series.length,axis);
+    if(graph.xSeries)series.kind='points';
+    const updated={...graph,series:[...graph.series,series]};
+    if(graph.xSeries&&!numericXOptions(updated).some(item=>item.id===graph.xSeries)){graphError('Le KPI doit utiliser les mêmes tranches pour l’axe X numérique.','The KPI must use the same buckets for the numeric X-axis.');return;}
     const compatible=graphKinds(updated,all);
     if(!compatible.includes(updated.kind))updated.kind=compatible[0]!;
     if(editing)patch({editor:{...editing,graph:updated},selected:graph.id});
@@ -185,7 +188,7 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
       graph={editor.graph} title={editor.title} now={clock} english={english} t={t} width={panelWidth}
       resize={value=>patch({panelWidth:value})} onClose={()=>patch({editor:undefined})}
       onGraph={graph=>patch({editor:{...editor,graph}})} onTitle={title=>patch({editor:{...editor,title}})}
-      onApply={(graph,title)=>patch({widgets:widgets.map(widget=>widget.graph?.id===graph.id?{...widget,graph,title}:widget),editor:undefined})}/>}
+      onApply={(graph,title)=>patch({widgets:widgets.map(widget=>widget.graph?.id===graph.id?{...widget,graph,title}:widget),editor:{graph,title}})}/>}
     {showSheet&&<GraphContextPanel title={t('Fiche KPI')} label={t('Fiche KPI')} width={panelWidth} resize={value=>patch({panelWidth:value})}
       t={t} onClose={()=>patch({sheet:false})}>
         <div className="visual-settings-scroll">

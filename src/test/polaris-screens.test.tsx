@@ -1345,24 +1345,18 @@ describe('main screens with simulated REST responses',()=>{
     expect(within(settings).getByRole('button',{name:/^Sessions observées$/})).toBeInTheDocument();
     expect(within(settings).getByRole('button',{name:/^Sessions en échec$/})).toBeInTheDocument();
     fireEvent.click(within(settings).getByRole('button',{name:'Appliquer'}));
-    expect(screen.queryByRole('complementary',{name:settingsName})).not.toBeInTheDocument();
+    expect(screen.getByRole('complementary',{name:settingsName})).toBe(settings);
+    expect(within(settings).getByRole('button',{name:'Séries'})).toHaveAttribute('aria-pressed','true');
     expect(update).toBeUndefined();
 
-    async function openDisplay() {
-      fireEvent.keyDown(screen.getByRole('button',{name:'Actions Sessions observées'}),{key:'Enter'});
-      fireEvent.click(await screen.findByRole('menuitem',{name:'Modifier'}));
-      const panel=screen.getByRole('complementary',{name:settingsName});
-      fireEvent.click(within(panel).getByRole('button',{name:'Affichage'}));
-      return panel;
-    }
-    const discard=await openDisplay();
-    fireEvent.change(within(discard).getByLabelText('Nom'),{target:{value:'Temporary title'}});
-    expect(screen.getAllByRole('heading',{name:'Temporary title'})).toHaveLength(2);
-    fireEvent.click(within(discard).getByRole('button',{name:'Annuler'}));
+    fireEvent.click(within(settings).getByRole('button',{name:'Affichage'}));
+    fireEvent.change(within(settings).getByLabelText('Nom'),{target:{value:'Applied title'}});
+    fireEvent.click(within(settings).getByRole('button',{name:'Appliquer'}));
+    expect(screen.getAllByRole('heading',{name:'Applied title'})).toHaveLength(2);
+    fireEvent.change(within(settings).getByLabelText('Nom'),{target:{value:'Temporary title'}});
+    expect(screen.getAllByRole('heading',{name:'Temporary title'})).toHaveLength(1);
+    fireEvent.click(within(settings).getByRole('button',{name:'Annuler'}));
     expect(screen.queryByRole('heading',{name:'Temporary title'})).not.toBeInTheDocument();
-    const apply=await openDisplay();
-    fireEvent.change(within(apply).getByLabelText('Nom'),{target:{value:'Applied title'}});
-    fireEvent.click(within(apply).getByRole('button',{name:'Appliquer'}));
     expect(screen.getByRole('heading',{name:'Applied title'})).toBeInTheDocument();
     expect(update).toBeUndefined();
     fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));

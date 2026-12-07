@@ -1,6 +1,6 @@
 import { canQueryCatalogueKpi } from './reference-catalogue';
-import { ChartLegend, ChartStatusOverlay, chartRequestError, missingMeasurements, type ChartStatus } from './PolarisChart';
-import PolarisCartesian from './PolarisCartesian';
+import { ChartLegend, ChartStatusOverlay, chartRequestError, chartStep, linearChartTicks, missingMeasurements, type ChartStatus } from './PolarisChart';
+import PolarisCartesian, { type ChartPoint } from './PolarisCartesian';
 import type { CatalogueKpi } from './catalogue-charts';
 import { graphColor, KPI_SERIES_PALETTE } from './visual-graph';
 import { useEffect, useState } from 'react';
@@ -10,7 +10,7 @@ import type { NetworkSeries } from './network-kpis';
 import { aggregatedSeries, fixedAggregationStep, type TemporalAggregation } from './temporal-aggregation';
 import { adjustedKpiStepLabel, boundedKpiStep, formatTimestamp, timeBounds, timeRequest, zoomRange, type TimeRange } from './time-range';
 import { NETWORK_KPIS } from './network-kpis';
-import { unitFor, type AxisSide, type Graph, type GraphSeries } from './visual-graph';
+import { numericXOptions, unitFor, type AxisSide, type Graph, type GraphSeries } from './visual-graph';
 
 const number=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
 
@@ -42,21 +42,24 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,pr
       staleTime:60_000,retry:false,refetchOnWindowFocus:false,
     };
   })});
-  const visible=graph.series.filter(s=>s.visible&&!hidden.includes(s.id)).flatMap(series=>{
+  const numericSource=numericXOptions(graph).find(series=>series.id===graph.xSeries);
+  const measured=graph.series.filter(s=>s.id===numericSource?.id||s.visible&&!hidden.includes(s.id)).flatMap(series=>{
     const query=queries[keys.findIndex(key=>seriesKey(key)===seriesKey(series))];
     const available=canMeasure(series.kpi);
     const payload=previewData??(available?query?.data?.data:undefined);
     const unit=payload?.ratio?'%':unitFor(series.kpi,definitions);
-    const points=(items:NonNullable<NetworkSeries['points']>)=>items.map(p=>({time:Number(p.t_ns)/1e6,value:number(p.value)?p.value*(unit==='%'?100:1):null}));
+    const points=(items:NonNullable<NetworkSeries['points']>)=>items.map(p=>({key:p.t_ns,time:Number(p.t_ns)/1e6,value:number(p.value)?p.value*(unit==='%'?100:1):null}));
     if(payload?.series?.length)return payload.series.map((group,index)=>({series:{...series,id:series.id+'\0'+group.value,kpi:series.kpi+'\0'+group.value,color:index?('chart-'+((index-1)%5+1)):series.color},query,unit,points:points(group.points),causes:[]}));
     return [{series,query,unit,points:points(payload?.points??[]),causes:payload?.causes??[]}];
   });
+  const xData=measured.find(item=>item.series.id===numericSource?.id);
+  const visible=measured.filter(item=>item.series.id!==numericSource?.id);
   const pointTimes=[...new Set(visible.flatMap(s=>s.points.map(p=>p.time)))].sort((a,b)=>a-b);
   const valueText=(value:number|null|undefined,side:AxisSide)=>value==null?'—':new Intl.NumberFormat(english?'en-GB':'fr-FR',{maximumFractionDigits:graph.axes[side].decimals}).format(value);
   const plotSeries=visible.map(({series,unit,points})=>{
     const requested=configuredStep(series);
     const step=requested===undefined?undefined:boundedKpiStep(bounds,requested);
-    return {...series,unit:unit??'',points,name:seriesName(series,english),color:graphColor(series.color),...(step?{intervalMs:step*1000}:{})};
+    return {...series,unit:unit??'',points,name:seriesName(series,english),color:graphColor(series.color),bucket:String(series.aggregation??aggregation)+'|'+String(step??''),...(step?{intervalMs:step*1000}:{})};
   });
   const adjustedSteps=[...new Set(visible.flatMap(({series})=>{
     const requested=configuredStep(series);
@@ -66,28 +69,74 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,pr
   }))];
   const first=visible[0], newest=first?.points.at(-1)?.value;
   const pie=first?.causes??[], total=pie.reduce((sum,cause)=>sum+cause.sessions,0);
+  const categorical=graph.series[0]?.kpi==='kpi.causes.top';
+  const orderedCauses=graph.xCategorySort==='alphabetical'?[...pie].sort((a,b)=>
+    a.domain.localeCompare(b.domain)||a.value.localeCompare(b.value)):pie;
+  const categories=orderedCauses.map((cause,index)=>({label:cause.domain+' · '+cause.value,index}));
+  const categoryLabel=(index:number)=>categories[index]?.label??'';
+  const xByBucket=new Map(xData?.points.flatMap(({key,value})=>value==null?[]:[[key,value] as const]));
+  const numericData=numericSource?plotSeries.map(series=>({...series,kind:'points' as const,points:series.points.flatMap(point=>{
+    const time=xByBucket.get(point.key);
+    return time==null||point.value==null?[]:[{key:point.key,time,value:point.value}];
+  })})):undefined;
+  const cartesianData=numericData??(categorical&&plotSeries[0]?[{...plotSeries[0],points:orderedCauses.map((cause,index):ChartPoint=>({time:index,value:cause.sessions})),intervalMs:1}]:plotSeries);
+  const extentX=numericData?.reduce((extent,series)=>{
+    for(const point of series.points){
+      extent.min=Math.min(extent.min,point.time);
+      extent.max=Math.max(extent.max,point.time);
+    }
+    return extent;
+  },{min:Infinity,max:-Infinity});
+  const numericSpan=extentX&&Number.isFinite(extentX.min)?extentX.max-extentX.min:undefined;
+  const autoStep=numericSpan?chartStep(numericSpan,false):1;
+  const from=graph.xMin??(extentX&&numericSpan!=null?extentX.min-(numericSpan?autoStep*.25:1):graph.xMax==null?0:graph.xMax-1);
+  const to=graph.xMax??(extentX&&numericSpan!=null?extentX.max+(numericSpan?autoStep*.25:1):from+1);
+  const numericBounds={from:graph.xMin==null&&from>=to?to-1:from,to:graph.xMax==null&&to<=from?from+1:to};
+  const xStep=chartStep(numericBounds.to-numericBounds.from,false,graph.xTicks??4);
+  const numericScale=numericSpan!=null||graph.xMin!=null&&graph.xMax!=null;
+  const numericTicks=numericScale?linearChartTicks(numericBounds.from,numericBounds.to,xStep)
+    :[numericBounds.from,(numericBounds.from+numericBounds.to)/2,numericBounds.to];
+  const numericLabel=(value:number,exact=false)=>value.toLocaleString(english?'en-GB':'fr-FR',
+    exact||graph.xDecimals==null?{maximumSignificantDigits:15}:{maximumFractionDigits:graph.xDecimals})+(xData?.unit==='%'?' %':'');
   const samples=first?.points.flatMap(p=>p.value==null?[]:[p.value])??[];
   const sampleMin=samples.reduce((min,value)=>Math.min(min,value),Infinity);
   const sampleMax=samples.reduce((max,value)=>Math.max(max,value),-Infinity);
-  const binMin=!samples.length?0:sampleMin===sampleMax?sampleMin-.5:sampleMin;
-  const binCount=sampleMin===sampleMax?1:8;
-  const binWidth=!samples.length?1:sampleMin===sampleMax?1:(sampleMax-binMin)/binCount;
+  const config=graph.histogram;
+  const integerBins=samples.every(Number.isSafeInteger)&&(config?.width==null||Number.isSafeInteger(config.width))
+    &&(config?.min==null||Number.isSafeInteger(config.min))&&(config?.max==null||Number.isSafeInteger(config.max));
+  const binMin=config?.min??(samples.length?sampleMin:0);
+  const binMax=config?.max??(samples.length?sampleMax:binMin);
+  const extent=Math.max(integerBins?1:0, binMax-binMin+(integerBins?1:0))||1;
+  const requestedWidth=config?.width??(extent/(config?.bins??8));
+  const binWidth=Math.max(integerBins?1:Number.EPSILON,integerBins?Math.ceil(Math.max(requestedWidth,extent/100)):Math.max(requestedWidth,extent/100))||1;
+  const binCount=Math.min(100,Math.max(1,Math.ceil(extent/binWidth)));
   const bins=Array.from({length:binCount},()=>0);
-  for(const sample of samples){const i=Math.min(binCount-1,Math.floor((sample-binMin)/binWidth));bins[i]=(bins[i]??0)+1;}
+  let observations=0;
+  for(const sample of samples){
+    if(sample<binMin||sample>binMax)continue;
+    const i=Math.min(binCount-1,Math.floor((sample-binMin)/binWidth));
+    bins[i]=(bins[i]??0)+1;
+    observations++;
+  }
   const formatBin=(value:number)=>value.toLocaleString(english?'en-GB':'fr-FR',{maximumSignificantDigits:6});
+  const intervalLabel=(center:number)=>{
+    const start=center-binWidth/2;
+    const end=Math.min(binMax,center+binWidth/2-(integerBins?1:0));
+    return start===end?formatBin(start):formatBin(start)+' – '+formatBin(end);
+  };
   let angle=-Math.PI/2;
-  const ready=graph.kind==='pie'||graph.kind==='donut'?total>0:graph.kind==='histogram'?samples.length>0:visible.some(s=>s.points.some(p=>p.value!=null)||s.causes.length>0);
-  const failed=visible.find(series=>series.query?.isError);
+  const ready=graph.kind==='pie'||graph.kind==='donut'?total>0:graph.kind==='histogram'?observations>0:numericSource?numericSpan!=null:visible.some(s=>s.points.some(p=>p.value!=null)||s.causes.length>0);
+  const failed=measured.find(series=>series.query?.isError);
   const apiStatus=failed?chartRequestError(failed.query?.error,english):undefined;
   const status=previewStatus??(apiStatus?{...apiStatus,partial:ready}
     :!graph.series.length?{text:emptyLabel??(english?'No KPI assigned':'Aucun KPI associé')}
     :!visible.length?{text:english?'No visible series':'Aucune série visible'}
-    :!ready?{text:visible.some(s=>s.query?.isFetching)?(english?'Loading KPI…':'Chargement du KPI…')
+    :!ready?{text:measured.some(s=>s.query?.isFetching)?(english?'Loading KPI…':'Chargement du KPI…')
       :visible.every(s=>!canMeasure(s.series.kpi.split('\0')[0]!))?(english?'KPI unavailable':'KPI indisponible')
       :missingMeasurements(english)}:undefined);
   const axisUnits={
-    left:unitFor(graph.series.find(series=>series.axis==='left')?.kpi??'',definitions)??'',
-    right:unitFor(graph.series.find(series=>series.axis==='right')?.kpi??'',definitions)??'',
+    left:unitFor(graph.series.find(series=>series.id!==numericSource?.id&&series.axis==='left')?.kpi??'',definitions)??'',
+    right:unitFor(graph.series.find(series=>series.id!==numericSource?.id&&series.axis==='right')?.kpi??'',definitions)??'',
   };
   return <div className="visual-graph-view" data-background={graph.background??'panel'}>
     {adjustedSteps.map(step=><p key={step} className="text-xs text-muted-foreground">{adjustedKpiStepLabel(step,english)}</p>)}
@@ -105,21 +154,20 @@ export default function VisualGraphView({definitions=NETWORK_KPIS,previewData,pr
         return <path key={i} d={`M90 70 L${90+54*Math.cos(a)} ${70+54*Math.sin(a)} A54 54 0 ${angle-a>Math.PI?1:0} 1 ${90+54*Math.cos(Math.min(angle,a+2*Math.PI-0.00001))} ${70+54*Math.sin(Math.min(angle,a+2*Math.PI-0.00001))} Z`} fill={color}><title>{item.domain} · {item.value} · {item.sessions}</title></path>;})}
       {graph.kind==='donut'&&<circle cx="90" cy="70" r="31" fill="var(--card)"/>}
     </svg>}
-    {graph.kind==='histogram'&&<PolarisCartesian status={status} xLabels={samples.length>0}
+    {graph.kind==='histogram'&&<PolarisCartesian status={status} xLabels={observations>0}
       label={t('Histogramme des tranches observées')} english={english} grid={graph.grid} xGrid={graph.xGrid!==false} tooltip={graph.tooltip}
-      bounds={{from:binMin,to:binMin+binWidth*binCount}} xValues={Array.from({length:binCount+1},(_,i)=>binMin+binWidth*i)}
-      timeLabel={value=>formatBin(value)+(first?.unit?' '+first.unit:'')}
-      tooltipLabel={value=>formatBin(value-binWidth/2)+' – '+formatBin(value+binWidth/2)+(first?.unit?' '+first.unit:'')}
-      axes={{left:{title:t('Effectif')}}} barSpan={binWidth}
-      data={samples.length&&first?[{id:first.series.id,name:seriesName(first.series,english),color:graphColor(first.series.color),axis:'left',kind:'bar',unit:t('tranches'),
-        points:bins.map((value,i)=>({time:binMin+(i+.5)*binWidth,value}))}]:[]}/>}
-    {graph.kind==='cartesian'&&<PolarisCartesian status={status} axisUnits={axisUnits} data={plotSeries} bounds={bounds} zone={active.zone} english={english} label={t('Graphique multi-KPI')}
-      axes={graph.axes} grid={graph.grid} xGrid={graph.xGrid!==false} xLabels={graph.xLabels!==false} tooltip={graph.tooltip} crosshair={graph.crosshair??graph.tooltip}
-      {...(graph.xTicks!=null?{xTicks:graph.xTicks}:{})} timeOnly={graph.xFormat==='time'} showNames={graph.seriesLabels===true} showCurrent={graph.showCurrent===true}
+      bounds={{from:binMin,to:binMin+binWidth*binCount}} xValues={Array.from({length:binCount},(_,i)=>binMin+binWidth*(i+.5))}
+      timeLabel={intervalLabel} tooltipLabel={intervalLabel} xTitle={[graph.xTitle,first?.unit].filter(Boolean).join(" · ")}
+      axes={{left:{...graph.axes.left,title:graph.axes.left.title||t(config?.percent?'Fréquence':'Effectif')}}} barSpan={binWidth}
+      data={observations&&first?[{id:first.series.id,name:seriesName(first.series,english),color:graphColor(first.series.color),axis:'left',kind:'bar',unit:config?.percent?'%':t('tranches'),
+        points:bins.map((count,i)=>({time:binMin+(i+.5)*binWidth,value:config?.percent?count/observations*100:count}))}]:[]}/>}
+    {graph.kind==='cartesian'&&<PolarisCartesian status={status} axisUnits={axisUnits} data={cartesianData} bounds={numericSource?numericBounds:categorical?{from:-.5,to:Math.max(.5,categories.length-.5)}:bounds} zone={active.zone} english={english} label={t('Graphique multi-KPI')}
+      axes={graph.axes} stackBars={graph.stackBars===true} xTitle={numericSource?[graph.xTitle||seriesName(numericSource,english),xData?.unit].filter(Boolean).join(' · '):graph.xTitle} grid={graph.grid} xGrid={graph.xGrid!==false} xLabels={graph.xLabels!==false&&(!numericSource||numericScale)&&(!categorical||categories.length>0)} tooltip={graph.tooltip} crosshair={graph.crosshair??graph.tooltip}
+      {...(graph.xTicks!=null?{xTicks:graph.xTicks}:{})} {...(numericSource?{xValues:numericTicks,timeLabel:numericLabel,tooltipLabel:value=>numericLabel(value,true)}:categorical?{xValues:categories.length?categories.map(item=>item.index):[0],timeLabel:value=>{const label=categoryLabel(value);return label.length>16?label.slice(0,15)+'…':label;},tooltipLabel:categoryLabel}: {})} timeOnly={graph.xFormat==='time'} showNames={graph.seriesLabels===true} showCurrent={graph.showCurrent===true}
       thresholds={graph.showThresholds===false?[]:graph.thresholds.map(item=>({...item,color:graphColor(item.color)}))}
-      onZoom={(from,to)=>setZoom(zoomRange(from,to,active.zone)??undefined)}/>}
+      {...(numericSource||categorical?{}:{onZoom:(from:number,to:number)=>setZoom(zoomRange(from,to,active.zone)??undefined)})}/>}
     </div>
-    {graph.legend&&<ChartLegend items={graph.series.filter(s=>s.visible).map(s=>({id:s.id,name:seriesName(s,english),color:graphColor(s.color),visible:!hidden.includes(s.id)}))}
+    {graph.legend&&<ChartLegend items={graph.series.filter(s=>s.visible&&s.id!==numericSource?.id).map(s=>({id:s.id,name:seriesName(s,english),color:graphColor(s.color),...(graph.kind==='cartesian'?{kind:s.kind}:{}),visible:!hidden.includes(s.id)}))}
       onToggle={id=>setHidden(items=>items.includes(id)?items.filter(item=>item!==id):[...items,id])}/>}
     {zoom&&<div className="visual-legend"><button type="button" onClick={()=>setZoom(undefined)}>{t('Réinitialiser le zoom')}</button></div>}
   </div>;

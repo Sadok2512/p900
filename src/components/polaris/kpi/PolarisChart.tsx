@@ -1,3 +1,4 @@
+import type { SeriesKind } from './visual-graph';
 import type { CSSProperties } from 'react';
 import { PolarisApiError } from '@/lib/polaris-api/client';
 import type { TimeRange } from './time-range';
@@ -75,10 +76,10 @@ export function ChartTooltip({title,rows,atEnd=false}:{
   </div>;
 }
 
-export function ChartLegend({items,onToggle}:{items:{id:string;name:string;color:string;visible:boolean}[];onToggle:(id:string)=>void}) {
+export function ChartLegend({items,onToggle}:{items:{id:string;name:string;color:string;visible:boolean;kind?:SeriesKind}[];onToggle:(id:string)=>void}) {
   return <div className="polaris-chart-legend">
     {items.map(item=><button type="button" key={item.id} aria-pressed={item.visible} title={item.name} onClick={()=>onToggle(item.id)}>
-      <i aria-hidden="true" style={{background:item.color}}/>{item.name}
+      <i aria-hidden="true" data-series-kind={item.kind} style={{background:item.color}}/>{item.name}
     </button>)}
   </div>;
 }

@@ -17,19 +17,21 @@ export const graphColor = (color:string) => {
   return token ? `var(--${SERIES_COLOR_TOKENS[token]})` : color;
 };
 export const KPI_SERIES_PALETTE = SERIES_COLORS.map(graphColor);
-export type SeriesKind = 'line'|'bar'|'points'|'area'|'line-points';
+export type SeriesKind = 'line'|'bar'|'points'|'area'|'line-points'|'area-points'|'step';
 export type GraphKind = 'cartesian'|'pie'|'donut'|'card'|'gauge'|'table'|'histogram';
 export type AxisSide = 'left'|'right';
 export type Axis = { title:string; min:number|null; max:number|null; decimals:number; logarithmic:boolean; enabled?:boolean };
 export type GraphSeries = {
   id:string; kpi:string; alias:string; color:string; kind:SeriesKind; axis:AxisSide; visible:boolean;
   aggregation?:TemporalAggregation; dash:'solid'|'dashed'|'dotted'; width:number; opacity:number; pointSize:number; pointShape:'circle'|'square'; barWidth:number;
+  areaOpacity?:number; areaColor?:string; areaBorder?:boolean; barRadius?:number; maxBarWidth?:number; barLabels?:boolean;
 };
 export type Graph = {
   id:string; legacyStep?:number; refreshSeconds?:number; series:GraphSeries[]; kind:GraphKind; axes:Record<AxisSide,Axis>;
   time:GraphTimeRange; aggregation:GraphAggregation; showTitle:boolean; legend:boolean; grid:boolean; tooltip:boolean;
-  xLabels?:boolean; xTicks?:number; xFormat?:'date-time'|'time'; background?:'panel'|'workspace';
-  xGrid?:boolean; crosshair?:boolean; showThresholds?:boolean; seriesLabels?:boolean; showCurrent?:boolean;
+  xSeries?:string; xMin?:number; xMax?:number; xDecimals?:number; xCategorySort?:'observed'|'alphabetical'; xTitle?:string; xLabels?:boolean; xTicks?:number; xFormat?:'date-time'|'time'; background?:'panel'|'workspace';
+  stackBars?:boolean; xGrid?:boolean; crosshair?:boolean; showThresholds?:boolean; seriesLabels?:boolean; showCurrent?:boolean;
+  histogram?:{bins?:number; width?:number; min?:number; max?:number; percent?:boolean};
   thresholds:{value:number;label:string;color:string;axis:AxisSide;dash:GraphSeries['dash']}[];
 };
 // getRandomValues is available on the lab's plain HTTP origin.
@@ -44,7 +46,7 @@ export function newGraphId():string {
 export const KPI_DRAG = 'application/x-polaris-kpi';
 export const unitFor = (id:string,definitions:readonly CatalogueKpi[]=[])=>(definitions.find(kpi=>kpi.id===id)??NETWORK_KPIS.find(kpi=>kpi.id===id))?.unit;
 export const graphSeries = (kpi:string,index:number,axis:AxisSide='left'):GraphSeries => ({
-  id:newGraphId(),kpi,alias:'',color:SERIES_COLORS[index%SERIES_COLORS.length]??SERIES_COLORS[0],kind:'line',axis,visible:true,dash:'solid',width:1.75,opacity:1,pointSize:3,pointShape:'circle',barWidth:0.65,
+  id:newGraphId(),kpi,alias:'',color:SERIES_COLORS[index%SERIES_COLORS.length]??SERIES_COLORS[0],kind:'line',axis,visible:true,dash:'solid',width:2,opacity:1,pointSize:3,pointShape:'circle',barWidth:0.65,
 });
 const axis = ():Axis=>({title:'',min:null,max:null,decimals:2,logarithmic:false});
 export function createGraph(series:GraphSeries[] = []):Graph {
@@ -60,9 +62,26 @@ export function accepts(graph:Graph,kpi:string,side:AxisSide,except?:string,defi
 }
 export function graphKinds(graph:Graph,definitions:readonly CatalogueKpi[]=[]):GraphKind[] {
   if(graph.series.length===0)return ['cartesian','table'];
-  if(graph.series[0]?.kpi==='kpi.causes.top')return ['pie','donut','table'];
+  if(graph.series[0]?.kpi==='kpi.causes.top')return ['pie','donut','table','cartesian'];
   if(graph.series.length===1)return unitFor(graph.series[0]!.kpi,definitions)==='%'?['cartesian','card','gauge','histogram','table']:['cartesian','card','histogram','table'];
   return ['cartesian','table'];
 }
-export const cloneGraph=(g:Graph):Graph=>({...structuredClone(g),id:newGraphId(),series:g.series.map(s=>({...s,id:newGraphId()}))});
+export function numericXOptions(graph:Graph):GraphSeries[] {
+  if(graph.kind!=='cartesian'||graph.series.length<2)return [];
+  const interval=graph.series[0]?.aggregation??graph.aggregation;
+  if(!graph.series.every(series=>NETWORK_KPIS.some(kpi=>kpi.id===series.kpi&&kpi.id!=='kpi.causes.top')
+    &&(series.aggregation??graph.aggregation)===interval&&(!graph.legacyStep||!!series.aggregation===!!graph.series[0]?.aggregation)))return [];
+  return graph.series.filter(series=>graph.series.some(other=>other.kpi!==series.kpi));
+}
+
+export function cloneGraph(graph:Graph):Graph {
+  const copy=structuredClone(graph);
+  copy.id=newGraphId();
+  for(const series of copy.series){
+    const id=newGraphId();
+    if(copy.xSeries===series.id)copy.xSeries=id;
+    series.id=id;
+  }
+  return copy;
+}
 export type DashboardVisual = { time?:import('./time-range').TimeRange; aggregation?:TemporalAggregation };

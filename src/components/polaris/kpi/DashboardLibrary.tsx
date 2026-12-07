@@ -19,7 +19,7 @@ import { DEFAULT_DASHBOARD_GRAPH_RANGE, prepareDashboardEdit } from './dashboard
 import DashboardGraphEditor, { DashboardDetailsEditor } from './DashboardGraphEditor';
 import { GraphResources } from './GraphSettings';
 import DashboardGrid from './DashboardGrid';
-import { accepts, cloneGraph, createGraph, graphKinds, graphSeries, type Graph } from './visual-graph';
+import { accepts, cloneGraph, createGraph, graphKinds, graphSeries, numericXOptions, type Graph } from './visual-graph';
 import { DEFAULT_AGGREGATION } from './temporal-aggregation';
 import './dashboard-library.css';
 
@@ -216,7 +216,10 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
     if(graph.series.length>=12){setError('Limite de douze séries par graphique atteinte.');return;}
     const axis=accepts(graph,kpi,'left',undefined,definitions)?'left':accepts(graph,kpi,'right',undefined,definitions)?'right':undefined;
     if(!axis){setError('Unités incompatibles avec les axes de ce graphique.');return;}
-    const updated={...graph,series:[...graph.series,graphSeries(kpi,graph.series.length,axis)]};
+    const series=graphSeries(kpi,graph.series.length,axis);
+    if(graph.xSeries)series.kind='points';
+    const updated={...graph,series:[...graph.series,series]};
+    if(graph.xSeries&&!numericXOptions(updated).some(item=>item.id===graph.xSeries)){setError('Le KPI doit utiliser les mêmes tranches pour l’axe X numérique.');return;}
     if(!graphKinds(updated,definitions).includes(updated.kind))updated.kind=graphKinds(updated,definitions)[0]!;
     if(editingTarget)setSettings({...editingTarget,graph:updated});
     else updateWidgets(draft.widgets.map((item,i)=>i===target?{...item,graph:updated}:item));
@@ -268,7 +271,7 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
         {isEditing&&draft&&<>
           <Button variant="ghost" className={control} disabled={pending||draft.widgets.length>=24} onClick={()=>addWidget()}><Plus size={14}/>{t('Ajouter un graphique')}</Button>
           <Button variant="ghost" className={control} disabled={pending} onClick={()=>{setDraft(undefined);setPreview(false);resetSelection();}}>{t('Annuler')}</Button>
-          <Button variant="ghost" className={control+' dashboard-primary'} disabled={pending||!canEdit(draft)||!!settings} onClick={()=>void commit(()=>dashboardWrite(draft,draft),'view')}>{t('Enregistrer')}</Button>
+          <Button variant="ghost" className={control+' dashboard-primary'} disabled={pending||!canEdit(draft)||settings?.kind==='dashboard'} onClick={()=>void commit(()=>dashboardWrite(draft,draft),'view')}>{t('Enregistrer')}</Button>
         </>}
         {!id&&list.data&&<span className="text-[12px] text-muted-foreground tabular-nums whitespace-nowrap">{rows.length} {t(rows.length===1?'tableau de bord':'tableaux de bord')}</span>}
         {!id&&<div className="query-toolbar-actions"><Button variant="ghost" className={control+' query-primary'} disabled={!write||pending||list.isError} onClick={()=>ask('create')}><Plus className="size-3.5" aria-hidden="true"/>{t('Nouveau tableau de bord')}</Button></div>}
@@ -290,8 +293,7 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
       </div>}
       {error&&<p role="alert" className="px-3 py-2 text-sm text-danger">{t(error)}</p>}
       {id ? detail.isError ? <p role="alert" className="p-3 text-sm text-danger">{t(getError(detail.error))}</p>:!current?<p role="status" className="p-3 text-sm">{t('Chargement du tableau de bord…')}</p>:<>
-        <DashboardGrid widgets={current.widgets.map(widget=>editor&&widget.graph?.id===editor.graph.id
-          ? {...widget,graph:editor.graph,title:editor.title}:widget)}
+        <DashboardGrid widgets={current.widgets}
           editable={isEditing} selected={editor?.graph.id??selectedGraph} fullscreen={fullGraph}
           onFocus={setSelectedGraph} onFullscreen={setFullGraph} onPlace={place} onKpi={addKpi} onEdit={configure}
           onDuplicate={index=>{const widget=draft?.widgets[index];if(widget)duplicateWidget(widget);}}
@@ -363,7 +365,7 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
       onGraph={graph=>setSettings({...editor,graph})} onTitle={title=>setSettings({...editor,title})}
       onApply={(graph,title)=>{
         setDraft(current=>current?{...current,widgets:current.widgets.map(widget=>widget.graph?.id===graph.id?{...widget,graph,title}:widget)}:current);
-        closeSettings();
+        setSettings({kind:'widget',graph,title});
       }}/>}
     {dialog&&<div className="dashboard-overlay" onMouseDown={event=>{if(event.target===event.currentTarget&&!pending){setDialog(undefined);setError('');}}}><form className="dashboard-dialog dashboard-create" role="dialog" aria-modal="true" aria-label={t(actions[dialog.action])} onSubmit={event=>{
       event.preventDefault(); const {action,target,fields}=dialog;

@@ -4,7 +4,7 @@ import { dashboardGraphAggregation, dashboardGraphTime, widgetAggregation, widge
 import { NETWORK_KPIS } from './network-kpis';
 import { DEFAULT_AGGREGATION } from './temporal-aggregation';
 import { DEFAULT_TIME_RANGE, rangeValidation, type TimeRange } from './time-range';
-import { accepts, createGraph, graphKinds, graphSeries, type Graph } from './visual-graph';
+import { accepts, createGraph, graphKinds, graphSeries, numericXOptions, type Graph } from './visual-graph';
 
 export const DEFAULT_DASHBOARD_GRAPH_RANGE={mode:'relative',minutes:60,zone:'UTC'} satisfies TimeRange;
 
@@ -38,6 +38,15 @@ export function prepareDashboardEdit(dashboard:Dashboard):Dashboard {
 export function validateGraphDraft(graph:Graph,now:number,definitions:readonly CatalogueKpi[]=[]):string|undefined {
   if(graph.time.mode==='global'||graph.aggregation==='global'||rangeValidation(graph.time,now))return 'La période du graphique est invalide.';
   if(!graphKinds(graph,definitions).includes(graph.kind)||graph.series.some(series=>!accepts(graph,series.kpi,series.axis,series.id,definitions)))return 'Les séries ou les axes sont incompatibles.';
+  if(graph.kind==='cartesian'&&graph.xSeries&&(!numericXOptions(graph).some(series=>series.id===graph.xSeries)||
+    graph.series.some(series=>series.id!==graph.xSeries&&series.kind!=='points')))return 'Le nuage de points exige des tranches communes et des séries Y en mode points.';
+  if(graph.xMin!=null&&graph.xMax!=null&&graph.xMin>=graph.xMax)return 'Les limites de l’axe sont invalides.';
+  const bins=graph.histogram;
+  if(graph.kind==='histogram'&&bins&&(
+    bins.bins!=null&&(!Number.isInteger(bins.bins)||bins.bins<1||bins.bins>100)||
+    bins.width!=null&&(!Number.isFinite(bins.width)||bins.width<=0)||
+    bins.min!=null&&bins.max!=null&&bins.min>=bins.max
+  ))return 'Les classes de l’histogramme sont invalides.';
   for(const axis of Object.values(graph.axes)){
     if(axis.min!=null&&!Number.isFinite(axis.min)||axis.max!=null&&!Number.isFinite(axis.max)||
       axis.min!=null&&axis.max!=null&&axis.min>=axis.max||

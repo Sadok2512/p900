@@ -69,7 +69,7 @@ export default function DashboardGraphEditor({ definitions, userKpis, graph, tit
     onApply(graph,title.trim());
   }}>
     <GraphSettings definitions={definitions} userKpis={userKpis} graph={graph} title={title} range={graph.time}
-      aggregation={graph.aggregation} localWorkspace={localWorkspace} now={now} english={english} t={panel.t}
+      aggregation={graph.aggregation} now={now} english={english} t={panel.t}
       onGraph={next=>{setError('');onGraph(next);}} onTitle={onTitle}
       onTimeValidity={valid=>{setTimeValid(valid);if(valid)setError('');}}/>
   </SettingsPanel>;
