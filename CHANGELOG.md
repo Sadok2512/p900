@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.70 — 2026-12-07
+
+- Ajoute les séries KPI agrégées par tranche et dimension, dont Cause + Cell ID, avec empilements contrôlés.
+- Aligne les sept jours UTC de l’activité de capture sur l’horodatage des métriques Analyzer.
+
 ## 2.10.68 — 2026-12-07
 
 - Ajoute les réglages avancés par série et conserve le panneau ouvert après application.

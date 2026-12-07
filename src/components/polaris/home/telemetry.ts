@@ -40,7 +40,10 @@ export function captureActivity(samples: CaptureSample[], currentBps: number | n
 
 /** Seven UTC calendar days; only explicit daily totals, never cumulative counters or live rates. */
 export function dailyCaptureActivity(metrics: Telemetry, now = Date.now()) {
-  const today = new Date(now);
+  // The backend buckets are relative to its own UTC snapshot, not the browser clock.
+  const observed = nonNegative(metrics?.['observed_at_epoch_s']);
+  const snapshot = observed === null ? null : new Date(observed * 1000);
+  const today = snapshot && Number.isFinite(snapshot.getTime()) ? snapshot : new Date(now);
   const end = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
   const served = metrics?.['capture_activity_daily'];
   const totals = new Map<string, number | null>();
