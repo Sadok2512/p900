@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.69 — 2026-12-07
+
+- Réorganise l’Accueil, mutualise son graphique de capture et sépare les indicateurs LIVE et CAPTURING.
+
 ## 2.10.68 — 2026-12-07
 
 - Ajoute les réglages avancés par série et conserve le panneau ouvert après application.
