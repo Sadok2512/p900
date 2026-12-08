@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.77 — 2026-12-08
+
+- Nouvelle page de connexion : ciel nocturne, formulaire épuré, choix FR/EN, champs obligatoires signalés et numéro de version affiché.
+
 ## 2.10.76 — 2026-12-08
 
 - Réunit la refonte de Live Trace (2.10.75) et l’espace de travail des widgets (2.10.74) : fusion simple, sans changement de code hors version.
