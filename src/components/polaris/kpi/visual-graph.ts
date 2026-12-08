@@ -91,4 +91,4 @@ export function cloneGraph(graph:Graph):Graph {
   }
   return copy;
 }
-export type DashboardVisual = { columns?:1|2|3; time?:import('./time-range').TimeRange; aggregation?:TemporalAggregation };
+export type DashboardVisual = { columns?:1|2|3; technology?:'ALL'|'LTE'|'NR'; time?:import('./time-range').TimeRange; aggregation?:TemporalAggregation };

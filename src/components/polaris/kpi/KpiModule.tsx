@@ -49,6 +49,9 @@ const WORKSPACE_EN = {
   'Réglages du tableau de bord': 'Dashboard settings',
   'Tableau de bord': 'Dashboard',
   'Le nom est obligatoire.': 'Name is required.',
+  'Retour au tableau de bord': 'Back to dashboard',
+  'Plein écran': 'Full screen',
+
   'Filtres du KPI': 'KPI filters',
   'Grouper par': 'Group by',
   'Toutes les valeurs': 'All values',
