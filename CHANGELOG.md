@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.98 — 2026-12-08
+
+- Fusion simple de `main` Lovable jusqu’à `02bedd0` (6 commits de `58c3a95` à `02bedd0` : Catalogue KPI, en-tête, Dashboard Builder Lecture / Édition / Plein écran, bibliothèque des dashboards, bouton Supprimer) au-dessus de la 2.10.97 `105267e` (ordre cœur OIRAN-POLARIS #14 7533415626). Aucun conflit ; l’adresse du lab ne figure dans aucun test (seule la valeur par défaut de `$.ts` reste).
+
 ## 2.10.97 — 2026-12-08
 
 Tête Web unique (ordre cœur OIRAN-POLARIS #14, fusion par CLAUDE2 à la place de la session simulation), au-dessus de la 2.10.95 servie (`10a28a7` = `main` `6080bdc`) :
