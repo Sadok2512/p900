@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.91 — 2026-12-08
+
+- Relais de l’aperçu : origine TLS distincte (`POLARIS_UPSTREAM_TLS_URL`) et autorité du vhost du lab (`POLARIS_UPSTREAM_HOST`) ; formulaire de connexion plus petit (commits Lovable `05500f8`, `ec3942c`, `5e01856`, `924c8a3`, intégrés par fusion simple).
+
 ## 2.10.88 — 2026-12-08
 
 - Page de connexion : l’image de fond est servie depuis le dépôt (`public/polaris-login-background.webp`) et s’affiche donc aussi sur le lab (commits `e367a02` et `1a60c0f` de la branche principale, intégrés par fusion simple).
