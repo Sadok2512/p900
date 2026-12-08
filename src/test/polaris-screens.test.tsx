@@ -844,7 +844,7 @@ describe('main screens with simulated REST responses',()=>{
   it('previews the optional cell-reference columns only when the file fills them and refuses a file over 50 MiB', async()=>{
     const csv='technology,mcc,mnc,gnb_id,gnb_id_length,nci,enb_id,eci,cell_id,latitude,longitude,height,azimuth,vendor,plaque,dor,city,site_type,arcep_category\n5G,001,01,100,22,1638407,,,7,48.1,2.1,32.5,120,VendorA,PlaqueA,DorA,VilleA,TGV,CatA\n';
     fetcher.mockImplementation(async (url:string)=>{
-      if(String(url).includes('/cell-reference?dry_run=true')) return new Response(JSON.stringify({data:{valid_rows:1,errors:[],snapshot_id:'snapshot-test',cells_by_technology:{'5G':1},preview:[{technology:'5G',mcc:'001',mnc:'01',gnb_id:100,nci:1638407,cell_id:7,latitude:48.1,longitude:2.1,height:32.5,azimuth:120,vendor:'VendorA',plaque:null,dor:'DorA',city:'VilleA',site_type:'TGV',arcep_category:'CatA'}]},meta:{}}),{headers:{'Content-Type':'application/json'}});
+      if(String(url).includes('/cell-reference?dry_run=true')) return new Response(JSON.stringify({data:{valid_rows:2500,errors:[],snapshot_id:'snapshot-test',cells_by_technology:{'5G':2500},preview:[{technology:'5G',mcc:'001',mnc:'01',gnb_id:100,nci:1638407,cell_id:7,latitude:48.1,longitude:2.1,height:32.5,azimuth:120,vendor:'VendorA',plaque:null,dor:'DorA',city:'VilleA',site_type:'TGV',arcep_category:'CatA'}]},meta:{}}),{headers:{'Content-Type':'application/json'}});
       const path=String(url).replace('/api/v1','').split('?')[0]??'';
       return new Response(JSON.stringify({data:payloads[path]??[],meta:{total:1}}),{headers:{'Content-Type':'application/json'}});
     });
@@ -853,6 +853,9 @@ describe('main screens with simulated REST responses',()=>{
     const file=new File([csv],'cells.csv',{type:'text/csv'}); Object.defineProperty(file,'text',{value:()=>Promise.resolve(csv)});
     fireEvent.change(screen.getByLabelText('Fichier CSV du référentiel'),{target:{files:[file]}});
     expect(await screen.findByText('VendorA')).toBeInTheDocument();
+    expect(screen.getByText('Aperçu : 1 premières cellules sur 2500. L’import enregistre toutes les cellules.')).toBeInTheDocument();
+    const dryRun=fetcher.mock.calls.find(([url])=>String(url).includes('dry_run=true'));
+    expect(dryRun?.[1]?.headers).toMatchObject({'Content-Type':'text/csv'});
     for(const label of ['Hauteur (m)','Azimut (°)','Constructeur','DOR','Ville','Type','Catégorie ARCEP']) expect(screen.getByRole('columnheader',{name:label})).toBeInTheDocument();
     expect(screen.queryByRole('columnheader',{name:'Plaque'})).not.toBeInTheDocument();
     for(const text of ['32.5','120','DorA','VilleA','TGV','CatA']) expect(screen.getByText(text)).toBeInTheDocument();

@@ -258,8 +258,9 @@ export const usePacketDecoded = (captureId?: unknown, packetNumber?: unknown, en
 export const useAdminUsers = () => useResource<RecordData[]>('/users', {}, true, false);
 export const useAdminRoles = () => useResource<RecordData[]>('/roles', {}, true, false);
 export const useAuditLog = () => useResource<RecordData[]>('/audit', {}, true, false);
-// A national reference (up to 50 MiB) is uploaded twice, dry run then import: allow five minutes each.
-const CELL_REFERENCE_UPLOAD_TIMEOUT_MS = 300_000;
+// A national reference (up to 50 MiB) is uploaded twice, dry run then import. Four minutes each:
+// the lab proxy stops receiving a request at five minutes, so the screen must give up first.
+const CELL_REFERENCE_UPLOAD_TIMEOUT_MS = 240_000;
 export const useCellReference = () => useResource<CellReferenceList>('/cell-reference', {}, true, false);
 export function useCellReferenceValidation() {
   return useMutation({mutationFn:(csv:string)=>request<CellReferenceReport>('/cell-reference',{method:'POST',params:{dry_run:true},rawBody:csv,contentType:'text/csv',timeoutMs:CELL_REFERENCE_UPLOAD_TIMEOUT_MS})});

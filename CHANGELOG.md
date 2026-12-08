@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.85 — 2026-12-08
+
+- Référentiel cellules : le délai d’envoi passe de 5 à 4 minutes, sous la limite de 5 minutes du proxy du lab.
+- Référentiel cellules : l’aperçu indique qu’il ne montre que les premières cellules quand le fichier en contient davantage.
+
 ## 2.10.84 — 2026-12-08
 
 - Référentiel cellules : la limite d’import passe de 5 à 50 Mo, comme l’Analyzer ; l’envoi dispose de cinq minutes.
