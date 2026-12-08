@@ -54,7 +54,7 @@ async function relay({ request, params }: { request: Request; params: { _splat?:
       // A live stream stays open by design; only ordinary requests are bounded.
       signal: headers.get('accept')?.includes('text/event-stream') ? null : AbortSignal.timeout(10000),
     })
-    const out = new Headers()
+    const out = new Headers({ 'x-polaris-relay': authority ? 'authority-v1' : 'fetch-v1' })
     for (const h of PASS_RES) { const v = res.headers.get(h); if (v) out.set(h, v) }
     for (const cookie of res.headers.getSetCookie()) out.append('set-cookie', browserCookie(cookie))
     return new Response(res.body, { status: res.status, headers: out })
