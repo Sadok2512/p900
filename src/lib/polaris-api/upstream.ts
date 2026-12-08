@@ -17,7 +17,8 @@ export function sameOriginWrite(method: string, headers: Headers, requestUrl: st
   const site = headers.get('sec-fetch-site')
   if (site) return site === 'same-origin' || site === 'none'
   const origin = headers.get('origin')
-  if (!origin) return true
+  // Closed by default: a write that names neither its fetch site nor its origin is refused.
+  if (!origin) return false
   let host: string
   try { host = new URL(origin).host } catch { return false }
   return [headers.get('x-forwarded-host'), headers.get('host'), new URL(requestUrl).host].includes(host)
