@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.10.95 — 2026-12-08
+
+- Relais de l’aperçu : l’autorité du lab est déduite de son adresse configurée, et la réponse porte `x-polaris-relay` pour vérifier le mode utilisé (commits Lovable `73e1a60` et `3a5752e`, intégrés par fusion simple).
+- Tests du relais : l’adresse du lab, réintroduite par ces commits, est de nouveau remplacée par une adresse de documentation ; la règle est ajoutée à `AGENTS.md`.
+
+## 2.10.93 — 2026-12-08
+
+- Tests du relais : l’adresse du lab est remplacée par une adresse de documentation (`192.0.2.10`). La valeur par défaut du relais est gardée pour l’aperçu, avec une note pour son retrait.
+- Relais de l’aperçu : le vhost multi-utilisateur du lab est choisi par `node:https` quand `POLARIS_UPSTREAM_HOST` est défini (commit Lovable `54228e6`, intégré par fusion simple).
+
+## 2.10.91 — 2026-12-08
+
+- Relais de l’aperçu : origine TLS distincte (`POLARIS_UPSTREAM_TLS_URL`) et autorité du vhost du lab (`POLARIS_UPSTREAM_HOST`) ; formulaire de connexion plus petit (commits Lovable `05500f8`, `ec3942c`, `5e01856`, `924c8a3`, intégrés par fusion simple).
+
+## 2.10.88 — 2026-12-08
+
+- Page de connexion : l’image de fond est servie depuis le dépôt (`public/polaris-login-background.webp`) et s’affiche donc aussi sur le lab (commits `e367a02` et `1a60c0f` de la branche principale, intégrés par fusion simple).
+
 ## 2.10.86 — 2026-12-08
 
 - Référentiel cellules : le compteur d’erreurs affiche le total réel (`error_count`) quand l’Analyzer n’en liste que les 1 000 premières, et le dit au-dessus du tableau.

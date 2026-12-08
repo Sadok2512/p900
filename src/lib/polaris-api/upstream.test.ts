@@ -3,7 +3,7 @@ import { browserCookie, labAuthority, sameOriginWrite, upstreamAuthority, viaHos
 
 describe('relay upstream host', () => {
   it('maps a bare lab IP to a hostname the edge accepts', () => {
-    expect(viaHostname('http://151.242.147.49:8091')).toBe('http://151-242-147-49.sslip.io:8091')
+    expect(viaHostname('http://192.0.2.10:8091')).toBe('http://192-0-2-10.sslip.io:8091')
   })
   it('leaves named hosts unchanged', () => {
     expect(viaHostname('https://lab.example.org')).toBe('https://lab.example.org')
@@ -13,7 +13,7 @@ describe('relay upstream host', () => {
     expect(viaHostname('https://192.0.2.10:8443')).toBe('https://192.0.2.10:8443')
   })
   it('allows a separate lab vhost without accepting a URL or header injection', () => {
-    expect(upstreamAuthority('151.242.147.49')).toBe('151.242.147.49')
+    expect(upstreamAuthority('192.0.2.10')).toBe('192.0.2.10')
     expect(upstreamAuthority('lab.example.org:8443')).toBe('lab.example.org:8443')
     expect(upstreamAuthority(undefined)).toBeNull()
     expect(upstreamAuthority('https://lab.example.org')).toBeNull()
@@ -21,10 +21,10 @@ describe('relay upstream host', () => {
     expect(upstreamAuthority('lab.example.org\r\nX-Test: bad')).toBeNull()
   })
   it('inherits the lab authority from its configured origin when TLS uses another name', () => {
-    expect(labAuthority('https://tls.example.org', 'https://151.242.147.49/')).toBe('151.242.147.49')
-    expect(labAuthority(undefined, 'https://151.242.147.49/')).toBeNull()
+    expect(labAuthority('https://tls.example.org', 'https://192.0.2.10/')).toBe('192.0.2.10')
+    expect(labAuthority(undefined, 'https://192.0.2.10/')).toBeNull()
     expect(labAuthority('https://tls.example.org', 'invalid')).toBeNull()
-    expect(labAuthority('https://tls.example.org', 'https://151.242.147.49/', 'lab.example.org')).toBe('lab.example.org')
+    expect(labAuthority('https://tls.example.org', 'https://192.0.2.10/', 'lab.example.org')).toBe('lab.example.org')
   })
 })
 

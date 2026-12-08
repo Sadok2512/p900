@@ -37,6 +37,7 @@ async function fetchWithAuthority(url: string, request: Request, headers: Header
 async function relay({ request, params }: { request: Request; params: { _splat?: string } }) {
   if (!sameOriginWrite(request.method, request.headers, request.url)) return Response.json({ error: { code: 'CROSS_ORIGIN_FORBIDDEN', message: 'Origine refusée' } }, { status: 403, headers: { 'cache-control': 'no-store' } })
   const tlsOrigin = process.env['POLARIS_UPSTREAM_TLS_URL']
+  // TODO(cœur): retirer la valeur par défaut quand POLARIS_UPSTREAM_URL est défini dans Lovable ; le relais répondra alors 502 s'il n'est pas configuré.
   const labOrigin = process.env['POLARIS_UPSTREAM_URL'] ?? 'http://151.242.147.49:8091'
   const upstream = viaHostname((tlsOrigin ?? labOrigin).replace(/\/$/, ''))
   const path = (params._splat ?? '').split('/').filter((s) => s && s !== '..').map(encodeURIComponent).join('/')

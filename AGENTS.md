@@ -58,3 +58,4 @@ use the editor.
 - Dashboard widget actions, selection outline and resize handles are absolutely positioned overlays; they never reserve content space, so View and Edit render identical dimensions.
 - Probe dialogs keep JSON previews inside the form scroll area; preview-only light/dark tokens avoid changing the app theme.
 - App media that must display on the lab server lives as real files under public/ and is referenced by root path, never by a Lovable asset pointer; /__l5e asset URLs do not exist outside Lovable hosting.
+- Never write the lab's real address or hostname in tests, comments or documentation; use an RFC 5737 documentation address (192.0.2.x) or example.org. The only tolerated occurrence is the relay's default upstream in src/routes/api/v1/$.ts, due to be removed once POLARIS_UPSTREAM_URL is set.
