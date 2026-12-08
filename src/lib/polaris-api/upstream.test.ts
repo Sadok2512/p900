@@ -28,3 +28,10 @@ it('accepts writes only from the app itself', () => {
   expect(sameOriginWrite('DELETE', new Headers({ origin: 'https://other.invalid' }), url)).toBe(false)
   expect(sameOriginWrite('POST', new Headers({ origin: 'https://app.example' }), url)).toBe(true)
 })
+
+it('refuses a write that carries neither Sec-Fetch-Site nor Origin', () => {
+  const url = 'https://app.example/api/v1/auth/login'
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) expect(sameOriginWrite(method, new Headers(), url)).toBe(false)
+  expect(sameOriginWrite('post', new Headers({ host: 'app.example' }), url)).toBe(false)
+  for (const method of ['GET', 'HEAD', 'OPTIONS']) expect(sameOriginWrite(method, new Headers(), url)).toBe(true)
+})

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.79 — 2026-12-08
+
+- Sécurité du relais : une écriture (toute méthode autre que GET, HEAD, OPTIONS) qui n’annonce ni `Sec-Fetch-Site` ni `Origin` est refusée en 403 au lieu d’être acceptée. Un script hors navigateur qui écrit par le relais doit envoyer l’en-tête `Origin` de l’application.
+
 ## 2.10.78 — 2026-12-08
 
 - Réunit les deux versions publiées sous le numéro 2.10.77 : la nouvelle page de connexion (branche principale) et le référentiel cellules (en service sur le lab). Fusion simple, sans changement de code hors version.
