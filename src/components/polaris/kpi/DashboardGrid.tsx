@@ -233,7 +233,7 @@ function GraphWidget({overlay,height,widget,title,editable,catalogue,active,full
     :(editable||!widget.content||widget.content.type==='value')&&<header className="kpi-heading">
       {(widget.content?widget.content.type==='value':editable||widget.graph?.showTitle!==false)&&<h3 title={title}>{title}</h3>}
       <div className="ml-auto flex shrink-0 gap-1">
-        {editable&&<Button variant="ghost" className="kpi-control dashboard-drag" aria-label={t('Déplacer')+' '+title} {...(orderHandle??controls('move'))}><GripVertical size={14}/></Button>}
+        {editable&&!catalogue&&<Button variant="ghost" className="kpi-control dashboard-drag" aria-label={t('Déplacer')+' '+title} {...(orderHandle??controls('move'))}><GripVertical size={14}/></Button>}
         {full&&<Button variant="ghost" className="kpi-control" aria-label={t('Restaurer')+' '+title} title={t('Restaurer')} onClick={event=>{event.stopPropagation();onFullscreen();}}><Minimize2 size={14}/></Button>}
         {(!widget.content||editable)&&<ActionMenu label={t('Actions')+' '+title}>
           {editable&&<>
