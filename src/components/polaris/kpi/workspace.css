@@ -122,7 +122,8 @@
   width:24px; height:24px; opacity:0;
 }
 .kpi-tree-leaf-actions:hover .kpi-tree-action,
-.kpi-tree-leaf-actions:focus-within .kpi-tree-action { opacity:1; background:var(--kpi-selected); }
+.kpi-tree-leaf-actions:focus-within .kpi-tree-action,
+.kpi-tree-leaf-actions .kpi-tree-action[data-state=open] { opacity:1; background:var(--kpi-selected); }
 .kpi-tree-leaf-actions:hover .kpi-tree-count,
 .kpi-tree-leaf-actions:focus-within .kpi-tree-count { margin-inline-end:26px; }
 .kpi-leaf[draggable=true] { cursor:grab; }

@@ -1,12 +1,15 @@
 import { LibraryResizeHandle, LibrarySearch, LibrarySidebarHeading, libraryWidth, useLibraryPreference } from '../LibraryControls';
-import React, { useEffect, useState } from 'react';
-import { ChartNoAxesCombined, CircleDashed, Filter, Layers, PanelLeftOpen, Plus, Star } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ChartLine, ChartNoAxesCombined, CircleDashed, Filter, Info, Layers, PanelLeftOpen, Plus, Star } from 'lucide-react';
+import ActionMenu from './ActionMenu';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import {KpiSection, SearchChoice} from './KpiControls';
 import { Button } from '@/components/ui/button';
 import { TreeBranch, TreeLeaf } from './WorkspaceTree';
 import DashboardGrid from './DashboardGrid';
 import DashboardGraphEditor, { GraphContextPanel } from './DashboardGraphEditor';
-import { catalogueWidget, useCatalogueWorkspace } from './catalogue-workspace';
+import { cancelEditor, catalogueWidget, displayKpiWidget, useCatalogueWorkspace, withVisualChanges, type CatalogueEditor } from './catalogue-workspace';
+import type { Graph } from './visual-graph';
 import { GridColumns, reorderWidgets } from './GridColumns';
 import { accepts, cloneGraph, graphKinds, graphSeries, numericXOptions, KPI_DRAG } from './visual-graph';
 import './dashboard-library.css';
@@ -59,10 +62,49 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
   const ownerGroup=(item:Definition)=>item.group==='mine'||item.group==='shared'?item.group:'system';
   const kpi: Definition = all.find(item => item.id === selected) ?? NETWORK_KPIS[0];
   const graphError=(fr:string,en:string)=>setChartError(english?en:fr);
+  const name = (item: Definition) => english && item.en ? item.en : t(item.name);
   const addGraph=(id?:string)=>{
     const widget=catalogueWidget({x:0,y:0,w:12,h:6},id);
     patch({widgets:[...widgets,widget],selected:widget.graph?.id});
     setChartError('');
+  };
+  const root=useRef<HTMLElement>(null);
+  const [reveal,setReveal]=useState<string>();
+  useEffect(()=>{
+    if(!reveal)return;
+    // Scroll only the graph area: scrollIntoView also moves the frames around an embedded page.
+    const target=root.current?.querySelector<HTMLElement>('[data-widget-id="'+reveal+'"]');
+    const canvas=target?.closest<HTMLElement>('.dashboard-widget-grid');
+    if(target&&canvas){
+      const box=target.getBoundingClientRect(),view=canvas.getBoundingClientRect();
+      if(box.bottom>view.bottom)canvas.scrollTop+=box.bottom-view.bottom+8;
+      else if(box.top<view.top)canvas.scrollTop+=box.top-view.top;
+    }
+    setReveal(undefined);
+  },[reveal]);
+  const pending=editor?.pending?editor.graph.id:undefined;
+  /** Writes a settings draft: an unconfigured graph mirrors it, a configured one takes only its display changes. */
+  const draftFields=(current:CatalogueEditor,graph:Graph,title=current.title)=>({
+    editor:{...current,graph,title},
+    widgets:widgets.map(widget=>widget.graph?.id!==graph.id?widget
+      :{...widget,title,graph:current.pending?graph:withVisualChanges(widget.graph,graph,all)}),
+  });
+  const closeEditor=()=>{
+    const remaining=cancelEditor(widgets,editor);
+    if(pending&&pending===fullGraph)setFullGraph(undefined);
+    patch({widgets:remaining,editor:undefined,selected:pending&&activeGraph===pending?remaining.at(-1)?.graph?.id:activeGraph});
+  };
+  /** Display KPI: always a new graph, selected and opened in its settings; no measurement before OK. */
+  const displayKpi=(id:string)=>{
+    const item=all.find(entry=>entry.id===id);
+    const widget=item&&displayKpiWidget(id,name(item));
+    const graph=widget?.graph;
+    if(!widget||!graph)return;
+    setFullGraph(undefined);
+    patch({kpi:id,widgets:[...cancelEditor(widgets,editor),widget],selected:graph.id,sheet:false,
+      editor:{graph,title:widget.title,pending:true}});
+    setChartError('');
+    setReveal(graph.id);
   };
   const selectGraph=(id:string)=>{
     const first=widgets.find(widget=>widget.graph?.id===id)?.graph?.series[0];
@@ -86,27 +128,30 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
     if(graph.xSeries&&!numericXOptions(updated).some(item=>item.id===graph.xSeries)){graphError('Le KPI doit utiliser les mêmes tranches pour l’axe X numérique.','The KPI must use the same buckets for the numeric X-axis.');return;}
     const compatible=graphKinds(updated,all);
     if(!compatible.includes(updated.kind))updated.kind=compatible[0]!;
-    if(editing)patch({editor:{...editing,graph:updated},selected:graph.id});
+    if(editing)patch({...draftFields(editing,updated),selected:graph.id});
     else patch({widgets:widgets.map((item,i)=>i===index?{...item,graph:updated}:item),selected:graph.id});
     setChartError('');
   };
   const duplicate=(index:number)=>{
     const widget=widgets[index];
-    if(!widget?.graph)return;
+    if(!widget?.graph||widget.graph.id===pending)return;
     const graph=cloneGraph(widget.graph);
     const next=widgets.slice();
     next.splice(index+1,0,{...widget,graph});
     patch({widgets:next,selected:graph.id});
     setChartError('');
   };
-  const showSheet=rightOpen&&!editor;
-  const name = (item: Definition) => english && item.en ? item.en : t(item.name);
+  const showSheet=rightOpen;
   const favorite = favorites.includes(kpi.id);
   const filtered = all.filter(item => [name(item),item.code,item.catalogueId].join(' ').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
     && (!technology || item.group === technology) && (!owner || owner === ownerGroup(item)) && (!category || item.group === category));
   const rows = (items: readonly Definition[]) => items.map(item => <TreeLeaf key={item.id} label={name(item)}
     icon={ChartNoAxesCombined} active={item.id===kpi.id} detail={item.unit} onSelect={()=>addKpi(item.id)}
     onDragStart={event=>{event.dataTransfer.setData(KPI_DRAG,item.id);event.dataTransfer.effectAllowed='copy';}}
+    action={<ActionMenu label={t('Actions')+' '+name(item)} className="kpi-tree-action">
+      <DropdownMenuItem onSelect={()=>displayKpi(item.id)}><ChartLine/>{t('Afficher le KPI')}</DropdownMenuItem>
+      <DropdownMenuItem onSelect={()=>patch({kpi:item.id,sheet:true})}><Info/>{t('Information')}</DropdownMenuItem>
+    </ActionMenu>}
     indicators={<>
       {!canQueryCatalogueKpi(item)&&<CircleDashed className="size-3 shrink-0 text-muted-foreground" aria-label={english?'Not connected':'Non raccordé'}><title>{item.status==='not_decoded'?(english?'Not decoded':'Non décodé'):(item.status??(english?'Not connected':'Non raccordé'))}</title></CircleDashed>}
       {favorites.includes(item.id)&&<Star className="kpi-tree-icon size-4" aria-hidden="true"/>}
@@ -138,7 +183,7 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
           <option value="">{t('Toutes catégories')}</option>{groups.filter(group=>all.some(item=>item.group===group)).map(group => <option value={group} key={group}>{t(group)}</option>)}
         </select></div>}
       </div>;
-  return <section className="kpi-workspace query-library">
+  return <section ref={root} className="kpi-workspace query-library">
     {leftOpen && <aside className="query-sidebar kpi-panel kpi-side" style={{ width: leftWidth }} aria-label={t('Catalogue KPI')}>
       <LibrarySidebarHeading title={t('Catalogue KPI')} hide={t('Masquer le catalogue')} onHide={()=>setLeftOpen(false)}/>
       {filters}
@@ -162,32 +207,33 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
       <header className="query-toolbar">
         {!leftOpen&&<Button variant="ghost" title={t('Afficher le catalogue')} aria-label={t('Afficher le catalogue')} className="query-icon-button" onClick={()=>setLeftOpen(true)}><PanelLeftOpen size={16}/></Button>}
         <span className="text-[12px] text-muted-foreground tabular-nums">{widgets.length} {t(widgets.length===1?'graphique':'graphiques')}</span>
-        <Button variant="ghost" className="kpi-control ml-auto" aria-expanded={showSheet} disabled={Boolean(editor)}
+        <Button variant="ghost" className="kpi-control ml-auto" aria-expanded={showSheet}
           onClick={()=>patch({sheet:!showSheet})}>{t('Fiche KPI')}</Button>
         <Button variant="ghost" className="kpi-control" onClick={()=>addGraph()}><Plus/>{t('Ajouter un graphique')}</Button>
         <GridColumns value={workspace.columns} english={english} onChange={columns=>patch({columns})}/>
         {api.enabled&&<Button variant="ghost" className="kpi-control query-primary" disabled={!userServiceReady} aria-describedby={userServiceReady?undefined:'user-kpi-availability'} onClick={()=>openEditor?.()}><Plus className="size-3.5" aria-hidden="true"/>{t('Nouveau KPI')}</Button>}
       </header>
       {chartError&&<p role="alert" className="px-3 py-1 text-xs text-warning">{chartError}</p>}
-      <DashboardGrid widgets={widgets} editable catalogue active={visible} now={clock} english={english} t={t} definitions={all}
+      <DashboardGrid widgets={widgets} editable catalogue active={visible} pending={pending} now={clock} english={english} t={t} definitions={all}
         selected={activeGraph} fullscreen={fullGraph} onFullscreen={setFullGraph} onFocus={selectGraph} onKpi={addKpi}
         columns={workspace.columns} onOrder={(from,to)=>patch({widgets:reorderWidgets(widgets,from,to)})}
         onDuplicate={duplicate} onEdit={index=>{
           const widget=widgets[index];if(!widget?.graph)return;
           setFullGraph(undefined);
-          patch({editor:{graph:widget.graph,title:widget.title},sheet:false,selected:widget.graph.id});
+          if(editor?.graph.id===widget.graph.id){patch({sheet:false,selected:widget.graph.id});return;}
+          patch({widgets:cancelEditor(widgets,editor),editor:{graph:widget.graph,title:widget.title,base:{graph:widget.graph,title:widget.title}},sheet:false,selected:widget.graph.id});
         }} onRemove={index=>{
-          const remaining=widgets.filter((_,i)=>i!==index);
           const id=widgets[index]?.graph?.id;
+          const remaining=widgets.filter((_,i)=>i!==index);
           if(id===fullGraph)setFullGraph(undefined);
           patch({widgets:remaining,selected:id===activeGraph?remaining[0]?.graph?.id:activeGraph,editor:editor?.graph.id===id?undefined:editor});
         }}/>
     </div>
-    {editor&&<DashboardGraphEditor localWorkspace key={editor.graph.id} definitions={all} userKpis={userRecords}
+    {editor&&!showSheet&&<DashboardGraphEditor localWorkspace initial={Boolean(editor.pending)} key={editor.graph.id} definitions={all} userKpis={userRecords}
       graph={editor.graph} title={editor.title} now={clock} english={english} t={t} width={panelWidth}
-      resize={value=>patch({panelWidth:value})} onClose={()=>patch({editor:undefined})}
-      onGraph={(graph,title)=>patch({editor:{...editor,graph,title:title??editor.title}})} onTitle={title=>patch({editor:{...editor,title}})}
-      onApply={(graph,title)=>patch({widgets:widgets.map(widget=>widget.graph?.id===graph.id?{...widget,graph,title}:widget),editor:{graph,title}})}/>}
+      resize={value=>patch({panelWidth:value})} onClose={closeEditor}
+      onGraph={(graph,title)=>patch(draftFields(editor,graph,title??editor.title))} onTitle={title=>patch(draftFields(editor,editor.graph,title))}
+      onApply={(graph,title)=>patch({widgets:widgets.map(widget=>widget.graph?.id===graph.id?{...widget,graph,title}:widget),editor:{graph,title,base:{graph,title}}})}/>}
     {showSheet&&<GraphContextPanel title={t('Fiche KPI')} label={t('Fiche KPI')} width={panelWidth} resize={value=>patch({panelWidth:value})}
       t={t} onClose={()=>patch({sheet:false})}>
         <div className="visual-settings-scroll">

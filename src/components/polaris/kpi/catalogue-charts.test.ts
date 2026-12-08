@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fits, nextLayout } from './dashboard-api';
-import { catalogueWidget } from './catalogue-workspace';
+import { cancelEditor, catalogueWidget, displayKpiWidget, withVisualChanges } from './catalogue-workspace';
+import { graphSeries } from './visual-graph';
 import { alignWidgets, clampSize, fixedHeight, reorderWidgets, WIDGET_ROW_PX, withDefaultSize } from './GridColumns';
 import { newContent } from './dashboard-content';
 
@@ -45,5 +46,38 @@ describe('Catalogue workspace layout',()=>{
     expect(fixedHeight(graph,2)).toBeUndefined();
     expect(fixedHeight({...graph,layout:{...graph.layout,h:8}},2)).toBe(8*WIDGET_ROW_PX+2);
     expect(withDefaultSize({...graph,content:newContent('value')},2).layout).toMatchObject({w:3,h:2});
+  });
+});
+
+describe('Display KPI workflow',()=>{
+  it('creates a separate graph titled after the KPI with it as first series',()=>{
+    const widget=displayKpiWidget('kpi.sessions.failed','Sessions en échec');
+    expect(widget.title).toBe('Sessions en échec');
+    expect(widget.graph?.series.map(series=>series.kpi)).toEqual(['kpi.sessions.failed']);
+    expect(displayKpiWidget('kpi.sessions.failed','x').graph?.id).not.toBe(widget.graph?.id);
+  });
+
+  it('removes an unconfigured graph on Cancel and leaves the other graphs untouched',()=>{
+    const existing=catalogueWidget({x:0,y:0,w:12,h:6},'kpi.sessions.total');
+    const created=displayKpiWidget('kpi.sessions.failed','Sessions en échec');
+    const remaining=cancelEditor([existing,created],{graph:created.graph!,title:created.title,pending:true});
+    expect(remaining).toEqual([existing]);
+    expect(remaining[0]).toBe(existing);
+  });
+
+  it('restores a configured graph to its applied state on Cancel',()=>{
+    const applied=displayKpiWidget('kpi.sessions.failed','Sessions en échec');
+    const shown={...applied,title:'Autre',graph:{...applied.graph!,legend:false}};
+    expect(cancelEditor([shown],{graph:shown.graph,title:'Autre',base:{graph:applied.graph!,title:applied.title}})).toEqual([applied]);
+  });
+
+  it('shows display changes at once and keeps data changes for Apply',()=>{
+    const applied=displayKpiWidget('kpi.sessions.total','Sessions observées').graph!;
+    const first=applied.series[0]!;
+    const draft={...applied,legend:false,grid:false,aggregation:'1h' as const,time:{mode:'relative' as const,minutes:1440,zone:'UTC' as const},
+      series:[{...first,color:'#2563EB',kind:'bar' as const,kpi:'kpi.sessions.failed'},graphSeries('kpi.sessions.failed',1)]};
+    const shown=withVisualChanges(applied,draft);
+    expect(shown).toMatchObject({legend:false,grid:false,aggregation:applied.aggregation,time:applied.time});
+    expect(shown.series).toEqual([{...first,color:'#2563EB',kind:'bar'}]);
   });
 });

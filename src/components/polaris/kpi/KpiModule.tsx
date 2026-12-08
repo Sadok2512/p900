@@ -30,6 +30,8 @@ const WORKSPACE_EN = {
   'Exporter (JSON)': 'Export (JSON)',
   'Quitter le plein écran': 'Exit full screen',
   'Restaurer': 'Restore',
+  'Afficher le KPI': 'Display KPI',
+  'Configurez les paramètres du KPI.': 'Configure the KPI settings.',
   'Plein écran indisponible': 'Full screen unavailable',
   'Catalogue KPI': 'KPI Catalogue',
   'Bibliothèque de dashboards': 'Dashboard library',

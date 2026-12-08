@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { type ColumnCount } from './GridColumns';
 import { type Layout, type Widget } from './dashboard-api';
-import { createGraph, graphSeries, type Graph } from './visual-graph';
+import { createGraph, graphKinds, graphSeries, type Graph } from './visual-graph';
+import type { CatalogueKpi } from './catalogue-charts';
 import { DEFAULT_TIME_RANGE } from './time-range';
 import { DEFAULT_AGGREGATION } from './temporal-aggregation';
 
-export type CatalogueEditor={graph:Graph;title:string};
+/** `pending` marks a Display KPI graph awaiting its first OK; `base` is what Cancel restores. */
+export type CatalogueEditor={graph:Graph;title:string;base?:{graph:Graph;title:string};pending?:boolean};
 type Workspace={
   widgets:Widget[];kpi?:string;selected?:string|undefined;editor?:CatalogueEditor|undefined;sheet:boolean;panelWidth:number;columns:ColumnCount;
 };
@@ -13,6 +15,40 @@ type Workspace={
 export function catalogueWidget(layout:Layout,kpi?:string):Widget {
   return {kpi:kpi??'',title:'',window_s:3600,step_s:900,layout,
     graph:{...createGraph(kpi?[graphSeries(kpi,0)]:[]),time:DEFAULT_TIME_RANGE,aggregation:DEFAULT_AGGREGATION}};
+}
+
+/** Display KPI: a separate graph titled after the KPI, with it as first series. */
+export function displayKpiWidget(kpi:string,title:string):Widget {
+  return {...catalogueWidget({x:0,y:0,w:12,h:6},kpi),title};
+}
+
+/**
+ * Display changes of a draft show at once; what changes the measurements requested
+ * (series list, KPI, period, aggregation, grouping, X source) waits for Apply.
+ */
+export function withVisualChanges(applied:Graph,draft:Graph,definitions:readonly CatalogueKpi[]=[]):Graph {
+  const series=applied.series.map(current=>{
+    const edited=draft.series.find(item=>item.id===current.id);
+    if(!edited)return current;
+    const {aggregation:_aggregation,...visual}=edited;
+    return {...visual,kpi:current.kpi,...(current.aggregation?{aggregation:current.aggregation}:{})};
+  });
+  const {legacyStep:_step,dimensions:_dimensions,dimensionDisplay,xSeries:_x,...visual}=draft;
+  const next:Graph={...visual,series,time:applied.time,aggregation:applied.aggregation,kind:applied.kind,
+    ...(applied.legacyStep!==undefined?{legacyStep:applied.legacyStep}:{}),
+    ...(applied.dimensions?{dimensions:applied.dimensions}:{}),
+    ...(applied.dimensions?.length&&dimensionDisplay?{dimensionDisplay}:{}),
+    ...(applied.xSeries!==undefined?{xSeries:applied.xSeries}:{})};
+  if(graphKinds(next,definitions).includes(draft.kind))next.kind=draft.kind;
+  return next;
+}
+
+/** Closing the settings without validating: an unconfigured graph disappears, a configured one returns to its applied state. */
+export function cancelEditor(widgets:readonly Widget[],editor:CatalogueEditor|undefined):Widget[] {
+  if(!editor)return [...widgets];
+  if(editor.pending)return widgets.filter(widget=>widget.graph?.id!==editor.graph.id);
+  const base=editor.base;
+  return widgets.map(widget=>base&&widget.graph?.id===editor.graph.id?{...widget,graph:base.graph,title:base.title}:widget);
 }
 
 function restore(key:string):Workspace {

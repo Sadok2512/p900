@@ -38,20 +38,22 @@ export function GraphContextPanel({width,resize,t,title,label,onClose,children,f
   </>;
 }
 
-function SettingsPanel({onApply,onReset,error,children,localWorkspace=false,live=false,icon,...panel}:PanelProps & {
-  title:string;onApply:()=>void;onReset?:()=>void;error:string;children:ReactNode;localWorkspace?:boolean;live?:boolean;icon?:ReactNode;
+function SettingsPanel({onApply,onReset,error,children,localWorkspace=false,live=false,initial=false,invalid=false,icon,...panel}:PanelProps & {
+  initial?:boolean;invalid?:boolean;title:string;onApply:()=>void;onReset?:()=>void;error:string;children:ReactNode;localWorkspace?:boolean;live?:boolean;icon?:ReactNode;
 }) {
   const {t,onClose}=panel;
   return <GraphContextPanel {...panel} icon={icon} label={t(localWorkspace?'Réglages du graphique':'Réglages du tableau de bord')} footer={<>
     {error&&<p role="alert" className="mr-auto text-xs text-danger">{t(error)}</p>}
-    {onReset&&!live&&<Button type="button" size="sm" variant="ghost" onClick={onReset}>{t('Réinitialiser')}</Button>}
+    {onReset&&!live&&!initial&&<Button type="button" size="sm" variant="ghost" onClick={onReset}>{t('Réinitialiser')}</Button>}
     {/* Live editing: the dashboard already shows every change, so Cancel restores instead of closing. */}
     <Button type="button" size="sm" variant="outline" onClick={live&&onReset?onReset:onClose}>{t('Annuler')}</Button>
-    <Button type="button" size="sm" className="dashboard-primary" onClick={onApply}>{t('Appliquer')}</Button>
+    {/* First validation of a Display KPI graph: nothing is requested before this OK. */}
+    <Button type="button" size="sm" className="dashboard-primary" disabled={initial&&invalid} onClick={onApply}>{initial?'OK':t('Appliquer')}</Button>
   </>}>{children}</GraphContextPanel>;
 }
 
-export default function DashboardGraphEditor({ definitions, userKpis, graph, title, now, english, onGraph, onTitle, onApply, localWorkspace=false, live=false, ...panel }:PanelProps & {
+export default function DashboardGraphEditor({ definitions, userKpis, graph, title, now, english, onGraph, onTitle, onApply, localWorkspace=false, live=false, initial=false, ...panel }:PanelProps & {
+  initial?:boolean;
   definitions:readonly CatalogueKpi[];
   userKpis:readonly UserKpi[];
   graph:Graph;
@@ -68,8 +70,9 @@ export default function DashboardGraphEditor({ definitions, userKpis, graph, tit
   const [timeValid,setTimeValid]=useState(true);
   const [error,setError]=useState('');
   if(graph.time.mode==='global'||graph.aggregation==='global')return null;
+  const invalid=!timeValid||!graph.series.length||!!validateGraphDraft(graph,now,definitions);
 
-  return <SettingsPanel {...panel} localWorkspace={localWorkspace} live={live} icon={<ChartLine size={15} aria-hidden="true"/>} title={title||panel.t('Graphique')} error={error} onReset={()=>{onGraph(applied.current.graph,applied.current.title);setTimeValid(true);setError('');}} onApply={()=>{
+  return <SettingsPanel {...panel} localWorkspace={localWorkspace} live={live} initial={initial} invalid={invalid} icon={<ChartLine size={15} aria-hidden="true"/>} title={title||panel.t('Graphique')} error={error} onReset={()=>{onGraph(applied.current.graph,applied.current.title);setTimeValid(true);setError('');}} onApply={()=>{
     const message=timeValid?validateGraphDraft(graph,now,definitions):'La période du graphique est invalide.';
     if(message){
       setError(english&&message==='Les bornes d’un graphique groupé doivent tomber sur une minute entière.'

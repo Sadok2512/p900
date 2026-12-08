@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import ActionMenu from './ActionMenu';
 import type { CatalogueKpi } from './catalogue-charts';
+import type { ChartStatus } from './PolarisChart';
 import type { Layout, Widget } from './dashboard-api';
 import { dashboardGraphAggregation, dashboardGraphTime } from './dashboard-time';
 import { NETWORK_KPIS } from './network-kpis';
@@ -57,9 +58,11 @@ type GridProps=DataProps & {
   onEdit:(index:number)=>void; onDuplicate:(index:number)=>void; onRemove:(index:number)=>void;
   onResize?:(index:number,size:WidgetSize)=>void;
   canDuplicate?:boolean; catalogue?:boolean; active?:boolean;
+  /** Graph awaiting its first validation: shown empty, never queried. */
+  pending?:string|undefined;
 };
 
-export default function DashboardGrid({widgets,editable,selected,fullscreen,onFocus,onFullscreen,onPlace,columns,onOrder,onKpi,onEdit,onDuplicate,onRemove,onResize,canDuplicate=true,catalogue=false,active=true,...data}:GridProps) {
+export default function DashboardGrid({widgets,editable,selected,fullscreen,onFocus,onFullscreen,onPlace,columns,onOrder,onKpi,onEdit,onDuplicate,onRemove,onResize,canDuplicate=true,catalogue=false,active=true,pending,...data}:GridProps) {
   const grid=useRef<HTMLDivElement>(null);
   const dragging=useRef<{index:number;original:Layout;mode:Mode;left:number;top:number;pointer:number}|null>(null);
   const [dropTarget,setDropTarget]=useState<string>();
@@ -135,7 +138,7 @@ export default function DashboardGrid({widgets,editable,selected,fullscreen,onFo
       });
       const row=rowStarts.indexOf(widget.layout.y);
       return <GraphWidget key={graphId} overlay={mixed} height={mixed&&columns?fixedHeight(widget,columns):undefined} {...data} widget={widget} title={title} editable={editable} catalogue={catalogue} active={active}
-        full={full} selected={editable&&selected===graphId} dropTarget={dropTarget===graphId} canDuplicate={canDuplicate}
+        full={full} selected={editable&&selected===graphId} dropTarget={dropTarget===graphId} canDuplicate={canDuplicate&&pending!==graphId} pending={pending===graphId}
         onFocus={()=>{if(editable&&(widget.graph||widget.content))onFocus(graphId);}} onFullscreen={()=>maximize(full?undefined:graphId)}
         onEdit={()=>onEdit(index)} onDuplicate={()=>onDuplicate(index)} onRemove={()=>onRemove(index)}
         onDragOver={event=>dragOver(event,graphId)} onDragLeave={clearDrop} onDrop={event=>drop(event,index)}
@@ -170,9 +173,9 @@ export default function DashboardGrid({widgets,editable,selected,fullscreen,onFo
   </div>;
 }
 
-function GraphWidget({overlay,height,widget,title,editable,catalogue,active,full,selected,dropTarget,canDuplicate,controls,onFocus,onFullscreen,onEdit,onDuplicate,onRemove,onDragOver,onDragLeave,onDrop,structured,mixedRow,orderHandle,onOrderOver,onOrderDrop,...data}:DataProps & {
+function GraphWidget({overlay,height,widget,title,editable,catalogue,active,full,selected,dropTarget,canDuplicate,pending,controls,onFocus,onFullscreen,onEdit,onDuplicate,onRemove,onDragOver,onDragLeave,onDrop,structured,mixedRow,orderHandle,onOrderOver,onOrderDrop,...data}:DataProps & {
   overlay:boolean;height:number|undefined;structured:boolean;mixedRow:number|undefined;orderHandle?:React.ButtonHTMLAttributes<HTMLButtonElement>|undefined;onOrderOver:(event:DragEvent)=>void;onOrderDrop:(event:DragEvent)=>void;
-  widget:Widget;title:string;editable:boolean;catalogue:boolean;active:boolean;full:boolean;selected:boolean;dropTarget:boolean;canDuplicate:boolean;
+  widget:Widget;title:string;editable:boolean;catalogue:boolean;active:boolean;full:boolean;selected:boolean;dropTarget:boolean;canDuplicate:boolean;pending:boolean;
   controls:(mode:Mode)=>{onKeyDown:(event:KeyboardEvent)=>void;onPointerDown:(event:PointerEvent<HTMLElement>)=>void;onPointerMove:(event:PointerEvent<HTMLElement>)=>void;onLostPointerCapture:()=>void};
   onFocus:()=>void;onFullscreen:()=>void;onEdit:()=>void;onDuplicate:()=>void;onRemove:()=>void;
   onDragOver:(event:DragEvent)=>void;onDragLeave:(event:DragEvent)=>void;onDrop:(event:DragEvent)=>void;
@@ -245,7 +248,8 @@ function GraphWidget({overlay,height,widget,title,editable,catalogue,active,full
     {widget.content?<DashboardContentView widget={widget} definitions={data.definitions} now={clock??data.now} english={data.english} enabled={enabled}
       title={overlay&&widget.content.type==='value'?title:undefined}/>:null}
     {!widget.content&&(hasViewed||full)&&<WidgetPlot {...data} widget={widget} range={range} now={clock??data.now} refresh={refresh} enabled={enabled}
-      emptyLabel={t(editable?'Glisser un KPI ici':'Aucun KPI associé')} table={table}/>}
+      emptyLabel={t(editable?'Glisser un KPI ici':'Aucun KPI associé')} table={table&&!pending}
+      {...(pending?{status:{text:t('Configurez les paramètres du KPI.')}}:{})}/>}
     {editable&&!structured&&!widget.content&&resizeModes.map(mode=><button key={mode} type="button" className={'dashboard-resize-'+mode}
       aria-label={t(mode==='width'?'Redimensionner la largeur':mode==='height'?'Redimensionner la hauteur':'Redimensionner')+' '+title} {...controls(mode)}/>)}
     {tools}
@@ -264,15 +268,16 @@ function GraphWidget({overlay,height,widget,title,editable,catalogue,active,full
   </ContextMenu>;
 }
 
-export function WidgetPlot({widget,range,definitions,aggregation,now,refresh,enabled,emptyLabel,table,english,t}:DataProps & {
-  widget:Widget;range:TimeRange;refresh:number;enabled:boolean;emptyLabel:string;table:boolean;
+export function WidgetPlot({widget,range,definitions,aggregation,now,refresh,enabled,emptyLabel,table,status,english,t}:DataProps & {
+  widget:Widget;range:TimeRange;refresh:number;enabled:boolean;emptyLabel:string;table:boolean;status?:ChartStatus;
 }) {
   const probe=widget.graph?.series[0]?.kpi;
   const probeDefinition=probe?.startsWith('kpi.probe.')?definitions.find(item=>item.id===probe):undefined;
+  if(probe&&probeDefinition&&status)return <p role="status" className="m-auto text-xs text-muted-foreground">{status.text}</p>;
   if(probe&&probeDefinition)return <ProbeValue id={probe} unit={probeDefinition.unit??''} enabled={enabled} english={english}/>;
   if(widget.graph)return <VisualGraphView definitions={definitions} graph={table?{...widget.graph,kind:'table'}:widget.graph} range={range}
     aggregation={dashboardGraphAggregation({...widget,aggregation:widget.graph.aggregation},aggregation)}
-    now={now} refresh={refresh} queryEnabled={enabled} t={t} english={english} emptyLabel={emptyLabel}/>;
+    now={now} refresh={refresh} queryEnabled={enabled} t={t} english={english} emptyLabel={emptyLabel} {...(status?{previewStatus:status}:{})}/>;
   return <NetworkKpiView compact available={widget.kpi_available!==false&&NETWORK_KPIS.some(kpi=>kpi.id===widget.kpi)}
     showSelector={false} {...(widget.visualization?{visualization:widget.visualization}:{})} id={widget.kpi} t={t} english={english}
     range={range} aggregation={dashboardGraphAggregation(widget,aggregation)} now={now} refresh={refresh}
