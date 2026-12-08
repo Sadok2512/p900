@@ -1,5 +1,8 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { useCellReference, useCellReferenceActivation, useCellReferenceImport, useCellReferenceValidation } from '@/lib/polaris-api';
+
+// MapLibre is loaded only when the map is opened.
+const CellReferenceMap=lazy(()=>import('./CellReferenceMap'));
 
 const th='h-8 px-3 text-left font-medium text-muted-foreground bg-surface-2 border-b border-border-subtle';
 const td='h-9 px-3 border-b border-border-subtle';
@@ -12,7 +15,7 @@ const value=v=>v==null||v===''?'—':String(v);
 
 export default function CellReference({Card}) {
   const catalogue=useCellReference(), validation=useCellReferenceValidation(), importer=useCellReferenceImport(), activation=useCellReferenceActivation();
-  const [csv,setCsv]=useState(''); const [fileName,setFileName]=useState(''); const [localError,setLocalError]=useState('');
+  const [csv,setCsv]=useState(''); const [fileName,setFileName]=useState(''); const [localError,setLocalError]=useState(''); const [mapOpen,setMapOpen]=useState(false);
   const report=validation.data?.data; const list=catalogue.data?.data; const errors=report?.errors??[]; const preview=report?.preview??[];
   // The Analyzer lists at most 1,000 errors; error_count is the real total.
   const errorCount=report?.error_count??errors.length;
@@ -40,6 +43,12 @@ export default function CellReference({Card}) {
     </Card>
     <Card title="Snapshots du référentiel">
       {catalogue.isError?<div role="alert" className="p-4 text-[12px] text-danger">{catalogue.error.message}</div>:<div className="overflow-auto"><table className="w-full text-[12.5px]"><thead><tr>{['Snapshot','Cellules','Technologies','Importé','État','Action'].map(label=><th key={label} className={th}>{label}</th>)}</tr></thead><tbody>{(list?.snapshots??[]).map(snapshot=>{const active=list?.active_snapshot_id===snapshot.snapshot_id;return <tr key={snapshot.snapshot_id}><td className={`${td} font-mono`}>{snapshot.snapshot_id}</td><td className={td}>{snapshot.cell_count}</td><td className={td}>{Object.entries(snapshot.cells_by_technology??{}).map(([technology,count])=>`${technology}: ${count}`).join(' · ')||'—'}</td><td className={td}>{snapshot.imported_epoch_ms?new Date(snapshot.imported_epoch_ms).toISOString():'—'}</td><td className={td}>{active?'Actif':'Inactif'}</td><td className={td}><button type="button" disabled={active||activation.isPending} onClick={()=>activation.mutate(snapshot.snapshot_id)} className="h-7 px-2.5 rounded border border-border bg-white hover:bg-surface-2 disabled:opacity-40">Activer</button></td></tr>})}{!catalogue.isPending&&!(list?.snapshots??[]).length&&<tr><td colSpan="6" className="p-4 text-subtle">Aucun snapshot importé.</td></tr>}</tbody></table></div>}
+    </Card>
+    <Card title="Carte du référentiel">
+      <div className="p-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-3 text-[12.5px]"><button type="button" aria-expanded={mapOpen} onClick={()=>setMapOpen(open=>!open)} className="h-8 px-3 rounded-md border border-border bg-white hover:bg-surface-2">{mapOpen?'Masquer la carte':'Afficher la carte'}</button><span className="text-muted-foreground">Sites et secteurs du snapshot actif, chargés pour la zone visible seulement.</span></div>
+        {mapOpen&&<Suspense fallback={<div className="text-[12.5px] text-muted-foreground">Chargement de la carte…</div>}><CellReferenceMap/></Suspense>}
+      </div>
     </Card>
   </div>;
 }

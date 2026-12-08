@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.87 — 2026-12-08
+
+- Référentiel cellules : carte des sites et secteurs du snapshot actif, centrée sur la France. Elle ne charge que la zone visible (grappes, puis sites, puis cellules avec leur secteur orienté selon l’azimut), avec un filtre par technologie et une fiche au clic. Méthode reprise de BC4. Demande l’Analyzer 2.59.14.
+
 ## 2.10.86 — 2026-12-08
 
 - Référentiel cellules : le compteur d’erreurs affiche le total réel (`error_count`) quand l’Analyzer n’en liste que les 1 000 premières, et le dit au-dessus du tableau.
