@@ -100,3 +100,6 @@
 # Dashboard Builder — modes and properties
 - [x] Toolbar (name + technology, View / Edit / Fullscreen), technology property ALL/LTE/NR, live dashboard properties panel in three sections, back action from widget settings, in-app Fullscreen with Restore and Escape; browser check at 1366 × 768 with simulated dashboards (existing dashboard = ALL, live name/technology, sidebars, save and reopen), 166 tests.
 - [ ] Confirm on the lab that saving a dashboard classified LTE or NR is accepted (the value is sent in the dashboard's visual block): needs a real signed-in session.
+
+# Dashboard Library — visual alignment with Queries
+- [x] Shared technology badge (5G NSA violet), visibility indicators with icons, green Open action, Edit moved into the ⋮ menu; browser check at 1366 × 768 with simulated dashboards (badges, menu per permission, Open in View mode, Open = Run style, identical row/header heights), 224 tests.

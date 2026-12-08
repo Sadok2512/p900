@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Server, Star, UserRound, UsersRound } from 'lucide-react';
+import { LockKeyhole, Server, Star, UserRound, UsersRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { conditionTone } from '@/lib/polaris-ui/conditionTone';
 import { LibraryResizeHandle } from './LibraryControls';
@@ -35,8 +35,16 @@ export function LibraryDataTable({columns,widths,onWidth,compact,english=false,l
   </div>;
 }
 
-export function LibraryRatBadge({rat}:{rat:string}) {
-  return <span className="polaris-cond query-technology" data-cond={conditionTone('RAT',rat)}>{rat}</span>;
+export function LibraryRatBadge({rat,title,className=''}:{rat:string; title?:string; className?:string}) {
+  return <span className={`polaris-cond query-technology ${className}`} data-cond={conditionTone('RAT',rat)} title={title}>{rat}</span>;
+}
+
+/** Private (grey, lock) or shared (green, users); same shape as the technology badge. */
+export function LibraryVisibility({shared,label}:{shared:boolean; label:string}) {
+  const Icon=shared?UsersRound:LockKeyhole;
+  return <span className="polaris-cond query-technology query-visibility-badge" data-cond={shared?'success':'other'} title={label}>
+    <Icon className="size-3 shrink-0" aria-hidden="true"/><span>{label}</span>
+  </span>;
 }
 
 export const LIBRARY_RATS = ['LTE','5G NSA','5G SA'] as const;

@@ -8,7 +8,7 @@ import { TreeBranch, TreeLeaf } from './WorkspaceTree';
 import { queryOptions, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthMe } from '@/lib/polaris-api';
 import { LibraryResizeHandle, LibrarySearch, LibrarySidebarHeading, libraryWidth, useLibraryPreference } from '../LibraryControls';
-import { LibraryDataTable, LibraryFavorite, LibraryOwner } from '../LibraryDataTable';
+import { LibraryDataTable, LibraryFavorite, LibraryOwner, LibraryVisibility } from '../LibraryDataTable';
 import { DASHBOARD_TECHNOLOGIES, dashboardTechnology, type DashboardTechnology } from './dashboard-technology';
 import { DashboardTechnologyBadge } from './DashboardTechnologyBadge';
 import { PolarisApiError } from '@/lib/polaris-api/client';
@@ -33,11 +33,11 @@ const tableColumns=[
   {key:'fav',fr:'Favori',en:'Favorite',width:44,min:44},
   {key:'name',fr:'Nom',en:'Name',width:290,min:170,sort:true},
   {key:'owner',fr:'Propriétaire',en:'Owner',width:146,min:115,sort:true},
-  {key:'technology',fr:'Technologie',en:'Technology',width:170,min:88,sort:true},
+  {key:'technology',fr:'Technologie',en:'Technology',width:110,min:88,sort:true},
   {key:'visibility',fr:'Visibilité',en:'Visibility',width:105,min:74,sort:true},
   {key:'widgets',fr:'Widgets',en:'Widgets',width:76,min:64,numeric:true,sort:true},
   {key:'modified',fr:'Dernière modification',en:'Last modified',width:172,min:125,sort:true},
-  {key:'actions',fr:'Actions',en:'Actions',width:150,min:121},
+  {key:'actions',fr:'Actions',en:'Actions',width:132,min:121},
 ];
 const blank:Metadata={name:'',description:'',visibility:'private'};
 const control='kpi-control';
@@ -449,12 +449,13 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
             <td><button type="button" className="query-name w-full text-left hover:underline" title={item.name} onClick={()=>select(item.id)}>{item.name}</button></td>
             <td><LibraryOwner kind={owner} label={owner==='system'?t('Système'):owner==='mine'?t('Vous'):item.owner_role}/></td>
             <td>{tech?<DashboardTechnologyBadge value={tech} english={english}/>:<span className="text-muted-foreground" title={unknown}>—</span>}</td>
-            <td className="query-secondary"><span className="block truncate" title={t(item.visibility==='shared'?'Partagé':'Privé')}>{t(item.visibility==='shared'?'Partagé':'Privé')}</span></td>
+            <td><LibraryVisibility shared={item.visibility==='shared'} label={t(item.visibility==='shared'?'Partagé':'Privé')}/></td>
             <td className="text-right tabular-nums">{item.widget_count}</td>
             <td className="query-secondary tabular-nums"><span className="block truncate" title={timestamp(item.updated_at_ns)}>{item.owner_role===SYSTEM_OWNER?'—':timestamp(item.updated_at_ns)}</span></td>
             <td onClick={event=>event.stopPropagation()} onDoubleClick={event=>event.stopPropagation()}><div className="flex items-center justify-end gap-1 relative whitespace-nowrap">
-              <Button variant="ghost" size="icon" className="query-icon-button" aria-label={t('Ouvrir')+' '+item.name} title={t('Ouvrir')} onClick={()=>select(item.id)}><FolderOpen className="size-3.5"/></Button>
-              {canEdit(item)&&<Button variant="ghost" size="icon" className="query-icon-button" aria-label={t('Modifier')+' '+item.name} title={t('Modifier')} onClick={()=>select(item.id,true)}><Pencil className="size-3.5"/></Button>}
+              <Button type="button" variant="ghost" size="sm" className="query-run font-normal shadow-none" aria-label={t('Ouvrir')+' '+item.name} title={t('Ouvrir dans un onglet')} onClick={()=>select(item.id)}>
+                <FolderOpen className="size-3.5" aria-hidden="true"/>{t('Ouvrir')}
+              </Button>
               <ActionMenu label={t('Actions')+' '+item.name}>
               <DropdownMenuItem onSelect={()=>select(item.id)}><FolderOpen/>{t('Ouvrir')}</DropdownMenuItem>
               <DropdownMenuItem onSelect={()=>toggleFavorite(item.id)}><Star/>{t(favoriteIds.includes(item.id)?'Retirer des favoris':'Ajouter aux favoris')}</DropdownMenuItem>
