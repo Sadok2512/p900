@@ -39,3 +39,30 @@ export function sameOriginWrite(method: string, headers: Headers, requestUrl: st
   try { host = new URL(origin).host } catch { return false }
   return [headers.get('x-forwarded-host'), headers.get('host'), new URL(requestUrl).host].includes(host)
 }
+
+/**
+ * 2.10.97 — category of a relay failure, for `x-polaris-unreachable-reason` and the
+ * server log. Only a fixed category and the error code leave this function: never a
+ * URL, host, address, cookie or header.
+ */
+export type UnreachableReason = 'tls' | 'timeout' | 'refused' | 'dns' | 'aborted' | 'body' | 'other'
+export function unreachableReason(error: unknown, stage: 'body' | 'upstream' = 'upstream'): { reason: UnreachableReason; code: string } {
+  if (stage === 'body') return { reason: 'body', code: errorCode(error) }
+  const code = errorCode(error)
+  const name = error instanceof Error ? error.name : ''
+  const message = error instanceof Error ? `${error.message} ${String((error as { cause?: { message?: unknown } }).cause?.message ?? '')}` : ''
+  if (name === 'TimeoutError' || code === 'UPSTREAM_TIMEOUT' || code === 'ETIMEDOUT' || code === 'UND_ERR_CONNECT_TIMEOUT' || code === 'UND_ERR_HEADERS_TIMEOUT') return { reason: 'timeout', code }
+  if (name === 'AbortError' || code === 'ABORT_ERR') return { reason: 'aborted', code }
+  if (code === 'ECONNREFUSED' || code === 'ECONNRESET' || code === 'EHOSTUNREACH' || code === 'ENETUNREACH' || code === 'UND_ERR_SOCKET') return { reason: 'refused', code }
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return { reason: 'dns', code }
+  if (/^(ERR_TLS|ERR_SSL|CERT_|UNABLE_TO_|DEPTH_ZERO|SELF_SIGNED|ERR_CERT)/.test(code) || /certificate|tls|ssl/i.test(message)) return { reason: 'tls', code }
+  return { reason: 'other', code }
+}
+
+function errorCode(error: unknown): string {
+  const read = (value: unknown): string => {
+    const code = (value as { code?: unknown } | null)?.code
+    return typeof code === 'string' && /^[A-Z0-9_]{1,64}$/.test(code) ? code : ''
+  }
+  return read(error) || read((error as { cause?: unknown } | null)?.cause) || 'none'
+}

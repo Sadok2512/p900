@@ -6,8 +6,10 @@ const CellReferenceMap=lazy(()=>import('./CellReferenceMap'));
 
 const th='h-8 px-3 text-left font-medium text-muted-foreground bg-surface-2 border-b border-border-subtle';
 const td='h-9 px-3 border-b border-border-subtle';
-// Same ceiling as the Analyzer (cell_reference::MAX_CSV_BYTES).
-const MAX_BYTES=50*1024*1024;
+// 2.10.97 — ceiling served by the Analyzer (GET /cell-reference → max_csv_bytes,
+// Analyzer 2.59.19); 1 GiB fallback when an older Analyzer does not serve it.
+const FALLBACK_MAX_BYTES=1024*1024*1024;
+const sizeLabel=bytes=>bytes>=1024*1024*1024?`${Math.round(bytes/(1024*1024*1024)*10)/10} Go`:`${Math.round(bytes/(1024*1024))} Mo`;
 // Optional columns: shown in the preview only when the file fills at least one of them.
 const OPTIONAL_COLUMNS=[['height','Hauteur (m)'],['azimuth','Azimut (°)'],['vendor','Constructeur'],['plaque','Plaque'],['dor','DOR'],['city','Ville'],['site_type','Type'],['arcep_category','Catégorie ARCEP']];
 const filled=v=>v!=null&&v!=='';
@@ -15,16 +17,18 @@ const value=v=>v==null||v===''?'—':String(v);
 
 export default function CellReference({Card}) {
   const catalogue=useCellReference(), validation=useCellReferenceValidation(), importer=useCellReferenceImport(), activation=useCellReferenceActivation();
-  const [csv,setCsv]=useState(''); const [fileName,setFileName]=useState(''); const [localError,setLocalError]=useState(''); const [mapOpen,setMapOpen]=useState(false);
+  const [csv,setCsv]=useState(null); const [fileName,setFileName]=useState(''); const [localError,setLocalError]=useState(''); const [mapOpen,setMapOpen]=useState(false);
   const report=validation.data?.data; const list=catalogue.data?.data; const errors=report?.errors??[]; const preview=report?.preview??[];
   // The Analyzer lists at most 1,000 errors; error_count is the real total.
   const errorCount=report?.error_count??errors.length;
+  const maxBytes=Number(list?.max_csv_bytes)>0?Number(list.max_csv_bytes):FALLBACK_MAX_BYTES;
   const optional=OPTIONAL_COLUMNS.filter(([key])=>preview.some(cell=>filled(cell[key])));
   const choose=async event=>{
-    const file=event.target.files?.[0]; setLocalError(''); setCsv(''); setFileName(file?.name??''); validation.reset(); importer.reset();
+    const file=event.target.files?.[0]; setLocalError(''); setCsv(null); setFileName(file?.name??''); validation.reset(); importer.reset();
     if(!file) return;
-    if(file.size>MAX_BYTES){setLocalError('Fichier trop volumineux : maximum 50 Mo.');return;}
-    try { const text=await file.text(); setCsv(text); validation.mutate(text); } catch { setLocalError('Lecture du fichier impossible.'); }
+    if(file.size>maxBytes){setLocalError(`Fichier trop volumineux : maximum ${sizeLabel(maxBytes)}.`);return;}
+    // 2.10.97 — the File itself is the request body: the browser streams it, it is never read into memory.
+    setCsv(file); validation.mutate(file);
   };
   const failure=localError||validation.error?.message||importer.error?.message||activation.error?.message;
   return <div className="space-y-5">

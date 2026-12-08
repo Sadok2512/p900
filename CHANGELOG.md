@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.10.97 — 2026-12-08
+
+Tête Web unique (ordre cœur OIRAN-POLARIS #14, fusion par CLAUDE2 à la place de la session simulation), au-dessus de la 2.10.95 servie (`10a28a7` = `main` `6080bdc`) :
+- **Fusions simples** : la carte du référentiel (`sim/web-2.10.96-cell-map`) et `main` Lovable jusqu’à `59ce5ee` (Catalogue KPI « Afficher le KPI », densité de l’interface).
+- **Référentiel cellules sans limite d’usage** : la limite est lue dans `max_csv_bytes` de `GET /cell-reference` (Analyzer 2.59.19, 1 Gio), avec 1 Gio en repli ; le libellé suit. Le fichier est envoyé **en flux** : le `File` est le corps des deux POST (validation à blanc et import), il n’est plus lu en mémoire (`file.text()` retiré).
+- **Relais de l’aperçu** : en cas d’échec, la cause est classée (`tls`, `timeout`, `refused`, `dns`, `aborted`, `body`, `other`), renvoyée dans `x-polaris-unreachable-reason` avec `x-polaris-relay`, et journalisée côté serveur (catégorie et code d’erreur seulement, jamais d’URL, d’hôte ni d’en-tête). Le message 502 du client affiche la cause. Tests par catégorie dans `upstream.test.ts`.
+- L’adresse du lab ne figure dans aucun test ; seule la valeur par défaut de `$.ts` (`TODO(cœur)`) reste.
+
 ## 2.10.96 — 2026-12-08
 
 - Réunit la carte du référentiel cellules (2.10.94) et la 2.10.95 (relais de l’aperçu, tests sans l’adresse du lab). Fusion simple, sans changement de code hors version.

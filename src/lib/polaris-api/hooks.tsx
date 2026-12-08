@@ -263,11 +263,11 @@ export const useAuditLog = () => useResource<RecordData[]>('/audit', {}, true, f
 const CELL_REFERENCE_UPLOAD_TIMEOUT_MS = 240_000;
 export const useCellReference = () => useResource<CellReferenceList>('/cell-reference', {}, true, false);
 export function useCellReferenceValidation() {
-  return useMutation({mutationFn:(csv:string)=>request<CellReferenceReport>('/cell-reference',{method:'POST',params:{dry_run:true},rawBody:csv,contentType:'text/csv',timeoutMs:CELL_REFERENCE_UPLOAD_TIMEOUT_MS})});
+  return useMutation({mutationFn:(csv:Blob)=>request<CellReferenceReport>('/cell-reference',{method:'POST',params:{dry_run:true},rawBody:csv,contentType:'text/csv',timeoutMs:CELL_REFERENCE_UPLOAD_TIMEOUT_MS})});
 }
 export function useCellReferenceImport() {
   const client=useQueryClient();
-  return useMutation({mutationFn:(csv:string)=>request<RecordData>('/cell-reference',{method:'POST',rawBody:csv,contentType:'text/csv',timeoutMs:CELL_REFERENCE_UPLOAD_TIMEOUT_MS}),onSuccess:()=>client.invalidateQueries({queryKey:['polaris']})});
+  return useMutation({mutationFn:(csv:Blob)=>request<RecordData>('/cell-reference',{method:'POST',rawBody:csv,contentType:'text/csv',timeoutMs:CELL_REFERENCE_UPLOAD_TIMEOUT_MS}),onSuccess:()=>client.invalidateQueries({queryKey:['polaris']})});
 }
 export function useCellReferenceActivation() {
   const client=useQueryClient();

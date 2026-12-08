@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { browserCookie, labAuthority, sameOriginWrite, viaHostname } from '@/lib/polaris-api/upstream'
+import { browserCookie, labAuthority, sameOriginWrite, viaHostname, unreachableReason } from '@/lib/polaris-api/upstream'
 
 // Relays same-origin /api/v1/* calls to the POLARIS lab server so the hosted preview can read lab data.
 const PASS_REQ = ['accept', 'content-type', 'cookie', 'x-requested-with']
@@ -45,8 +45,10 @@ async function relay({ request, params }: { request: Request; params: { _splat?:
   const headers = new Headers()
   for (const h of PASS_REQ) { const v = request.headers.get(h); if (v) headers.set(h, v) }
   const authority = labAuthority(tlsOrigin, labOrigin, process.env['POLARIS_UPSTREAM_HOST'])
+  let stage: 'body' | 'upstream' = 'body'
   try {
     const body = ['GET', 'HEAD'].includes(request.method) ? null : await request.arrayBuffer()
+    stage = 'upstream'
     const res = authority ? await fetchWithAuthority(url, request, headers, authority, body) : await fetch(url, {
       method: request.method,
       headers,
@@ -59,10 +61,13 @@ async function relay({ request, params }: { request: Request; params: { _splat?:
     for (const h of PASS_RES) { const v = res.headers.get(h); if (v) out.set(h, v) }
     for (const cookie of res.headers.getSetCookie()) out.append('set-cookie', browserCookie(cookie))
     return new Response(res.body, { status: res.status, headers: out })
-  } catch {
+  } catch (error) {
     // Lab unreachable is an expected state, not an app crash: answer 200 with a marker header so the
     // preview doesn't report it as a failure; the client turns it back into a 502 "non connecté".
-    return Response.json({ error: { code: 'BACKEND_UNREACHABLE', message: 'POLARIS non connecté' } }, { status: 200, headers: { 'x-polaris-unreachable': '1', 'cache-control': 'no-store' } })
+    // 2.10.97 — the cause is classified and logged (category and error code only, never a URL or host).
+    const { reason, code } = unreachableReason(error, stage)
+    console.error(`[polaris-relay] unreachable reason=${reason} code=${code} relay=${authority ? 'authority-v1' : 'fetch-v1'}`)
+    return Response.json({ error: { code: 'BACKEND_UNREACHABLE', message: 'POLARIS non connecté' } }, { status: 200, headers: { 'x-polaris-unreachable': '1', 'x-polaris-unreachable-reason': reason, 'x-polaris-relay': authority ? 'authority-v1' : 'fetch-v1', 'cache-control': 'no-store' } })
   }
 }
 

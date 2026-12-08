@@ -178,7 +178,7 @@ export async function requestFrom<T>(base: string, path: string, options: Reques
   } finally {
     if (announcedRetry) options.onHeavyWorkRetry?.(null);
   }
-  if (response.headers?.get?.('x-polaris-unreachable') === '1') throw new PolarisApiError('BACKEND_UNREACHABLE', `Relais indisponible pour ${method} ${path} (HTTP 502)`, 502);
+  if (response.headers?.get?.('x-polaris-unreachable') === '1') { const reason = response.headers?.get?.('x-polaris-unreachable-reason'); throw new PolarisApiError('BACKEND_UNREACHABLE', `Relais indisponible pour ${method} ${path} (HTTP 502${reason ? `, cause : ${reason}` : ''})`, 502); }
   if(path!=='/auth/me'&&response.status===401&&response.headers?.get?.('x-polaris-session-expired')==='1'&&typeof window!=='undefined')
     window.dispatchEvent(new Event('polaris-session-expired'));
   if (!response.ok) {
