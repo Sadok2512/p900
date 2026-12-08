@@ -94,7 +94,7 @@ Object.assign(EN, {
   Procédure:'Procedure', 'non observé':'not observed', sur:'of', édition:'editing',
   'Modifications non enregistrées':'Unsaved changes', Redimensionner:'Resize', 'Pagination des sessions':'Session pagination', 'Plus d’actions':'More actions', 'Retour aux actions':'Back to actions',
   'Nœuds du Ladder':'Ladder nodes', 'Heure UTC':'UTC time', 'messages affichés':'messages shown', 'événement':'event', 'événements':'events',
-  Corrélation:'Correlation', Comparer:'Compare', 'Plein écran':'Full screen', Quitter:'Exit', Afficher:'Show', Masquer:'Hide',
+  Corrélation:'Correlation', Comparer:'Compare', 'Plein écran':'Full screen', 'Quitter le plein écran':'Exit full screen', 'Plein écran indisponible':'Full screen unavailable', Quitter:'Exit', Afficher:'Show', Masquer:'Hide',
   'Arbre du message':'Message tree', 'Preuves':'Evidence', 'Champs du paquet':'Packet fields', 'Masquer le panneau':'Hide panel',
   'Parcours abonné':'Subscriber journey', 'Analyse sessions':'Session analysis', Panneaux:'Panels',
   'Rechercher un champ':'Find a field', 'Rechercher un champ…':'Find a field…', 'Tout déplier':'Expand all', 'Tout replier':'Collapse all',
