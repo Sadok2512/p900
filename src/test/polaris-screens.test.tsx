@@ -841,7 +841,7 @@ describe('main screens with simulated REST responses',()=>{
     expect(screen.queryByRole('tab',{name:'Users & Roles'})).not.toBeInTheDocument();
     expect(fetcher.mock.calls.some(([url])=>/\/api\/v1\/(users|roles)(?:\?|$)/.test(String(url)))).toBe(false);
   });
-  it('previews the optional cell-reference columns only when the file fills them and refuses a file over 50 MiB', async()=>{
+  it('previews the optional cell-reference columns only when the file fills them and refuses a file over the limit (1 GiB fallback)', async()=>{
     const csv='technology,mcc,mnc,gnb_id,gnb_id_length,nci,enb_id,eci,cell_id,latitude,longitude,height,azimuth,vendor,plaque,dor,city,site_type,arcep_category\n5G,001,01,100,22,1638407,,,7,48.1,2.1,32.5,120,VendorA,PlaqueA,DorA,VilleA,TGV,CatA\n';
     fetcher.mockImplementation(async (url:string)=>{
       if(String(url).includes('/cell-reference?dry_run=true')) return new Response(JSON.stringify({data:{valid_rows:2500,errors:[],snapshot_id:'snapshot-test',cells_by_technology:{'5G':2500},preview:[{technology:'5G',mcc:'001',mnc:'01',gnb_id:100,nci:1638407,cell_id:7,latitude:48.1,longitude:2.1,height:32.5,azimuth:120,vendor:'VendorA',plaque:null,dor:'DorA',city:'VilleA',site_type:'TGV',arcep_category:'CatA'}]},meta:{}}),{headers:{'Content-Type':'application/json'}});
@@ -849,7 +849,7 @@ describe('main screens with simulated REST responses',()=>{
       return new Response(JSON.stringify({data:payloads[path]??[],meta:{total:1}}),{headers:{'Content-Type':'application/json'}});
     });
     openNodesAsAdministrator(); fireEvent.click(await screen.findByRole('tab',{name:'Référentiel cellules'}));
-    expect(screen.getByText(/maximum 50 Mo/)).toBeInTheDocument();
+    expect(screen.getByText(/maximum 1 Go/)).toBeInTheDocument();
     const file=new File([csv],'cells.csv',{type:'text/csv'}); Object.defineProperty(file,'text',{value:()=>Promise.resolve(csv)});
     fireEvent.change(screen.getByLabelText('Fichier CSV du référentiel'),{target:{files:[file]}});
     expect(await screen.findByText('VendorA')).toBeInTheDocument();
@@ -859,11 +859,23 @@ describe('main screens with simulated REST responses',()=>{
     for(const label of ['Hauteur (m)','Azimut (°)','Constructeur','DOR','Ville','Type','Catégorie ARCEP']) expect(screen.getByRole('columnheader',{name:label})).toBeInTheDocument();
     expect(screen.queryByRole('columnheader',{name:'Plaque'})).not.toBeInTheDocument();
     for(const text of ['32.5','120','DorA','VilleA','TGV','CatA']) expect(screen.getByText(text)).toBeInTheDocument();
-    const large=new File(['x'],'large.csv',{type:'text/csv'}); Object.defineProperty(large,'size',{value:50*1024*1024+1});
+    const large=new File(['x'],'large.csv',{type:'text/csv'}); Object.defineProperty(large,'size',{value:1024*1024*1024+1});
     const calls=fetcher.mock.calls.length;
     fireEvent.change(screen.getByLabelText('Fichier CSV du référentiel'),{target:{files:[large]}});
-    expect(await screen.findByText('Fichier trop volumineux : maximum 50 Mo.')).toBeInTheDocument();
+    expect(await screen.findByText('Fichier trop volumineux : maximum 1 Go.')).toBeInTheDocument();
     expect(fetcher.mock.calls.slice(calls).some(([url])=>String(url).includes('/cell-reference?dry_run'))).toBe(false);
+  });
+  it('reads the cell-reference size limit served by the Analyzer (max_csv_bytes, 2.10.97)', async()=>{
+    fetcher.mockImplementation(async (url:string)=>{
+      const path=String(url).replace('/api/v1','').split('?')[0]??'';
+      const data=path==='/cell-reference'?{active_snapshot_id:null,snapshots:[],max_csv_bytes:50*1024*1024}:payloads[path]??[];
+      return new Response(JSON.stringify({data,meta:{total:1}}),{headers:{'Content-Type':'application/json'}});
+    });
+    openNodesAsAdministrator(); fireEvent.click(await screen.findByRole('tab',{name:'Référentiel cellules'}));
+    expect(await screen.findByText(/maximum 50 Mo/)).toBeInTheDocument();
+    const large=new File(['x'],'large.csv',{type:'text/csv'}); Object.defineProperty(large,'size',{value:50*1024*1024+1});
+    fireEvent.change(screen.getByLabelText('Fichier CSV du référentiel'),{target:{files:[large]}});
+    expect(await screen.findByText('Fichier trop volumineux : maximum 50 Mo.')).toBeInTheDocument();
   });
   it('shows the real cell-reference error total when the report is truncated and keeps the import disabled', async()=>{
     const csv='technology,mcc,mnc,gnb_id,gnb_id_length,nci,enb_id,eci,cell_id,latitude,longitude,site_name\n';
@@ -898,7 +910,10 @@ describe('main screens with simulated REST responses',()=>{
     const confirm=screen.getByRole('button',{name:"Confirmer l'import"}); expect(confirm).toBeEnabled(); fireEvent.click(confirm);
     await screen.findByText('Snapshot importé.');
     const dryRun=fetcher.mock.calls.find(([url])=>String(url).includes('dry_run=true'));
-    expect(dryRun?.[1]?.body).toBe(csv); expect(dryRun?.[1]?.headers).toMatchObject({'Content-Type':'text/csv'});
+    // 2.10.97 — the File itself is the body (streamed by the browser), never its text.
+    expect(dryRun?.[1]?.body).toBe(file); expect(dryRun?.[1]?.headers).toMatchObject({'Content-Type':'text/csv'});
+    const imported=fetcher.mock.calls.find(([url,options])=>String(url).endsWith('/cell-reference')&&(options as RequestInit|undefined)?.method==='POST');
+    expect(imported?.[1]?.body).toBe(file);
   });
   it('keeps POLARIS connected when only probes fails and names the failing endpoint', async()=>{
     fetcher.mockImplementation(async (url: string) => {
