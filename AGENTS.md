@@ -51,3 +51,4 @@ use the editor.
 - Keep declaration files for JavaScript modules aligned with their public exports so strict TypeScript consumers can validate imports.
 - Home capture stock and traffic presentation stays in pure tested home telemetry rules; explicit server bytes and UE timestamps prevent inferred quotas or invented activity.
 - Main navigation measures available width and moves overflowing tabs into the shared dropdown menu; every module stays reachable without a horizontal menu scrollbar.
+- The sign-in page is styled by src/components/polaris/login.css with tokens scoped to .pl-login; it keeps the existing /auth/login call and stores only the language code — the unauthenticated look stays independent of the app palette.

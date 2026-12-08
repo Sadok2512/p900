@@ -1,12 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Building2, Eye, EyeOff, LoaderCircle, LockKeyhole, UserRound } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { PolarisBrand } from './ui/PolarisBrand';
 import { Button } from '@/components/ui/button';
 import { PolarisApiError, request } from '@/lib/polaris-api/client';
+import { UI_VERSION } from '@/lib/polaris-api';
+import loginBackground from '@/assets/polaris-login-background.webp.asset.json';
+import './login.css';
 
 const roles=['viewer','operator','administrator'] as const;
 type Role=typeof roles[number];
@@ -33,25 +31,35 @@ function errorLabel(error:unknown,english:boolean) {
   return label?label[english?1:0]:error instanceof PolarisApiError?error.message:tr(english,'Action impossible. Réessayez.','Action failed. Try again.');
 }
 
+const icon={viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.6,strokeLinecap:'round',strokeLinejoin:'round','aria-hidden':true} as const;
+const languages=[['fr','Français'],['en','English']] as const;
+type LoginField='login'|'password';
+
 export function LoginScreen({unavailable=false,expired=false}:{unavailable?:boolean;expired?:boolean}) {
   const [english,setEnglish]=useState(()=>{try{return localStorage.getItem('polaris-lang')==='en';}catch{return false;}});
   const [visible,setVisible]=useState(false);
   const [remember,setRemember]=useState(false);
   const [busy,setBusy]=useState(false);
+  const [menu,setMenu]=useState(false);
+  const [missing,setMissing]=useState<LoginField[]>([]);
   const pending=useRef(false);
+  const passwordRef=useRef<HTMLInputElement>(null);
+  const langRef=useRef<HTMLDivElement>(null);
   const [error,setError]=useState<unknown>();
   const label=(fr:string,en:string)=>tr(english,fr,en);
-  useEffect(()=>{
-    let dark=false;
-    try{dark=localStorage.getItem('polaris-display-mode')==='dark';}catch{}
-    document.documentElement.classList.toggle('dark',dark);
-    return ()=>document.documentElement.classList.remove('dark');
-  },[]);
   useEffect(()=>{
     const lang=english?'en':'fr';
     try{localStorage.setItem('polaris-lang',lang);}catch{}
     document.documentElement.lang=lang;
   },[english]);
+  useEffect(()=>{
+    if(!menu)return;
+    const close=(event:Event)=>{
+      if(event instanceof KeyboardEvent?event.key==='Escape':!langRef.current?.contains(event.target as Node))setMenu(false);
+    };
+    document.addEventListener('click',close);document.addEventListener('keydown',close);
+    return ()=>{document.removeEventListener('click',close);document.removeEventListener('keydown',close);};
+  },[menu]);
   const submit=async(event:FormEvent<HTMLFormElement>)=>{
     event.preventDefault();
     if(pending.current)return;
@@ -59,60 +67,99 @@ export function LoginScreen({unavailable=false,expired=false}:{unavailable?:bool
     const values=new FormData(form);
     const login=String(values.get('login')??'').trim();
     const password=String(values.get('password')??'');
-    setVisible(false);pending.current=true;setBusy(true);setError(undefined);
+    const empty:LoginField[]=[...(login?[]:['login'] as const),...(password?[]:['password'] as const)];
+    setMissing(empty);setError(undefined);
+    const first=empty[0];
+    if(first){(form.elements.namedItem(first) as HTMLInputElement).focus();return;}
+    setVisible(false);pending.current=true;setBusy(true);
     try {
       await request('/auth/login',{method:'POST',body:{login,password,remember_me:remember}});
       location.reload();
     } catch (failure) {
-      (form.elements.namedItem('password') as HTMLInputElement).value='';
+      if(passwordRef.current)passwordRef.current.value='';
       setError(failure);pending.current=false;setBusy(false);
+      passwordRef.current?.focus();
     }
   };
   const problem=error
     ? error instanceof PolarisApiError&&['INVALID_CREDENTIALS','TOO_MANY_ATTEMPTS','LOGIN_BUSY'].includes(error.code)
       ? errorLabel(error,english)
       : label('Service de connexion indisponible.','Sign-in service unavailable.')
-    : unavailable?label('Service de connexion indisponible.','Sign-in service unavailable.')
-    : expired?label('Votre session a expiré. Reconnectez-vous.','Your session expired. Sign in again.'):'';
-  const ssoUnavailable=label('SSO non configuré','SSO not configured');
-  return <div className="flex min-h-dvh flex-col bg-surface-2 text-foreground">
-    <header className="polaris-topbar flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-3 lg:px-5">
-      <PolarisBrand/>
-      <select aria-label={label('Langue','Language')} value={english?'en':'fr'} onChange={event=>setEnglish(event.target.value==='en')}
-        className="h-8 rounded-md border border-border bg-card px-2 text-[13px]">
-        <option value="fr">Français</option><option value="en">English</option>
-      </select>
-    </header>
-    <main className="grid flex-1 place-items-center p-4">
-      <form className={card+' grid w-full max-w-[420px] gap-3 p-5 sm:p-6'} onSubmit={submit}>
-        <h1 className="text-base font-medium">{label('Connexion à POLARIS','Sign in to POLARIS')}</h1>
-        <label className="grid gap-1 text-[13px]">Login
-          <span className="relative block"><UserRound size={15} strokeWidth={1.6} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"/>
-            <Input className="h-9 pl-8 text-[13px]" name="login" autoComplete="username" required maxLength={64}
-              placeholder={label('Votre identifiant','Enter your username')}/></span>
-        </label>
-        <label className="grid gap-1 text-[13px]">{label('Mot de passe','Password')}
-          <span className="relative block"><LockKeyhole size={15} strokeWidth={1.6} aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"/>
-            <Input className="h-9 pl-8 pr-9 text-[13px]" name="password" type={visible?'text':'password'} autoComplete="current-password" required maxLength={256}/>
-            <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0 h-9 w-9 rounded-l-none"
-              aria-label={visible?label('Masquer le mot de passe','Hide password'):label('Afficher le mot de passe','Show password')}
-              aria-pressed={visible} onClick={()=>setVisible(value=>!value)}>{visible?<EyeOff size={15}/>:<Eye size={15}/>}</Button></span>
-        </label>
-        <label className="flex items-center gap-2 text-[13px]"><Checkbox checked={remember} onCheckedChange={value=>setRemember(value===true)}/>{label('Se souvenir de moi','Remember me')}</label>
-        {problem&&<p role="alert" className="text-xs text-danger">{problem}</p>}
-        <Button type="submit" className="query-primary h-9 w-full text-[13px]" disabled={busy} aria-busy={busy}>
-          {busy&&<LoaderCircle className="animate-spin" size={15}/>}
-          {busy?label('Connexion…','Signing in…'):label('Se connecter','Sign in')}
-        </Button>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="flex-1 border-t border-border"/>{label('ou','or')}<span className="flex-1 border-t border-border"/>
+    : unavailable?label('Service de connexion indisponible.','Sign-in service unavailable.'):'';
+  const notice=!problem&&expired?label('Votre session a expiré. Veuillez vous reconnecter.','Your session has expired. Please sign in again.'):'';
+  const required=label('Ce champ est obligatoire.','This field is required.');
+  const clear=(name:LoginField)=>()=>setMissing(list=>list.filter(item=>item!==name));
+  return <div className="pl pl-login" style={{'--pl-sky':`url("${loginBackground.url}")`} as CSSProperties}>
+    <section className="pl-login__brand" aria-label="POLARIS">
+      <div className="pl-brand">
+        <h1 className="pl-brand__name">POLARIS</h1>
+        <p className="pl-brand__tagline">{label('Analyse, diagnostic et supervision des réseaux mobiles 4G et 5G.','Analysis, diagnostics and monitoring of 4G and 5G mobile networks.')}</p>
+      </div>
+    </section>
+    <main className="pl-login__auth">
+      <div className="pl-login__topbar">
+        <div className="pl-lang" ref={langRef}>
+          <button type="button" className="pl-lang__btn" aria-haspopup="menu" aria-expanded={menu} aria-label={label('Langue','Language')} onClick={()=>setMenu(open=>!open)}>
+            <svg {...icon}><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>
+            <span>{english?'EN':'FR'}</span>
+            <svg {...icon} className="chev" strokeWidth={2}><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          {menu&&<ul className="pl-lang__menu" role="menu">
+            {languages.map(([code,name])=><li key={code} role="none">
+              <button type="button" className="pl-lang__item" role="menuitemradio" aria-checked={english===(code==='en')}
+                onClick={()=>{setEnglish(code==='en');setMenu(false);}}>{name} <span>{code.toUpperCase()}</span></button>
+            </li>)}
+          </ul>}
         </div>
-        <TooltipProvider><Tooltip><TooltipTrigger asChild>
-          <span tabIndex={0} aria-label={ssoUnavailable}>
-            <Button type="button" variant="outline" className="h-9 w-full text-[13px]" disabled><Building2 size={15} strokeWidth={1.6}/>{label('Connexion avec SSO (Entreprise)','Sign in with SSO')}</Button>
-          </span>
-        </TooltipTrigger><TooltipContent>{ssoUnavailable}</TooltipContent></Tooltip></TooltipProvider>
+      </div>
+      <form className="pl-form" onSubmit={submit} noValidate autoComplete="on">
+        <h2 className="pl-form__title">{label('Connexion','Sign in')}</h2>
+        {problem&&<div className="pl-alert pl-alert--error" role="alert">
+          <svg {...icon} strokeWidth={1.8}><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg><span>{problem}</span>
+        </div>}
+        {notice&&<div className="pl-alert" role="status">
+          <svg {...icon} strokeWidth={1.8}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>{notice}</span>
+        </div>}
+        <div className="pl-form__fields">
+          <div className="pl-field">
+            <label className="pl-label" htmlFor="polaris-login">{label('Identifiant','Username')}</label>
+            <div className="pl-control">
+              <input className="pl-input" id="polaris-login" name="login" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false}
+                maxLength={64} aria-invalid={missing.includes('login')||undefined} aria-describedby={missing.includes('login')?'polaris-login-error':undefined} onInput={clear('login')}/>
+            </div>
+            {missing.includes('login')&&<span className="pl-error" id="polaris-login-error">{required}</span>}
+          </div>
+          <div className="pl-field">
+            <label className="pl-label" htmlFor="polaris-password">{label('Mot de passe','Password')}</label>
+            <div className="pl-control">
+              <input className="pl-input pl-input--with-icon" id="polaris-password" name="password" ref={passwordRef} type={visible?'text':'password'} autoComplete="current-password"
+                maxLength={256} aria-invalid={missing.includes('password')||undefined} aria-describedby={missing.includes('password')?'polaris-password-error':undefined} onInput={clear('password')}/>
+              <button type="button" className="pl-iconbtn" aria-controls="polaris-password" aria-pressed={visible}
+                aria-label={visible?label('Masquer le mot de passe','Hide password'):label('Afficher le mot de passe','Show password')}
+                onClick={()=>{setVisible(value=>!value);passwordRef.current?.focus();}}>
+                {visible
+                  ? <svg {...icon}><path d="M3 3l18 18M10.6 5.6A9.7 9.7 0 0 1 12 5.5C18 5.5 21.5 12 21.5 12a17 17 0 0 1-3 3.8M6.6 6.6C3.9 8.4 2.5 12 2.5 12S6 18.5 12 18.5c1.6 0 3-.4 4.2-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
+                  : <svg {...icon}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>}
+              </button>
+            </div>
+            {missing.includes('password')&&<span className="pl-error" id="polaris-password-error">{required}</span>}
+          </div>
+        </div>
+        <div className="pl-form__row">
+          <label className="pl-check"><input type="checkbox" checked={remember} onChange={event=>setRemember(event.target.checked)}/> <span>{label('Se souvenir de moi','Remember me')}</span></label>
+        </div>
+        <button type="submit" className="pl-btn pl-btn--primary" disabled={busy} aria-busy={busy}>
+          {busy&&<span className="pl-spin" aria-hidden="true"/>}
+          <span>{busy?label('Connexion…','Signing in…'):label('Se connecter','Sign in')}</span>
+        </button>
+        <div className="pl-divider" role="separator"><span>{label('ou','or')}</span></div>
+        <button type="button" className="pl-btn pl-btn--secondary" disabled aria-describedby="polaris-sso-note">
+          <svg {...icon}><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2M10 21v-4h4v4"/></svg>
+          <span>{label('Connexion avec SSO (Entreprise)','Sign in with SSO (Enterprise)')}</span>
+        </button>
+        <span id="polaris-sso-note" className="pl-help pl-form__sso-note">{label('Bientôt disponible','Coming soon')}</span>
       </form>
+      <p className="pl-login__version">POLARIS · version {UI_VERSION}</p>
     </main>
   </div>;
 }
