@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.90 — 2026-12-08
+
+- Page de connexion : formulaire plus petit, largeur de la partie blanche inchangée (commit `05500f8` de la branche principale, intégré par fusion simple).
+
 ## 2.10.89 — 2026-12-08
 
 - Réunit la carte du référentiel cellules (2.10.87) et l’image de connexion servie depuis le dépôt (2.10.88). Fusion simple, sans changement de code hors version.
