@@ -353,9 +353,6 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
         {isEditing&&<Button type="button" variant="ghost" aria-pressed={resources==='catalog'} onClick={()=>setResources('catalog')}>{t('KPI')}</Button>}
       </div><Button type="button" variant="ghost" size="icon" aria-label={t('Masquer la bibliothèque')} onClick={()=>setCollapsed(true)}><PanelLeftClose size={14}/></Button></div>}
       {id&&isEditing&&resources==='catalog'&&<GraphResources definitions={definitions} t={t} english={english} onKpi={addKpi}/>}
-      {(!id||!isEditing||resources==='dash')&&<div className="query-filter-toolbar kpi-sidebar-filters-shared">
-        <LibrarySearch value={search} onChange={setSearch} label={t('Rechercher un tableau de bord')} placeholder={t('Rechercher un tableau de bord')} clear={t('Effacer la recherche')}/>
-      </div>}
       {!collapsed&&(!id||!isEditing||resources==='dash')&&<div className="kpi-tree-scroll scroll-thin">{categories.map((label,index)=><TreeBranch key={label} label={t(label)} count={list.data?byCategory(index).length:'—'} icon={[Folder,Star,Server,UserRound,UsersRound][index]??Folder} initialOpen={index!==0&&index===category} storageKey={'polaris-dashboard-library-category:'+index} expandOnSelect={false} forceOpen={!!search&&index===category} active={index===category} onSelect={()=>choose(index)}>
         {(id?byCategory(index).filter(matchesMetadata):index===category?rows:byCategory(index).filter(matchesMetadata)).map(item=><TreeLeaf key={item.id} label={item.name} accessibleLabel={item.name} icon={PanelsTopLeft}
           active={item.id===id} onSelect={()=>select(item.id)}/>)}
@@ -400,6 +397,9 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
         </div>
         <div className="query-technology" role="group" aria-label={t('Visibilité')}>
           {(['','private','shared'] as const).map(value=><Button variant="ghost" type="button" key={value} aria-pressed={visibility===value} onClick={()=>setVisibility(value)}>{t(value==='private'?'Privés':value==='shared'?'Partagés':'Tous')}</Button>)}
+        </div>
+        <div className="ml-auto flex min-w-0 basis-[200px] max-w-[310px] grow">
+          <LibrarySearch value={search} onChange={setSearch} label={t('Rechercher un tableau de bord')} placeholder={t('Rechercher un tableau de bord')} clear={t('Effacer la recherche')}/>
         </div>
         <ActionMenu label={english?'Table settings':'Paramètres du tableau'}>
           <DropdownMenuItem onSelect={()=>saveWidths({})}><Settings2/>{english?'Reset columns':'Réinitialiser les colonnes'}</DropdownMenuItem>
