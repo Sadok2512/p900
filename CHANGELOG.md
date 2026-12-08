@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.95 — 2026-12-08
+
+- Relais de l’aperçu : l’autorité du lab est déduite de son adresse configurée, et la réponse porte `x-polaris-relay` pour vérifier le mode utilisé (commits Lovable `73e1a60` et `3a5752e`, intégrés par fusion simple).
+- Tests du relais : l’adresse du lab, réintroduite par ces commits, est de nouveau remplacée par une adresse de documentation ; la règle est ajoutée à `AGENTS.md`.
+
 ## 2.10.93 — 2026-12-08
 
 - Tests du relais : l’adresse du lab est remplacée par une adresse de documentation (`192.0.2.10`). La valeur par défaut du relais est gardée pour l’aperçu, avec une note pour son retrait.

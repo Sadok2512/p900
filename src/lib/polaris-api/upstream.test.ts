@@ -21,10 +21,10 @@ describe('relay upstream host', () => {
     expect(upstreamAuthority('lab.example.org\r\nX-Test: bad')).toBeNull()
   })
   it('inherits the lab authority from its configured origin when TLS uses another name', () => {
-    expect(labAuthority('https://tls.example.org', 'https://151.242.147.49/')).toBe('151.242.147.49')
-    expect(labAuthority(undefined, 'https://151.242.147.49/')).toBeNull()
+    expect(labAuthority('https://tls.example.org', 'https://192.0.2.10/')).toBe('192.0.2.10')
+    expect(labAuthority(undefined, 'https://192.0.2.10/')).toBeNull()
     expect(labAuthority('https://tls.example.org', 'invalid')).toBeNull()
-    expect(labAuthority('https://tls.example.org', 'https://151.242.147.49/', 'lab.example.org')).toBe('lab.example.org')
+    expect(labAuthority('https://tls.example.org', 'https://192.0.2.10/', 'lab.example.org')).toBe('lab.example.org')
   })
 })
 
