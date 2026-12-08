@@ -1,3 +1,7 @@
+# Maintien de la session
+- [x] Conserver le compte affiché lors d’une coupure temporaire de vérification, sans masquer une expiration confirmée.
+- [x] Tester la règle, supprimer la boucle de vérification et vérifier les deux cas dans l’aperçu (26 tests ; captures navigateur, aucune erreur).
+
 # JSON des formulaires de sondes
 - [x] Intégrer le JSON au défilement du formulaire et ajouter un bouton clair/sombre limité à son fond.
 - [x] Vérifier le défilement et le changement de fond à l’écran avec des réponses de test, puis les actions existantes (3 tests réussis).

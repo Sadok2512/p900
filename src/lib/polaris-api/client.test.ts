@@ -16,6 +16,17 @@ describe('POLARIS client', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { code: 'FORBIDDEN' } }), { status: 403 })));
     await expect(request('/probes')).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403, message: 'Action refusée par le serveur (HTTP 403)' });
   });
+  it('ne relance pas la vérification du compte après sa propre expiration', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { code: 'AUTHENTICATION_REQUIRED' } }), { status: 401, headers: { 'x-polaris-session-expired': '1' } })));
+    const notified = vi.fn();
+    window.addEventListener('polaris-session-expired', notified);
+    try {
+      await expect(request('/auth/me')).rejects.toMatchObject({ status: 401 });
+      expect(notified).not.toHaveBeenCalled();
+      await expect(request('/sessions')).rejects.toMatchObject({ status: 401 });
+      expect(notified).toHaveBeenCalledTimes(1);
+    } finally { window.removeEventListener('polaris-session-expired', notified); }
+  });
   it('uses a distinct same-origin base for the Simulator topology', async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ data: { items: [] }, meta: {} })));
     vi.stubGlobal('fetch', fetcher);

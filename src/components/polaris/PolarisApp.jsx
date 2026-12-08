@@ -30,7 +30,8 @@ import { loadSavedQueries, saveSavedQueries, saveSavedMeta, savedListWithMeta, S
 import { analyzerAtLeast, useServerSavedQueries, serverQueryDraft, savedQueryFilter, writeServerSavedQuery, deleteServerSavedQuery, equalSavedFilter, editedSavedQueryFilter } from '@/lib/saved-query-api';
 import { LoginScreen, PasswordPanel, UserAdministration, roleLabel } from './AuthWorkspace';
 import { PolarisBrand } from './ui/PolarisBrand';
-import { request } from '@/lib/polaris-api/client';
+import { PolarisApiError, request } from '@/lib/polaris-api/client';
+import { preserveAccountOnAuthError } from '@/lib/polaris-api/auth-session';
 import { realLibraryUser } from '@/lib/library-user';
 import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
@@ -2170,8 +2171,10 @@ export default function AuthenticatedWorkspace() {
   },[identity]);
   if(!demo&&auth.isPending)return <main className="grid min-h-dvh place-items-center bg-surface-2" role="status">POLARIS</main>;
   if(changed&&identity)return null;
-  if(!demo&&(data?.multi_user===true&&!account||auth.isError&&(!data||data.multi_user===true))){
-    return <LoginScreen expired={data?.session_expired===true||Boolean(lastAccount.current)} unavailable={auth.isError||data?.service_unavailable===true}/>;
+  const authErrorStatus=auth.error instanceof PolarisApiError?auth.error.status:auth.isError?0:undefined;
+  const preserveAccount=preserveAccountOnAuthError(Boolean(account),authErrorStatus);
+  if(!demo&&!preserveAccount&&(data?.multi_user===true&&!account||auth.isError&&(!data||data.multi_user===true))){
+    return <LoginScreen expired={data?.session_expired===true||authErrorStatus===401||Boolean(lastAccount.current)} unavailable={(auth.isError&&authErrorStatus!==401)||data?.service_unavailable===true}/>;
   }
   return <App key={identity??'legacy'} account={account}/>;
 }
