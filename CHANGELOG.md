@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.92 — 2026-12-08
+
+- Relais de l’aperçu : origine TLS distincte et autorité du vhost du lab (commits Lovable `ec3942c`, `5e01856`, `924c8a3`, intégrés par fusion simple).
+
 ## 2.10.90 — 2026-12-08
 
 - Page de connexion : formulaire plus petit, largeur de la partie blanche inchangée (commit `05500f8` de la branche principale, intégré par fusion simple).

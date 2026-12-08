@@ -69,6 +69,7 @@
 - [x] Enregistrer POLARIS_UPSTREAM_URL dans le coffre du projet.
 - [x] Préserver l’hôte HTTPS configuré afin de valider son certificat.
 - [x] Vérifier le relais et la soumission de connexion dans le navigateur : auth/me 200, identifiants fictifs refusés avec INVALID_CREDENTIALS plutôt que HTTPS_REQUIRED ; quatre tests passent.
+- [ ] Remplacer l’adresse IP HTTPS refusée par l’hébergement (erreur 1003) par un nom de domaine desservant le proxy multi-utilisateur ; en attente de cette origine DNS.
 - [ ] Vérifier la persistance après rechargement avec une session active du lab : nécessite une connexion valide de l’utilisateur.
 
 # Catalogue KPI — volets et agrandissement
