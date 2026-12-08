@@ -70,3 +70,9 @@
 # Catalogue KPI — volets et agrandissement
 - [x] En-tête « Catalogue KPI » partagé, graphique agrandi dans l’espace de travail (Restaurer, Échap), défilement restauré ; vérifié au navigateur sur Catalogue et Dashboard en lecture (67 tests KPI).
 - [ ] Bouton plein écran navigateur du Dashboard en lecture : conservé, en attente de décision.
+
+# Dashboard Builder — live editing
+- [x] Floating add button with five widget types, live editing (Apply confirms, Cancel restores), overlay controls and right-click menu, selection outline, resize handles, width/height/alignment settings, discreet unsaved indicator; checked in the browser with a simulated sign-in (create, edit, resize, reorder, save, reload, view, maximise, EN/dark).
+- [ ] Confirm on the lab that the new optional style fields of Header/Text/Value widgets (vertical alignment, border, radius, icon…) are accepted on save: needs a real signed-in session.
+- [ ] Single Value KPI: per-threshold colours, custom comparison period, number formatting; Text: WYSIWYG editing (currently safe markup with toolbar).
+- [ ] Debounce of data-related graph changes (requests are already cancelled/keyed, not debounced).

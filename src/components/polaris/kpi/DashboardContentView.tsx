@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDownRight, ArrowUpRight, ChartNoAxesCombined, Heading } from 'lucide-react';
+import { Activity, ArrowDownRight, ArrowUpRight, ChartNoAxesCombined, Gauge, Heading, RadioTower, Server, ShieldCheck, Signal } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { Fragment } from 'react';
 import { request } from '@/lib/polaris-api/client';
@@ -11,7 +11,9 @@ import { timeBounds } from './time-range';
 import { aggregatedSeries } from './temporal-aggregation';
 import PolarisCartesian from './PolarisCartesian';
 
-type Props = {widget:Widget;definitions:readonly CatalogueKpi[];now:number;enabled:boolean;english:boolean};
+type Props = {widget:Widget;definitions:readonly CatalogueKpi[];now:number;enabled:boolean;english:boolean;title?:string|undefined};
+export const HEADER_ICONS = {heading:Heading,chart:ChartNoAxesCombined,activity:Activity,signal:Signal,antenna:RadioTower,server:Server,shield:ShieldCheck,gauge:Gauge} as const;
+const vertical = {top:'flex-start',center:'center',bottom:'flex-end'} as const;
 const label = (english:boolean,fr:string,en:string)=>english?en:fr;
 
 export function safeDashboardLink(value:string) {
@@ -58,9 +60,14 @@ export function DashboardText({text}:{text:string}) {
 
 const styleOf=(content:Exclude<DashboardContent,{type:'separator'}>):CSSProperties=>({
   textAlign:content.align,fontSize:content.size,color:content.color||undefined,
+  justifyContent:vertical[content.valign??'top'],
   ...('padding' in content?{padding:content.padding}:{}),
   ...(content.type==='header'?{marginBlockStart:content.before,marginBlockEnd:content.after}:{}),
-  ...(content.type==='text'&&content.background?{backgroundColor:content.backgroundColor||undefined}:{}),
+  ...(content.type!=='header'&&content.weight?{fontWeight:content.weight}:{}),
+  ...(content.type==='text'&&content.lineHeight?{lineHeight:content.lineHeight}:{}),
+  ...(content.background&&content.backgroundColor?{backgroundColor:content.backgroundColor}:{}),
+  ...(content.border?{...(content.borderColor?{borderColor:content.borderColor}:{}),...(content.borderWidth?{borderWidth:content.borderWidth}:{})}:{}),
+  ...(content.radius!=null?{borderRadius:content.radius}:{}),
 });
 
 function result(points:NetworkSeries['points'],reduction:ValueContent['reduction'],ratio:boolean) {
@@ -73,7 +80,7 @@ function result(points:NetworkSeries['points'],reduction:ValueContent['reduction
   return values.at(-1)!*(ratio?100:1);
 }
 
-function SingleValue({content,widget,definitions,now,enabled,english}:Props&{content:ValueContent}) {
+function SingleValue({content,widget,definitions,now,enabled,english,title}:Props&{content:ValueContent}) {
   const reduction=widget.kpi==='kpi.sessions.total'?content.reduction:'latest';
   const bucketed=['mean','minimum','maximum'].includes(reduction);
   const aggregation=content.aggregation??'15m';
@@ -103,8 +110,9 @@ function SingleValue({content,widget,definitions,now,enabled,english}:Props&{con
   const threshold=exceeded(content.critical)?'critical':exceeded(content.warning)?'warning':undefined;
   const favorable=variation!=null&&(content.desired==='increase'?variation>0:variation<0);
   return <div className="dashboard-content-card dashboard-value" style={styleOf(content)} data-background={content.background} data-border={content.border}>
+    {title&&<h3 className="dashboard-value-title" title={title}>{title}</h3>}
     {content.icon&&<ChartNoAxesCombined size={18} aria-hidden="true"/>}
-    {content.showValue!==false&&<strong data-threshold={threshold}>{current==null?'—':number.format(current)}
+    {content.showValue!==false&&<strong data-threshold={threshold} style={content.weight?{fontWeight:content.weight}:undefined}>{current==null?'—':number.format(current)}
       {current!=null&&content.unit&&(ratio?' %':definition?.unit?' '+definition.unit:'')}</strong>}
     {current==null&&<small>{measure.isError?label(english,'Mesure indisponible','Measurement unavailable'):measure.isFetching?label(english,'Chargement…','Loading…'):label(english,'Aucune mesure','No measurements')}</small>}
     {content.sparkline&&bucketed&&(measure.data?.data.points?.length??0)>1&&<div className="dashboard-value-trendplot"><PolarisCartesian
@@ -118,6 +126,11 @@ function SingleValue({content,widget,definitions,now,enabled,english}:Props&{con
   </div>;
 }
 
+function HeaderIcon({name,size,color}:{name:string|undefined;size:number;color:string|undefined}) {
+  const Icon=HEADER_ICONS[name as keyof typeof HEADER_ICONS]??Heading;
+  return <Icon size={size} style={{color:color||undefined}} aria-hidden="true"/>;
+}
+
 export default function DashboardContentView(props:Props) {
   const content=props.widget.content;
   if(!content)return null;
@@ -127,8 +140,8 @@ export default function DashboardContentView(props:Props) {
   }}><hr style={{width:content.width+'%',borderTopWidth:content.thickness,borderTopStyle:content.line,borderTopColor:content.color||'var(--border)',opacity:content.opacity}}/></div>;
   return <section className="dashboard-content-card" data-background={content.background} data-border={content.border} style={styleOf(content)}>
     {content.type==='header'?<>
-      <h3 style={{fontWeight:content.weight}}>{content.icon&&<Heading size={18} style={{color:content.iconColor||undefined}} aria-hidden="true"/>}{content.text}</h3>
-      {content.subtitle&&<p style={{fontSize:content.subtitleSize,color:content.subtitleColor||undefined}}>{content.subtitle}</p>}
+      <h3 style={{fontWeight:content.weight}}>{content.icon&&<HeaderIcon name={content.iconName} size={content.iconSize??18} color={content.iconColor}/>}{content.text}</h3>
+      {content.subtitle&&<p style={{fontSize:content.subtitleSize,color:content.subtitleColor||undefined,fontWeight:content.subtitleWeight,marginTop:content.gap}}>{content.subtitle}</p>}
     </>:<>
       {content.title&&<h3>{content.title}</h3>}
       <DashboardText text={content.text}/>
