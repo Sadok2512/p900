@@ -66,3 +66,7 @@
 - [x] Préserver l’hôte HTTPS configuré afin de valider son certificat.
 - [x] Vérifier le relais et la soumission de connexion dans le navigateur : auth/me 200, identifiants fictifs refusés avec INVALID_CREDENTIALS plutôt que HTTPS_REQUIRED ; quatre tests passent.
 - [ ] Vérifier la persistance après rechargement avec une session active du lab : nécessite une connexion valide de l’utilisateur.
+
+# Catalogue KPI — volets et agrandissement
+- [x] En-tête « Catalogue KPI » partagé, graphique agrandi dans l’espace de travail (Restaurer, Échap), défilement restauré ; vérifié au navigateur sur Catalogue et Dashboard en lecture (67 tests KPI).
+- [ ] Bouton plein écran navigateur du Dashboard en lecture : conservé, en attente de décision.

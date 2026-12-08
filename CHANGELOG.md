@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.80 — 2026-12-08
+
+- Catalogue KPI : en-tête de volet partagé et graphique agrandi dans l’espace de travail (commit `c864685` de la branche principale, intégré par fusion simple).
+
 ## 2.10.79 — 2026-12-08
 
 - Sécurité du relais : une écriture (toute méthode autre que GET, HEAD, OPTIONS) qui n’annonce ni `Sec-Fetch-Site` ni `Origin` est refusée en 403 au lieu d’être acceptée. Un script hors navigateur qui écrit par le relais doit envoyer l’en-tête `Origin` de l’application.
