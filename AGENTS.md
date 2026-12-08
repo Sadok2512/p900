@@ -42,7 +42,7 @@ use the editor.
 - Read lab data through src/lib/polaris-api resource hooks and adapters, never from UI fixtures; keeps the existing views independent of backend schemas.
 - External lab authentication stays with the same-origin reverse proxy; the browser reads its role and never creates a local authority or backend.
 - PolarisDataProvider owns the explicit demo mode; caches separate API/demo keys so simulations cannot silently replace real data.
-- The /api/v1 relay uses POLARIS_UPSTREAM_URL for TLS and optional POLARIS_UPSTREAM_HOST for the lab vhost; this keeps certificate validation while selecting the multi-user proxy.
+- The /api/v1 relay uses POLARIS_UPSTREAM_TLS_URL (or POLARIS_UPSTREAM_URL) for TLS and optional POLARIS_UPSTREAM_HOST for the lab vhost; this selects the multi-user proxy without skipping certificate validation.
 - The /api/v1 relay re-issues lab cookies as SameSite=None; Secure; Partitioned and rejects non same-origin writes; the embedded preview drops Strict cookies, and the origin check replaces their cross-site protection.
 - Analyzer session verdicts, chronology and KPIs live in src/components/polaris/analyzer/analysis.ts as pure, tested rules; keeps conclusions traceable to observed messages.
 - Administration tabs live in src/components/polaris/admin/; module visibility only filters navigation (never access) and Home/Administration are locked visible to prevent lockout.
