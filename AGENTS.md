@@ -56,3 +56,4 @@ use the editor.
 - Dashboard Builder edits are live: widget editors write straight to the dashboard draft (saved configuration, draft and panel editing state stay distinct), Apply only confirms, Cancel restores, and only the toolbar Save writes to the lab; avoids a preview step and accidental persistence.
 - Dashboard widget size lives in the persisted layout w/h and is packed by alignWidgets (a height equal to the type default means automatic); no extra widget-level field, because the lab rejects unknown ones.
 - Dashboard widget actions, selection outline and resize handles are absolutely positioned overlays; they never reserve content space, so View and Edit render identical dimensions.
+- Probe dialogs keep JSON previews inside the form scroll area; preview-only light/dark tokens avoid changing the app theme.

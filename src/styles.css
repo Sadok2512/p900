@@ -418,6 +418,28 @@
 .polaris-cond[data-cond="other"]     { --cond-bg: oklch(0.984 0.003 247.9); --cond-fg: oklch(0.446 0.043 257.3); --cond-line: oklch(0.869 0.022 252.9); }
 
 
+.polaris-probe-json[data-json-theme="light"] {
+  color-scheme: light;
+  --code-bg: oklch(0.984 0.003 247.858);
+  --code-fg: oklch(0.372 0.039 257.3);
+  --code-key: var(--code-fg);
+  --code-border: oklch(0.929 0.013 255.508);
+  --payload-ink: oklch(0.511 0.086 186.4);
+  --subtle: oklch(0.52 0.035 257);
+  --accent: oklch(0.955 0.006 255);
+}
+
+.polaris-probe-json[data-json-theme="dark"] {
+  color-scheme: dark;
+  --code-bg: oklch(0.205 0.006 250);
+  --code-fg: oklch(0.90 0.008 250);
+  --code-key: oklch(0.82 0.075 235);
+  --code-border: oklch(0.36 0.008 250);
+  --payload-ink: oklch(0.82 0.09 170);
+  --subtle: oklch(0.72 0.014 250);
+  --accent: oklch(0.29 0.008 250);
+}
+
 .polaris-payload-value {
   color: var(--payload-ink);
   font-family: var(--font-mono);
