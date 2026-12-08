@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { browserCookie, sameOriginWrite, upstreamAuthority, viaHostname } from '@/lib/polaris-api/upstream'
+import { browserCookie, labAuthority, sameOriginWrite, viaHostname } from '@/lib/polaris-api/upstream'
 
 // Relays same-origin /api/v1/* calls to the POLARIS lab server so the hosted preview can read lab data.
 const PASS_REQ = ['accept', 'content-type', 'cookie', 'x-requested-with']
@@ -36,13 +36,15 @@ async function fetchWithAuthority(url: string, request: Request, headers: Header
 
 async function relay({ request, params }: { request: Request; params: { _splat?: string } }) {
   if (!sameOriginWrite(request.method, request.headers, request.url)) return Response.json({ error: { code: 'CROSS_ORIGIN_FORBIDDEN', message: 'Origine refusée' } }, { status: 403, headers: { 'cache-control': 'no-store' } })
+  const tlsOrigin = process.env['POLARIS_UPSTREAM_TLS_URL']
   // TODO(cœur): retirer la valeur par défaut quand POLARIS_UPSTREAM_URL est défini dans Lovable ; le relais répondra alors 502 s'il n'est pas configuré.
-  const upstream = viaHostname((process.env['POLARIS_UPSTREAM_TLS_URL'] ?? process.env['POLARIS_UPSTREAM_URL'] ?? 'http://151.242.147.49:8091').replace(/\/$/, ''))
+  const labOrigin = process.env['POLARIS_UPSTREAM_URL'] ?? 'http://151.242.147.49:8091'
+  const upstream = viaHostname((tlsOrigin ?? labOrigin).replace(/\/$/, ''))
   const path = (params._splat ?? '').split('/').filter((s) => s && s !== '..').map(encodeURIComponent).join('/')
   const url = `${upstream}/api/v1/${path}${new URL(request.url).search}`
   const headers = new Headers()
   for (const h of PASS_REQ) { const v = request.headers.get(h); if (v) headers.set(h, v) }
-  const authority = upstreamAuthority(process.env['POLARIS_UPSTREAM_HOST'])
+  const authority = labAuthority(tlsOrigin, labOrigin, process.env['POLARIS_UPSTREAM_HOST'])
   try {
     const body = ['GET', 'HEAD'].includes(request.method) ? null : await request.arrayBuffer()
     const res = authority ? await fetchWithAuthority(url, request, headers, authority, body) : await fetch(url, {
@@ -53,7 +55,7 @@ async function relay({ request, params }: { request: Request; params: { _splat?:
       // A live stream stays open by design; only ordinary requests are bounded.
       signal: headers.get('accept')?.includes('text/event-stream') ? null : AbortSignal.timeout(10000),
     })
-    const out = new Headers()
+    const out = new Headers({ 'x-polaris-relay': authority ? 'authority-v1' : 'fetch-v1' })
     for (const h of PASS_RES) { const v = res.headers.get(h); if (v) out.set(h, v) }
     for (const cookie of res.headers.getSetCookie()) out.append('set-cookie', browserCookie(cookie))
     return new Response(res.body, { status: res.status, headers: out })
