@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.82 — 2026-12-08
+
+- Dashboard : le défilement vers un nouveau widget reste dans la zone du dashboard ; le graphique sélectionné ne clignote plus (commits `71a684f` et `195a6b0` de la branche principale, intégrés par fusion simple).
+
 ## 2.10.81 — 2026-12-08
 
 - Dashboard Builder : édition en direct, bouton flottant d’ajout, contrôles au survol, redimensionnement et alignement des widgets (commit `02e1455` de la branche principale, intégré par fusion simple).

@@ -127,7 +127,14 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
   const [reveal,setReveal]=useState<string>();
   useEffect(()=>{
     if(!reveal)return;
-    document.querySelector('[data-widget-id="'+reveal+'"]')?.scrollIntoView?.({block:'nearest'});
+    // Scroll only the dashboard canvas: scrollIntoView also moves outer frames, which makes an embedded page jump.
+    const target=document.querySelector<HTMLElement>('.dashboard-workspace [data-widget-id="'+reveal+'"]');
+    const canvas=target?.closest<HTMLElement>('.dashboard-widget-grid');
+    if(target&&canvas){
+      const box=target.getBoundingClientRect(),view=canvas.getBoundingClientRect();
+      if(box.bottom>view.bottom-68)canvas.scrollTop+=box.bottom-view.bottom+68;
+      else if(box.top<view.top)canvas.scrollTop+=box.top-view.top;
+    }
     setReveal(undefined);
   },[reveal]);
   const isEditing=!!draft&&!preview;

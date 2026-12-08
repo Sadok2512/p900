@@ -202,11 +202,11 @@ textarea.dashboard-field { resize: vertical; min-height: 4.5rem; }
 .dashboard-widget-tools button:hover { background: var(--kpi-selected); color: var(--kpi-accent); }
 .dashboard-widget-tools .dashboard-tool-danger:hover { background: var(--danger-soft); color: var(--danger); }
 
-.dashboard-size-handle { position: absolute; z-index: 3; width: 8px; height: 8px; padding: 0; border: 1px solid var(--kpi-accent); border-radius: 2px; background: var(--card); touch-action: none; }
-.dashboard-size-handle::after { position: absolute; inset: -6px; content: ''; }
-.dashboard-size-width { right: -1px; top: calc(50% - 4px); cursor: ew-resize; }
-.dashboard-size-height { bottom: -1px; left: calc(50% - 4px); cursor: ns-resize; }
-.dashboard-size-resize { right: -1px; bottom: -1px; cursor: nwse-resize; }
+/* Handles stay fully inside the widget: anything hanging outside makes a scrollable graph grow scrollbars, shrink, lose them and blink. */
+.dashboard-size-handle { position: absolute; z-index: 3; width: 9px; height: 9px; padding: 0; border: 1px solid var(--kpi-accent); border-radius: 2px; background: var(--card); touch-action: none; }
+.dashboard-size-width { right: 0; top: calc(50% - 5px); cursor: ew-resize; }
+.dashboard-size-height { bottom: 0; left: calc(50% - 5px); cursor: ns-resize; }
+.dashboard-size-resize { right: 0; bottom: 0; cursor: nwse-resize; }
 .dashboard-size-handle:focus-visible { background: var(--kpi-accent); outline: none; }
 
 /* Contextual settings sidebar */
