@@ -7,7 +7,7 @@ import { TR_CATS, TR_APPS, TR_CELLS, TR_V, TR_FLOWS } from './demo/traffic';
 import { SYS_DASH, ANOMS } from './demo/kpi';
 import { DIR, S5G, SLTE, NODES, IFC_C } from './demo/live';
 import { records, toLegacyCallflow, filterBody, querySupport, type Draft } from './adapters';
-import type { Health, Version, Metrics, Safety, Session, Event, Probe, RecordData, QueryParams, Envelope, Correlation, SessionIdentities } from './types';
+import type { Health, Version, Metrics, Safety, Session, Event, Probe, RecordData, QueryParams, Envelope, Correlation, SessionIdentities, CellReferenceList, CellReferenceReport } from './types';
 import { fetchCatalogParam, fetchQueryCatalog, fetchSessionColumns, identityShaped, searchQueryCatalog, type SessionColumnsRequest } from './query-contract';
 import { decodedPath } from '@/lib/polaris-ui/decoded';
 const Mode = createContext({ demo: false, setDemo: (_value: boolean) => {} });
@@ -258,6 +258,18 @@ export const usePacketDecoded = (captureId?: unknown, packetNumber?: unknown, en
 export const useAdminUsers = () => useResource<RecordData[]>('/users', {}, true, false);
 export const useAdminRoles = () => useResource<RecordData[]>('/roles', {}, true, false);
 export const useAuditLog = () => useResource<RecordData[]>('/audit', {}, true, false);
+export const useCellReference = () => useResource<CellReferenceList>('/cell-reference', {}, true, false);
+export function useCellReferenceValidation() {
+  return useMutation({mutationFn:(csv:string)=>request<CellReferenceReport>('/cell-reference',{method:'POST',params:{dry_run:true},rawBody:csv,contentType:'text/csv'})});
+}
+export function useCellReferenceImport() {
+  const client=useQueryClient();
+  return useMutation({mutationFn:(csv:string)=>request<RecordData>('/cell-reference',{method:'POST',rawBody:csv,contentType:'text/csv'}),onSuccess:()=>client.invalidateQueries({queryKey:['polaris']})});
+}
+export function useCellReferenceActivation() {
+  const client=useQueryClient();
+  return useMutation({mutationFn:(snapshotId:string)=>request<RecordData>(`/cell-reference/${idPath(snapshotId)}/activate`,{method:'POST'}),onSuccess:()=>client.invalidateQueries({queryKey:['polaris']})});
+}
 // 2.10.17 — le laboratoire sert /polaris-api/v1, l'aperçu ne relaie que /api/v1 et
 // répond 406 « Only HTML requests are supported here » sur l'autre chemin. Ce n'est
 // pas une panne : on bascule une seule fois vers le relais configuré, et les

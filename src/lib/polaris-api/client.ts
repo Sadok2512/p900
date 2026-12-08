@@ -81,7 +81,7 @@ export function redactScreenTree<T>(value: T): T {
 }
 
 export type RequestPriority = 'detail' | 'normal' | 'background';
-export type RequestOptions = { params?: QueryParams; method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; signal?: AbortSignal; clearIdentityResponse?: boolean; keepIdentities?: boolean; screenTree?: boolean; timeoutMs?: number; priority?: RequestPriority; retryHeavyWork?: boolean; onHeavyWorkRetry?: (seconds: number | null) => void };
+export type RequestOptions = { params?: QueryParams; method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; rawBody?: BodyInit; contentType?: string; signal?: AbortSignal; clearIdentityResponse?: boolean; keepIdentities?: boolean; screenTree?: boolean; timeoutMs?: number; priority?: RequestPriority; retryHeavyWork?: boolean; onHeavyWorkRetry?: (seconds: number | null) => void };
 const MAX_CONCURRENT_REQUESTS = 4;
 // Opening one Analyzer session used to start five expensive endpoints at once.
 // Keep capacity for health/navigation and protect the single-CPU analyzer.
@@ -145,6 +145,7 @@ export async function requestFrom<T>(base: string, path: string, options: Reques
   const url = apiPath(path, options.params, base);
   const timeoutMs = options.timeoutMs ?? 60_000;
   const method = options.method ?? 'GET';
+  const hasJsonBody = options.body !== undefined, hasRawBody = options.rawBody !== undefined;
   let response: Response;
   let payload: unknown;
   let announcedRetry = false;
@@ -155,7 +156,7 @@ export async function requestFrom<T>(base: string, path: string, options: Reques
         const timer = setTimeout(() => timeout.abort(), timeoutMs);
         const signal = options.signal ? AbortSignal.any([timeout.signal, options.signal]) : timeout.signal;
         try {
-          const result = await fetch(url, { method, credentials: 'same-origin', signal, headers: { Accept: 'application/json', ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }) });
+          const result = await fetch(url, { method, credentials: 'same-origin', signal, headers: { Accept: 'application/json', ...(!hasJsonBody && !hasRawBody ? {} : { 'Content-Type': options.contentType ?? (hasJsonBody ? 'application/json' : 'application/octet-stream') }) }, ...(!hasJsonBody && !hasRawBody ? {} : { body: hasRawBody ? options.rawBody : JSON.stringify(options.body) }) });
           let body: unknown;
           try { body = await result.json(); } catch { body = null; }
           return { response: result, payload: body };

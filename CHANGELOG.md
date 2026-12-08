@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.77 — 2026-12-08
+
+- Administration : nouvel onglet « Référentiel cellules » — validation à blanc d’un CSV (5 Mo au plus), aperçu et erreurs par ligne, import confirmé, liste des snapshots et activation. Demande l’Analyzer qui sert `/cell-reference`.
+- Client : envoi d’un corps brut avec son type de contenu (`rawBody`, `contentType`).
+
 ## 2.10.76 — 2026-12-08
 
 - Réunit la refonte de Live Trace (2.10.75) et l’espace de travail des widgets (2.10.74) : fusion simple, sans changement de code hors version.
