@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.81 — 2026-12-08
+
+- Dashboard Builder : édition en direct, bouton flottant d’ajout, contrôles au survol, redimensionnement et alignement des widgets (commit `02e1455` de la branche principale, intégré par fusion simple).
+
 ## 2.10.80 — 2026-12-08
 
 - Catalogue KPI : en-tête de volet partagé et graphique agrandi dans l’espace de travail (commit `c864685` de la branche principale, intégré par fusion simple).

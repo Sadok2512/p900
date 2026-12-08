@@ -53,3 +53,6 @@ use the editor.
 - Home capture stock and traffic presentation stays in pure tested home telemetry rules; explicit server bytes and UE timestamps prevent inferred quotas or invented activity.
 - Main navigation measures available width and moves overflowing tabs into the shared dropdown menu; every module stays reachable without a horizontal menu scrollbar.
 - The sign-in page is styled by src/components/polaris/login.css with tokens scoped to .pl-login; it keeps the existing /auth/login call and stores only the language code — the unauthenticated look stays independent of the app palette.
+- Dashboard Builder edits are live: widget editors write straight to the dashboard draft (saved configuration, draft and panel editing state stay distinct), Apply only confirms, Cancel restores, and only the toolbar Save writes to the lab; avoids a preview step and accidental persistence.
+- Dashboard widget size lives in the persisted layout w/h and is packed by alignWidgets (a height equal to the type default means automatic); no extra widget-level field, because the lab rejects unknown ones.
+- Dashboard widget actions, selection outline and resize handles are absolutely positioned overlays; they never reserve content space, so View and Edit render identical dimensions.

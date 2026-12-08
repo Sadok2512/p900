@@ -1366,7 +1366,7 @@ describe('main screens with simulated REST responses',()=>{
     const settings=screen.getByRole('complementary',{name:settingsName});
     const divider=screen.getByRole('separator',{name:'Largeur des réglages'});
     fireEvent.keyDown(divider,{key:'ArrowLeft'});
-    expect(divider).toHaveAttribute('aria-valuenow','406');
+    expect(divider).toHaveAttribute('aria-valuenow','376');
     const resources=screen.getByRole('navigation',{name:'Bibliothèque de dashboards'});
     fireEvent.click(within(resources).getByRole('button',{name:/^Sessions observées$/}));
     fireEvent.click(within(resources).getByRole('button',{name:'Ajouter Sessions en échec'}));
@@ -1382,11 +1382,16 @@ describe('main screens with simulated REST responses',()=>{
     fireEvent.change(within(settings).getByLabelText('Nom'),{target:{value:'Applied title'}});
     fireEvent.click(within(settings).getByRole('button',{name:'Appliquer'}));
     expect(screen.getAllByRole('heading',{name:'Applied title'})).toHaveLength(2);
+    // Live editing: the widget shows the change before Apply; Cancel restores the last applied settings and keeps the panel open.
     fireEvent.change(within(settings).getByLabelText('Nom'),{target:{value:'Temporary title'}});
-    expect(screen.getAllByRole('heading',{name:'Temporary title'})).toHaveLength(1);
+    expect(screen.getAllByRole('heading',{name:'Temporary title'})).toHaveLength(2);
     fireEvent.click(within(settings).getByRole('button',{name:'Annuler'}));
     expect(screen.queryByRole('heading',{name:'Temporary title'})).not.toBeInTheDocument();
-    expect(screen.getByRole('heading',{name:'Applied title'})).toBeInTheDocument();
+    expect(screen.getAllByRole('heading',{name:'Applied title'})).toHaveLength(2);
+    expect(screen.getByRole('complementary',{name:settingsName})).toBe(settings);
+    // The widget reserves no control row: its actions are overlay buttons, and nothing was sent to the server.
+    expect(screen.getByRole('toolbar',{name:'Actions Applied title'})).toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Actions Applied title'})).not.toBeInTheDocument();
     expect(update).toBeUndefined();
     fireEvent.click(screen.getByRole('button',{name:'Enregistrer'}));
     await waitFor(()=>expect(screen.getByRole('button',{name:'Lecture'})).toHaveAttribute('aria-pressed','true'));
