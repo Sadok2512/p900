@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.93 — 2026-12-08
+
+- Tests du relais : l’adresse du lab est remplacée par une adresse de documentation (`192.0.2.10`). La valeur par défaut du relais est gardée pour l’aperçu, avec une note pour son retrait.
+- Relais de l’aperçu : le vhost multi-utilisateur du lab est choisi par `node:https` quand `POLARIS_UPSTREAM_HOST` est défini (commit Lovable `54228e6`, intégré par fusion simple).
+
 ## 2.10.91 — 2026-12-08
 
 - Relais de l’aperçu : origine TLS distincte (`POLARIS_UPSTREAM_TLS_URL`) et autorité du vhost du lab (`POLARIS_UPSTREAM_HOST`) ; formulaire de connexion plus petit (commits Lovable `05500f8`, `ec3942c`, `5e01856`, `924c8a3`, intégrés par fusion simple).
