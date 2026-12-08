@@ -1,4 +1,4 @@
-export type ConditionTone = "fail" | "success" | "nr" | "lte" | "procedure" | "interface" | "cause" | "other";
+export type ConditionTone = "fail" | "success" | "nr" | "nsa" | "lte" | "procedure" | "interface" | "cause" | "other";
 
 const norm = (s: unknown) => String(s ?? "").trim().toLowerCase();
 
@@ -11,6 +11,7 @@ export function conditionTone(field: unknown, value: unknown): ConditionTone {
     return "other";
   }
   if (f === "rat") {
+    if (/nsa/.test(v)) return "nsa";
     if (/5g|nr/.test(v)) return "nr";
     if (/lte|4g/.test(v)) return "lte";
     return "other";

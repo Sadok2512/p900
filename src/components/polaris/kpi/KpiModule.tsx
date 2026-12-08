@@ -49,6 +49,9 @@ const WORKSPACE_EN = {
   'Réglages du tableau de bord': 'Dashboard settings',
   'Tableau de bord': 'Dashboard',
   'Le nom est obligatoire.': 'Name is required.',
+  'Retour au tableau de bord': 'Back to dashboard',
+  'Plein écran': 'Full screen',
+
   'Filtres du KPI': 'KPI filters',
   'Grouper par': 'Group by',
   'Toutes les valeurs': 'All values',
@@ -59,7 +62,7 @@ const WORKSPACE_EN = {
   'Annuler': 'Cancel', 'Enregistrer': 'Save', 'Modifier': 'Edit',
   'Appliquer': 'Apply', 'Réinitialiser': 'Reset',
   'Déplacer': 'Move', 'Redimensionner': 'Resize',
-  'Ouvrir': 'Open', 'Renommer': 'Rename', 'Partager': 'Share',
+  'Ouvrir': 'Open', 'Ouvrir dans un onglet': 'Open in a tab', 'Renommer': 'Rename', 'Partager': 'Share',
   'Dupliquer': 'Duplicate', 'Archiver': 'Archive', 'Confirmer': 'Confirm',
   'Configurer': 'Configure', 'Retirer': 'Remove', 'Ajouter': 'Add', 'Créer': 'Create',
   'Privé': 'Private', 'Visibilité': 'Visibility',

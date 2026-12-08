@@ -58,11 +58,13 @@ type GridProps=DataProps & {
   onEdit:(index:number)=>void; onDuplicate:(index:number)=>void; onRemove:(index:number)=>void;
   onResize?:(index:number,size:WidgetSize)=>void;
   canDuplicate?:boolean; catalogue?:boolean; active?:boolean;
+  /** Height in pixels of every graph of a structured grid; the stylesheet default applies without it. */
+  graphHeight?:number|undefined;
   /** Graph awaiting its first validation: shown empty, never queried. */
   pending?:string|undefined;
 };
 
-export default function DashboardGrid({widgets,editable,selected,fullscreen,onFocus,onFullscreen,onPlace,columns,onOrder,onKpi,onEdit,onDuplicate,onRemove,onResize,canDuplicate=true,catalogue=false,active=true,pending,...data}:GridProps) {
+export default function DashboardGrid({widgets,editable,selected,fullscreen,onFocus,onFullscreen,onPlace,columns,onOrder,onKpi,onEdit,onDuplicate,onRemove,onResize,canDuplicate=true,catalogue=false,active=true,pending,graphHeight,...data}:GridProps) {
   const grid=useRef<HTMLDivElement>(null);
   const dragging=useRef<{index:number;original:Layout;mode:Mode;left:number;top:number;pointer:number}|null>(null);
   const [dropTarget,setDropTarget]=useState<string>();
@@ -105,7 +107,7 @@ export default function DashboardGrid({widgets,editable,selected,fullscreen,onFo
     if(mode!=='move'&&onResize)onResize(index,{w:next.w,h:next.h});
     else onPlace?.(index,next);
   };
-  return <div ref={grid} className="dashboard-widget-grid visual-canvas" data-structured={structured} data-mixed={mixed} style={{gridAutoRows:structured?undefined:rowHeight+'px','--dashboard-columns':columns} as CSSProperties}
+  return <div ref={grid} className="dashboard-widget-grid visual-canvas" data-structured={structured} data-mixed={mixed} style={{gridAutoRows:structured?undefined:rowHeight+'px','--dashboard-columns':columns,...(graphHeight?{'--graph-height':graphHeight+'px'}:{})} as CSSProperties}
     data-drop={dropTarget==='canvas'} onDragOver={event=>dragOver(event,'canvas')} onDragLeave={clearDrop} onDrop={event=>drop(event)}>
     {mixed&&editable&&!widgets.length&&<p className="dashboard-empty">{data.english?'Use the + button to add your first widget.':'Utilisez le bouton + pour ajouter votre premier widget.'}</p>}
     {widgets.map((widget,index)=>{
@@ -231,7 +233,7 @@ function GraphWidget({overlay,height,widget,title,editable,catalogue,active,full
     :(editable||!widget.content||widget.content.type==='value')&&<header className="kpi-heading">
       {(widget.content?widget.content.type==='value':editable||widget.graph?.showTitle!==false)&&<h3 title={title}>{title}</h3>}
       <div className="ml-auto flex shrink-0 gap-1">
-        {editable&&<Button variant="ghost" className="kpi-control dashboard-drag" aria-label={t('Déplacer')+' '+title} {...(orderHandle??controls('move'))}><GripVertical size={14}/></Button>}
+        {editable&&!catalogue&&<Button variant="ghost" className="kpi-control dashboard-drag" aria-label={t('Déplacer')+' '+title} {...(orderHandle??controls('move'))}><GripVertical size={14}/></Button>}
         {full&&<Button variant="ghost" className="kpi-control" aria-label={t('Restaurer')+' '+title} title={t('Restaurer')} onClick={event=>{event.stopPropagation();onFullscreen();}}><Minimize2 size={14}/></Button>}
         {(!widget.content||editable)&&<ActionMenu label={t('Actions')+' '+title}>
           {editable&&<>

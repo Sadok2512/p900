@@ -1,11 +1,12 @@
 import { GridColumns } from './GridColumns';
 import { LibraryResizeHandle } from '../LibraryControls';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChartLine, X } from 'lucide-react';
+import { ArrowLeft, ChartLine, PanelsTopLeft, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { CatalogueKpi } from './catalogue-charts';
 import type { Metadata } from './dashboard-api';
 import { validateGraphDraft } from './dashboard-graphs';
+import { DASHBOARD_TECHNOLOGIES, dashboardTechnology } from './dashboard-technology';
 import GraphSettings from './GraphSettings';
 import type { UserKpi } from './user-kpi-api';
 import type { Graph } from './visual-graph';
@@ -15,9 +16,11 @@ type PanelProps = {
   resize:(width:number)=>void;
   t:(value:string)=>string;
   onClose:()=>void;
+  /** Widget settings only: returns to the dashboard properties without leaving Edit mode. */
+  onBack?:(()=>void)|undefined;
 };
 
-export function GraphContextPanel({width,resize,t,title,label,onClose,children,footer,icon,min=320}:PanelProps & {
+export function GraphContextPanel({width,resize,t,title,label,onClose,onBack,children,footer,icon,min=320}:PanelProps & {
   title:string;label:string;children:ReactNode;footer?:ReactNode;icon?:ReactNode;min?:number;
 }) {
   const panel=useRef<HTMLElement>(null);
@@ -28,6 +31,7 @@ export function GraphContextPanel({width,resize,t,title,label,onClose,children,f
     <aside ref={panel} tabIndex={-1} aria-label={label} className="dashboard-settings"
       style={{width}} onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();onClose();}}}>
       <header className="dashboard-settings-heading">
+        {onBack&&<Button type="button" size="icon" variant="ghost" onClick={onBack} aria-label={t('Retour au tableau de bord')} title={t('Retour au tableau de bord')}><ArrowLeft/></Button>}
         {icon&&<span className="dashboard-settings-icon">{icon}</span>}
         <h3 title={title}>{title}</h3>
         <Button type="button" size="icon" variant="ghost" onClick={onClose} aria-label={t('Fermer')}><X/></Button>
@@ -89,27 +93,52 @@ export default function DashboardGraphEditor({ definitions, userKpis, graph, tit
   </SettingsPanel>;
 }
 
-export function DashboardDetailsEditor({metadata,onApply,english=false,...panel}:PanelProps & {
+type Properties=Pick<Metadata,'name'|'description'|'visibility'|'columns'|'technology'>;
+const properties=({name,description,visibility,columns,technology}:Metadata):Properties=>
+  ({name,description,visibility,...(columns?{columns}:{}),...(technology?{technology}:{})});
+
+/**
+ * Dashboard properties, edited live: every change goes straight to the dashboard draft.
+ * Apply confirms (new restore point), Cancel returns to the last confirmed properties; neither saves nor closes.
+ */
+export function DashboardDetailsEditor({metadata,onChange,english=false,...panel}:PanelProps & {
   metadata:Metadata;english?:boolean;
-  onApply:(metadata:Metadata)=>void;
+  onChange:(metadata:Properties)=>void;
 }) {
-  const [draft,setDraft]=useState(metadata);
-  const [error,setError]=useState('');
   const {t}=panel;
-  return <SettingsPanel {...panel} title={t('Tableau de bord')} error={error} onApply={()=>{
-    const name=draft.name.trim();
-    if(!name){setError('Le nom est obligatoire.');return;}
-    onApply({...draft,name});
-  }}>
-    <div className="visual-settings-scroll dashboard-details-fields">
-      <label>{t('Nom')}<input maxLength={80} value={draft.name} onChange={event=>{setError('');setDraft({...draft,name:event.target.value});}}/></label>
-      <label>{t('Description')}<textarea maxLength={300} rows={3} value={draft.description} onChange={event=>setDraft({...draft,description:event.target.value})}/></label>
-      <div className="kpi-form-row"><span>{english?'Default layout':'Disposition par défaut'}</span><GridColumns
-        value={draft.columns??2} english={english} onChange={columns=>setDraft({...draft,columns})}/></div>
-      <div className="kpi-segment" role="group" aria-label={t('Visibilité')}>
-        {(['private','shared'] as const).map(value=><Button type="button" size="sm" variant="ghost" key={value}
-          aria-pressed={draft.visibility===value} onClick={()=>setDraft({...draft,visibility:value})}>{t(value==='private'?'Privé':'Partagé')}</Button>)}
-      </div>
+  const current=properties(metadata);
+  const [applied,setApplied]=useState(current);
+  const technology=dashboardTechnology(current.technology);
+  const missing=!current.name.trim();
+  const l=(fr:string,en:string)=>english?en:fr;
+  const set=(fields:Partial<Properties>)=>onChange({...current,...fields});
+  return <GraphContextPanel {...panel} title={t('Tableau de bord')} label={t('Réglages du tableau de bord')}
+    icon={<PanelsTopLeft size={15} aria-hidden="true"/>} footer={<>
+      {missing&&<p role="alert" className="mr-auto text-xs text-danger">{t('Le nom est obligatoire.')}</p>}
+      <Button type="button" size="sm" variant="outline" onClick={()=>onChange(applied)}>{t('Annuler')}</Button>
+      <Button type="button" size="sm" className="dashboard-primary" disabled={missing} onClick={()=>setApplied(current)}>{t('Appliquer')}</Button>
+    </>}>
+    <div className="visual-settings-scroll dashboard-details">
+      <section aria-label={l('Informations générales','General information')}>
+        <h4>{l('Informations générales','General information')}</h4>
+        <label className="kpi-form-row"><span>{t('Nom')}</span><input className="kpi-field" maxLength={80} value={current.name} onChange={event=>set({name:event.target.value})}/></label>
+        <label className="kpi-form-row dashboard-details-top"><span>{t('Description')}</span><textarea className="kpi-field" maxLength={300} rows={2} value={current.description} onChange={event=>set({description:event.target.value})}/></label>
+        <div className="kpi-form-row"><span>{t('Technologie')}</span><div className="kpi-segment dashboard-segment" role="group" aria-label={t('Technologie')}>
+          {DASHBOARD_TECHNOLOGIES.map(value=><Button type="button" size="sm" variant="ghost" key={value}
+            aria-pressed={technology===value} onClick={()=>set({technology:value})}>{value}</Button>)}
+        </div></div>
+      </section>
+      <section aria-label={t('Visibilité')}>
+        <h4>{t('Visibilité')}</h4>
+        <div className="kpi-segment dashboard-segment" role="group" aria-label={t('Visibilité')}>
+          {(['private','shared'] as const).map(value=><Button type="button" size="sm" variant="ghost" key={value}
+            aria-pressed={current.visibility===value} onClick={()=>set({visibility:value})}>{t(value==='private'?'Privé':'Partagé')}</Button>)}
+        </div>
+      </section>
+      <section aria-label={l('Disposition','Layout')}>
+        <h4>{l('Disposition','Layout')}</h4>
+        <GridColumns value={current.columns??2} english={english} onChange={columns=>set({columns})}/>
+      </section>
     </div>
-  </SettingsPanel>;
+  </GraphContextPanel>;
 }

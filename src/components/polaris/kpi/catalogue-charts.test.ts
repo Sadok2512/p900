@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { fits, nextLayout } from './dashboard-api';
-import { cancelEditor, catalogueWidget, displayKpiWidget, withVisualChanges } from './catalogue-workspace';
+import { cancelEditor, catalogueWidget, clampGraphHeight, displayKpiWidget, stepGraphHeight, withVisualChanges } from './catalogue-workspace';
 import { graphSeries } from './visual-graph';
 import { alignWidgets, clampSize, fixedHeight, reorderWidgets, WIDGET_ROW_PX, withDefaultSize } from './GridColumns';
 import { newContent } from './dashboard-content';
+
+describe('Catalogue graph height',()=>{
+  it('starts at 400 px and moves by 50 px between 250 and 800 px',()=>{
+    expect(clampGraphHeight(undefined)).toBe(400);
+    expect(stepGraphHeight(400,1)).toBe(450);
+    expect(stepGraphHeight(400,-1)).toBe(350);
+    expect(stepGraphHeight(250,-1)).toBe(250);
+    expect(stepGraphHeight(800,1)).toBe(800);
+    expect(clampGraphHeight(120)).toBe(250);
+    expect(clampGraphHeight(5000)).toBe(800);
+  });
+});
 
 describe('Catalogue workspace layout',()=>{
   it('places 20 separate widgets without changing the existing graphs',()=>{

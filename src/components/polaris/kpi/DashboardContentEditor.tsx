@@ -28,8 +28,8 @@ type Editable=Widget & {content:DashboardContent};
  * Every change goes straight to the dashboard draft through onChange; Apply only confirms it
  * and Cancel restores the widget as it was when this editing operation started.
  */
-export default function DashboardContentEditor({widget,columns,definitions,width,resize,onClose,onChange,now,english,t}:{
-  widget:Editable;columns:ColumnCount;definitions:readonly CatalogueKpi[];width:number;resize:(width:number)=>void;onClose:()=>void;
+export default function DashboardContentEditor({widget,columns,definitions,width,resize,onClose,onBack,onChange,now,english,t}:{
+  widget:Editable;columns:ColumnCount;definitions:readonly CatalogueKpi[];width:number;resize:(width:number)=>void;onClose:()=>void;onBack?:()=>void;
   onChange:(widget:Widget)=>void;now:number;english:boolean;t:(text:string)=>string;
 }) {
   const {content,kpi,title,layout}=widget;
@@ -86,7 +86,7 @@ export default function DashboardContentEditor({widget,columns,definitions,width
   };
   const kind=WIDGET_TYPES.find(([type])=>type===content.type)!;
   const TypeIcon=kind[3];
-  return <GraphContextPanel width={width} resize={resize} t={t} title={l(kind[1],kind[2])} icon={<TypeIcon size={15} aria-hidden="true"/>} label={l('Réglages du widget','Widget settings')} onClose={onClose}
+  return <GraphContextPanel width={width} resize={resize} t={t} title={l(kind[1],kind[2])} icon={<TypeIcon size={15} aria-hidden="true"/>} label={l('Réglages du widget','Widget settings')} onClose={onClose} onBack={onBack}
     footer={<>{error&&<p role="alert" className="mr-auto text-xs text-danger">{error}</p>}
       <Button variant="outline" size="sm" onClick={()=>{onChange(origin.current);setError('');setValidTime(true);}}>{l('Annuler','Cancel')}</Button>
       <Button size="sm" className="dashboard-primary" onClick={()=>{

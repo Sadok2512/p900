@@ -93,3 +93,13 @@
 - [x] Shared density tokens (header, controls, rows, tree rows, text), fixed root text size, shared buttons/inputs/selects, tree and library table rows; measured on 7 screens at 1280–2560 px.
 - [x] Home: uses the full height without reordering (checked at 1280, 1366 and 1920 px wide).
 - [ ] Session Explorer, Ladder, Payload, Geolocation and Dashboard Builder rows: not measured with real sessions yet; needs a signed-in lab session.
+
+# Catalogue KPI — toolbar
+- [x] Removed the permanent "Fiche KPI" button (sheet still opens from ⋮ → Information); graph height control − | 400 px | + (50 px steps, 250–800) applied to all graphs and inherited by new ones; toolbar on one line (browser check at 1249 × 677: limits, new graph, columns, side panels, fullscreen, reload, tab switch, no KPI request on resize; 98 tests).
+
+# Dashboard Builder — modes and properties
+- [x] Toolbar (name + technology, View / Edit / Fullscreen), technology property ALL/LTE/NR, live dashboard properties panel in three sections, back action from widget settings, in-app Fullscreen with Restore and Escape; browser check at 1366 × 768 with simulated dashboards (existing dashboard = ALL, live name/technology, sidebars, save and reopen), 166 tests.
+- [ ] Confirm on the lab that saving a dashboard classified LTE or NR is accepted (the value is sent in the dashboard's visual block): needs a real signed-in session.
+
+# Dashboard Library — visual alignment with Queries
+- [x] Shared technology badge (5G NSA violet), visibility indicators with icons, green Open action, Edit moved into the ⋮ menu; browser check at 1366 × 768 with simulated dashboards (badges, menu per permission, Open in View mode, Open = Run style, identical row/header heights), 224 tests.

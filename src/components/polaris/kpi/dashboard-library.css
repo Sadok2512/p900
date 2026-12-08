@@ -53,6 +53,7 @@ textarea.dashboard-field { resize: vertical; min-height: 4.5rem; }
 .dashboard-btn:hover { background: var(--surface-2); }
 .dashboard-btn-primary { background: var(--dash-accent); border-color: var(--dash-accent); color: var(--primary-foreground); padding: 0 1.25rem; }
 .dashboard-btn-primary:hover { background: var(--dash-accent); opacity: .92; }
+.dashboard-btn-primary.dashboard-btn-danger, .dashboard-btn-primary.dashboard-btn-danger:hover { background: var(--danger); border-color: var(--danger); }
 
 .dashboard-widget h3 { font-size: var(--workspace-control-text); font-weight: 500; }
 .dashboard-widget .kpi-heading { padding: 8px 10px; }
@@ -134,7 +135,8 @@ textarea.dashboard-field { resize: vertical; min-height: 4.5rem; }
 
 .dashboard-widget-grid[data-structured="true"] {
   grid-template-columns: repeat(var(--dashboard-columns,1), minmax(0,1fr));
-  grid-auto-rows: 278px;
+  /* A graph keeps a .25rem margin on each side of its row. */
+  grid-auto-rows: calc(var(--graph-height, 270px) + .5rem);
   align-content: start;
 }
 .dashboard-widget-grid[data-structured="true"] .dashboard-widget { display: flex; flex-direction: column; }
@@ -228,3 +230,30 @@ textarea.dashboard-field { resize: vertical; min-height: 4.5rem; }
 .dashboard-colour { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .dashboard-colour button { height: 26px; padding-inline: 6px; font-size: 12px; }
 .dashboard-hint { font-size: 12px; color: var(--muted-foreground); }
+
+/* Catalogue toolbar: one line; graph height stepper (minus | value | plus). */
+.query-toolbar.kpi-catalogue-toolbar { flex-wrap: nowrap; container-type: inline-size; }
+.kpi-catalogue-toolbar > * { flex: none; }
+.kpi-catalogue-toolbar > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kpi-height { display: inline-flex; align-items: stretch; height: var(--workspace-control-height); border: 1px solid var(--kpi-guide); border-radius: var(--workspace-control-radius); background: var(--card); overflow: hidden; }
+.kpi-height button { width: 28px; height: 100%; border-radius: 0; color: var(--kpi-secondary); }
+.kpi-height output { display: flex; align-items: center; justify-content: center; min-width: 58px; padding-inline: 6px; border-inline: 1px solid var(--kpi-guide); font-size: var(--workspace-control-text); font-variant-numeric: tabular-nums; color: var(--kpi-text); white-space: nowrap; }
+/* Narrow workspace (side panels open): buttons keep their icon, tooltip and accessible name, so the toolbar stays on one line. */
+@container (max-width: 700px) { .kpi-toolbar-label { display: none; } }
+
+/* Dashboard toolbar: name and technology on the left, modes on the right, one line. */
+.query-toolbar.dashboard-toolbar { flex-wrap: nowrap; container-type: inline-size; }
+.dashboard-toolbar > * { flex: none; }
+.query-library .query-toolbar.dashboard-toolbar > h2 { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.query-library .dashboard-toolbar .query-toolbar-actions { flex-wrap: nowrap; }
+.dashboard-mode button { min-height: 26px; padding: 3px 8px; border-color: transparent; }
+@container (max-width: 760px) { .dashboard-toolbar .kpi-toolbar-label { display: none; } }
+/* Dashboard properties panel: three compact sections. */
+.dashboard-details { display: grid; align-content: start; gap: 14px; }
+.dashboard-details > section { display: grid; gap: 6px; }
+.dashboard-details h4 { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--kpi-secondary); }
+.dashboard-details .kpi-form-row > span { font-size: 12px; color: var(--kpi-secondary); }
+.dashboard-details textarea { resize: vertical; }
+.dashboard-details-top { align-items: start; }
+.dashboard-segment { flex-wrap: nowrap; padding: 2px; border: 1px solid var(--kpi-guide); border-radius: 6px; }
+.dashboard-segment button { flex: 1; height: 26px; }
