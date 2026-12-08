@@ -4,7 +4,7 @@
   --line-200:#e1e7e5;--line-400:#7f8e8b;--primary-700:#0f5c4f;--primary-800:#0b4a40;--primary-050:#e8f2ef;--focus-500:#2f8f78;
   --danger-600:#b42318;--danger-050:#fcefed;--night-950:#041214;--night-900:#072022;--night-700:#0e3a37;--on-night:#ffffff;--on-night-muted:#b9d1cb;
   --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-12:48px;
-  --radius-sm:4px;--radius-md:6px;--radius-full:999px;--control-height:44px;--form-width:440px;
+  --radius-sm:4px;--radius-md:6px;--radius-full:999px;--control-height:38px;--form-width:340px;
   --shadow-menu:0 8px 24px rgba(15, 31, 30, 0.12);--font-sans:"Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 /* POLARIS — login components. Reads the variables tokens.css defines. */
@@ -14,11 +14,11 @@
 
 /* ---------- Field ---------- */
 .pl-field { display: flex; flex-direction: column; gap: var(--space-2); }
-.pl-label { font: 500 14px/20px var(--font-sans); color: var(--ink-900); }
+.pl-label { font: 500 13px/18px var(--font-sans); color: var(--ink-900); }
 .pl-control { position: relative; display: flex; align-items: center; }
 .pl-input {
-  width: 100%; height: var(--control-height); padding: 0 var(--space-4);
-  font: 400 15px/22px var(--font-sans); color: var(--ink-900);
+  width: 100%; height: var(--control-height); padding: 0 var(--space-3);
+  font: 400 14px/20px var(--font-sans); color: var(--ink-900);
   background: var(--surface-000); border: 1px solid var(--line-400); border-radius: var(--radius-md);
   outline: none; transition: border-color .12s, box-shadow .12s;
 }
@@ -32,7 +32,7 @@
 .pl-error { font: 400 13px/18px var(--font-sans); color: var(--danger-600); }
 
 .pl-iconbtn {
-  position: absolute; right: 6px; width: 34px; height: 34px; display: grid; place-items: center;
+  position: absolute; right: 4px; width: 30px; height: 30px; display: grid; place-items: center;
   border: 0; background: transparent; color: var(--ink-700); border-radius: var(--radius-full); cursor: pointer;
 }
 .pl-iconbtn:hover { background: var(--surface-050); color: var(--ink-900); }
@@ -43,7 +43,7 @@
 .pl-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   width: 100%; height: var(--control-height); padding: 0 var(--space-5);
-  font: 600 15px/20px var(--font-sans); border-radius: var(--radius-md); cursor: pointer;
+  font: 600 14px/20px var(--font-sans); border-radius: var(--radius-md); cursor: pointer;
   border: 1px solid transparent; transition: background-color .12s, border-color .12s;
 }
 .pl-btn:focus-visible { outline: 2px solid var(--focus-500); outline-offset: 2px; }
@@ -108,11 +108,11 @@
 .pl-login__version { position: absolute; bottom: var(--space-6); left: 0; right: 0; text-align: center; font: 400 12px/16px var(--font-sans); color: var(--ink-500); }
 
 .pl-form { width: 100%; max-width: var(--form-width); display: flex; flex-direction: column; transform: translateY(-5vh); }
-.pl-form__title { margin: 0 0 var(--space-8); font: 600 28px/36px var(--font-sans); letter-spacing: -0.01em; color: var(--ink-900); }
-.pl-form__fields { display: flex; flex-direction: column; gap: var(--space-5); }
-.pl-form__row { display: flex; justify-content: space-between; align-items: center; margin: var(--space-5) 0 var(--space-6); }
+.pl-form__title { margin: 0 0 var(--space-6); font: 600 24px/32px var(--font-sans); letter-spacing: -0.01em; color: var(--ink-900); }
+.pl-form__fields { display: flex; flex-direction: column; gap: var(--space-4); }
+.pl-form__row { display: flex; justify-content: space-between; align-items: center; margin: var(--space-4) 0 var(--space-5); }
 .pl-form .pl-alert { margin-bottom: var(--space-5); }
-.pl-form .pl-divider { margin: var(--space-6) 0; }
+.pl-form .pl-divider { margin: var(--space-5) 0; }
 
 /* Large screens: scale the composition, never the image's ratio */
 @media (min-width: 2400px) {
