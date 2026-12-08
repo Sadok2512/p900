@@ -865,6 +865,22 @@ describe('main screens with simulated REST responses',()=>{
     expect(await screen.findByText('Fichier trop volumineux : maximum 50 Mo.')).toBeInTheDocument();
     expect(fetcher.mock.calls.slice(calls).some(([url])=>String(url).includes('/cell-reference?dry_run'))).toBe(false);
   });
+  it('shows the real cell-reference error total when the report is truncated and keeps the import disabled', async()=>{
+    const csv='technology,mcc,mnc,gnb_id,gnb_id_length,nci,enb_id,eci,cell_id,latitude,longitude,site_name\n';
+    fetcher.mockImplementation(async (url:string)=>{
+      if(String(url).includes('/cell-reference?dry_run=true')) return new Response(JSON.stringify({data:{valid_rows:0,errors:[{line:1,column:'site_name',code:'UNKNOWN_COLUMN',message:'unknown column'}],error_count:4321,errors_truncated:true,snapshot_id:'snapshot-test',cells_by_technology:{},preview:[]},meta:{}}),{headers:{'Content-Type':'application/json'}});
+      const path=String(url).replace('/api/v1','').split('?')[0]??'';
+      return new Response(JSON.stringify({data:payloads[path]??[],meta:{total:1}}),{headers:{'Content-Type':'application/json'}});
+    });
+    openNodesAsAdministrator(); fireEvent.click(await screen.findByRole('tab',{name:'Référentiel cellules'}));
+    const file=new File([csv],'cells.csv',{type:'text/csv'}); Object.defineProperty(file,'text',{value:()=>Promise.resolve(csv)});
+    fireEvent.change(screen.getByLabelText('Fichier CSV du référentiel'),{target:{files:[file]}});
+    expect(await screen.findByText('UNKNOWN_COLUMN')).toBeInTheDocument();
+    expect(screen.getByText('site_name')).toBeInTheDocument();
+    expect(screen.getByText('4321')).toBeInTheDocument();
+    expect(screen.getByText('1 premières erreurs affichées sur 4321.')).toBeInTheDocument();
+    expect(screen.getByRole('button',{name:"Confirmer l'import"})).toBeDisabled();
+  });
   it('validates a cell-reference CSV before enabling its atomic import', async()=>{
     const csv='technology,mcc,mnc,gnb_id,gnb_id_length,nci,enb_id,eci,cell_id,latitude,longitude\n5G,001,01,100,22,1638407,,,7,48.1,2.1\nLTE,001,01,,,,200,51208,8,48.2,2.2\n';
     fetcher.mockImplementation(async (url:string,options:RequestInit={})=>{

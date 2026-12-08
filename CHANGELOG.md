@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.86 — 2026-12-08
+
+- Référentiel cellules : le compteur d’erreurs affiche le total réel (`error_count`) quand l’Analyzer n’en liste que les 1 000 premières, et le dit au-dessus du tableau.
+
 ## 2.10.85 — 2026-12-08
 
 - Référentiel cellules : le délai d’envoi passe de 5 à 4 minutes, sous la limite de 5 minutes du proxy du lab.
