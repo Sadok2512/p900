@@ -3,7 +3,7 @@ import { browserCookie, sameOriginWrite, viaHostname } from '@/lib/polaris-api/u
 
 // Relays same-origin /api/v1/* calls to the POLARIS lab server so the hosted preview can read lab data.
 const PASS_REQ = ['accept', 'content-type', 'cookie', 'x-requested-with']
-const PASS_RES = ['content-type', 'content-disposition', 'cache-control']
+const PASS_RES = ['content-type', 'content-disposition', 'cache-control', 'retry-after', 'x-polaris-session-expired']
 
 async function relay({ request, params }: { request: Request; params: { _splat?: string } }) {
   if (!sameOriginWrite(request.method, request.headers, request.url)) return Response.json({ error: { code: 'CROSS_ORIGIN_FORBIDDEN', message: 'Origine refusée' } }, { status: 403, headers: { 'cache-control': 'no-store' } })
@@ -18,7 +18,8 @@ async function relay({ request, params }: { request: Request; params: { _splat?:
       headers,
       body: ['GET', 'HEAD'].includes(request.method) ? null : await request.arrayBuffer(),
       redirect: 'manual',
-      signal: AbortSignal.timeout(10000),
+      // A live stream stays open by design; only ordinary requests are bounded.
+      signal: headers.get('accept')?.includes('text/event-stream') ? null : AbortSignal.timeout(10000),
     })
     const out = new Headers()
     for (const h of PASS_RES) { const v = res.headers.get(h); if (v) out.set(h, v) }
