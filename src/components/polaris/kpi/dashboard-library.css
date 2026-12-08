@@ -85,7 +85,11 @@ textarea.dashboard-field { resize: vertical; min-height: 4.5rem; }
 .visual-legend button { font-size:11px; display:flex; align-items:center; gap:.3rem; }
 .visual-legend button[aria-pressed=false] { text-decoration:line-through; opacity:.65; }
 .visual-legend span { width:12px; height:2px; }
-.dashboard-widget.visual-fullscreen { position:fixed; z-index:40; inset:var(--polaris-header-height) 1rem calc(var(--polaris-statusbar-height) + 1rem); background:var(--card); }
+/* Maximised graph: fills the workspace in normal flow; sidebars, toolbar and other graphs are hidden, never unmounted. */
+.kpi-workspace:has(.visual-fullscreen) :is(.query-sidebar,.query-resize-handle,.dashboard-settings,.query-toolbar,.query-filter-toolbar) { display:none; }
+.visual-canvas:has(> .visual-fullscreen) { display:flex !important; flex-direction:column; overflow:hidden; }
+.visual-canvas:has(> .visual-fullscreen) > :not(.visual-fullscreen) { display:none !important; }
+.dashboard-widget.visual-fullscreen { display:flex; flex-direction:column; flex:1; min-height:0 !important; height:auto !important; background:var(--card); }
 .visual-time-fields .kpi-time-body { display:block; padding:0; }
 .visual-time-fields .kpi-time-fields { display:grid; grid-template-columns:1fr; }
 .visual-graph-view[data-background=workspace] { background:var(--surface-2); }

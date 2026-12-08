@@ -5,7 +5,7 @@ import type { ColumnCount } from './GridColumns';
 import type { CSSProperties } from 'react';
 import { healthKpi, useResource } from '@/lib/polaris-api';
 import type { Metrics, Safety } from '@/lib/polaris-api/types';
-import { Fragment, useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { Copy, GripVertical, Maximize2, Minimize2, Pencil, RefreshCw, Table2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
@@ -69,6 +69,15 @@ export default function DashboardGrid({widgets,editable,selected,fullscreen,onFo
   const structured=columns!==undefined;
   const rowStarts=[...new Set(widgets.map(widget=>widget.layout.y))].sort((a,b)=>a-b);
   const ordering=useRef<number|undefined>(undefined);
+  const scroll=useRef(0);
+  const maximize=(id:string|undefined)=>{
+    if(id&&!fullscreen&&grid.current)scroll.current=grid.current.scrollTop;
+    onFullscreen(id);
+  };
+  useLayoutEffect(()=>{
+    if(fullscreen||!grid.current||!scroll.current)return;
+    grid.current.scrollTop=scroll.current;scroll.current=0;
+  },[fullscreen]);
   useEffect(()=>{
     if(!fullscreen||!active)return;
     const close=(event:globalThis.KeyboardEvent)=>{if(event.key==='Escape')onFullscreen(undefined);};
@@ -128,7 +137,7 @@ export default function DashboardGrid({widgets,editable,selected,fullscreen,onFo
       const lastInRow=widgets[index+1]?.layout.y!==widget.layout.y;
       return <Fragment key={graphId}><GraphWidget {...data} widget={widget} title={title} editable={editable} catalogue={catalogue} active={active}
         full={full} selected={editable&&selected===graphId} dropTarget={dropTarget===graphId} canDuplicate={canDuplicate}
-        onFocus={()=>{if(editable&&(widget.graph||widget.content))onFocus(graphId);}} onFullscreen={()=>onFullscreen(full?undefined:graphId)}
+        onFocus={()=>{if(editable&&(widget.graph||widget.content))onFocus(graphId);}} onFullscreen={()=>maximize(full?undefined:graphId)}
         onEdit={()=>onEdit(index)} onDuplicate={()=>onDuplicate(index)} onRemove={()=>onRemove(index)}
         onDragOver={event=>dragOver(event,graphId)} onDragLeave={clearDrop} onDrop={event=>drop(event,index)}
         controls={controls} structured={structured} mixedRow={mixed?row*2+1:undefined}
@@ -214,6 +223,7 @@ function GraphWidget({widget,title,editable,catalogue,active,full,selected,dropT
       {(widget.content?widget.content.type==='value':editable||widget.graph?.showTitle!==false)&&<h3 title={title}>{title}</h3>}
       <div className="ml-auto flex shrink-0 gap-1">
         {editable&&<Button variant="ghost" className="kpi-control dashboard-drag" aria-label={t('Déplacer')+' '+title} {...(orderHandle??controls('move'))}><GripVertical size={14}/></Button>}
+        {full&&<Button variant="ghost" className="kpi-control" aria-label={t('Restaurer')+' '+title} title={t('Restaurer')} onClick={event=>{event.stopPropagation();onFullscreen();}}><Minimize2 size={14}/></Button>}
         {(!widget.content||editable)&&<ActionMenu label={t('Actions')+' '+title}>
           {editable&&<>
             <DropdownMenuItem disabled={!widget.graph&&!widget.content} onSelect={onEdit}><Pencil/>{t('Modifier')}</DropdownMenuItem>
@@ -221,7 +231,7 @@ function GraphWidget({widget,title,editable,catalogue,active,full,selected,dropT
           </>}
           {!structured&&widget.graph&&<DropdownMenuItem onSelect={()=>setTable(value=>!value)}><Table2/>{t(table?'Graphique':'Tableau')}</DropdownMenuItem>}
           {!structured&&widget.graph&&<DropdownMenuItem onSelect={refreshGraph}><RefreshCw/>{t('Actualiser')}</DropdownMenuItem>}
-          {!widget.content&&<DropdownMenuItem onSelect={onFullscreen}><Maximize2/>{t(full?'Fermer':'Plein écran')}</DropdownMenuItem>}
+          {!widget.content&&<DropdownMenuItem onSelect={onFullscreen}>{full?<Minimize2/>:<Maximize2/>}{t(full?'Restaurer':'Plein écran')}</DropdownMenuItem>}
           {editable&&<><DropdownMenuSeparator/><DropdownMenuItem className="dashboard-action-danger" onSelect={onRemove}><Trash2/>{t('Supprimer')}</DropdownMenuItem></>}
         </ActionMenu>}
       </div>

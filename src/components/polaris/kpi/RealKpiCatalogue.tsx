@@ -1,6 +1,6 @@
-import { LibraryResizeHandle, LibrarySearch, libraryWidth, useLibraryPreference } from '../LibraryControls';
+import { LibraryResizeHandle, LibrarySearch, LibrarySidebarHeading, libraryWidth, useLibraryPreference } from '../LibraryControls';
 import React, { useEffect, useState } from 'react';
-import { ChartNoAxesCombined, CircleDashed, Filter, Layers, PanelLeftClose, PanelLeftOpen, Plus, Star } from 'lucide-react';
+import { ChartNoAxesCombined, CircleDashed, Filter, Layers, PanelLeftOpen, Plus, Star } from 'lucide-react';
 import {KpiSection, SearchChoice} from './KpiControls';
 import { Button } from '@/components/ui/button';
 import { TreeBranch, TreeLeaf } from './WorkspaceTree';
@@ -128,8 +128,7 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
     [english?'Document references':'Références du document',kpi.refs],
   ];
   const filters = <div className="query-filter-toolbar kpi-sidebar-filters-shared">
-        <div className="kpi-filter-line"><LibrarySearch value={search} onChange={setSearch} label={t('Rechercher un KPI')} placeholder={t('Rechercher un KPI…')} clear={t('Effacer la recherche')}/>
-        <Button type="button" variant="ghost" size="icon" aria-label={t('Masquer le catalogue')} title={t('Masquer le catalogue')} onClick={()=>setLeftOpen(false)}><PanelLeftClose size={14}/></Button></div>
+        <div className="kpi-filter-line"><LibrarySearch value={search} onChange={setSearch} label={t('Rechercher un KPI')} placeholder={t('Rechercher un KPI…')} clear={t('Effacer la recherche')}/></div>
         <div className="kpi-filter-line"><SearchChoice label={t('Technologie')} value={technology} onChange={setTechnology} english={english}
           options={[{value:'',label:t('Toutes technologies')},...groups.filter(group=>['LTE','5G NSA','5G SA'].includes(group)).map(value=>({value,label:value}))]}/>
         <Button variant="ghost" size="icon" title={t('Filtres')} aria-label={t('Filtres')} aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(!filtersOpen)}><Filter/></Button></div>
@@ -141,6 +140,7 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
       </div>;
   return <section className="kpi-workspace query-library">
     {leftOpen && <aside className="query-sidebar kpi-panel kpi-side" style={{ width: leftWidth }} aria-label={t('Catalogue KPI')}>
+      <LibrarySidebarHeading title={t('Catalogue KPI')} hide={t('Masquer le catalogue')} onHide={()=>setLeftOpen(false)}/>
       {filters}
       {api.enabled&&!userServiceReady&&<p id="user-kpi-availability" role="status" className="px-3 py-1 text-xs text-muted-foreground">{userServiceStatus}</p>}
       <div className="kpi-tree-scroll scroll-thin">

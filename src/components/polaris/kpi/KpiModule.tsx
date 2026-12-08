@@ -29,6 +29,7 @@ const WORKSPACE_EN = {
   'Retirer des favoris': 'Remove from favorites',
   'Exporter (JSON)': 'Export (JSON)',
   'Quitter le plein écran': 'Exit full screen',
+  'Restaurer': 'Restore',
   'Plein écran indisponible': 'Full screen unavailable',
   'Catalogue KPI': 'KPI Catalogue',
   'Bibliothèque de dashboards': 'Dashboard library',
