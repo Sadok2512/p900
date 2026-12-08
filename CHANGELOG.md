@@ -1,8 +1,14 @@
 # Changelog
 
+## 2.10.78 — 2026-12-08
+
+- Réunit les deux versions publiées sous le numéro 2.10.77 : la nouvelle page de connexion (branche principale) et le référentiel cellules (en service sur le lab). Fusion simple, sans changement de code hors version.
+
 ## 2.10.77 — 2026-12-08
 
 - Nouvelle page de connexion : ciel nocturne, formulaire épuré, choix FR/EN, champs obligatoires signalés et numéro de version affiché.
+- Administration : nouvel onglet « Référentiel cellules » — validation à blanc d’un CSV (5 Mo au plus), aperçu et erreurs par ligne, import confirmé, liste des snapshots et activation. Demande l’Analyzer qui sert `/cell-reference`.
+- Client : envoi d’un corps brut avec son type de contenu (`rawBody`, `contentType`).
 
 ## 2.10.76 — 2026-12-08
 
