@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.10.86 — 2026-12-08
+
+- Référentiel cellules : le compteur d’erreurs affiche le total réel (`error_count`) quand l’Analyzer n’en liste que les 1 000 premières, et le dit au-dessus du tableau.
+
+## 2.10.85 — 2026-12-08
+
+- Référentiel cellules : le délai d’envoi passe de 5 à 4 minutes, sous la limite de 5 minutes du proxy du lab.
+- Référentiel cellules : l’aperçu indique qu’il ne montre que les premières cellules quand le fichier en contient davantage.
+
+## 2.10.84 — 2026-12-08
+
+- Référentiel cellules : la limite d’import passe de 5 à 50 Mo, comme l’Analyzer ; l’envoi dispose de cinq minutes.
+- Référentiel cellules : l’aperçu montre les colonnes optionnelles (hauteur, azimut, constructeur, plaque, DOR, ville, type, catégorie ARCEP) dès que le fichier en remplit une. Demande l’Analyzer 2.59.13.
+
 ## 2.10.83 — 2026-12-08
 
 - Sondes : protocoles aérés, bouton d’ajout harmonisé, JSON défilant sur fond clair ou sombre (commits `63da02d` et `681a7c3` de la branche principale, intégrés par fusion simple).
