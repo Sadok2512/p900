@@ -8,4 +8,8 @@ describe('relay upstream host', () => {
   it('leaves named hosts unchanged', () => {
     expect(viaHostname('https://lab.example.org')).toBe('https://lab.example.org')
   })
+  it('preserves an HTTPS IP origin for certificate validation', () => {
+    expect(viaHostname('https://192.0.2.10')).toBe('https://192.0.2.10')
+    expect(viaHostname('https://192.0.2.10:8443')).toBe('https://192.0.2.10:8443')
+  })
 })

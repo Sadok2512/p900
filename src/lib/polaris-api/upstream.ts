@@ -1,5 +1,5 @@
-// The hosting edge rejects fetches to bare IPv4 hosts (Cloudflare error 1003), so map them to an
-// sslip.io hostname that resolves to the same address.
+// Keep configured HTTPS origins intact: changing their host invalidates the TLS certificate.
+// The legacy HTTP lab uses a DNS alias because the hosting edge rejects bare IPv4 HTTP hosts.
 export function viaHostname(base: string): string {
-  return base.replace(/^(https?:\/\/)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?=[:/]|$)/, '$1$2-$3-$4-$5.sslip.io')
+  return base.replace(/^(http:\/\/)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?=[:/]|$)/, '$1$2-$3-$4-$5.sslip.io')
 }
