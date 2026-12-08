@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { PolarisApiError, request } from '@/lib/polaris-api/client';
 import { UI_VERSION } from '@/lib/polaris-api';
-import loginBackground from '@/assets/polaris-login-background.webp.asset.json';
 import './login.css';
 
 const roles=['viewer','operator','administrator'] as const;
@@ -91,7 +90,7 @@ export function LoginScreen({unavailable=false,expired=false}:{unavailable?:bool
   const notice=!problem&&expired?label('Votre session a expiré. Veuillez vous reconnecter.','Your session has expired. Please sign in again.'):'';
   const required=label('Ce champ est obligatoire.','This field is required.');
   const clear=(name:LoginField)=>()=>setMissing(list=>list.filter(item=>item!==name));
-  return <div className="pl pl-login" style={{'--pl-sky':`url("${loginBackground.url}")`} as CSSProperties}>
+  return <div className="pl pl-login" style={{'--pl-sky':'url("/polaris-login-background.webp")'} as CSSProperties}>
     <section className="pl-login__brand" aria-label="POLARIS">
       <div className="pl-brand">
         <h1 className="pl-brand__name">POLARIS</h1>

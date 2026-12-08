@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.88 — 2026-12-08
+
+- Page de connexion : l’image de fond est servie depuis le dépôt (`public/polaris-login-background.webp`) et s’affiche donc aussi sur le lab (commits `e367a02` et `1a60c0f` de la branche principale, intégrés par fusion simple).
+
 ## 2.10.86 — 2026-12-08
 
 - Référentiel cellules : le compteur d’erreurs affiche le total réel (`error_count`) quand l’Analyzer n’en liste que les 1 000 premières, et le dit au-dessus du tableau.
