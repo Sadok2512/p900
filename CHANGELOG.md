@@ -1,8 +1,15 @@
 # Changelog
 
+## 2.10.89 — 2026-12-08
+
+- Réunit la carte du référentiel cellules (2.10.87) et l’image de connexion servie depuis le dépôt (2.10.88). Fusion simple, sans changement de code hors version.
+
 ## 2.10.87 — 2026-12-08
 
 - Référentiel cellules : carte des sites et secteurs du snapshot actif, centrée sur la France. Elle ne charge que la zone visible (grappes, puis sites, puis cellules avec leur secteur orienté selon l’azimut), avec un filtre par technologie et une fiche au clic. Méthode reprise de BC4. Demande l’Analyzer 2.59.14.
+## 2.10.88 — 2026-12-08
+
+- Page de connexion : l’image de fond est servie depuis le dépôt (`public/polaris-login-background.webp`) et s’affiche donc aussi sur le lab (commits `e367a02` et `1a60c0f` de la branche principale, intégrés par fusion simple).
 
 ## 2.10.86 — 2026-12-08
 
