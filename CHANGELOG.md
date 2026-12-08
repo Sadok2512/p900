@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.96 — 2026-12-08
+
+- Réunit la carte du référentiel cellules (2.10.94) et la 2.10.95 (relais de l’aperçu, tests sans l’adresse du lab). Fusion simple, sans changement de code hors version.
+
 ## 2.10.94 — 2026-12-08
 
 - Réunit la carte du référentiel cellules (2.10.92) et la 2.10.93 (tests du relais sans l’adresse du lab, vhost multi-utilisateur). Fusion simple, sans changement de code hors version.
@@ -19,6 +23,11 @@
 ## 2.10.87 — 2026-12-08
 
 - Référentiel cellules : carte des sites et secteurs du snapshot actif, centrée sur la France. Elle ne charge que la zone visible (grappes, puis sites, puis cellules avec leur secteur orienté selon l’azimut), avec un filtre par technologie et une fiche au clic. Méthode reprise de BC4. Demande l’Analyzer 2.59.14.
+## 2.10.95 — 2026-12-08
+
+- Relais de l’aperçu : l’autorité du lab est déduite de son adresse configurée, et la réponse porte `x-polaris-relay` pour vérifier le mode utilisé (commits Lovable `73e1a60` et `3a5752e`, intégrés par fusion simple).
+- Tests du relais : l’adresse du lab, réintroduite par ces commits, est de nouveau remplacée par une adresse de documentation ; la règle est ajoutée à `AGENTS.md`.
+
 ## 2.10.93 — 2026-12-08
 
 - Tests du relais : l’adresse du lab est remplacée par une adresse de documentation (`192.0.2.10`). La valeur par défaut du relais est gardée pour l’aperçu, avec une note pour son retrait.
