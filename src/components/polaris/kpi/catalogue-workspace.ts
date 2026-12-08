@@ -9,8 +9,21 @@ import { DEFAULT_AGGREGATION } from './temporal-aggregation';
 /** `pending` marks a Display KPI graph awaiting its first OK; `base` is what Cancel restores. */
 export type CatalogueEditor={graph:Graph;title:string;base?:{graph:Graph;title:string};pending?:boolean};
 type Workspace={
-  widgets:Widget[];kpi?:string;selected?:string|undefined;editor?:CatalogueEditor|undefined;sheet:boolean;panelWidth:number;columns:ColumnCount;
+  widgets:Widget[];kpi?:string;selected?:string|undefined;editor?:CatalogueEditor|undefined;sheet:boolean;panelWidth:number;columns:ColumnCount;graphHeight:number;
 };
+
+/** Height shared by every graph of the catalogue workspace, in pixels. */
+export const GRAPH_HEIGHT={initial:400,min:250,max:800,step:50} as const;
+
+export function clampGraphHeight(value:unknown):number {
+  if(typeof value!=='number'||!Number.isFinite(value))return GRAPH_HEIGHT.initial;
+  return Math.min(GRAPH_HEIGHT.max,Math.max(GRAPH_HEIGHT.min,Math.round(value)));
+}
+
+/** One press of minus (-1) or plus (1): 50 px, never past the limits. */
+export function stepGraphHeight(current:number,direction:-1|1):number {
+  return clampGraphHeight(clampGraphHeight(current)+direction*GRAPH_HEIGHT.step);
+}
 
 export function catalogueWidget(layout:Layout,kpi?:string):Widget {
   return {kpi:kpi??'',title:'',window_s:3600,step_s:900,layout,
@@ -59,12 +72,12 @@ function restore(key:string):Workspace {
       if(ws.widgets.every(widget=>widget.graph?.id&&widget.graph.time&&widget.graph.axes&&Array.isArray(widget.graph.series)&&widget.layout&&
         Number.isInteger(widget.layout.x)&&Number.isInteger(widget.layout.y)&&Number.isInteger(widget.layout.w)&&Number.isInteger(widget.layout.h))){
         const widgets=ws.columns?ws.widgets:ws.widgets.slice().sort((a,b)=>a.layout.y-b.layout.y||a.layout.x-b.layout.x);
-        return {...ws,widgets,columns:ws.columns===2||ws.columns===3?ws.columns:1,panelWidth:Number.isFinite(ws.panelWidth)?Math.min(520,Math.max(320,ws.panelWidth)):390};
+        return {...ws,widgets,graphHeight:clampGraphHeight(ws.graphHeight),columns:ws.columns===2||ws.columns===3?ws.columns:1,panelWidth:Number.isFinite(ws.panelWidth)?Math.min(520,Math.max(320,ws.panelWidth)):390};
       }
     }
   } catch { /* The catalogue can reopen without browser storage. */ }
   const first=catalogueWidget({x:0,y:0,w:12,h:7},'kpi.sessions.total');
-  return {widgets:[first],selected:first.graph?.id,sheet:false,panelWidth:390,columns:1};
+  return {widgets:[first],selected:first.graph?.id,sheet:false,panelWidth:390,columns:1,graphHeight:GRAPH_HEIGHT.initial};
 }
 
 export function useCatalogueWorkspace(scope:string) {

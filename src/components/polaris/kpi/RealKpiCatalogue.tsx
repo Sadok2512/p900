@@ -11,6 +11,7 @@ import DashboardGraphEditor, { GraphContextPanel } from './DashboardGraphEditor'
 import { cancelEditor, catalogueWidget, displayKpiWidget, useCatalogueWorkspace, withVisualChanges, type CatalogueEditor } from './catalogue-workspace';
 import type { Graph } from './visual-graph';
 import { GridColumns, reorderWidgets } from './GridColumns';
+import { GraphHeightControl } from './GraphHeightControl';
 import { accepts, cloneGraph, graphKinds, graphSeries, numericXOptions, KPI_DRAG } from './visual-graph';
 import './dashboard-library.css';
 import { NETWORK_KPIS, NETWORK_KPI_FAVORITES_KEY as favoriteKey } from './network-kpis';
@@ -204,19 +205,18 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
     {leftOpen&&<LibraryResizeHandle label={t('Largeur du catalogue')} value={leftWidth} min={libraryWidth.min} max={libraryWidth.max}
       onChange={setLeftWidth} onReset={()=>setLeftWidth(libraryWidth.initial)} className="query-sidebar-resize"/>}
     <div className="query-workspace">
-      <header className="query-toolbar">
+      <header className="query-toolbar kpi-catalogue-toolbar">
         {!leftOpen&&<Button variant="ghost" title={t('Afficher le catalogue')} aria-label={t('Afficher le catalogue')} className="query-icon-button" onClick={()=>setLeftOpen(true)}><PanelLeftOpen size={16}/></Button>}
         <span className="text-[12px] text-muted-foreground tabular-nums">{widgets.length} {t(widgets.length===1?'graphique':'graphiques')}</span>
-        <Button variant="ghost" className="kpi-control ml-auto" aria-expanded={showSheet}
-          onClick={()=>patch({sheet:!showSheet})}>{t('Fiche KPI')}</Button>
-        <Button variant="ghost" className="kpi-control" onClick={()=>addGraph()}><Plus/>{t('Ajouter un graphique')}</Button>
+        <Button variant="ghost" className="kpi-control ml-auto" title={t('Ajouter un graphique')} aria-label={t('Ajouter un graphique')} onClick={()=>addGraph()}><Plus/><span className="kpi-toolbar-label">{t('Ajouter un graphique')}</span></Button>
+        <GraphHeightControl value={workspace.graphHeight} english={english} onChange={graphHeight=>patch({graphHeight})}/>
         <GridColumns value={workspace.columns} english={english} onChange={columns=>patch({columns})}/>
-        {api.enabled&&<Button variant="ghost" className="kpi-control query-primary" disabled={!userServiceReady} aria-describedby={userServiceReady?undefined:'user-kpi-availability'} onClick={()=>openEditor?.()}><Plus className="size-3.5" aria-hidden="true"/>{t('Nouveau KPI')}</Button>}
+        {api.enabled&&<Button variant="ghost" className="kpi-control query-primary" disabled={!userServiceReady} aria-describedby={userServiceReady?undefined:'user-kpi-availability'} title={t('Nouveau KPI')} aria-label={t('Nouveau KPI')} onClick={()=>openEditor?.()}><Plus className="size-3.5" aria-hidden="true"/><span className="kpi-toolbar-label">{t('Nouveau KPI')}</span></Button>}
       </header>
       {chartError&&<p role="alert" className="px-3 py-1 text-xs text-warning">{chartError}</p>}
       <DashboardGrid widgets={widgets} editable catalogue active={visible} pending={pending} now={clock} english={english} t={t} definitions={all}
         selected={activeGraph} fullscreen={fullGraph} onFullscreen={setFullGraph} onFocus={selectGraph} onKpi={addKpi}
-        columns={workspace.columns} onOrder={(from,to)=>patch({widgets:reorderWidgets(widgets,from,to)})}
+        columns={workspace.columns} graphHeight={workspace.graphHeight} onOrder={(from,to)=>patch({widgets:reorderWidgets(widgets,from,to)})}
         onDuplicate={duplicate} onEdit={index=>{
           const widget=widgets[index];if(!widget?.graph)return;
           setFullGraph(undefined);

@@ -93,3 +93,6 @@
 - [x] Shared density tokens (header, controls, rows, tree rows, text), fixed root text size, shared buttons/inputs/selects, tree and library table rows; measured on 7 screens at 1280–2560 px.
 - [x] Home: uses the full height without reordering (checked at 1280, 1366 and 1920 px wide).
 - [ ] Session Explorer, Ladder, Payload, Geolocation and Dashboard Builder rows: not measured with real sessions yet; needs a signed-in lab session.
+
+# Catalogue KPI — toolbar
+- [x] Removed the permanent "Fiche KPI" button (sheet still opens from ⋮ → Information); graph height control − | 400 px | + (50 px steps, 250–800) applied to all graphs and inherited by new ones; toolbar on one line (browser check at 1249 × 677: limits, new graph, columns, side panels, fullscreen, reload, tab switch, no KPI request on resize; 98 tests).
