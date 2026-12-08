@@ -26,8 +26,8 @@
 .query-library .query-icon-button[aria-pressed="true"] { color: var(--kpi-accent); }
 .query-library .query-density button { height: 24px; padding-inline: 8px; }
 .query-library .query-density button[aria-pressed="true"] { background: var(--kpi-selected); color: var(--kpi-accent); box-shadow: none; font-weight: 500; }
-.query-library .query-table.query-compact td { height: 36px; }
-.query-library .query-table.query-compact th { height: 36px; }
+.query-library .query-table.query-compact td { height: var(--ui-row-height); }
+.query-library .query-table.query-compact th { height: var(--ui-row-height); }
 @media (max-width: 760px) {
   .query-library { flex-direction: column; overflow: auto; }
   .query-library .query-sidebar { width: 100% !important; max-width: none; max-height: 290px; }

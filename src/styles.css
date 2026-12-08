@@ -316,7 +316,8 @@
 
 @layer base {
   html {
-    font-size: clamp(16px, calc(0.3125vw + 11px), 17px);
+    /* Fixed: larger screens show more content, never larger text. */
+    font-size: 16px;
   }
 
   * {
@@ -486,7 +487,14 @@
   --workspace-toolbar-height: 40px;
   --workspace-toolbar-padding: 4px 12px;
   --workspace-toolbar-title-size: 16px;
-  --workspace-control-height: 32px;
+  /* Shared UI density: one size system for every module (change sizes here, not per screen). */
+  --ui-header-height: 52px;
+  --ui-control-height: 32px;
+  --ui-row-height: 32px;
+  --ui-tree-row-height: 30px;
+  --ui-text: 13px;
+  --ui-text-secondary: 12px;
+  --workspace-control-height: var(--ui-control-height);
   --workspace-control-radius: 6px;
   --workspace-control-text: 12px;
   --library-comfortable-row: 44px;
@@ -909,7 +917,7 @@
 .polaris-engineering-workspace > .polaris-topbar { font-family: var(--font-sans); }
 
 .polaris-app-shell {
-  --polaris-header-height: 56px;
+  --polaris-header-height: var(--ui-header-height);
   --polaris-statusbar-height: 24px;
   display: flex;
   flex-direction: column;
@@ -985,4 +993,18 @@
   border-radius: var(--workspace-control-radius,6px);
   background: var(--card);
   font-size: 12px;
+}
+
+/* Home uses the available height: same order, flexible spacing, bottom panels and chart stretch (no enlarged text). */
+@media (min-width: 761px) {
+  .home-content {
+    min-height: 100%;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    gap: clamp(14px, calc(4vh - 18px), 30px);
+    padding-block: clamp(18px, calc(4vh - 14px), 32px);
+  }
+  .home-module { min-height: clamp(121px, calc(30vh - 150px), 176px); }
+  .home-secondary > * { display: flex; flex-direction: column; }
+  .home-capture-chart { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+  .home-capture-plot { flex: 1; height: auto; min-height: 168px; }
 }

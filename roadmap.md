@@ -85,3 +85,11 @@
 - [ ] Confirm on the lab that the new optional style fields of Header/Text/Value widgets (vertical alignment, border, radius, icon…) are accepted on save: needs a real signed-in session.
 - [ ] Single Value KPI: per-threshold colours, custom comparison period, number formatting; Text: WYSIWYG editing (currently safe markup with toolbar).
 - [ ] Debounce of data-related graph changes (requests are already cancelled/keyed, not debounced).
+
+# Catalogue KPI — Display KPI workflow
+- [x] ⋮ menu on each catalogue KPI (Afficher le KPI / Information); Display KPI always creates a new empty graph opened in its settings, queried only after OK, removed on Cancel; display changes show at once, data changes on Apply (browser check at 1249 × 677, unit and screen tests).
+
+# Global UI density
+- [x] Shared density tokens (header, controls, rows, tree rows, text), fixed root text size, shared buttons/inputs/selects, tree and library table rows; measured on 7 screens at 1280–2560 px.
+- [x] Home: uses the full height without reordering (checked at 1280, 1366 and 1920 px wide).
+- [ ] Session Explorer, Ladder, Payload, Geolocation and Dashboard Builder rows: not measured with real sessions yet; needs a signed-in lab session.

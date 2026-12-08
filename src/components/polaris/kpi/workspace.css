@@ -38,7 +38,7 @@
 .kpi-filter-line > button { width: 28px; height: 28px; }
 .kpi-extra-filters { display: grid; gap: 8px; }
 .kpi-tree-scroll { flex: 1; min-height: 0; overflow: auto; padding: 12px 8px; }
-.kpi-tree-category, .kpi-row { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-width: 0; height: 36px; padding: 0 6px; gap: 6px; text-align: start; font-size: 14px; border: 0; border-radius: 6px; box-shadow: none; }
+.kpi-tree-category, .kpi-row { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-width: 0; height: var(--ui-tree-row-height); padding: 0 6px; gap: 6px; text-align: start; font-size: var(--ui-text); border: 0; border-radius: 6px; box-shadow: none; }
 .kpi-tree-category { font-weight: 500; }
 .kpi-tree-scroll > .kpi-tree-branch > .kpi-tree-category { font-weight: 600; }
 .kpi-tree-children { margin: 4px 0 8px 16px; padding-left: 4px; border-left: 1px solid var(--kpi-guide); }
@@ -122,7 +122,8 @@
   width:24px; height:24px; opacity:0;
 }
 .kpi-tree-leaf-actions:hover .kpi-tree-action,
-.kpi-tree-leaf-actions:focus-within .kpi-tree-action { opacity:1; background:var(--kpi-selected); }
+.kpi-tree-leaf-actions:focus-within .kpi-tree-action,
+.kpi-tree-leaf-actions .kpi-tree-action[data-state=open] { opacity:1; background:var(--kpi-selected); }
 .kpi-tree-leaf-actions:hover .kpi-tree-count,
 .kpi-tree-leaf-actions:focus-within .kpi-tree-count { margin-inline-end:26px; }
 .kpi-leaf[draggable=true] { cursor:grab; }

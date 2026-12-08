@@ -263,7 +263,7 @@ function TopBar({page,setPage,onAnalyzer,accent,onSettings,onAdministration,metr
   const ThemeIcon = dark ? Sun : Moon;
   const themeAction = dark ? (LANG==='en'?'Switch to light theme':'Activer le thème clair') : (LANG==='en'?'Switch to dark theme':'Activer le thème sombre');
   return (
-    <header className="polaris-topbar h-14 shrink-0 bg-card border-b border-border flex items-center px-3 lg:px-5 gap-2 lg:gap-4 min-w-0">
+    <header className="polaris-topbar shrink-0 bg-card border-b border-border flex items-center px-3 lg:px-5 gap-2 lg:gap-4 min-w-0">
       <TopBarVersion version={version}/>
       <OverflowNavigation page={page} items={[['home','Accueil'],['sessions','Analyzer'],['kpi','KPI'],['live','Live'],...(TRAFFIC_ENABLED && demo ? [['trafic','Traffic']] : [])].filter(([k])=>isVisible(hidden,k)).map(([key,label])=>({key,label:t(label)}))} onSelect={key=>{setPage(key);if(key==='sessions')onAnalyzer?.();}}/>
       <div className="polaris-topbar-tools ml-auto shrink-0 flex items-center gap-1 lg:gap-2 text-[13px]">
@@ -1145,7 +1145,7 @@ const Bar = ({v,warn=70,crit=85}) => <div className="flex items-center gap-2"><d
 const fmtBytes = v => typeof v!=='number'?'—':v>=1024**3?`${(v/1024**3).toFixed(2)} GiB`:v>=1024**2?`${(v/1024**2).toFixed(1)} MiB`:v>=1024?`${(v/1024).toFixed(1)} KiB`:`${v} B`;
 const Card = ({title,action,children,className=''}) => (
   <section className={`polaris-card ${className}`}>
-    <div className="h-12 px-5 flex items-center border-b border-border-subtle"><h3 className="text-[15px] font-semibold text-foreground">{title}</h3>{action && <span className="ml-auto text-[12px] text-foreground font-medium cursor-pointer">{action}</span>}</div>
+    <div className="h-10 px-4 flex items-center border-b border-border-subtle"><h3 className="text-[15px] font-semibold text-foreground">{title}</h3>{action && <span className="ml-auto text-[12px] text-foreground font-medium cursor-pointer">{action}</span>}</div>
     {children}
   </section>
 );
@@ -1199,7 +1199,7 @@ function ProbeDetails({ node, onBack }) {
         </div>
       </div>
       <div role="tablist" aria-label="Fiche sonde" className="flex gap-1 border-b border-border overflow-x-auto scroll-thin">
-        {PROBE_TABS.map(x => <button key={x} role="tab" aria-selected={tab===x} onClick={()=>setTab(x)} className={`relative shrink-0 h-10 px-3 text-[13px] ${tab===x?'text-foreground font-semibold':'text-muted-foreground hover:text-foreground'}`}>{x}{tab===x && <span className="absolute inset-x-3 bottom-0 h-[2px] bg-[var(--app-accent)]"/>}</button>)}
+        {PROBE_TABS.map(x => <button key={x} role="tab" aria-selected={tab===x} onClick={()=>setTab(x)} className={`relative shrink-0 h-9 px-3 text-[13px] ${tab===x?'text-foreground font-semibold':'text-muted-foreground hover:text-foreground'}`}>{x}{tab===x && <span className="absolute inset-x-3 bottom-0 h-[2px] bg-[var(--app-accent)]"/>}</button>)}
       </div>
       <div role="tabpanel" aria-label={tab} className="space-y-5">
         {tab==='Général' && <>
@@ -1225,7 +1225,7 @@ function ProbeDetails({ node, onBack }) {
         </div>
         <Card title="Interfaces et points de capture">
           <table className="w-full text-[12.5px]"><thead><tr>{['Interface','Protocole','Source de capture','Filtre BPF','Disponibilité'].map(h=><th key={h} className="h-8 px-4 text-left font-medium text-muted-foreground bg-surface-2 border-b border-border-subtle">{h}</th>)}</tr></thead>
-            <tbody>{ifaceRows.map(x=><tr key={x.name} className="hover:bg-surface-2"><td className="h-10 px-4 border-b border-border-subtle"><InterfaceBadge name={x.name} protocol={x.protocol}/></td><td className="px-4 border-b border-border-subtle text-[12px] text-ink-2">{available(x.protocol)}</td><td className="px-4 border-b border-border-subtle"><TechnicalValue value={x.source}/></td><td className="px-4 border-b border-border-subtle"><BpfFilterDisplay filter={x.bpf}/></td>
+            <tbody>{ifaceRows.map(x=><tr key={x.name} className="hover:bg-surface-2"><td className="h-8 px-4 border-b border-border-subtle"><InterfaceBadge name={x.name} protocol={x.protocol}/></td><td className="px-4 border-b border-border-subtle text-[12px] text-ink-2">{available(x.protocol)}</td><td className="px-4 border-b border-border-subtle"><TechnicalValue value={x.source}/></td><td className="px-4 border-b border-border-subtle"><BpfFilterDisplay filter={x.bpf}/></td>
               <td className="px-4 border-b border-border-subtle"><AvailabilityStatus active={x.active}/></td></tr>)}
               {!ifaceRows.length && <tr><td colSpan="5" className="p-4 text-subtle">{resources.probeInterfaces.isPending || resources.interfaces.isPending ? 'Connexion POLARIS…' : 'Aucune interface renvoyée par /probes/{id}/interfaces ni /interfaces'}</td></tr>}
             </tbody></table>
@@ -1534,7 +1534,7 @@ function QSec({n,title,sub,children}) {
   const [open,setOpen] = useState(true);
   return (
     <section className="polaris-card">
-      <button onClick={()=>setOpen(!open)} className="w-full px-5 h-11 flex items-center gap-3 text-left">
+      <button onClick={()=>setOpen(!open)} className="w-full px-4 h-10 flex items-center gap-3 text-left">
         <span className="w-5 h-5 rounded-full bg-muted text-[11px] font-semibold grid place-items-center text-ink-2">{n}</span>
         <span className="text-[13px] font-semibold">{title}</span><span className="text-[11.5px] text-subtle">{sub}</span>
         <I d={ic.chev} c={`w-3.5 h-3.5 ml-auto text-subtle transition ${open?'':'-rotate-90'}`}/>
@@ -1673,7 +1673,7 @@ function Traffic({setPage}){
   const { TR_CATS, TR_APPS, TR_CELLS, TR_V, TR_FLOWS, seedRand } = useTrafficDemo();
   const [sel,setSel]=useState(0); const [by,setBy]=useState('cat');
   const f=TR_FLOWS[sel]; const card="polaris-card overflow-hidden";
-  const head=(n,x)=><div className="h-11 px-4 flex items-center gap-2 border-b border-border-subtle"><h3 className="text-[13px] font-semibold text-foreground">{t(n)}</h3>{x}</div>;
+  const head=(n,x)=><div className="h-10 px-4 flex items-center gap-2 border-b border-border-subtle"><h3 className="text-[13px] font-semibold text-foreground">{t(n)}</h3>{x}</div>;
   const r=seedRand('flow'+sel); const W=600; const pts=k=>Array.from({length:40},()=>r()*k);
   const line=(d,mx)=>d.map((v,i)=>`${i?'L':'M'}${(i*W/39).toFixed(1)},${(70-v/mx*62).toFixed(1)}`).join(' ');
   const bars = by==='cat'?TR_CATS.map(([n,v,c])=>[n,v,c]):by==='app'?TR_APPS.map(([n,v])=>[n,v,'var(--app-accent)']):by==='cell'?TR_CELLS.map((c,i)=>['Cellule '+c,[31,24,18,12,9,6][i],'var(--app-accent)']):by==='dnn'?[['internet',84.1,'var(--app-accent)'],['ims',4.3,'var(--app-accent)'],['iot',2.1,'var(--app-accent)']]:[['5QI 9',82.4,'var(--app-accent)'],['5QI 8',9.9,'var(--app-accent)'],['5QI 1',4.1,'var(--app-accent)'],['5QI 5',0.6,'var(--app-accent)']];

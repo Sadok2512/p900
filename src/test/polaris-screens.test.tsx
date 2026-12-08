@@ -954,6 +954,38 @@ describe('main screens with simulated REST responses',()=>{
     expect(screen.queryByText('Probe Health')).not.toBeInTheDocument();
     expect(screen.queryByText('50.0 %')).not.toBeInTheDocument();
   });
+  it('Display KPI creates a new unconfigured graph and requests nothing before OK', async()=>{
+    open('kpi');
+    expect(await screen.findByRole('heading',{name:'Sessions observées'})).toBeInTheDocument();
+    const requested=()=>fetcher.mock.calls.filter(([url])=>String(url).includes('kpi=kpi.sessions.failed')).length;
+    fireEvent.keyDown(screen.getAllByRole('button',{name:'Actions Sessions en échec'})[0]!,{key:'Enter'});
+    fireEvent.click(await screen.findByRole('menuitem',{name:'Afficher le KPI'}));
+    // The graph and its settings panel both carry the KPI name as title.
+    expect(await screen.findAllByRole('heading',{name:'Sessions en échec',level:3})).toHaveLength(2);
+    expect(screen.getByRole('heading',{name:'Sessions observées'})).toBeInTheDocument();
+    expect(screen.getByText('2 graphiques')).toBeInTheDocument();
+    expect(screen.getByText('Configurez les paramètres du KPI.')).toBeInTheDocument();
+    const settings=screen.getByRole('complementary',{name:'Réglages du graphique'});
+    expect(within(settings).getByRole('button',{name:'Données'})).toHaveAttribute('aria-pressed','true');
+    expect(within(settings).queryByRole('button',{name:'Appliquer'})).not.toBeInTheDocument();
+    await new Promise(resolve=>setTimeout(resolve,50));
+    expect(requested()).toBe(0);
+    fireEvent.click(within(settings).getByRole('button',{name:'OK'}));
+    await waitFor(()=>expect(requested()).toBeGreaterThan(0));
+    expect(screen.queryByText('Configurez les paramètres du KPI.')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('complementary',{name:'Réglages du graphique'})).getByRole('button',{name:'Appliquer'})).toBeInTheDocument();
+    // A second Display KPI cancelled before OK removes only the new graph.
+    fireEvent.keyDown(screen.getAllByRole('button',{name:'Actions Sessions en échec'})[0]!,{key:'Enter'});
+    fireEvent.click(await screen.findByRole('menuitem',{name:'Afficher le KPI'}));
+    expect(await screen.findByText('3 graphiques')).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('complementary',{name:'Réglages du graphique'})).getByRole('button',{name:'Annuler'}));
+    expect(await screen.findByText('2 graphiques')).toBeInTheDocument();
+    // Information opens the sheet without creating a graph.
+    fireEvent.keyDown(screen.getAllByRole('button',{name:'Actions Sessions en échec'})[0]!,{key:'Enter'});
+    fireEvent.click(await screen.findByRole('menuitem',{name:'Information'}));
+    expect(await screen.findByRole('complementary',{name:'Fiche KPI'})).toBeInTheDocument();
+    expect(screen.getByText('2 graphiques')).toBeInTheDocument();
+  });
   it('allows verified administrators to see the existing aggregate Probe Health value', async()=>{
     const original = payloads['/auth/me'];
     payloads['/auth/me'] = {role:'administrator',authenticated:true};
