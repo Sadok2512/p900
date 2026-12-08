@@ -14,6 +14,12 @@ export function upstreamAuthority(configured: string | undefined): string | null
   } catch { return null }
 }
 
+export function labAuthority(tlsOrigin: string | undefined, labOrigin: string, configured?: string): string | null {
+  if (configured) return upstreamAuthority(configured)
+  if (!tlsOrigin) return null
+  try { return upstreamAuthority(new URL(labOrigin).host) } catch { return null }
+}
+
 // The hosted preview runs inside an embedded frame, where browsers drop SameSite=Strict/Lax cookies:
 // the lab session cookie is re-issued for this origin as SameSite=None; Secure; Partitioned.
 export function browserCookie(setCookie: string): string {
