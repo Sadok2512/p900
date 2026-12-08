@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.10.96 — 2026-12-08
+
+- Réunit la carte du référentiel cellules (2.10.94) et la 2.10.95 (relais de l’aperçu, tests sans l’adresse du lab). Fusion simple, sans changement de code hors version.
+
+## 2.10.94 — 2026-12-08
+
+- Réunit la carte du référentiel cellules (2.10.92) et la 2.10.93 (tests du relais sans l’adresse du lab, vhost multi-utilisateur). Fusion simple, sans changement de code hors version.
+
+## 2.10.92 — 2026-12-08
+
+- Relais de l’aperçu : origine TLS distincte et autorité du vhost du lab (commits Lovable `ec3942c`, `5e01856`, `924c8a3`, intégrés par fusion simple).
+
+## 2.10.90 — 2026-12-08
+
+- Page de connexion : formulaire plus petit, largeur de la partie blanche inchangée (commit `05500f8` de la branche principale, intégré par fusion simple).
+
+## 2.10.89 — 2026-12-08
+
+- Réunit la carte du référentiel cellules (2.10.87) et l’image de connexion servie depuis le dépôt (2.10.88). Fusion simple, sans changement de code hors version.
+
+## 2.10.87 — 2026-12-08
+
+- Référentiel cellules : carte des sites et secteurs du snapshot actif, centrée sur la France. Elle ne charge que la zone visible (grappes, puis sites, puis cellules avec leur secteur orienté selon l’azimut), avec un filtre par technologie et une fiche au clic. Méthode reprise de BC4. Demande l’Analyzer 2.59.14.
 ## 2.10.95 — 2026-12-08
 
 - Relais de l’aperçu : l’autorité du lab est déduite de son adresse configurée, et la réponse porte `x-polaris-relay` pour vérifier le mode utilisé (commits Lovable `73e1a60` et `3a5752e`, intégrés par fusion simple).
