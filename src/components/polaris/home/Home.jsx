@@ -123,32 +123,6 @@ export default function Home({setPage,onNew,hidden,admin,demo,metrics,health,saf
         {isVisible(hidden,'sessions')&&<Button type="button" className="home-primary" onClick={onNew}><Plus aria-hidden="true"/>{L('Nouvelle analyse','New Analysis')}</Button>}
       </header>
 
-      <section aria-label={L('Modules principaux','Main modules')}>
-        <div className="home-modules">
-          {MODULES.map(([key,name,Icon,fr,en])=>{
-            const restricted = key==='nodes'&&!admin;
-            return <button type="button" className="home-module" disabled={restricted||!isVisible(hidden,key)} onClick={()=>setPage(key)} key={key}>
-              <span className="home-module-heading">
-                <span className="home-module-icon"><Icon aria-hidden="true" strokeWidth={1.6}/></span>
-                <span className="home-module-name">{name}</span>
-                {restricted&&<span className="home-module-role">{L('ADMINISTRATEUR','ADMINISTRATOR')}</span>}
-              </span>
-              <span className="home-module-description">{L(fr,en).map(line=><span key={line}>{line}</span>)}</span>
-              <span className="home-module-open"><ArrowRight aria-hidden="true"/></span>
-            </button>;
-          })}
-        </div>
-      </section>
-
-      <section className="home-supervision" aria-labelledby="home-supervision">
-        <h2 className="home-section-title" id="home-supervision">{L('Supervision de la plateforme','Platform supervision')}</h2>
-        <dl className="home-kpis">{kpis.map(([key,label,value,tone,note])=><div key={key} className="home-kpi">
-          <dt>{label}</dt>
-          <dd data-tone={value==='—'?'muted':tone} data-testid={key}>{value}</dd>
-          {note&&<span className="home-kpi-note">{note}</span>}
-        </div>)}</dl>
-      </section>
-
       <div className="home-secondary">
         <section className="home-panel" aria-labelledby="home-capture">
           <div className="home-panel-heading"><h2 id="home-capture">{L('Activité de capture','Capture activity')}</h2><span>{L('7 derniers jours','Last 7 days')}</span></div>
@@ -180,6 +154,32 @@ export default function Home({setPage,onNew,hidden,admin,demo,metrics,health,saf
           </Button>}
         </section>
       </div>
+
+      <section className="home-supervision" aria-labelledby="home-supervision">
+        <h2 className="home-section-title" id="home-supervision">{L('Supervision de la plateforme','Platform supervision')}</h2>
+        <dl className="home-kpis">{kpis.map(([key,label,value,tone,note])=><div key={key} className="home-kpi">
+          <dt>{label}</dt>
+          <dd data-tone={value==='—'?'muted':tone} data-testid={key}>{value}</dd>
+          {note&&<span className="home-kpi-note">{note}</span>}
+        </div>)}</dl>
+      </section>
+
+      <section aria-label={L('Modules principaux','Main modules')}>
+        <div className="home-modules">
+          {MODULES.map(([key,name,Icon,fr,en])=>{
+            const restricted = key==='nodes'&&!admin;
+            return <button type="button" className="home-module" disabled={restricted||!isVisible(hidden,key)} onClick={()=>setPage(key)} key={key}>
+              <span className="home-module-heading">
+                <span className="home-module-icon"><Icon aria-hidden="true" strokeWidth={1.6}/></span>
+                <span className="home-module-name">{name}</span>
+                {restricted&&<span className="home-module-role">{L('ADMINISTRATEUR','ADMINISTRATOR')}</span>}
+              </span>
+              <span className="home-module-description">{L(fr,en).map(line=><span key={line}>{line}</span>)}</span>
+              <span className="home-module-open"><ArrowRight aria-hidden="true"/></span>
+            </button>;
+          })}
+        </div>
+      </section>
     </div>
   </WatermarkedWorkspace>;
 }

@@ -74,6 +74,8 @@ export function LoginScreen({unavailable=false,expired=false}:{unavailable?:bool
     setVisible(false);pending.current=true;setBusy(true);
     try {
       await request('/auth/login',{method:'POST',body:{login,password,remember_me:remember}});
+      // Every sign-in lands on Home, whatever page the address still names.
+      location.hash='home';
       location.reload();
     } catch (failure) {
       if(passwordRef.current)passwordRef.current.value='';
