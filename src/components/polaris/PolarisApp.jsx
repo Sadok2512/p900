@@ -1274,14 +1274,14 @@ function Nodes({ initialOpen = null } = {}) {
     <div className="space-y-2">
       <Card title="Sondes" action={<div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-muted-foreground tabular-nums">{failure(probes,'/probes') ?? `${nodes.length} sondes enregistrées`}</span>
-        <Button type="button" size="sm" onClick={()=>setRegistering(true)}>Ajouter une sonde</Button>
+        <Button type="button" variant="outline" size="sm" className="border-brand text-brand hover:bg-brand-soft hover:text-brand" onClick={()=>setRegistering(true)}>Ajouter une sonde</Button>
       </div>}>
         <table className="w-full text-[12.5px]">
           <thead><tr>{['Sonde','Rôle','État','Version servie','CPU','Mémoire','Disque','Dernier contact',''].map(h=><th key={h} className="h-8 px-4 text-left font-medium text-muted-foreground bg-surface-2 border-b border-border-subtle">{h}</th>)}</tr></thead>
           <tbody>
             {nodes.map(n => (
               <tr key={n.n} onClick={()=>setOpen(n.n)} className="cursor-pointer hover:bg-surface-2">
-                <td className="h-11 px-4 border-b border-border-subtle"><div className="font-mono text-[12px] text-foreground">{n.n}</div><div className="text-[11.5px] text-subtle">{n.info}</div><InterfaceStrip names={n.interfaces ?? n.connected_interfaces}/></td>
+                <td className="h-11 px-4 py-3 border-b border-border-subtle"><div className="font-mono text-[12px] text-foreground">{n.n}</div><div className="text-[11.5px] text-subtle">{n.info}</div><InterfaceStrip names={n.interfaces ?? n.connected_interfaces}/></td>
                 <td className="px-4 border-b border-border-subtle text-ink-2">{n.role}</td>
                 <td className="px-4 border-b border-border-subtle"><span className="inline-flex items-center gap-1.5"><Dot st={n.st}/>{n.st==='ok'?'Opérationnel':n.st==='warn'?'Vigilance':'—'}</span></td>
                 <td className="px-4 border-b border-border-subtle"><span className="font-mono text-[11.5px]">{n.ver}</span>{n.exp && n.ver.includes(n.exp) && <span className="ml-1.5 text-[11px] text-success">✓ attendue</span>}</td>

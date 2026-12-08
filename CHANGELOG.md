@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.83 — 2026-12-08
+
+- Sondes : protocoles aérés, bouton d’ajout harmonisé, JSON défilant sur fond clair ou sombre (commits `63da02d` et `681a7c3` de la branche principale, intégrés par fusion simple).
+
 ## 2.10.82 — 2026-12-08
 
 - Dashboard : le défilement vers un nouveau widget reste dans la zone du dashboard ; le graphique sélectionné ne clignote plus (commits `71a684f` et `195a6b0` de la branche principale, intégrés par fusion simple).

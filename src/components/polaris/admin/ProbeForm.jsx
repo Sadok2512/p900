@@ -3,6 +3,8 @@ import React, { useMemo, useState } from 'react';
 import { available } from '@/lib/polaris-api';
 import { PROBE_ROLES, isProbeRole, probeDraftErrors, probeFieldErrors, probeInterfaceErrors } from './probeRegistration';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
+import { Button } from '@/components/ui/button';
+import { Moon, Sun } from 'lucide-react';
 
 /*
  * Shared shell for the two POLARIS probe forms (create + edit) and for the
@@ -65,15 +67,17 @@ function highlightJson(text) {
 
 export function PayloadPreview({ payload, endpoint }) {
   const [copied, setCopied] = useState(false);
+  const [dark, setDark] = useState(false);
   const text = useMemo(() => JSON.stringify(payload, null, 2), [payload]);
   const copy = () => { navigator.clipboard?.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1600); };
-  return <section aria-label="Payload Preview" className="overflow-hidden rounded-lg border border-code-border bg-code-bg">
+  return <section aria-label="Payload Preview" data-json-theme={dark ? 'dark' : 'light'} className="polaris-probe-json overflow-hidden rounded-lg border border-code-border bg-code-bg">
     <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-code-border px-4 py-2.5">
       <h3 className="text-[12.5px] font-semibold text-code-fg">Payload Preview <span className="font-normal opacity-70">— JSON</span></h3>
       <span className="ml-auto font-mono text-[11.5px] text-code-fg opacity-70">{endpoint}</span>
-      <button type="button" onClick={copy} className="h-7 rounded-md border border-code-border px-2.5 text-[12px] text-code-fg hover:bg-white/10">{copied ? 'Copié' : 'Copier JSON'}</button>
+      <Button type="button" variant="outline" size="icon" aria-label={dark ? 'Fond JSON clair' : 'Fond JSON sombre'} title={dark ? 'Fond JSON clair' : 'Fond JSON sombre'} aria-pressed={dark} onMouseDown={event => event.preventDefault()} onClick={() => setDark(current => !current)} className="h-7 w-7 border-code-border bg-code-bg text-code-fg hover:bg-accent hover:text-code-fg">{dark ? <Sun/> : <Moon/>}</Button>
+      <Button type="button" variant="outline" size="sm" onMouseDown={event => event.preventDefault()} onClick={copy} className="h-7 border-code-border bg-code-bg px-2.5 text-[12px] text-code-fg hover:bg-accent hover:text-code-fg">{copied ? 'Copié' : 'Copier JSON'}</Button>
     </header>
-    <pre className="min-h-[120px] max-h-[280px] overflow-auto scroll-thin px-4 py-3 font-mono text-[12.5px] leading-[1.55] text-code-fg">{highlightJson(text)}</pre>
+    <pre className="min-h-[120px] whitespace-pre-wrap break-words px-4 py-3 font-mono text-[12.5px] leading-[1.55] text-code-fg">{highlightJson(text)}</pre>
   </section>;
 }
 
@@ -128,10 +132,7 @@ export function ProbeDialog({ label, title, subtitle, identifier, onClose, onSub
         </div>
         <button type="button" onClick={onClose} aria-label="Fermer" className="ml-auto h-8 w-8 shrink-0 rounded-md border border-border text-[16px] leading-none text-muted-foreground hover:bg-surface-2">×</button>
       </header>
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto scroll-thin px-6 py-5">{children}</div>
-      {/* The payload preview is pinned above the footer: it must stay on screen
-          whether the form scrolls or not. */}
-      {preview && <div className="shrink-0 px-6 pb-4">{preview}</div>}
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto scroll-thin px-6 py-5">{children}{preview}</div>
       <footer className="flex shrink-0 flex-wrap items-center gap-3 border-t border-border px-6 py-4">{footer}</footer>
     </form>
   </div>;

@@ -1,3 +1,7 @@
+# JSON des formulaires de sondes
+- [x] Intégrer le JSON au défilement du formulaire et ajouter un bouton clair/sombre limité à son fond.
+- [x] Vérifier le défilement et le changement de fond à l’écran avec des réponses de test, puis les actions existantes (3 tests réussis).
+
 # POLARIS API wiring
 - [x] Add typed client, resource hooks and isolated demo fixtures.
 - [x] Connect existing screens; remove fabricated live values and editable roles.
