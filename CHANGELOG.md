@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.10.99 — 2026-12-08
+
+- **Geolocating (Analyzer) : les couches « Réseau radio » affichent le référentiel cellules** (ordre cœur OIRAN-POLARIS #14 7534314012). `GeoMap` charge `GET /api/v1/cell-reference/cells` par emprise visible, avec la même séquence que la carte du référentiel (250 ms, ré-attente tant que la carte bouge, annulation de la requête précédente) et le même modèle (`cell-map-model.ts`, géométrie BC4) : grappes, sites, puis cellules avec secteurs orientés par azimut, selon le « Zoom de détail radio » du panneau (cellules dès ce zoom, sites jusqu’à 3 niveaux en dessous, grappes au-delà). Les cases LTE et NR filtrent par `technology` ; Sites et Secteurs montrent ou cachent leur couche ; ces quatre couches sont désormais toujours disponibles. Sans snapshot actif, le panneau l’écrit (`no_active_snapshot`). Test `geo-reference.test.ts`.
+
 ## 2.10.98 — 2026-12-08
 
 - Fusion simple de `main` Lovable jusqu’à `02bedd0` (6 commits de `58c3a95` à `02bedd0` : Catalogue KPI, en-tête, Dashboard Builder Lecture / Édition / Plein écran, bibliothèque des dashboards, bouton Supprimer) au-dessus de la 2.10.97 `105267e` (ordre cœur OIRAN-POLARIS #14 7533415626). Aucun conflit ; l’adresse du lab ne figure dans aucun test (seule la valeur par défaut de `$.ts` reste).

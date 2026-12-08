@@ -54,6 +54,8 @@ export default function GeoPanel({ s, msg, setMsg, onHide, focus, onFocus, fulls
   const [failure, setFailure] = useState(false);
   const [picked, setPicked] = useState(null);
   const [local, setLocal] = useState(null);
+  // 2.10.99 — status of the cell reference layers (GET /cell-reference/cells).
+  const [referenceStatus, setReferenceStatus] = useState({ text: '', empty: false });
   const locationRequest = useRef(0);
   const panel = useRef(null);
   const resize = useRef(null);
@@ -114,6 +116,13 @@ export default function GeoPanel({ s, msg, setMsg, onHide, focus, onFocus, fulls
     'ue-actual': points.some(p => p.kind === 'ue-actual'), 'ue-estimated': points.some(p => p.kind === 'ue-estimated'),
     track: trajectory.length, accuracy: points.some(p => p.kind === 'ue-estimated' && p.accuracy_m > 0),
   };
+  // 2.10.99 — the radio network layers also show the active cell reference, so they are always available.
+  for (const key of ['site', 'LTE', 'NR', 'sectors']) available[key] = true;
+  const reference = useMemo(() => ({
+    sites: layers.site !== false,
+    sectors: layers.sectors !== false,
+    technologies: [...(layers.LTE !== false ? ['LTE'] : []), ...(layers.NR !== false ? ['5G'] : [])],
+  }), [layers.site, layers.sectors, layers.LTE, layers.NR]);
   const setHeight = value => setPrefs(prev => ({ ...prev, height: clampHeight(value) }));
   const pick = point => {
     const index = Number.isInteger(point.eventIndex) && events[point.eventIndex] ? point.eventIndex : msg;
@@ -164,11 +173,12 @@ export default function GeoPanel({ s, msg, setMsg, onHide, focus, onFocus, fulls
     <div className="geo-canvas">
       <MapBoundary key={localState?.point?'local':'network'}><Suspense fallback={<div className="geo-notice" role="status">Chargement de la carte…</div>}>{localState?.point?<GeoMap points={localPoints} allPoints={localPoints} trajectory={EMPTY} showSectors={false} showAccuracy={false}
         basemap={LOCAL_REFERENCE_MAP} detailZoom={detailZoom} showLabels={false} sessionKey={localKey} activeCell={null} selectedEvent={-1}
-        onPick={()=>{}} apiRef={api} onFailure={setFailure}/>:<GeoMap points={shown} allPoints={points} trajectory={layers.track === false ? EMPTY : trajectory} showSectors={layers.sectors !== false} showAccuracy={layers.accuracy !== false} basemap={basemap} detailZoom={detailZoom} showLabels={layers.labels!==false} sessionKey={sessionKey} activeCell={activeCell} selectedEvent={msg} onPick={pick} apiRef={api} onFailure={setFailure}/>}</Suspense></MapBoundary>
+        onPick={()=>{}} apiRef={api} onFailure={setFailure}/>:<GeoMap reference={reference} onReferenceStatus={setReferenceStatus} points={shown} allPoints={points} trajectory={layers.track === false ? EMPTY : trajectory} showSectors={layers.sectors !== false} showAccuracy={layers.accuracy !== false} basemap={basemap} detailZoom={detailZoom} showLabels={layers.labels!==false} sessionKey={sessionKey} activeCell={activeCell} selectedEvent={msg} onPick={pick} apiRef={api} onFailure={setFailure}/>}</Suspense></MapBoundary>
       {localState?.point?<div className="geo-notice" role="status">Repère local · position du poste, coordonnées de la cellule inconnues · fond distant suspendu.</div>
         :localState?.loading?<div className="geo-notice" role="status">Autorisation de localisation du poste en attente…</div>
         :localState?.error?<div className="geo-notice" role="status">{localState.error}</div>
-        :(failure || !points.length) && <div className="geo-notice" role="status">{failure ? 'Fond cartographique indisponible.' : messageRadio.cellId || sessionRadio.cellId ? 'Cellule observée sans coordonnées disponibles.' : 'Coordonnées indisponibles pour cette session.'}</div>}
+        :referenceStatus.empty?<div className="geo-notice" role="status">Aucun référentiel cellules actif : importez et activez un snapshot (Administration → Référentiel cellules).</div>
+        :(failure || !points.length) && !referenceStatus.text && <div className="geo-notice" role="status">{failure ? 'Fond cartographique indisponible.' : messageRadio.cellId || sessionRadio.cellId ? 'Cellule observée sans coordonnées disponibles.' : 'Coordonnées indisponibles pour cette session.'}</div>}
       <div className="geo-map-actions">
         <Icon label="Zoom avant" glyph={Plus} onClick={() => api.current?.zoom(1)}/>
         <Icon label="Zoom arrière" glyph={Minus} onClick={() => api.current?.zoom(-1)}/>

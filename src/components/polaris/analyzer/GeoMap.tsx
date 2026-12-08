@@ -4,6 +4,11 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { GeoPoint } from './geo';
 import type { Feature, FeatureCollection, LineString, Polygon } from 'geojson';
+import { request } from '@/lib/polaris-api';
+import {
+  FETCH_DEBOUNCE_MS, MAX_FEATURES, MOVING_RETRY_MS, bboxParam, cellMapOverlays, cellMapStatus, technologyParam,
+  type CellMapResponse, type CellTechnology,
+} from '../admin/cell-map-model';
 
 maplibregl.setWorkerUrl(workerUrl);
 const RAT_COLORS = { NR: '#2563EB', LTE: '#16A34A' };
@@ -14,7 +19,23 @@ type Options = {
   basemap: {id:string;style:string|maplibregl.StyleSpecification}; detailZoom:number; showLabels:boolean; sessionKey: string; selectedEvent: number; activeCell: string | null;
   onPick: (point: GeoPoint) => void; onFailure: (failed: boolean) => void;
   apiRef: MutableRefObject<{ zoom: (direction: number) => void; fit: (points: GeoPoint[]) => void } | null>;
+  /** 2.10.99 — the cell reference layers (GET /cell-reference/cells), loaded by viewport. */
+  reference?: { sites: boolean; sectors: boolean; technologies: CellTechnology[] };
+  onReferenceStatus?: (status: { text: string; empty: boolean }) => void;
 };
+
+const REF_POINTS = 'polaris-reference-points';
+const REF_SECTORS = 'polaris-reference-sectors';
+/**
+ * 2.10.99 — zoom sent to the Analyzer, driven by the panel's « Zoom de détail radio »:
+ * cells (15, with oriented sectors) from the detail zoom, sites (12) up to 3 levels
+ * below it, clusters below that.
+ */
+export function referenceRequestZoom(mapZoom: number, detailZoom: number): number {
+  if (mapZoom >= detailZoom) return 15;
+  if (mapZoom >= detailZoom - 3) return 12;
+  return Math.max(0, Math.min(11, Math.floor(mapZoom)));
+}
 type Overlay = Feature<LineString | Polygon>;
 
 function arc(point: GeoPoint, radius: number, start: number, sweep: number) {
@@ -83,7 +104,8 @@ export default function GeoMap(options: Options) {
   const refresh = useRef<(() => void) | null>(null);
   const initialBasemap = useRef(options.basemap);
   const fitted = useRef<string | null>(null);
-  const { apiRef, basemap, detailZoom, showLabels, points, allPoints, trajectory, activeCell, selectedEvent, showAccuracy, showSectors, sessionKey } = options;
+  const { apiRef, basemap, detailZoom, showLabels, points, allPoints, trajectory, activeCell, selectedEvent, showAccuracy, showSectors, sessionKey, reference } = options;
+  const referenceKey = reference ? `${reference.sites}|${reference.sectors}|${reference.technologies.join(',')}` : 'off';
   useEffect(() => {
     if (!box.current) return;
     const element = box.current;
@@ -172,17 +194,84 @@ export default function GeoMap(options: Options) {
       m.addLayer({ id: SOURCE + '-fill', type: 'fill', source: SOURCE, filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['coalesce', ['get', 'color'], '#0E7490'], 'fill-opacity': .12 } });
       m.addLayer({ id: SOURCE + '-line', type: 'line', source: SOURCE, paint: { 'line-color': ['coalesce', ['get', 'color'], '#0E7490'], 'line-width': 1.5, 'line-dasharray': [3, 2] } });
     };
+    // 2.10.99 — cell reference layers: same sequence as the reference map (wait 250 ms
+    // after a move, wait again while the map moves, cancel the previous request).
+    let referenceTimer: ReturnType<typeof setTimeout> | null = null;
+    let referenceController: AbortController | null = null;
+    let referenceLatest: CellMapResponse | null = null;
+    let disposed = false;
+    const empty = { type: 'FeatureCollection' as const, features: [] };
+    const drawReference = () => {
+      if (!m.isStyleLoaded() && !m.getSource(REF_POINTS)) return;
+      const settings = current.current.reference;
+      const overlaysRef = cellMapOverlays(settings ? referenceLatest : null, m.getZoom());
+      const points = settings?.sites ? overlaysRef.points : empty;
+      const sectors = settings?.sectors ? overlaysRef.sectors : empty;
+      const pointsSource = m.getSource(REF_POINTS) as maplibregl.GeoJSONSource | undefined;
+      if (pointsSource) {
+        pointsSource.setData(points);
+        (m.getSource(REF_SECTORS) as maplibregl.GeoJSONSource | undefined)?.setData(sectors);
+        return;
+      }
+      m.addSource(REF_SECTORS, { type: 'geojson', data: sectors });
+      m.addSource(REF_POINTS, { type: 'geojson', data: points });
+      m.addLayer({ id: REF_SECTORS + '-fill', type: 'fill', source: REF_SECTORS, paint: { 'fill-color': ['get', 'color'], 'fill-opacity': .22 } });
+      m.addLayer({ id: REF_SECTORS + '-line', type: 'line', source: REF_SECTORS, paint: { 'line-color': ['get', 'color'], 'line-width': 1 } });
+      m.addLayer({ id: REF_POINTS, type: 'circle', source: REF_POINTS, paint: {
+        'circle-color': ['get', 'color'], 'circle-radius': ['get', 'size'], 'circle-opacity': .85,
+        'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1,
+      } });
+    };
+    const loadReference = () => {
+      const settings = current.current.reference;
+      referenceController?.abort();
+      if (!settings || !settings.technologies.length || (!settings.sites && !settings.sectors)) {
+        referenceLatest = null;
+        drawReference();
+        current.current.onReferenceStatus?.({ text: '', empty: false });
+        return;
+      }
+      const bounds = m.getBounds();
+      const bbox = bboxParam(bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth());
+      if (!bbox) return;
+      const controller = new AbortController();
+      referenceController = controller;
+      const technology = technologyParam(settings.technologies);
+      request<CellMapResponse>('/cell-reference/cells', {
+        params: { bbox, zoom: referenceRequestZoom(m.getZoom(), current.current.detailZoom), limit: MAX_FEATURES, ...(technology ? { technology } : {}) },
+        signal: controller.signal,
+      }).then(envelope => {
+        if (disposed || controller.signal.aborted) return;
+        referenceLatest = envelope.data;
+        drawReference();
+        current.current.onReferenceStatus?.({ text: cellMapStatus(envelope.data), empty: envelope.data.reason === 'no_active_snapshot' });
+      }).catch((error: unknown) => {
+        if (disposed || controller.signal.aborted) return;
+        current.current.onReferenceStatus?.({ text: error instanceof Error ? error.message : 'Référentiel cellules indisponible.', empty: false });
+      });
+    };
+    const scheduleReference = () => {
+      if (referenceTimer) clearTimeout(referenceTimer);
+      const whenIdle = () => {
+        if (disposed) return;
+        if (m.isMoving()) { referenceTimer = setTimeout(whenIdle, MOVING_RETRY_MS); return; }
+        loadReference();
+      };
+      referenceTimer = setTimeout(whenIdle, FETCH_DEBOUNCE_MS);
+    };
     refresh.current = () => {
       if (m.getSource(SOURCE) || m.isStyleLoaded()) draw();
       markersInView();
+      scheduleReference();
     };
-    const ready = () => { current.current.onFailure(false); draw(); };
+    const ready = () => { current.current.onFailure(false); draw(); drawReference(); scheduleReference(); };
     const failure = () => current.current.onFailure(true);
     m.on('style.load', ready);
     m.on('error', failure);
     let detailed = m.getZoom() >= current.current.detailZoom;
     m.on('moveend', () => {
       markersInView();
+      scheduleReference();
       const next = m.getZoom() >= current.current.detailZoom;
       if (next !== detailed && m.getSource(SOURCE)) draw();
       detailed = next;
@@ -191,6 +280,9 @@ export default function GeoMap(options: Options) {
     const resize = new ResizeObserver(() => m.resize());
     resize.observe(element);
     return () => {
+      disposed = true;
+      if (referenceTimer) clearTimeout(referenceTimer);
+      referenceController?.abort();
       resize.disconnect();
       popup?.remove();
       markers.forEach(marker => marker.remove());
@@ -211,6 +303,6 @@ export default function GeoMap(options: Options) {
       apiRef.current.fit(allPoints);
     }
   }, [allPoints, apiRef, sessionKey]);
-  useEffect(() => { refresh.current?.(); }, [points, trajectory, activeCell, selectedEvent, showAccuracy, showSectors, showLabels, detailZoom, sessionKey]);
+  useEffect(() => { refresh.current?.(); }, [points, trajectory, activeCell, selectedEvent, showAccuracy, showSectors, showLabels, detailZoom, sessionKey, referenceKey]);
   return <div ref={box} style={{ position: "absolute", inset: 0 }} aria-label="Carte de la session"/>;
 }
