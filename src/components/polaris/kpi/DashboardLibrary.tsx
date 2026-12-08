@@ -533,7 +533,7 @@ export default function DashboardLibrary({t,english=false,pendingKpi,clearPendin
       </>}
       {dialog.action==='duplicate'&&isSystemDashboard(dialog.target?.id)&&<p className="text-xs text-muted-foreground">{t('La copie reprend les KPI, la disposition et les types de graphique.')}</p>}
       {error&&<p role="alert" className="text-sm text-danger">{t(error)}</p>}
-      <footer className="dashboard-create-foot"><Button variant="ghost" type="button" className="dashboard-btn" disabled={pending} onClick={()=>{setDialog(undefined);setError('');}}>{t('Annuler')}</Button><Button variant="ghost" className="dashboard-btn dashboard-btn-primary" disabled={pending}>{t(dialog.action==='create'?'Créer le dashboard':dialog.action==='delete'?'Supprimer':'Confirmer')}</Button></footer>
+      <footer className="dashboard-create-foot"><Button variant="ghost" type="button" className="dashboard-btn" disabled={pending} onClick={()=>{setDialog(undefined);setError('');}}>{t('Annuler')}</Button><Button variant="ghost" className={'dashboard-btn dashboard-btn-primary'+(dialog.action==='delete'?' dashboard-btn-danger':'')} disabled={pending}>{t(dialog.action==='create'?'Créer le dashboard':dialog.action==='delete'?'Supprimer':'Confirmer')}</Button></footer>
     </form></div>}
   </section>;
 }

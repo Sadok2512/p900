@@ -53,6 +53,7 @@ textarea.dashboard-field { resize: vertical; min-height: 4.5rem; }
 .dashboard-btn:hover { background: var(--surface-2); }
 .dashboard-btn-primary { background: var(--dash-accent); border-color: var(--dash-accent); color: var(--primary-foreground); padding: 0 1.25rem; }
 .dashboard-btn-primary:hover { background: var(--dash-accent); opacity: .92; }
+.dashboard-btn-primary.dashboard-btn-danger, .dashboard-btn-primary.dashboard-btn-danger:hover { background: var(--danger); border-color: var(--danger); }
 
 .dashboard-widget h3 { font-size: var(--workspace-control-text); font-weight: 500; }
 .dashboard-widget .kpi-heading { padding: 8px 10px; }
