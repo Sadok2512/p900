@@ -117,7 +117,7 @@ describe('main screens with simulated REST responses',()=>{
     open('home');
     await within(screen.getByRole('main')).findByText('18');
     expect(within(screen.getByRole('contentinfo',{name:'Barre d’état'})).getByText('18')).toBeInTheDocument();
-    expect(screen.getByRole('heading',{name:'Bienvenue sur POLARIS'})).toBeInTheDocument();
+    expect(screen.getByRole('heading',{name:'Bienvenue'})).toBeInTheDocument();
     expect(screen.getByTestId('capture-stock-percent')).not.toHaveTextContent('%');
     expect(screen.getByTestId('capture-stock-percent')).toHaveTextContent('—');
     expect(screen.getByTestId('quarantine-count')).toHaveTextContent('1');
@@ -146,7 +146,7 @@ describe('main screens with simulated REST responses',()=>{
 
   it('2.10.5 a standard user cannot open Nodes through the hash', async()=>{
     open('nodes');
-    await screen.findByRole('heading',{name:'Bienvenue sur POLARIS'});
+    await screen.findByRole('heading',{name:'Bienvenue'});
     expect(screen.queryByRole('tab',{name:'Node Manager'})).not.toBeInTheDocument();
     expect(fetcher.mock.calls.some(([url])=>String(url).startsWith('/api/v1/probes'))).toBe(false);
   });
@@ -916,14 +916,8 @@ describe('main screens with simulated REST responses',()=>{
       ]}}),{status:200}));
     });
     open('kpi');
-    await screen.findByRole('img',{name:'Graphique multi-KPI'});
-    fireEvent.keyDown(screen.getByRole('button',{name:'Actions Sessions observées'}),{key:'Enter'});
-    fireEvent.click(await screen.findByRole('menuitem',{name:'Tableau'}));
-    const rows = within(await screen.findByRole('table')).getAllByRole('row');
-    const zero=rows[1],missing=rows[2];
-    if(!zero||!missing)throw new Error('Expected two observed buckets');
-    expect(within(zero).getAllByRole('cell')[1]).toHaveTextContent(/^0$/);
-    expect(within(missing).getAllByRole('cell')[1]).toHaveTextContent(/^—$/);
+    const plot=await screen.findByRole('img',{name:'Graphique multi-KPI'});
+    await waitFor(()=>expect(plot.querySelectorAll('circle[r="2.75"]')).toHaveLength(1));
     expect(fetcher.mock.calls.some(([url]) => String(url).includes('kpi=kpi.sessions.total'))).toBe(true);
   });
   it('Live exposes the real trace search without enabling Demo', async()=>{
@@ -1327,8 +1321,7 @@ describe('main screens with simulated REST responses',()=>{
     const secondaryNav=screen.getByRole('navigation',{name:'Navigation KPI'});
     const library=screen.getByRole('navigation',{name:'Bibliothèque de dashboards'});
     expect(secondaryNav).not.toContainElement(library);
-    expect(within(library).queryByRole('textbox')).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox',{name:'Rechercher un tableau de bord'})).toBeInTheDocument();
+    expect(within(library).getByRole('textbox',{name:'Rechercher un tableau de bord'})).toBeInTheDocument();
     expect(screen.queryByRole('group',{name:'Densité'})).not.toBeInTheDocument();
     expect(screen.getByRole('table')).toHaveClass('query-compact');
     expect(screen.getByRole('group',{name:'Technologie des tableaux de bord'})).toBeInTheDocument();
@@ -1346,7 +1339,8 @@ describe('main screens with simulated REST responses',()=>{
     expect(screen.queryByRole('complementary',{name:settingsName})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button',{name:'Édition'}));
     expect(within(screen.getByRole('complementary',{name:settingsName})).getByLabelText('Nom')).toHaveValue('Dashboard proof');
-    fireEvent.click(screen.getByRole('button',{name:'Ajouter un graphique'}));
+    fireEvent.keyDown(screen.getByRole('button',{name:'Ajouter un widget'}),{key:'Enter'});
+    fireEvent.click(await screen.findByRole('menuitem',{name:/^Graphique$/}));
     expect(screen.getByText('Glisser un KPI ici')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const settings=screen.getByRole('complementary',{name:settingsName});

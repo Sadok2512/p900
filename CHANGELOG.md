@@ -1,8 +1,17 @@
 # Changelog
 
+## 2.10.76 — 2026-12-08
+
+- Réunit la refonte de Live Trace (2.10.75) et l’espace de travail des widgets (2.10.74) : fusion simple, sans changement de code hors version.
+
 ## 2.10.75 — 2026-12-07
 
 - Live Trace : surbrillance temporaire des nouveaux messages dans les deux vues, filtre multiple, défilement auto contrôlé et inspecteur de décodage compact.
+
+## 2.10.74 — 2026-12-07
+
+- Harmonise l’Accueil, la grille du Catalogue KPI et les réglages partagés.
+- Ouvre les dashboards dans des onglets indépendants et ajoute les widgets mixtes avec le contrat Analyzer correspondant.
 
 ## 2.10.73 — 2026-12-07
 

@@ -127,3 +127,54 @@ textarea.dashboard-field { resize: vertical; min-height: 4.5rem; }
 @media (max-width:760px) {
   .dashboard-settings { width:100% !important; max-width:none; max-height:60dvh; border-top:1px solid var(--kpi-guide); }
 }
+
+.dashboard-widget-grid[data-structured="true"] {
+  grid-template-columns: repeat(var(--dashboard-columns,1), minmax(0,1fr));
+  grid-auto-rows: 278px;
+  align-content: start;
+}
+.dashboard-widget-grid[data-structured="true"] .dashboard-widget { display: flex; flex-direction: column; }
+.kpi-sidebar-filters-shared .kpi-filter-line > .query-library-search { flex: 1 1 0; min-width: 0; }
+@media (max-width: 760px) {
+  .dashboard-widget-grid[data-structured="true"] { grid-template-columns: minmax(0,1fr); }
+}
+
+.dashboard-widget-grid[data-mixed="true"] { grid-template-columns: repeat(12,minmax(0,1fr)); grid-auto-rows: auto; }
+.dashboard-widget-grid[data-mixed="true"] .dashboard-widget[data-widget-type="graph"] { min-height: 278px; }
+.dashboard-widget[data-widget-type]:not([data-widget-type="graph"]) { border-color: transparent; overflow: visible; }
+.dashboard-widget[data-widget-type]:not([data-widget-type="graph"])[data-selected="true"] { border-color: var(--kpi-accent); }
+.dashboard-insertion-row { grid-column: 1 / -1; }
+.dashboard-insertion { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 3px 0; }
+.dashboard-insertion:not(.dashboard-insertion-empty)::before { position: absolute; inset: 50% 4px auto; height: 1px; background: var(--border-subtle); content: ''; }
+.dashboard-insertion > button { position: relative; width: 23px; height: 23px; padding: 0; border-radius: 50%; background: var(--card); }
+.dashboard-insertion:hover > button { border-color: var(--kpi-accent); color: var(--kpi-accent); }
+.dashboard-insertion-empty { grid-column: 1 / -1; min-height: 240px; flex-direction: column; font-size: 13px; color: var(--muted-foreground); }
+.dashboard-content-card { min-width: 0; overflow-wrap: anywhere; }
+.dashboard-content-card[data-background="true"] { background:var(--card); }
+.dashboard-content-card[data-border="true"] { border:1px solid var(--border); border-radius: 6px; }
+.dashboard-content-card h3 { font: inherit; }
+.dashboard-content-card h3 svg { display: inline-block; margin-inline-end: 6px; vertical-align: middle; }
+.dashboard-content-card h3 + p { font-size: .75em; color: var(--muted-foreground); }
+.dashboard-rich-text { line-height: 1.55; }
+.dashboard-rich-text > * + * { margin-top: .5em; }
+.dashboard-rich-text ul { list-style: disc; padding-inline-start: 1.5em; }
+.dashboard-rich-text ol { list-style: decimal; padding-inline-start: 1.5em; }
+.dashboard-rich-text a { color: var(--brand); text-decoration: underline; }
+.dashboard-separator { display: flex; padding-inline: 8px; }
+.dashboard-value { min-height: 72px; padding: 8px 12px; }
+.dashboard-value strong, .dashboard-value small { display:block; font-variant-numeric:tabular-nums; }
+.dashboard-value small { font-size: 11px; }
+.dashboard-value small svg { display:inline-block; vertical-align:middle; }
+.dashboard-value [data-threshold="critical"],.dashboard-value [data-change="adverse"] { color:var(--danger); }
+.dashboard-value [data-threshold="warning"] { color:var(--warning); }
+.dashboard-value [data-change="favorable"] { color:var(--success); }
+.dashboard-formatting { display:flex; gap:2px; }
+@media (max-width:760px) {
+  .dashboard-widget-grid[data-mixed="true"] { grid-template-columns:minmax(0,1fr); }
+  .dashboard-widget-grid[data-mixed="true"] > .dashboard-widget { grid-column:1!important; grid-row:auto!important; }
+  .dashboard-widget-grid[data-mixed="true"] > .dashboard-insertion-row { grid-row:auto!important; }
+}
+.dashboard-widget-grid[data-mixed="true"] .dashboard-widget[data-widget-type="graph"] { height: 278px; min-height: 278px; }
+.kpi-dashboard-resources { display: flex; justify-content: space-between; }
+.dashboard-widget[data-widget-type]:not([data-widget-type="graph"]):not([data-widget-type="value"]) .kpi-heading { min-height: 26px; padding-block: 0; border-bottom: 0; }
+.dashboard-value-trendplot { height: 110px; }

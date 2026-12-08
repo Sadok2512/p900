@@ -30,6 +30,7 @@ export const KPI_DIMENSIONS=['cause','cell_id','registration_type','attach_type'
 export type KpiDimension=typeof KPI_DIMENSIONS[number];
 export type DimensionDisplay='line'|'line-points'|'area'|'stacked-area'|'grouped-bars'|'stacked-bars'|'percent-bars'|'table';
 export type Graph = {
+  rowColumns?:1|2|3;
   dimensions?:KpiDimension[]; dimensionDisplay?:DimensionDisplay;
   id:string; legacyStep?:number; refreshSeconds?:number; series:GraphSeries[]; kind:GraphKind; axes:Record<AxisSide,Axis>;
   time:GraphTimeRange; aggregation:GraphAggregation; showTitle:boolean; legend:boolean; grid:boolean; tooltip:boolean;
@@ -90,4 +91,4 @@ export function cloneGraph(graph:Graph):Graph {
   }
   return copy;
 }
-export type DashboardVisual = { time?:import('./time-range').TimeRange; aggregation?:TemporalAggregation };
+export type DashboardVisual = { columns?:1|2|3; time?:import('./time-range').TimeRange; aggregation?:TemporalAggregation };

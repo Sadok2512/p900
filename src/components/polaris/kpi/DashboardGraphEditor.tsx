@@ -1,3 +1,4 @@
+import { GridColumns } from './GridColumns';
 import { LibraryResizeHandle } from '../LibraryControls';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
@@ -36,12 +37,13 @@ export function GraphContextPanel({width,resize,t,title,label,onClose,children,f
   </>;
 }
 
-function SettingsPanel({onApply,error,children,localWorkspace=false,...panel}:PanelProps & {
-  title:string;onApply:()=>void;error:string;children:ReactNode;localWorkspace?:boolean;
+function SettingsPanel({onApply,onReset,error,children,localWorkspace=false,...panel}:PanelProps & {
+  title:string;onApply:()=>void;onReset?:()=>void;error:string;children:ReactNode;localWorkspace?:boolean;
 }) {
   const {t,onClose}=panel;
   return <GraphContextPanel {...panel} label={t(localWorkspace?'Réglages du graphique':'Réglages du tableau de bord')} footer={<>
     {error&&<p role="alert" className="mr-auto text-xs text-danger">{t(error)}</p>}
+    {onReset&&<Button type="button" size="sm" variant="ghost" onClick={onReset}>{t('Réinitialiser')}</Button>}
     <Button type="button" size="sm" variant="outline" onClick={onClose}>{t('Annuler')}</Button>
     <Button type="button" size="sm" className="dashboard-primary" onClick={onApply}>{t('Appliquer')}</Button>
   </>}>{children}</GraphContextPanel>;
@@ -55,32 +57,34 @@ export default function DashboardGraphEditor({ definitions, userKpis, graph, tit
   now:number;
   english:boolean;
   localWorkspace?:boolean;
-  onGraph:(graph:Graph)=>void;
+  onGraph:(graph:Graph,title?:string)=>void;
   onTitle:(title:string)=>void;
   onApply:(graph:Graph,title:string)=>void;
 }) {
+  const applied=useRef({graph,title});
   const [timeValid,setTimeValid]=useState(true);
   const [error,setError]=useState('');
   if(graph.time.mode==='global'||graph.aggregation==='global')return null;
 
-  return <SettingsPanel {...panel} localWorkspace={localWorkspace} title={title||panel.t('Graphique')} error={error} onApply={()=>{
+  return <SettingsPanel {...panel} localWorkspace={localWorkspace} title={title||panel.t('Graphique')} error={error} onReset={()=>{onGraph(applied.current.graph,applied.current.title);setTimeValid(true);setError('');}} onApply={()=>{
     const message=timeValid?validateGraphDraft(graph,now,definitions):'La période du graphique est invalide.';
     if(message){
       setError(english&&message==='Les bornes d’un graphique groupé doivent tomber sur une minute entière.'
         ?'Grouped charts require start and end times on whole minutes.':message);
       return;
     }
+    applied.current={graph,title:title.trim()};
     onApply(graph,title.trim());
   }}>
     <GraphSettings definitions={definitions} userKpis={userKpis} graph={graph} title={title} range={graph.time}
-      aggregation={graph.aggregation} now={now} english={english} t={panel.t}
+      aggregation={graph.aggregation} dashboard={!localWorkspace} now={now} english={english} t={panel.t}
       onGraph={next=>{setError('');onGraph(next);}} onTitle={onTitle}
       onTimeValidity={valid=>{setTimeValid(valid);if(valid)setError('');}}/>
   </SettingsPanel>;
 }
 
-export function DashboardDetailsEditor({metadata,onApply,...panel}:PanelProps & {
-  metadata:Metadata;
+export function DashboardDetailsEditor({metadata,onApply,english=false,...panel}:PanelProps & {
+  metadata:Metadata;english?:boolean;
   onApply:(metadata:Metadata)=>void;
 }) {
   const [draft,setDraft]=useState(metadata);
@@ -94,6 +98,8 @@ export function DashboardDetailsEditor({metadata,onApply,...panel}:PanelProps & 
     <div className="visual-settings-scroll dashboard-details-fields">
       <label>{t('Nom')}<input maxLength={80} value={draft.name} onChange={event=>{setError('');setDraft({...draft,name:event.target.value});}}/></label>
       <label>{t('Description')}<textarea maxLength={300} rows={3} value={draft.description} onChange={event=>setDraft({...draft,description:event.target.value})}/></label>
+      <div className="kpi-form-row"><span>{english?'Default layout':'Disposition par défaut'}</span><GridColumns
+        value={draft.columns??2} english={english} onChange={columns=>setDraft({...draft,columns})}/></div>
       <div className="kpi-segment" role="group" aria-label={t('Visibilité')}>
         {(['private','shared'] as const).map(value=><Button type="button" size="sm" variant="ghost" key={value}
           aria-pressed={draft.visibility===value} onClick={()=>setDraft({...draft,visibility:value})}>{t(value==='private'?'Privé':'Partagé')}</Button>)}

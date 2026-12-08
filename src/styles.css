@@ -756,8 +756,8 @@
   width: 30px;
   height: 30px;
   border-radius: var(--workspace-control-radius,6px);
-  background: var(--home-brand-soft);
-  color: var(--home-brand-ink);
+  background: var(--polaris-teal);
+  color: white;
 }
 .home-module-icon svg { width: 17px; height: 17px; }
 .home-module-name { display: block; font-size: 15px; font-weight: 600; }

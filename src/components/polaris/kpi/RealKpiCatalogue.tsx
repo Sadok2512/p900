@@ -1,13 +1,13 @@
-import { LibraryResizeHandle, LibrarySearch, LibrarySidebarHeading, libraryWidth, useLibraryPreference } from '../LibraryControls';
+import { LibraryResizeHandle, LibrarySearch, libraryWidth, useLibraryPreference } from '../LibraryControls';
 import React, { useEffect, useState } from 'react';
-import { ChartNoAxesCombined, CircleDashed, Filter, Layers, PanelLeftOpen, Plus, Star } from 'lucide-react';
+import { ChartNoAxesCombined, CircleDashed, Filter, Layers, PanelLeftClose, PanelLeftOpen, Plus, Star } from 'lucide-react';
 import {KpiSection, SearchChoice} from './KpiControls';
 import { Button } from '@/components/ui/button';
 import { TreeBranch, TreeLeaf } from './WorkspaceTree';
 import DashboardGrid from './DashboardGrid';
 import DashboardGraphEditor, { GraphContextPanel } from './DashboardGraphEditor';
-import { catalogueWidget, placeCatalogueWidget, useCatalogueWorkspace } from './catalogue-workspace';
-import { nextLayout } from './dashboard-api';
+import { catalogueWidget, useCatalogueWorkspace } from './catalogue-workspace';
+import { GridColumns, reorderWidgets } from './GridColumns';
 import { accepts, cloneGraph, graphKinds, graphSeries, numericXOptions, KPI_DRAG } from './visual-graph';
 import './dashboard-library.css';
 import { NETWORK_KPIS, NETWORK_KPI_FAVORITES_KEY as favoriteKey } from './network-kpis';
@@ -60,11 +60,9 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
   const kpi: Definition = all.find(item => item.id === selected) ?? NETWORK_KPIS[0];
   const graphError=(fr:string,en:string)=>setChartError(english?en:fr);
   const addGraph=(id?:string)=>{
-    try{
-      const widget=catalogueWidget(nextLayout(widgets,widgets.length?6:12,6,Number.MAX_SAFE_INTEGER),id);
-      patch({widgets:[...widgets,widget],selected:widget.graph?.id});
-      setChartError('');
-    }catch{graphError('Grille pleine','Grid is full');}
+    const widget=catalogueWidget({x:0,y:0,w:12,h:6},id);
+    patch({widgets:[...widgets,widget],selected:widget.graph?.id});
+    setChartError('');
   };
   const selectGraph=(id:string)=>{
     const first=widgets.find(widget=>widget.graph?.id===id)?.graph?.series[0];
@@ -95,11 +93,11 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
   const duplicate=(index:number)=>{
     const widget=widgets[index];
     if(!widget?.graph)return;
-    try{
-      const graph=cloneGraph(widget.graph);
-      patch({widgets:[...widgets,{...widget,graph,layout:nextLayout(widgets,widget.layout.w,widget.layout.h,Number.MAX_SAFE_INTEGER)}],selected:graph.id});
-      setChartError('');
-    }catch{graphError('Grille pleine','Grid is full');}
+    const graph=cloneGraph(widget.graph);
+    const next=widgets.slice();
+    next.splice(index+1,0,{...widget,graph});
+    patch({widgets:next,selected:graph.id});
+    setChartError('');
   };
   const showSheet=rightOpen&&!editor;
   const name = (item: Definition) => english && item.en ? item.en : t(item.name);
@@ -130,7 +128,8 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
     [english?'Document references':'Références du document',kpi.refs],
   ];
   const filters = <div className="query-filter-toolbar kpi-sidebar-filters-shared">
-        <LibrarySearch value={search} onChange={setSearch} label={t('Rechercher un KPI')} placeholder={t('Rechercher un KPI…')} clear={t('Effacer la recherche')}/>
+        <div className="kpi-filter-line"><LibrarySearch value={search} onChange={setSearch} label={t('Rechercher un KPI')} placeholder={t('Rechercher un KPI…')} clear={t('Effacer la recherche')}/>
+        <Button type="button" variant="ghost" size="icon" aria-label={t('Masquer le catalogue')} title={t('Masquer le catalogue')} onClick={()=>setLeftOpen(false)}><PanelLeftClose size={14}/></Button></div>
         <div className="kpi-filter-line"><SearchChoice label={t('Technologie')} value={technology} onChange={setTechnology} english={english}
           options={[{value:'',label:t('Toutes technologies')},...groups.filter(group=>['LTE','5G NSA','5G SA'].includes(group)).map(value=>({value,label:value}))]}/>
         <Button variant="ghost" size="icon" title={t('Filtres')} aria-label={t('Filtres')} aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(!filtersOpen)}><Filter/></Button></div>
@@ -142,7 +141,6 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
       </div>;
   return <section className="kpi-workspace query-library">
     {leftOpen && <aside className="query-sidebar kpi-panel kpi-side" style={{ width: leftWidth }} aria-label={t('Catalogue KPI')}>
-      <LibrarySidebarHeading title={t('Catalogue KPI')} hide={t('Masquer le catalogue')} onHide={()=>setLeftOpen(false)}/>
       {filters}
       {api.enabled&&!userServiceReady&&<p id="user-kpi-availability" role="status" className="px-3 py-1 text-xs text-muted-foreground">{userServiceStatus}</p>}
       <div className="kpi-tree-scroll scroll-thin">
@@ -167,12 +165,13 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
         <Button variant="ghost" className="kpi-control ml-auto" aria-expanded={showSheet} disabled={Boolean(editor)}
           onClick={()=>patch({sheet:!showSheet})}>{t('Fiche KPI')}</Button>
         <Button variant="ghost" className="kpi-control" onClick={()=>addGraph()}><Plus/>{t('Ajouter un graphique')}</Button>
+        <GridColumns value={workspace.columns} english={english} onChange={columns=>patch({columns})}/>
         {api.enabled&&<Button variant="ghost" className="kpi-control query-primary" disabled={!userServiceReady} aria-describedby={userServiceReady?undefined:'user-kpi-availability'} onClick={()=>openEditor?.()}><Plus className="size-3.5" aria-hidden="true"/>{t('Nouveau KPI')}</Button>}
       </header>
       {chartError&&<p role="alert" className="px-3 py-1 text-xs text-warning">{chartError}</p>}
       <DashboardGrid widgets={widgets} editable catalogue active={visible} now={clock} english={english} t={t} definitions={all}
         selected={activeGraph} fullscreen={fullGraph} onFullscreen={setFullGraph} onFocus={selectGraph} onKpi={addKpi}
-        onPlace={(index,layout)=>{const placed=placeCatalogueWidget(widgets,index,layout);if(placed!==widgets)patch({widgets:placed});}}
+        columns={workspace.columns} onOrder={(from,to)=>patch({widgets:reorderWidgets(widgets,from,to)})}
         onDuplicate={duplicate} onEdit={index=>{
           const widget=widgets[index];if(!widget?.graph)return;
           setFullGraph(undefined);
@@ -187,7 +186,7 @@ function CatalogueLibrary({t,english,admin,definitions,openEditor,api,visible=tr
     {editor&&<DashboardGraphEditor localWorkspace key={editor.graph.id} definitions={all} userKpis={userRecords}
       graph={editor.graph} title={editor.title} now={clock} english={english} t={t} width={panelWidth}
       resize={value=>patch({panelWidth:value})} onClose={()=>patch({editor:undefined})}
-      onGraph={graph=>patch({editor:{...editor,graph}})} onTitle={title=>patch({editor:{...editor,title}})}
+      onGraph={(graph,title)=>patch({editor:{...editor,graph,title:title??editor.title}})} onTitle={title=>patch({editor:{...editor,title}})}
       onApply={(graph,title)=>patch({widgets:widgets.map(widget=>widget.graph?.id===graph.id?{...widget,graph,title}:widget),editor:{graph,title}})}/>}
     {showSheet&&<GraphContextPanel title={t('Fiche KPI')} label={t('Fiche KPI')} width={panelWidth} resize={value=>patch({panelWidth:value})}
       t={t} onClose={()=>patch({sheet:false})}>

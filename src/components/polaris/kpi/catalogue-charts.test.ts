@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fits, nextLayout } from './dashboard-api';
-import { catalogueWidget, placeCatalogueWidget } from './catalogue-workspace';
+import { catalogueWidget } from './catalogue-workspace';
+import { alignWidgets, reorderWidgets } from './GridColumns';
 
 describe('Catalogue workspace layout',()=>{
   it('places 20 separate widgets without changing the existing graphs',()=>{
@@ -12,13 +13,13 @@ describe('Catalogue workspace layout',()=>{
     expect(widgets.every((widget,i)=>fits(widget.layout,widgets.filter((_,index)=>index!==i)))).toBe(true);
   });
 
-  it('moves colliding widgets downward while preserving their graph settings and rejects invalid dimensions',()=>{
+  it('snaps reordered graphs to equal cells and preserves their settings',()=>{
     const first=catalogueWidget({x:0,y:0,w:6,h:5},'kpi.sessions.total');
     const second=catalogueWidget({x:6,y:0,w:6,h:5});
-    const widgets=[first,second];
-    const moved=placeCatalogueWidget(widgets,0,{x:0,y:0,w:8,h:7});
-    expect(moved.map(widget=>widget.layout)).toEqual([{x:0,y:0,w:8,h:7},{x:6,y:7,w:6,h:5}]);
-    expect(moved[1]?.graph).toBe(second.graph);
-    expect(placeCatalogueWidget(widgets,0,{x:0,y:0,w:2,h:2})).toBe(widgets);
+    const reordered=reorderWidgets([first,second],0,1);
+    expect(alignWidgets(reordered,2).map(widget=>widget.layout)).toEqual([
+      {x:0,y:0,w:6,h:6},{x:6,y:0,w:6,h:6},
+    ]);
+    expect(alignWidgets(reordered,1)[1]?.graph).toBe(first.graph);
   });
 });

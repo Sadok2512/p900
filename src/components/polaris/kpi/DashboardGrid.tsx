@@ -1,6 +1,11 @@
+import DashboardContentView from './DashboardContentView';
+import WidgetInsertion from './WidgetInsertion';
+import type { WidgetType } from './dashboard-content';
+import type { ColumnCount } from './GridColumns';
+import type { CSSProperties } from 'react';
 import { healthKpi, useResource } from '@/lib/polaris-api';
 import type { Metrics, Safety } from '@/lib/polaris-api/types';
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { Copy, GripVertical, Maximize2, Minimize2, Pencil, RefreshCw, Table2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
@@ -26,6 +31,15 @@ type DataProps={
 };
 
 export function widgetTitle(widget:Widget,definitions:readonly CatalogueKpi[],english:boolean,t:Translate) {
+  if(widget.content){
+    const definition=definitions.find(item=>item.id===widget.kpi);
+    switch(widget.content.type){
+      case 'header':return widget.content.text||(english?'Header':'En-tête');
+      case 'text':return widget.content.title||(english?'Text':'Texte');
+      case 'separator':return english?'Separator':'Séparateur';
+      case 'value':return widget.title||(english?definition?.en:undefined)||definition?.name||(english?'Single Value KPI':'Valeur KPI');
+    }
+  }
   const {graph,title,kpi}=widget;
   if(!graph){
     const definition=NETWORK_KPIS.find(item=>item.id===kpi);
@@ -40,16 +54,21 @@ export function widgetTitle(widget:Widget,definitions:readonly CatalogueKpi[],en
 type GridProps=DataProps & {
   widgets:readonly Widget[]; editable:boolean; selected?:string|undefined; fullscreen?:string|undefined;
   onFocus:(id:string)=>void; onFullscreen:(id:string|undefined)=>void;
-  onPlace:(index:number,layout:Layout)=>void; onKpi:(kpi:string,index:number)=>void;
+  onPlace?:(index:number,layout:Layout)=>void; columns?:ColumnCount|undefined; onOrder?:(from:number,to:number)=>void; onKpi:(kpi:string,index:number)=>void;
   onEdit:(index:number)=>void; onDuplicate:(index:number)=>void; onRemove:(index:number)=>void;
+  onInsert?:(type:WidgetType,index:number)=>void;
   canDuplicate?:boolean; catalogue?:boolean; active?:boolean;
 };
 
-export default function DashboardGrid({widgets,editable,selected,fullscreen,onFocus,onFullscreen,onPlace,onKpi,onEdit,onDuplicate,onRemove,canDuplicate=true,catalogue=false,active=true,...data}:GridProps) {
+export default function DashboardGrid({widgets,editable,selected,fullscreen,onFocus,onFullscreen,onPlace,columns,onOrder,onKpi,onEdit,onDuplicate,onRemove,onInsert,canDuplicate=true,catalogue=false,active=true,...data}:GridProps) {
   const grid=useRef<HTMLDivElement>(null);
   const dragging=useRef<{index:number;original:Layout;mode:Mode;left:number;top:number;pointer:number}|null>(null);
   const [dropTarget,setDropTarget]=useState<string>();
   const {t}=data;
+  const mixed=columns!==undefined&&!catalogue;
+  const structured=columns!==undefined;
+  const rowStarts=[...new Set(widgets.map(widget=>widget.layout.y))].sort((a,b)=>a-b);
+  const ordering=useRef<number|undefined>(undefined);
   useEffect(()=>{
     if(!fullscreen||!active)return;
     const close=(event:globalThis.KeyboardEvent)=>{if(event.key==='Escape')onFullscreen(undefined);};
@@ -72,12 +91,13 @@ export default function DashboardGrid({widgets,editable,selected,fullscreen,onFo
   const place=(index:number,original:Layout,mode:Mode,dx:number,dy:number)=>{
     const next=mode==='move'?{...original,x:original.x+dx,y:original.y+dy}
       :{...original,w:original.w+(mode==='height'?0:dx),h:original.h+(mode==='width'?0:dy)};
-    onPlace(index,next);
+    onPlace?.(index,next);
   };
-  return <div ref={grid} className="dashboard-widget-grid visual-canvas" style={{gridAutoRows:rowHeight+'px'}}
+  return <div ref={grid} className="dashboard-widget-grid visual-canvas" data-structured={structured} data-mixed={mixed} style={{gridAutoRows:structured?undefined:rowHeight+'px','--dashboard-columns':columns} as CSSProperties}
     data-drop={dropTarget==='canvas'} onDragOver={event=>dragOver(event,'canvas')} onDragLeave={clearDrop} onDrop={event=>drop(event)}>
+    {onInsert&&editable&&!widgets.length&&<WidgetInsertion english={data.english} empty onAdd={type=>onInsert(type,0)}/>}
     {widgets.map((widget,index)=>{
-      const graphId=widget.graph?.id??String(index);
+      const graphId=widget.graph?.id??widget.content?.id??String(index);
       const full=fullscreen===graphId;
       const title=widgetTitle(widget,data.definitions,data.english,t);
       const start=(event:PointerEvent<HTMLElement>,mode:Mode)=>{
@@ -104,17 +124,50 @@ export default function DashboardGrid({widgets,editable,selected,fullscreen,onFo
         onPointerDown:(event:PointerEvent<HTMLElement>)=>start(event,mode),onPointerMove:move,
         onLostPointerCapture:()=>{dragging.current=null;},
       });
-      return <GraphWidget key={graphId} {...data} widget={widget} title={title} editable={editable} catalogue={catalogue} active={active}
-        full={full} selected={editable&&!!widget.graph&&selected===graphId} dropTarget={dropTarget===graphId} canDuplicate={canDuplicate}
-        onFocus={()=>{if(editable&&widget.graph)onFocus(graphId);}} onFullscreen={()=>onFullscreen(full?undefined:graphId)}
+      const row=rowStarts.indexOf(widget.layout.y);
+      const lastInRow=widgets[index+1]?.layout.y!==widget.layout.y;
+      return <Fragment key={graphId}><GraphWidget {...data} widget={widget} title={title} editable={editable} catalogue={catalogue} active={active}
+        full={full} selected={editable&&selected===graphId} dropTarget={dropTarget===graphId} canDuplicate={canDuplicate}
+        onFocus={()=>{if(editable&&(widget.graph||widget.content))onFocus(graphId);}} onFullscreen={()=>onFullscreen(full?undefined:graphId)}
         onEdit={()=>onEdit(index)} onDuplicate={()=>onDuplicate(index)} onRemove={()=>onRemove(index)}
         onDragOver={event=>dragOver(event,graphId)} onDragLeave={clearDrop} onDrop={event=>drop(event,index)}
-        controls={controls}/>;
+        controls={controls} structured={structured} mixedRow={mixed?row*2+1:undefined}
+        orderHandle={structured&&editable?{
+          draggable:true,
+          onDragStart:event=>{ordering.current=index;event.dataTransfer.setData('application/x-polaris-widget-order',String(index));event.dataTransfer.effectAllowed='move';},
+          onDragEnd:()=>{ordering.current=undefined;setDropTarget(undefined);},
+          onKeyDown:event=>{
+            const delta=directions[event.key];
+            if(!delta)return;
+            event.preventDefault();
+            onOrder?.(index,index+delta[0]+delta[1]*(columns??1));
+          },
+        }:undefined}
+        onOrderOver={event=>{
+          if(ordering.current==null)return;
+          event.preventDefault();
+          event.stopPropagation();
+          event.dataTransfer.dropEffect='move';
+          setDropTarget(graphId);
+        }}
+        onOrderDrop={event=>{
+          if(ordering.current==null)return;
+          event.preventDefault();
+          event.stopPropagation();
+          onOrder?.(ordering.current,index);
+          ordering.current=undefined;
+          setDropTarget(undefined);
+        }}/>
+        {onInsert&&editable&&lastInRow&&<div className="dashboard-insertion-row" style={mixed?{gridRow:row*2+2}:undefined}>
+          <WidgetInsertion english={data.english} disabled={!canDuplicate} onAdd={type=>onInsert(type,index+1)}/>
+        </div>}
+      </Fragment>;
     })}
   </div>;
 }
 
-function GraphWidget({widget,title,editable,catalogue,active,full,selected,dropTarget,canDuplicate,controls,onFocus,onFullscreen,onEdit,onDuplicate,onRemove,onDragOver,onDragLeave,onDrop,...data}:DataProps & {
+function GraphWidget({widget,title,editable,catalogue,active,full,selected,dropTarget,canDuplicate,controls,onFocus,onFullscreen,onEdit,onDuplicate,onRemove,onDragOver,onDragLeave,onDrop,structured,mixedRow,orderHandle,onOrderOver,onOrderDrop,...data}:DataProps & {
+  structured:boolean;mixedRow:number|undefined;orderHandle?:React.ButtonHTMLAttributes<HTMLButtonElement>|undefined;onOrderOver:(event:DragEvent)=>void;onOrderDrop:(event:DragEvent)=>void;
   widget:Widget;title:string;editable:boolean;catalogue:boolean;active:boolean;full:boolean;selected:boolean;dropTarget:boolean;canDuplicate:boolean;
   controls:(mode:Mode)=>{onKeyDown:(event:KeyboardEvent)=>void;onPointerDown:(event:PointerEvent<HTMLElement>)=>void;onPointerMove:(event:PointerEvent<HTMLElement>)=>void;onLostPointerCapture:()=>void};
   onFocus:()=>void;onFullscreen:()=>void;onEdit:()=>void;onDuplicate:()=>void;onRemove:()=>void;
@@ -122,7 +175,8 @@ function GraphWidget({widget,title,editable,catalogue,active,full,selected,dropT
 }) {
   const {t}=data;
   const element=useRef<HTMLElement>(null);
-  const [visible,setVisible]=useState(!catalogue||typeof IntersectionObserver==='undefined');
+  const lazy=catalogue||structured;
+  const [visible,setVisible]=useState(!lazy||typeof IntersectionObserver==='undefined');
   const [hasViewed,setHasViewed]=useState(visible);
   const [table,setTable]=useState(false);
   const [clock,setClock]=useState<number>();
@@ -130,7 +184,7 @@ function GraphWidget({widget,title,editable,catalogue,active,full,selected,dropT
   const interval=widget.graph?.refreshSeconds;
   const range=widget.graph?dashboardGraphTime({...widget,time_range:widget.graph.time},data.time):dashboardGraphTime(widget,data.time);
   useEffect(()=>{
-    if(!catalogue||!element.current||typeof IntersectionObserver==='undefined')return;
+    if(!lazy||!element.current||typeof IntersectionObserver==='undefined')return;
     const observer=new IntersectionObserver(([entry])=>{
       const onScreen=entry?.isIntersecting===true;
       setVisible(onScreen);
@@ -138,8 +192,8 @@ function GraphWidget({widget,title,editable,catalogue,active,full,selected,dropT
     },{rootMargin:'128px'});
     observer.observe(element.current);
     return ()=>observer.disconnect();
-  },[catalogue]);
-  const enabled=active&&(visible||full);
+  },[lazy]);
+  const enabled=active&&(!lazy||visible||full);
   useEffect(()=>{
     if(!interval||!enabled)return;
     const tick=()=>{
@@ -153,30 +207,29 @@ function GraphWidget({widget,title,editable,catalogue,active,full,selected,dropT
   },[enabled,interval]);
   const refreshGraph=()=>{setClock(Math.floor(Date.now()/60_000)*60_000);setRefresh(Date.now());};
   const {w,h,x,y}=widget.layout;
-  return <article ref={element} className={`dashboard-widget ${full?'visual-fullscreen':''}`} data-selected={selected} data-drop={dropTarget}
-    onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop} onClick={onFocus}
-    style={{gridColumn:(x+1)+' / span '+w,gridRow:(y+1)+' / span '+h}}>
-    <header className="kpi-heading">
-      {(editable||widget.graph?.showTitle!==false)&&<h3 title={title}>{title}</h3>}
+  return <article ref={element} className={`dashboard-widget ${full?'visual-fullscreen':''}`} data-widget-type={widget.content?.type??'graph'} data-selected={selected} data-drop={dropTarget}
+    onDragOver={event=>{onOrderOver(event);if(!event.defaultPrevented&&(!widget.content||widget.content.type==='value'))onDragOver(event);}} onDragLeave={onDragLeave} onDrop={event=>{onOrderDrop(event);if(!event.defaultPrevented&&(!widget.content||widget.content.type==='value'))onDrop(event);}} onClick={onFocus}
+    style={mixedRow?{gridColumn:(x+1)+' / span '+w,gridRow:mixedRow}:structured?undefined:{gridColumn:(x+1)+' / span '+w,gridRow:(y+1)+' / span '+h}}>
+    {(editable||!widget.content||widget.content.type==='value')&&<header className="kpi-heading">
+      {(widget.content?widget.content.type==='value':editable||widget.graph?.showTitle!==false)&&<h3 title={title}>{title}</h3>}
       <div className="ml-auto flex shrink-0 gap-1">
-        {editable&&<Button variant="ghost" className="kpi-control dashboard-drag" aria-label={t('Déplacer')+' '+title} {...controls('move')}><GripVertical size={14}/></Button>}
-        <Button type="button" variant="ghost" size="icon" className="query-icon-button" title={t(full?'Réduire':'Plein écran')}
-          aria-label={t(full?'Réduire':'Plein écran')+' '+title} onClick={onFullscreen}>{full?<Minimize2 size={14}/>:<Maximize2 size={14}/>}</Button>
-        <ActionMenu label={t('Actions')+' '+title}>
+        {editable&&<Button variant="ghost" className="kpi-control dashboard-drag" aria-label={t('Déplacer')+' '+title} {...(orderHandle??controls('move'))}><GripVertical size={14}/></Button>}
+        {(!widget.content||editable)&&<ActionMenu label={t('Actions')+' '+title}>
           {editable&&<>
-            <DropdownMenuItem disabled={!widget.graph} onSelect={onEdit}><Pencil/>{t('Modifier')}</DropdownMenuItem>
-            <DropdownMenuItem disabled={!widget.graph||!canDuplicate} onSelect={onDuplicate}><Copy/>{t('Dupliquer')}</DropdownMenuItem>
+            <DropdownMenuItem disabled={!widget.graph&&!widget.content} onSelect={onEdit}><Pencil/>{t('Modifier')}</DropdownMenuItem>
+            <DropdownMenuItem disabled={(!widget.graph&&!widget.content)||!canDuplicate} onSelect={onDuplicate}><Copy/>{t('Dupliquer')}</DropdownMenuItem>
           </>}
-          {widget.graph&&<DropdownMenuItem onSelect={()=>setTable(value=>!value)}><Table2/>{t(table?'Graphique':'Tableau')}</DropdownMenuItem>}
-          {widget.graph&&<DropdownMenuItem onSelect={refreshGraph}><RefreshCw/>{t('Actualiser')}</DropdownMenuItem>}
-          <DropdownMenuItem onSelect={onFullscreen}><Maximize2/>{t(full?'Fermer':'Plein écran')}</DropdownMenuItem>
+          {!structured&&widget.graph&&<DropdownMenuItem onSelect={()=>setTable(value=>!value)}><Table2/>{t(table?'Graphique':'Tableau')}</DropdownMenuItem>}
+          {!structured&&widget.graph&&<DropdownMenuItem onSelect={refreshGraph}><RefreshCw/>{t('Actualiser')}</DropdownMenuItem>}
+          {!widget.content&&<DropdownMenuItem onSelect={onFullscreen}><Maximize2/>{t(full?'Fermer':'Plein écran')}</DropdownMenuItem>}
           {editable&&<><DropdownMenuSeparator/><DropdownMenuItem className="dashboard-action-danger" onSelect={onRemove}><Trash2/>{t('Supprimer')}</DropdownMenuItem></>}
-        </ActionMenu>
+        </ActionMenu>}
       </div>
-    </header>
-    {(hasViewed||full)&&<WidgetPlot {...data} widget={widget} range={range} now={clock??data.now} refresh={refresh} enabled={enabled}
+    </header>}
+    {widget.content?<DashboardContentView widget={widget} definitions={data.definitions} now={clock??data.now} english={data.english} enabled={enabled}/>:null}
+    {!widget.content&&(hasViewed||full)&&<WidgetPlot {...data} widget={widget} range={range} now={clock??data.now} refresh={refresh} enabled={enabled}
       emptyLabel={t(editable?'Glisser un KPI ici':'Aucun KPI associé')} table={table}/>}
-    {editable&&resizeModes.map(mode=><button key={mode} type="button" className={'dashboard-resize-'+mode}
+    {editable&&!structured&&!widget.content&&resizeModes.map(mode=><button key={mode} type="button" className={'dashboard-resize-'+mode}
       aria-label={t(mode==='width'?'Redimensionner la largeur':mode==='height'?'Redimensionner la hauteur':'Redimensionner')+' '+title} {...controls(mode)}/>)}
   </article>;
 }

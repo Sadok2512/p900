@@ -117,7 +117,7 @@ export default function Home({setPage,onNew,hidden,admin,demo,metrics,health,saf
     <div className="home-content">
       <header className="home-heading">
         <div>
-          <h1>{L('Bienvenue sur POLARIS','Welcome to POLARIS')}</h1>
+          <h1>{L('Bienvenue','Welcome')}</h1>
           <p>{L('Analyse, diagnostic et supervision des réseaux mobiles 4G et 5G.','Analysis, troubleshooting and monitoring of 4G and 5G mobile networks.')}</p>
         </div>
         {isVisible(hidden,'sessions')&&<Button type="button" className="home-primary" onClick={onNew}><Plus aria-hidden="true"/>{L('Nouvelle analyse','New Analysis')}</Button>}

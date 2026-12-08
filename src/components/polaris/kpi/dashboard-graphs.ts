@@ -9,6 +9,7 @@ import { accepts, createGraph, graphKinds, graphSeries, numericXOptions, type Gr
 export const DEFAULT_DASHBOARD_GRAPH_RANGE={mode:'relative',minutes:60,zone:'UTC'} satisfies TimeRange;
 
 export function resolveDashboardGraph(widget:Widget,dashboard:Dashboard):Graph|undefined {
+  if(widget.content)return undefined;
   const prior=widget.graph;
   if(!prior&&(widget.kpi_available===false||!NETWORK_KPIS.some(series=>series.id===widget.kpi)))return undefined;
   const legacy=()=>{
