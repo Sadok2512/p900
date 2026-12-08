@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { viaHostname } from './upstream'
+import { browserCookie, sameOriginWrite, viaHostname } from './upstream'
 
 describe('relay upstream host', () => {
   it('maps a bare lab IP to a hostname the edge accepts', () => {
@@ -12,4 +12,19 @@ describe('relay upstream host', () => {
     expect(viaHostname('https://192.0.2.10')).toBe('https://192.0.2.10')
     expect(viaHostname('https://192.0.2.10:8443')).toBe('https://192.0.2.10:8443')
   })
+})
+
+it('re-issues the lab session cookie so an embedded page keeps it', () => {
+  expect(browserCookie('sid=abc; Path=/; HttpOnly; Secure; SameSite=Strict; Domain=lab.example; Max-Age=3600'))
+    .toBe('sid=abc; Path=/; HttpOnly; Max-Age=3600; Secure; SameSite=None; Partitioned')
+})
+
+it('accepts writes only from the app itself', () => {
+  const url = 'https://app.example/api/v1/auth/login'
+  expect(sameOriginWrite('GET', new Headers({ 'sec-fetch-site': 'cross-site' }), url)).toBe(true)
+  expect(sameOriginWrite('POST', new Headers({ 'sec-fetch-site': 'same-origin' }), url)).toBe(true)
+  expect(sameOriginWrite('POST', new Headers({ 'sec-fetch-site': 'cross-site' }), url)).toBe(false)
+  expect(sameOriginWrite('POST', new Headers({ 'sec-fetch-site': 'same-site' }), url)).toBe(false)
+  expect(sameOriginWrite('DELETE', new Headers({ origin: 'https://other.invalid' }), url)).toBe(false)
+  expect(sameOriginWrite('POST', new Headers({ origin: 'https://app.example' }), url)).toBe(true)
 })

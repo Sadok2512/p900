@@ -1,11 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { viaHostname } from '@/lib/polaris-api/upstream'
+import { browserCookie, sameOriginWrite, viaHostname } from '@/lib/polaris-api/upstream'
 
 // Relays same-origin /api/v1/* calls to the POLARIS lab server so the hosted preview can read lab data.
 const PASS_REQ = ['accept', 'content-type', 'cookie', 'x-requested-with']
-const PASS_RES = ['content-type', 'content-disposition', 'set-cookie', 'cache-control']
+const PASS_RES = ['content-type', 'content-disposition', 'cache-control']
 
 async function relay({ request, params }: { request: Request; params: { _splat?: string } }) {
+  if (!sameOriginWrite(request.method, request.headers, request.url)) return Response.json({ error: { code: 'CROSS_ORIGIN_FORBIDDEN', message: 'Origine refusée' } }, { status: 403, headers: { 'cache-control': 'no-store' } })
   const upstream = viaHostname((process.env['POLARIS_UPSTREAM_URL'] ?? 'http://151.242.147.49:8091').replace(/\/$/, ''))
   const path = (params._splat ?? '').split('/').filter((s) => s && s !== '..').map(encodeURIComponent).join('/')
   const url = `${upstream}/api/v1/${path}${new URL(request.url).search}`
@@ -21,6 +22,7 @@ async function relay({ request, params }: { request: Request; params: { _splat?:
     })
     const out = new Headers()
     for (const h of PASS_RES) { const v = res.headers.get(h); if (v) out.set(h, v) }
+    for (const cookie of res.headers.getSetCookie()) out.append('set-cookie', browserCookie(cookie))
     return new Response(res.body, { status: res.status, headers: out })
   } catch {
     // Lab unreachable is an expected state, not an app crash: answer 200 with a marker header so the
