@@ -4,6 +4,16 @@ export function viaHostname(base: string): string {
   return base.replace(/^(http:\/\/)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?=[:/]|$)/, '$1$2-$3-$4-$5.sslip.io')
 }
 
+// TLS can use a public certificate name while the lab vhost keeps its own authority.
+export function upstreamAuthority(configured: string | undefined): string | null {
+  const value = configured?.trim()
+  if (!value) return null
+  try {
+    const url = new URL(`https://${value}`)
+    return url.host === value && url.pathname === '/' && !url.username && !url.password ? value : null
+  } catch { return null }
+}
+
 // The hosted preview runs inside an embedded frame, where browsers drop SameSite=Strict/Lax cookies:
 // the lab session cookie is re-issued for this origin as SameSite=None; Secure; Partitioned.
 export function browserCookie(setCookie: string): string {

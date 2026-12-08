@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { browserCookie, sameOriginWrite, viaHostname } from './upstream'
+import { browserCookie, sameOriginWrite, upstreamAuthority, viaHostname } from './upstream'
 
 describe('relay upstream host', () => {
   it('maps a bare lab IP to a hostname the edge accepts', () => {
@@ -11,6 +11,14 @@ describe('relay upstream host', () => {
   it('preserves an HTTPS IP origin for certificate validation', () => {
     expect(viaHostname('https://192.0.2.10')).toBe('https://192.0.2.10')
     expect(viaHostname('https://192.0.2.10:8443')).toBe('https://192.0.2.10:8443')
+  })
+  it('allows a separate lab vhost without accepting a URL or header injection', () => {
+    expect(upstreamAuthority('151.242.147.49')).toBe('151.242.147.49')
+    expect(upstreamAuthority('lab.example.org:8443')).toBe('lab.example.org:8443')
+    expect(upstreamAuthority(undefined)).toBeNull()
+    expect(upstreamAuthority('https://lab.example.org')).toBeNull()
+    expect(upstreamAuthority('lab.example.org/path')).toBeNull()
+    expect(upstreamAuthority('lab.example.org\r\nX-Test: bad')).toBeNull()
   })
 })
 

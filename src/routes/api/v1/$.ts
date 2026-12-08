@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { browserCookie, sameOriginWrite, viaHostname } from '@/lib/polaris-api/upstream'
+import { browserCookie, sameOriginWrite, upstreamAuthority, viaHostname } from '@/lib/polaris-api/upstream'
 
 // Relays same-origin /api/v1/* calls to the POLARIS lab server so the hosted preview can read lab data.
 const PASS_REQ = ['accept', 'content-type', 'cookie', 'x-requested-with']
@@ -12,6 +12,8 @@ async function relay({ request, params }: { request: Request; params: { _splat?:
   const url = `${upstream}/api/v1/${path}${new URL(request.url).search}`
   const headers = new Headers()
   for (const h of PASS_REQ) { const v = request.headers.get(h); if (v) headers.set(h, v) }
+  const authority = upstreamAuthority(process.env['POLARIS_UPSTREAM_HOST'])
+  if (authority) headers.set('host', authority)
   try {
     const res = await fetch(url, {
       method: request.method,
