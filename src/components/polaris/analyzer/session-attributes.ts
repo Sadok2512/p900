@@ -1,3 +1,4 @@
+import { publicationBusyCode } from '@/lib/polaris-api/client';
 /** Colonnes d'attribut du tableau Sessions : règles pures, sans liste en dur.
  *  Les choix viennent du `protocol_tree` de GET /sessions/catalog. Les valeurs distinctes et le
  *  nombre d'occurrences viennent de POST /sessions/attribute-values ; la première et la dernière
@@ -14,7 +15,7 @@ export type AttributeField = { value: unknown; label: unknown };
 export type AttributeState = { status: 'loading' | 'ready' | 'not-displayable' | 'unsupported' | 'error'; values: AttributeValues; fields?: Record<string, AttributeField>; retry?: () => void; /** Le lab a refusé la lecture parce qu'une publication est en cours. */ busy?: boolean };
 /** Lab en publication (503 HEAVY_WORK_IN_PROGRESS) : trois nouveaux essais espacés, puis l'état est affiché tel quel. */
 export const PUBLICATION_RETRIES = 3;
-const busyError = (error: unknown): error is { code: string; retryAfterSeconds?: number } => !!error && typeof error === 'object' && (error as { code?: unknown }).code === 'HEAVY_WORK_IN_PROGRESS';
+const busyError = (error: unknown): error is { code: string; retryAfterSeconds?: number } => !!error && typeof error === 'object' && publicationBusyCode((error as { code?: unknown }).code);
 export const publicationBusy = busyError;
 export const retryPublication = (failures: number, error: unknown): boolean => busyError(error) && failures < PUBLICATION_RETRIES;
 /** Délai avant l'essai suivant : au moins celui demandé par le lab, et de plus en plus long (5, 10, 20 s), 60 s au plus. */

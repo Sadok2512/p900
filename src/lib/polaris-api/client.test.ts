@@ -224,4 +224,12 @@ describe('2.6.4 rafraîchissement de fond', () => {
     await expect(request('/sessions/attribute-values', { method: 'POST', body: {}, retryUnavailable: true })).rejects.toMatchObject({ code: 'HEAVY_WORK_IN_PROGRESS', status: 503 });
     expect(fetcher).toHaveBeenCalledTimes(6);
   });
+  it('waits for the session cache prewarm like a publication instead of failing the query', async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 'SESSION_FILTER_CACHE_WARMING', message: 'no READY generation yet' } }), { status: 503, headers: { 'Content-Type': 'application/json', 'Retry-After': '0' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [], meta: {} }), { headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetcher);
+    await expect(request('/sessions/filter', { method: 'POST', body: { limit: 100 }, retryHeavyWork: true })).resolves.toMatchObject({ data: [] });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
 });

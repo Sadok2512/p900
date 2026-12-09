@@ -122,6 +122,9 @@ function scheduled<T>(task: () => Promise<T>, priority: RequestPriority, signal?
     drainRequests();
   });
 }
+/** Le lab publie ou préchauffe son cache de sessions : même état « publication en cours », à rejouer après Retry-After. */
+const PUBLICATION_BUSY = ['HEAVY_WORK_IN_PROGRESS', 'SESSION_FILTER_CACHE_WARMING'];
+export const publicationBusyCode = (code: unknown): boolean => typeof code === 'string' && PUBLICATION_BUSY.includes(code);
 function retryAfterSeconds(response: Response): number {
   const raw = response.headers?.get?.('retry-after')?.trim();
   if (!raw) return 60;
@@ -201,7 +204,7 @@ export async function requestFrom<T>(base: string, path: string, options: Reques
       }, options.priority ?? 'normal', options.signal));
       const errorBody = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
       const detail = errorBody['error'] && typeof errorBody['error'] === 'object' ? errorBody['error'] as Record<string, unknown> : errorBody;
-      const heavyWork = response.status === 503 && detail['code'] === 'HEAVY_WORK_IN_PROGRESS';
+      const heavyWork = response.status === 503 && publicationBusyCode(detail['code']);
       const unavailable = response.status === 503 && options.retryUnavailable === true && unavailableRetries < 5;
       if (!(heavyWork && options.retryHeavyWork) && !unavailable) break;
       // Une publication en cours n'est attendue sans limite que si l'appelant l'a demandé (retryHeavyWork).
@@ -222,7 +225,7 @@ export async function requestFrom<T>(base: string, path: string, options: Reques
     const detail = error['error'] && typeof error['error'] === 'object' ? error['error'] as Record<string, unknown> : error;
     const serverMessage = typeof detail['message'] === 'string' ? ` · ${redact(detail['message'])}` : '';
     const code = typeof detail['code'] === 'string' ? detail['code'] : 'HTTP_ERROR';
-    const retrySeconds = response.status === 503 && code === 'HEAVY_WORK_IN_PROGRESS' ? retryAfterSeconds(response) : undefined;
+    const retrySeconds = response.status === 503 && publicationBusyCode(code) ? retryAfterSeconds(response) : undefined;
     const message = retrySeconds === undefined ? (response.status === 403 ? 'Action refusée par le serveur (HTTP 403)' : `${method} ${path} · HTTP ${response.status}${serverMessage}`) : `Publication en cours, nouvel essai dans ${retrySeconds} s`;
     throw new PolarisApiError(code, message, response.status, retrySeconds, typeof error['error'] === 'string' ? error['error'] : undefined);
   }
