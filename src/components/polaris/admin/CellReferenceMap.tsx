@@ -43,7 +43,7 @@ export default function CellReferenceMap() {
     if (!box.current) return;
     const basemap = geoBasemap('street');
     const map = new maplibregl.Map({
-      container: box.current, style: basemap.style, ...franceOpening(box.current.clientWidth, box.current.clientHeight), minZoom: MAP_MIN_ZOOM,
+      container: box.current, style: basemap.style, center: [0, 20], zoom: 2, minZoom /* MUTATION : ouverture sur le monde */: MAP_MIN_ZOOM,
       attributionControl: { compact: false },
       // OSM requires a referrer. Send only the origin, scoped to its tile endpoint.
       transformRequest: url => url.startsWith('https://tile.openstreetmap.org/') ? { url, referrerPolicy: 'strict-origin' } : { url },
