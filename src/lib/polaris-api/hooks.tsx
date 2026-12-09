@@ -169,7 +169,9 @@ export const useUeSessions = (id?: string | number | null) => useResource<Sessio
 export const useDatasets = () => useResource<RecordData[]>('/datasets');
 export const useDatasetSessions = (id?: string | number | null) => useResource<Session[]>(`/datasets/${idPath(id)}/sessions`, {}, id != null);
 export const useLteSessions = (id?: string | number | null) => useResource<Session[]>(`/lte/evidence/${idPath(id)}/sessions`, {}, id != null);
-export const useAvailableCauses = () => useResource<unknown[]>('/sessions/available_causes');
+export const useAvailableCauses = (enabled = true) => useResource<unknown[]>('/sessions/available_causes', {}, enabled);
+// 2.12.0 — procédures observées (nom, nombre de sessions) ; 404 avant l'Analyzer 2.64.0.
+export const useAvailableProcedures = (enabled = true) => useResource<unknown[]>('/sessions/available_procedures', {}, enabled, false);
 export const useProbes = () => { const { demo } = usePolarisMode(); return useQuery({ ...resourceOptions<Probe[]>('/probes', {}, demo), refetchInterval: BACKGROUND_POLL_MS, refetchIntervalInBackground: false }); };
 export function useCreateProbe() {
   const client = useQueryClient();

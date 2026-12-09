@@ -40,7 +40,7 @@ export function deleteServerSavedQuery(existing: ServerSavedQuery) {
 }
 
 const operators: Record<string,string> = {eq:'=',ne:'≠',gt:'>',lt:'<',contains:'contient',in:'dans'};
-const editableKeys = new Set(['criteria','combinator','causes','failures_only','technologies','network_elements','time_window','run_id','search']);
+const editableKeys = new Set(['criteria','combinator','causes','procedures','failures_only','technologies','network_elements','time_window','run_id','search']);
 const asObjects = (value: unknown) => Array.isArray(value) ? value.filter(item=>item&&typeof item==='object') as Record<string,unknown>[] : [];
 const asStrings = (value: unknown) => Array.isArray(value) ? value.filter(v=>typeof v==='string') as string[] : [];
 const fromNs = (value: unknown) => {
@@ -54,7 +54,8 @@ export function serverQueryDraft(query: Filter): Draft {
     const value = Array.isArray(item['values']) ? item['values'].join('|') : item['value'];
     return [item['param_path']?'Paramètre':'Message',item['message'],operators[String(item['op'])]??'=',item['interface'],'',item['param_path'],item['protocol'],value].map(v=>String(v??''));
   });
-  for (const cause of asObjects(query['causes'])) conditions.push(['Cause',String(cause['value']??'')]);
+  for (const cause of asObjects(query['causes'])) conditions.push(cause['domain']?['Cause',String(cause['value']??''),'=',String(cause['domain'])]:['Cause',String(cause['value']??'')]);
+  for (const procedure of asObjects(query['procedures'])) conditions.push(['Procédure',String(procedure['name']??''),'=',String(procedure['outcome']??'all')]);
   if(query['failures_only'])conditions.push(['Résultat','Échec']);
   const period = query['time_window'] as {from?:unknown;to?:unknown} | undefined;
   return {conds:conditions,join:query['combinator']==='or'?'OU':'ET',rat:asStrings(query['technologies'])[0]??'',nodes:asStrings(query['network_elements']),
@@ -71,7 +72,7 @@ function withUneditableFields(draft: Draft, original?: Filter): Filter {
   if(original) {
     const originalDraft=serverQueryDraft(original);
     const originalProjection=filterBody(originalDraft);
-    for(const key of ['criteria','causes','time_window']) {
+    for(const key of ['criteria','causes','procedures','time_window']) {
       if(key in original&&equalSavedFilter(query[key],originalProjection[key]))query[key]=original[key];
     }
   }

@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { records, supportsQueryApi, useQueryCatalog, useQueryCatalogParam, querySupport, useVersion, usePolarisMode, identityKindSupport, identityKindNote } from '@/lib/polaris-api';
+import { records, supportsQueryApi, useAvailableCauses, useAvailableProcedures, useQueryCatalog, useQueryCatalogParam, querySupport, useVersion, usePolarisMode, identityKindSupport, identityKindNote } from '@/lib/polaris-api';
 import { INTERFACE_PROTOCOL, interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import { CATALOG_DEFAULT_KEYS } from '@/lib/polaris-ui/column-catalog';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
@@ -11,6 +11,7 @@ import { formatTimestamp } from '../kpi/time-range';
 import { QUERY_PERIODS, queryPeriodOption } from '@/lib/query-period';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { acceptsManualCriterion, criteriaValues } from './criteria-values';
+import { availableCauses, availableProcedures, causeCondition, procedureCondition, proceduresUnsupported, isOutcomeCondition, outcomeLabel, FAILURE_CONDITION, PROCEDURE_OUTCOMES, PROCEDURES_MIN_ANALYZER } from './outcome-criteria';
 import './session-query-editor.css';
 
 export const SESSION_QUERY_BASE_COLUMN_KEYS = ['start','res','cause','rat','sub','dur'];
@@ -194,6 +195,7 @@ let blockSeq=0; const newBlockId = () => `b${++blockSeq}`;
 // Reconstruit les blocs d'une requête existante : identités ensemble, un bloc par message, les autres filtres (modèles) à part.
 const initBlocks = conds => { const list=(conds||[]).filter(c=>c[1]); const out=[]; const ids=list.filter(c=>['IMSI','TMSI','S-TMSI','M-TMSI','IMEI','MSISDN'].includes(c[0])); if(ids.length) out.push({id:newBlockId(),mode:'identity',conds:ids});
   const byMsg=new Map(); for(const c of list.filter(c=>c[0]==='Message'||c[0]==='Paramètre')) { const k=`${c[3]}|${c[6]}|${c[1]}`; byMsg.set(k,[...(byMsg.get(k)||[]),c]); } for(const cs of byMsg.values()) out.push({id:newBlockId(),mode:'protocol',conds:cs});
+  const outcome=list.filter(isOutcomeCondition); if(outcome.length) out.push({id:newBlockId(),mode:'outcome',conds:outcome});
   const other=list.filter(c=>!out.some(b=>b.conds.includes(c))); for(const c of other) out.push({id:newBlockId(),mode:'generic',conds:[c]});
   return out.length?out:[{id:newBlockId(),mode:'all',conds:[]}]; };
 const protocolCondition = c => c[0]==='Message'||c[0]==='Paramètre';
@@ -209,6 +211,9 @@ function criterionDetails(c,english) {
     return [c[1],detail,values.length?`${c[5]} · ${values.join(', ')}`:detail];
   }
   if(IDENTITY_KEYS.includes(c[0]))return [IDENTITY_KINDS.find(x=>x.k===c[0]).l,maskValue(c[1])];
+  if(c[0]==='Procédure')return [`${english?'Procedure':'Procédure'} · ${c[1]}`,outcomeLabel(c[3],english)];
+  if(c[0]==='Cause'&&c[3])return ['Cause',`${c[3]} · ${c[1]}`];
+  if(c[0]==='Résultat'&&isOutcomeCondition(c))return [english?'Result':'Résultat',english?'Failure':'Échec'];
   return [c[0],`${c[2]||'='} ${c[1]}`];
 }
 
@@ -275,6 +280,63 @@ function IdentitySearch({d,up,demo,english,editing}) {
       <p className="mt-2 text-[11.5px] text-muted-foreground">Recherche sur tous les plans de contrôle du périmètre. La valeur est masquée dès qu’elle est ajoutée ; plusieurs identifiants peuvent être cumulés.</p>
     </div>
     {identities.length>0&&<div><Cap>{L("Identifiants ajoutés","Selected identities")}</Cap><div className="flex flex-wrap gap-2">{identities.map((c,i)=><span key={`${c[0]}-${c[1]}-${i}`} className="inline-flex items-center gap-2 h-8 pl-3 pr-1 rounded-full border border-border bg-card text-[12px]"><b className="font-semibold">{IDENTITY_KINDS.find(x=>x.k===c[0]).l}</b><span className="font-mono">{maskValue(c[1])}</span><button type="button" aria-label="Retirer" onClick={()=>up({conds:d.conds.filter(x=>x!==c)})} className="w-6 h-6 rounded-full grid place-items-center text-subtle hover:bg-muted hover:text-danger">×</button></span>)}</div></div>}
+  </div>;
+}
+
+const sameCause=(c,cause)=>c[0]==='Cause'&&c[1]===cause.value&&(c[3]||'')===cause.domain;
+// Onglet « Procédure · Résultat · Cause » : trois listes, chaque choix est un critère du bloc.
+function OutcomeSearch({d,up,english,procedures,causes}) {
+  const L=(fr,en)=>english?en:fr;
+  const [outcome,setOutcome]=useState('all');
+  const [procFilter,setProcFilter]=useState('');
+  const [causeFilter,setCauseFilter]=useState('');
+  const unsupported=proceduresUnsupported(procedures.error);
+  const procList=useMemo(()=>availableProcedures(procedures.data?.data),[procedures.data]);
+  const causeList=useMemo(()=>availableCauses(causes.data?.data),[causes.data]);
+  const match=(value,filter)=>!filter.trim()||value.toLowerCase().includes(filter.trim().toLowerCase());
+  const inputClass="mb-1.5 h-8 w-full rounded-md border border-border px-2.5 text-[12px] outline-none focus:border-[var(--app-accent)]";
+  const note=text=><div className="p-2 text-[12px] text-muted-foreground">{text}</div>;
+  const sessions=n=>n===null?null:<span className="shrink-0 text-[11px] font-normal tabular-nums text-muted-foreground" title={L('Sessions','Sessions')}>{n}</span>;
+  const toggleProcedure=name=>{
+    const existing=d.conds.find(c=>c[0]==='Procédure'&&c[1]===name);
+    if(!existing)return up({conds:[...d.conds,procedureCondition(name,outcome)]});
+    if((existing[3]||'all')===outcome)return up({conds:d.conds.filter(c=>c!==existing)});
+    up({conds:d.conds.map(c=>c===existing?procedureCondition(name,outcome):c)});
+  };
+  const failure=d.conds.find(c=>c[0]==='Résultat'&&isOutcomeCondition(c));
+  const toggleCause=cause=>{
+    const existing=d.conds.find(c=>sameCause(c,cause));
+    up({conds:existing?d.conds.filter(c=>c!==existing):[...d.conds,causeCondition(cause)]});
+  };
+  return <div className="query-builder-grid" style={{gridTemplateColumns:'minmax(0,1.3fr) 1px minmax(0,.7fr) 1px minmax(0,1.3fr)'}}>
+    <Column title={L('Procédure','Procedure')}>
+      {unsupported ? <p role="status" className="p-2 text-[12px] text-warning">{L(`Disponible avec l'Analyzer ${PROCEDURES_MIN_ANALYZER}`,`Available with Analyzer ${PROCEDURES_MIN_ANALYZER}`)}</p> : <>
+        <div role="radiogroup" aria-label={L('Issue de la procédure','Procedure outcome')} className="mb-1.5 flex flex-wrap gap-1">
+          {PROCEDURE_OUTCOMES.map(item=><Button key={item[0]} role="radio" aria-checked={outcome===item[0]} active={outcome===item[0]} onClick={()=>setOutcome(item[0])}>{item[english?2:1]}</Button>)}
+        </div>
+        <input aria-label={L('Rechercher une procédure','Search procedures')} value={procFilter} onChange={e=>setProcFilter(e.target.value)} placeholder={L('Rechercher une procédure…','Search procedures…')} className={inputClass}/>
+        {procedures.isFetching&&!procList.length ? <p role="status" className="p-2 text-[12px] text-muted-foreground">{L('Chargement des procédures…','Loading procedures…')}</p>
+          : procedures.isError ? <p role="alert" className="p-2 text-[12px] text-danger">{L('Procédures indisponibles.','Procedures unavailable.')} <button type="button" className="underline" onClick={()=>void procedures.refetch()}>{L('Réessayer','Retry')}</button></p>
+          : !procList.length ? note(L('Aucune procédure observée.','No observed procedure.'))
+          : procList.filter(p=>match(p.name,procFilter)).map(p=>{ const chosen=d.conds.find(c=>c[0]==='Procédure'&&c[1]===p.name);
+            return <Pick key={p.name} title={p.name} active={!!chosen} aria-pressed={!!chosen} onClick={()=>toggleProcedure(p.name)} right={<>
+              {chosen&&<span className="shrink-0 text-[11px] font-normal text-brand">{outcomeLabel(chosen[3],english)}</span>}{sessions(p.sessions)}</>}>{p.name}</Pick>; })}
+      </>}
+    </Column>
+    <div className="bg-border" aria-hidden="true"/>
+    <Column title={L('Résultat','Result')}>
+      <Pick active={!!failure} aria-pressed={!!failure} onClick={()=>up({conds:failure?d.conds.filter(c=>c!==failure):[...d.conds,FAILURE_CONDITION]})}>{L('Échec','Failure')}</Pick>
+      {note(L('Sessions en échec uniquement.','Failed sessions only.'))}
+    </Column>
+    <div className="bg-border" aria-hidden="true"/>
+    <Column title="Cause">
+      <input aria-label={L('Rechercher une cause','Search causes')} value={causeFilter} onChange={e=>setCauseFilter(e.target.value)} placeholder={L('Rechercher une cause…','Search causes…')} className={inputClass}/>
+      {causes.isFetching&&!causeList.length ? <p role="status" className="p-2 text-[12px] text-muted-foreground">{L('Chargement des causes…','Loading causes…')}</p>
+        : causes.isError ? <p role="alert" className="p-2 text-[12px] text-danger">{L('Causes indisponibles.','Causes unavailable.')} <button type="button" className="underline" onClick={()=>void causes.refetch()}>{L('Réessayer','Retry')}</button></p>
+        : !causeList.length ? note(L('Aucune cause observée.','No observed cause.'))
+        : causeList.filter(c=>match(`${c.domain} ${c.value}`,causeFilter)).map(c=>{ const chosen=d.conds.some(x=>sameCause(x,c)); const label=c.domain?`${c.domain} · ${c.value}`:c.value;
+          return <Pick key={`${c.domain}|${c.value}`} title={label} active={chosen} aria-pressed={chosen} onClick={()=>toggleCause(c)} right={sessions(c.sessions)}>{label}</Pick>; })}
+    </Column>
   </div>;
 }
 
@@ -526,6 +588,9 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
   const catalog = useQueryCatalog(queryApiEnabled,d.rat?{technologies:d.rat}:{},60_000);
   // Étape 3 répétable : chaque critère est un bloc (identité, ou interface · protocole · message) ; « + ET / + OU » en ouvre un nouveau.
   const [blocks,setBlocks] = useState(()=>initBlocks(d.conds));
+  const outcomeNeeded=!demo&&(blocks.some(b=>b.mode==='outcome')||d.conds.some(c=>c[0]==='Procédure'));
+  const availableProcedureList=useAvailableProcedures(outcomeNeeded), availableCauseList=useAvailableCauses(outcomeNeeded);
+  const proceduresMissing=proceduresUnsupported(availableProcedureList.error);
   const [activeB,setActiveB] = useState(()=>blocks[0]?.id??null);
   const [focus,setFocus]=useState(null);
   const [detailsOpen,setDetailsOpen]=useState(false);
@@ -557,8 +622,9 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
   const changePeriod=range=>up(range.mode==='absolute'
     ? {periodMode:'period',scope:'',period:'personnalisée',from:range.from,to:range.to}
     : {periodMode:'period',scope:'',period:Object.keys(QUERY_PERIODS).find(key=>QUERY_PERIODS[key][0]===range.minutes)??'1 h',from:'',to:''});
-  const validation=(blocks.some(b=>['identity','protocol'].includes(b.mode)&&!b.conds.length)
+  const validation=(blocks.some(b=>['identity','protocol','outcome'].includes(b.mode)&&!b.conds.length)
     ? L('Complétez le critère en cours.','Complete the current criterion.') : null)
+    || (proceduresMissing&&d.conds.some(c=>c[0]==='Procédure'&&c[1])?L(`Critère Procédure : disponible avec l'Analyzer ${PROCEDURES_MIN_ANALYZER}`,`Procedure criterion: available with Analyzer ${PROCEDURES_MIN_ANALYZER}`):null)
     || (criteria.some(c=>c[8]==='pending')?L('Sélectionnez une valeur pour chaque attribut.','Select a value for each attribute.'):null)
     || (d.periodMode==='run'&&!d.scope?L('Le scénario enregistré est indisponible.','The saved scenario is unavailable.'):null)
     || (d.periodMode!=='run'&&d.period==='personnalisée'&&!(Date.parse(d.from)<Date.parse(d.to))?L('Le début doit précéder la fin.','Start must precede end.'):null)
@@ -599,7 +665,7 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
     </div>
 
     {blocks.map((b,i)=>{ const openB=activeB===b.id||blocks.length===1; const scoped={...d,conds:b.conds}; const upB=patch=>patch.conds?commit(blocks.map(x=>x.id===b.id?{...x,conds:patch.conds}:x)):up(patch);
-      const tabs=[...(i===0?[['all',L('Toutes les sessions','All sessions')]]:[]),['identity',L('Identité abonné','Subscriber identity')],['protocol',L('Interface · Protocole · Message','Interface · Protocol · Message')]];
+      const tabs=[...(i===0?[['all',L('Toutes les sessions','All sessions')]]:[]),['identity',L('Identité abonné','Subscriber identity')],['protocol',L('Interface · Protocole · Message','Interface · Protocol · Message')],['outcome',L('Procédure · Résultat · Cause','Procedure · Result · Cause')]];
       const setModeB=value=>{ if(value===b.mode) return; setFocus(null); if(value==='all') { const first={id:b.id,mode:'all',conds:[]}; setActiveB(b.id); commit([first]); return; } commit(blocks.map(x=>x.id===b.id?{...x,mode:value,conds:[]}:x)); };
       const removeB=()=>{ const rest=blocks.filter(x=>x.id!==b.id); const next=rest.length?rest:[{id:newBlockId(),mode:'all',conds:[]}]; setActiveB(next[next.length-1].id); commit(next); };
       const summary=<div className="grid min-w-0 gap-1.5">{b.conds.map((c,k)=><CriterionRow key={k} condition={c} english={english}
@@ -617,6 +683,7 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
               {blocks.length>1&&<button type="button" onClick={removeB} className="ml-auto h-8 px-3 rounded-md border border-border bg-card text-[12px] text-ink-2 hover:border-danger hover:text-danger">{L("Retirer ce critère","Remove criterion")}</button>}
             </div>
             {b.mode==='all' ? null
+              : b.mode==='outcome' ? <OutcomeSearch d={scoped} up={upB} english={english} procedures={availableProcedureList} causes={availableCauseList}/>
               : b.mode==='identity' ? <IdentitySearch d={scoped} up={upB} demo={demo} english={english} key={focus?.block===b.id?focus.token:b.id} editing={focus?.block===b.id?focus.criterion:undefined}/> : !queryApiEnabled&&!demo ? <p className="text-xs text-muted-foreground">Catalogue indisponible sur cet Analyzer.</p> : catalog.isError&&!catalog.isFetching&&!demo ? <p role="alert" className="text-xs text-danger">Catalogue indisponible. <button type="button" onClick={()=>void catalog.refetch()}>Réessayer</button></p> : catalog.isFetching&&!demo ? <p role="status" className="text-xs text-muted-foreground">Chargement du catalogue…</p> : <ProtocolExplorer d={scoped} up={upB} messages={messages} demo={demo&&!catalogMessages(catalog.data?.data).length} queryApiEnabled={queryApiEnabled} appliedCriteria={[]} english={english} key={focus?.block===b.id?focus.token:b.id}
                 initial={(()=>{const c=focus?.block===b.id?focus.criterion:b.conds[0];return c&&protocolCondition(c)?{interface:c[3],protocol:c[6],message:c[1],attribute:c[5]||undefined}:undefined;})()}/>}
             </>}

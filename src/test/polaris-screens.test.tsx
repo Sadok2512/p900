@@ -307,7 +307,7 @@ describe('main screens with simulated REST responses',()=>{
     open('sessions'); fireEvent.click(newQueryButton());
     for (const name of ['Périmètre réseau','Période','Critères de recherche']) expect(screen.getAllByText(name).length).toBeGreaterThan(0);
     const tabs=within(screen.getByRole('tablist',{name:'Mode de recherche'})).getAllByRole('tab');
-    expect(tabs.map(tab=>tab.textContent)).toEqual(['Toutes les sessions','Identité abonné','Interface · Protocole · Message']);
+    expect(tabs.map(tab=>tab.textContent)).toEqual(['Toutes les sessions','Identité abonné','Interface · Protocole · Message','Procédure · Résultat · Cause']);
     expect(screen.queryByRole('button',{name:/^Colonnes/})).toBeNull();
     expect(document.body.textContent).not.toContain('undefined');
   });
@@ -329,6 +329,39 @@ describe('main screens with simulated REST responses',()=>{
     }
     // Le type n'est affiché qu'une fois : la tuile, plus d'étiquette à côté du champ (f).
     expect(screen.getAllByText('IMSI / SUPI')).toHaveLength(1);
+  },10000);
+  it('2.12.0 — « Procédure · Résultat · Cause » sends procedures, failures_only and causes with the operator', async()=>{
+    payloads['/sessions/available_procedures']=[{name:'Registration',sessions:12},{name:'Handover',sessions:3}];
+    payloads['/sessions/available_causes']=[{domain:'NGAP',value:'radioNetwork/unspecified',sessions:2}];
+    try {
+      open('sessions');fireEvent.click(newQueryButton());
+      fireEvent.click(screen.getByRole('tab',{name:'Procédure · Résultat · Cause'}));
+      const execute=screen.getByRole('button',{name:'Exécuter'});
+      expect(execute).toBeDisabled();
+      fireEvent.click(screen.getByRole('radio',{name:'En échec'}));
+      fireEvent.click(await screen.findByRole('button',{name:/^Registration/}));
+      fireEvent.click(screen.getByRole('button',{name:'Échec'}));
+      fireEvent.click(await screen.findByRole('button',{name:/^NGAP · radioNetwork\/unspecified/}));
+      fireEvent.click(screen.getByRole('button',{name:'OU'}));
+      expect(execute).toBeEnabled();
+      fireEvent.click(execute);
+      await waitFor(()=>expect(fetcher.mock.calls.some(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options?.method==='POST')).toBe(true));
+      const call=fetcher.mock.calls.find(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options?.method==='POST');
+      expect(JSON.parse(String(call?.[1]?.body))).toEqual(expect.objectContaining({
+        procedures:[{name:'Registration',outcome:'failure'}],failures_only:true,
+        causes:[{domain:'NGAP',value:'radioNetwork/unspecified'}],combinator:'or'}));
+    } finally { delete payloads['/sessions/available_procedures']; payloads['/sessions/available_causes']=['#27']; }
+  },10000);
+  it('2.12.0 — a 404 on available_procedures shows the Analyzer 2.64.0 notice and offers no procedure', async()=>{
+    const base=fetcher.getMockImplementation();
+    fetcher.mockImplementation(async (url: string, init?: RequestInit) => String(url).includes('/sessions/available_procedures')
+      ? new Response(JSON.stringify({error:{code:'NOT_FOUND',message:'not found'}}),{status:404,headers:{'Content-Type':'application/json'}})
+      : base ? base(url,init) : Promise.reject(new Error("Missing fetch implementation")));
+    open('sessions');fireEvent.click(newQueryButton());
+    fireEvent.click(screen.getByRole('tab',{name:'Procédure · Résultat · Cause'}));
+    expect(await screen.findByText("Disponible avec l'Analyzer 2.64.0")).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup',{name:'Issue de la procédure'})).toBeNull();
+    expect(await screen.findByRole('button',{name:/^#27/})).toBeInTheDocument();
   },10000);
   it('enables Execute without Apply and requires completion of a new criterion', async()=>{
     open('sessions');fireEvent.click(newQueryButton());

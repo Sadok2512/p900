@@ -228,7 +228,7 @@ export function querySupport(d: Draft, demo: boolean): string | null {
   if (d.conds.some(c => c[0] === 'IMSI' && c[1] && !/^\d{14,16}$/.test(c[1]))) return 'Identité masquée : saisissez de nouveau l’IMSI, il n’est jamais enregistré en clair';
   if (d.group && d.group !== 'Aucun') return 'Non disponible : backend à venir (Regrouper par)';
   if (d.tpl && d.tpl !== 'Parcourir') return 'Non disponible : backend à venir (Gabarit)';
-  if (d.conds.some(c => !['Message', 'Paramètre', 'Cause', 'Interface', 'IMSI', 'IMEI', 'MSISDN', 'TMSI', 'Résultat', 'RAT'].includes(c[0] ?? ''))) return 'Non disponible : backend à venir (condition)';
+  if (d.conds.some(c => !['Message', 'Paramètre', 'Cause', 'Procédure', 'Interface', 'IMSI', 'IMEI', 'MSISDN', 'TMSI', 'Résultat', 'RAT'].includes(c[0] ?? ''))) return 'Non disponible : backend à venir (condition)';
   return null;
 }
 export function filterBody(d: Draft) {
@@ -268,9 +268,17 @@ export function filterBody(d: Draft) {
   // Une condition « Interface » est un critère à message vide et sans chemin : n'importe quel message de l'interface.
   // `message` est obligatoire dans le contrat de l'Analyzer ; vide, il vaut tout message.
   for (const c of d.conds) if (c[0] === 'Interface' && c[1]) (criteria as Record<string, unknown>[]).push({ interface: c[1], message: '', op: 'eq' });
-  const causes = d.conds.filter(c => c[0] === 'Cause' && c[1]).map(c => ({ value: c[1] }));
+  // 2.12.0 — une cause choisie dans la liste servie garde son domaine (c[3]).
+  const causes = d.conds.filter(c => c[0] === 'Cause' && c[1]).map(c => ({ ...(c[3] ? { domain: c[3] } : {}), value: c[1] }));
+  // 2.12.0 — procédures : nom et issue (success, failure, all).
+  const procedures = d.conds.filter(c => c[0] === 'Procédure' && c[1]).map(c => ({ name: c[1], outcome: c[3] || 'all' }));
+  const failuresOnly = d.conds.some(c => c[0] === 'Résultat' && /échec|failed|failure/i.test(c[1] ?? ''));
   const identity = d.conds.find(c => c[0] === 'IMSI' && c[1]);
-  if (criteria.length) { body['criteria'] = criteria; body['combinator'] = d.join === 'OU' ? 'or' : 'and'; }
+  if (criteria.length) body['criteria'] = criteria;
+  if (procedures.length) body['procedures'] = procedures;
+  // L'opérateur accompagne les critères protocolaires et les procédures ; pour cause et résultat seuls,
+  // il n'est envoyé que pour « OU », l'Analyzer joignant par ET sans lui (corps inchangé pour l'existant).
+  if (criteria.length || procedures.length || (d.join === 'OU' && (causes.length || failuresOnly))) body['combinator'] = d.join === 'OU' ? 'or' : 'and';
   if (causes.length) body['causes'] = causes;
   if (identity) body['search'] = identity[1];
   // 2.9.4 (Analyzer 2.32.0) — IMEI, MSISDN, TMSI : `identity`, jamais `search`.
@@ -293,7 +301,7 @@ export function filterBody(d: Draft) {
       ...(Number.isFinite(toMs) ? { to: (BigInt(Math.trunc(toMs)) * 1_000_000n).toString() } : {}),
     };
   }
-  if (d.conds.some(c => c[0] === 'Résultat' && /échec|failed|failure/i.test(c[1] ?? ''))) body['failures_only'] = true;
+  if (failuresOnly) body['failures_only'] = true;
   return body;
 }
 

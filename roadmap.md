@@ -129,3 +129,7 @@
 # Sessions — fusion de l'ancien panneau de colonnes
 - [x] Icône « figer » par colonne, catégorie xDR, colonnes de protocole converties en colonnes d'attribut, reprise des anciens choix du navigateur puis effacement des anciennes clés, entrée « Gérer les colonnes » retirée ; vérifié à 1269 × 677 sur réponses simulées, 594 tests.
 - [ ] Vérifier sur le lab qu'une requête enregistrée avec d'anciennes colonnes de protocole s'ouvre avec ses colonnes d'attribut : demande une session connectée.
+
+# Query Builder — Procédure · Résultat · Cause (2.12.0)
+- [x] 4e onglet, envoi procedures / failures_only / causes avec ET/OU, notice 404 « Analyzer 2.64.0 » ; tests et contrôle navigateur sur réponses simulées.
+- [ ] Confirmer les valeurs exactes de `outcome` attendues par l'Analyzer (success / failure / all utilisées) et vérifier sur le lab connecté.

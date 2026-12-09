@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.12.0 — 2026-12-09
+
+- Query Builder Analyzer : 4e onglet « Procédure · Résultat · Cause ». Procédures depuis GET /sessions/available_procedures (nom, nombre de sessions) avec l'issue réussie / en échec / toutes, envoyées en `procedures:[{name,outcome}]` ; « Échec » envoie `failures_only:true` ; causes depuis GET /sessions/available_causes, envoyées en `causes:[{domain,value}]`. Ces critères se combinent en ET/OU avec les autres. Si la route des procédures répond 404 : « Disponible avec l'Analyzer 2.64.0 » et critère désactivé.
+
 ## 2.11.4 — 2026-12-09
 
 - Inspecteur Analyzer : suppression de l'appel automatique à `/packets` (`usePackets`) à chaque sélection de message ainsi que de la ligne « Paquets : N » dans l'onglet Preuves.

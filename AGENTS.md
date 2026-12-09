@@ -70,3 +70,4 @@ use the editor.
 - Sessions columns have one manager (« Colonnes » popup): pinning is `pinned` in its configuration, legacy stores are converted once in session-columns.ts; never a second panel.
 - Attribute columns are keyed by id and read values per displayed page (one request per attribute and mode); not sortable or searchable; an unserved occurrence mode stays disabled, never substituted.
 - The Interface → Protocol → Message → Attribute selector is always the Query Builder's ProtocolExplorer (`source` or `attributePick`); never a second catalogue browser.
+- Procédure/Résultat/Cause query criteria use pure rules in query/outcome-criteria.ts and are encoded/decoded together in filterBody and serverQueryDraft; a 404 on available_procedures disables only the procedure criterion — keeps saved queries round-tripping.
