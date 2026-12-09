@@ -67,7 +67,7 @@ use the editor.
 - Library rows (Queries, Dashboards) share LibraryDataTable pieces: LibraryRatBadge (tone from conditionTone 'RAT'), LibraryVisibility and the query-run action style; never restyle a badge or row action per module, so both libraries stay identical.
 
 - Session column configuration (visibility, order, attribute columns) uses analyzer/session-columns and session-attributes pure rules and travels in the tab's query draft (`sessionColumns`); the browser keeps only the last-used one, so tabs stay independent.
-- Sessions columns have one manager (« Colonnes » popup): pinning is `pinned` in its configuration, legacy stores are converted once in session-columns.ts; never a second panel.
+- Sessions columns have one manager (« Colonnes »); pinning is `pinned` in its configuration, legacy stores convert once in session-columns.ts.
 - Attribute columns are keyed by id, read per displayed page (one request per attribute and mode), not sortable; an unserved occurrence mode stays disabled, never substituted.
-- The Interface → Protocol → Message → Attribute selector is always the Query Builder's ProtocolExplorer (`source` or `attributePick`); never a second catalogue browser.
-- Procédure/Résultat/Cause criteria: pure rules in query/outcome-criteria.ts, encoded and decoded together in filterBody and serverQueryDraft so saved queries round-trip.
+- The Interface → Protocol → Message → Attribute selector is always the Query Builder's ProtocolExplorer; never a second one.
+- Procédure/Résultat/Cause criteria: rules in query/outcome-criteria.ts, encoded and decoded together (filterBody, serverQueryDraft).
