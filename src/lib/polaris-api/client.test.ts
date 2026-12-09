@@ -232,4 +232,12 @@ describe('2.6.4 rafraîchissement de fond', () => {
     await expect(request('/sessions/filter', { method: 'POST', body: { limit: 100 }, retryHeavyWork: true })).resolves.toMatchObject({ data: [] });
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
+  it('traite la première publication après démarrage comme une publication en cours', async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 'COLD_START_PUBLICATION_IN_PROGRESS', message: 'first publication after start in progress; retry shortly' } }), { status: 503, headers: { 'Content-Type': 'application/json', 'Retry-After': '0' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [], meta: {} }), { headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetcher);
+    await expect(request('/sessions/filter', { method: 'POST', body: { limit: 100 }, retryHeavyWork: true })).resolves.toMatchObject({ data: [] });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
 });

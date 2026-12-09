@@ -61,7 +61,7 @@ export function fieldLabel(paramPath: string): string {
  * un catalogue vide : le code, et pour une publication en cours, le délai. */
 export function catalogErrorText(error: unknown): string {
   const failure = error && typeof error === 'object' ? (error as Rec) : {};
-  if (failure['code'] === 'HEAVY_WORK_IN_PROGRESS' || failure['code'] === 'SESSION_FILTER_CACHE_WARMING') {
+  if (failure['code'] === 'HEAVY_WORK_IN_PROGRESS' || failure['code'] === 'SESSION_FILTER_CACHE_WARMING' || failure['code'] === 'COLD_START_PUBLICATION_IN_PROGRESS') {
     const delay = typeof failure['retryAfterSeconds'] === 'number' ? failure['retryAfterSeconds'] : 60;
     return `Publication en cours : nouvel essai dans ${delay} s.`;
   }

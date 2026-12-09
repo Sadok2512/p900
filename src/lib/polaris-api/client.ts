@@ -122,8 +122,8 @@ function scheduled<T>(task: () => Promise<T>, priority: RequestPriority, signal?
     drainRequests();
   });
 }
-/** Le lab publie ou préchauffe son cache de sessions : même état « publication en cours », à rejouer après Retry-After. */
-const PUBLICATION_BUSY = ['HEAVY_WORK_IN_PROGRESS', 'SESSION_FILTER_CACHE_WARMING'];
+/** Le lab publie, préchauffe son cache de sessions ou fait sa première publication après démarrage : même état « publication en cours », à rejouer après Retry-After. */
+const PUBLICATION_BUSY = ['HEAVY_WORK_IN_PROGRESS', 'SESSION_FILTER_CACHE_WARMING', 'COLD_START_PUBLICATION_IN_PROGRESS'];
 export const publicationBusyCode = (code: unknown): boolean => typeof code === 'string' && PUBLICATION_BUSY.includes(code);
 function retryAfterSeconds(response: Response): number {
   const raw = response.headers?.get?.('retry-after')?.trim();
