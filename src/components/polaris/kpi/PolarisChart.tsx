@@ -1,6 +1,6 @@
 import type { SeriesKind } from './visual-graph';
 import type { CSSProperties } from 'react';
-import { PolarisApiError } from '@/lib/polaris-api/client';
+import { PolarisApiError, publicationBusyCode } from '@/lib/polaris-api/client';
 import type { TimeRange } from './time-range';
 
 export function chartStep(span:number,integer:boolean,density=4) {
@@ -93,6 +93,8 @@ export const missingMeasurements=(english:boolean)=>english
 
 export function chartRequestError(error:unknown,english:boolean):ChartStatus {
   const code=error instanceof PolarisApiError?error.code:undefined;
+  // Lab en publication : ce n'est pas un échec du KPI, la mesure n'est simplement pas encore lisible.
+  if(publicationBusyCode(code)) return {text:english?'Lab publication in progress: try again shortly':'Publication en cours sur le lab : réessayez dans un instant',detail:code as string};
   const calculation=!!code&&/CALCUL|COMPUT/.test(code);
   const text=english?(calculation?'Calculation error':'KPI request failed'):(calculation?'Erreur de calcul':'Échec de la requête KPI');
   return {text,error:true,...(code?{detail:code}:{})};

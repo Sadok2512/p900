@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RefreshCw, Settings2, Table2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useQuery } from '@tanstack/react-query';
-import { PolarisApiError } from '@/lib/polaris-api/client';
+import { PolarisApiError, publicationBusyCode } from '@/lib/polaris-api/client';
 import { NETWORK_KPIS } from './network-kpis';
 import { aggregatedSeries, aggregationLabel, DEFAULT_AGGREGATION, type TemporalAggregation } from './temporal-aggregation';
 import TimeRangeSelector, { TimeNavigation } from './TimeRangeSelector';
@@ -71,6 +71,7 @@ export default function NetworkKpiView({compact=false,available=true,visualizati
   const error=apiError?.status===403||apiError?.status===401?t('Accès KPI refusé')
     :apiError?.code==='SESSION_FILTER_CACHE_WARMING'?t('Index KPI en préparation')
     :apiError?.code?.includes('RETENTION')?t('Période hors de l’historique disponible')
+    :publicationBusyCode(apiError?.code)?t('Publication en cours sur le lab')
     :apiError?.code==='KPI_TOO_MANY_BUCKETS'?t('Période trop étendue pour la granularité choisie')
     :apiError?.code==='KPI_STEP_INVALID'?t('Granularité non prise en charge par le serveur')
     :apiError?.status===404?t('Service de séries KPI indisponible'):t('Échec de la requête KPI');

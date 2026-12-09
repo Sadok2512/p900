@@ -135,6 +135,7 @@ const WORKSPACE_EN = {
   'Chargement du KPI…': 'Loading KPI…',
   'Accès KPI refusé': 'KPI access denied',
   'Index KPI en préparation': 'KPI index warming up',
+  'Publication en cours sur le lab': 'Lab publication in progress',
   'Service de séries KPI indisponible': 'KPI series service unavailable',
   'Échec de la requête KPI': 'KPI request failed',
   'Aucune donnée pour cette période': 'No data for this period',
