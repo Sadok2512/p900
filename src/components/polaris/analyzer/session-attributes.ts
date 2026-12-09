@@ -11,7 +11,14 @@ export type AttributeColumn = AttributeSource & { id: string; name: string; occu
 export type AttributeEntry = { values: unknown[]; truncated: boolean; remaining: number | null; occurrences: number | null };
 export type AttributeValues = Record<string, AttributeEntry>;
 export type AttributeField = { value: unknown; label: unknown };
-export type AttributeState = { status: 'loading' | 'ready' | 'not-displayable' | 'unsupported' | 'error'; values: AttributeValues; fields?: Record<string, AttributeField>; retry?: () => void };
+export type AttributeState = { status: 'loading' | 'ready' | 'not-displayable' | 'unsupported' | 'error'; values: AttributeValues; fields?: Record<string, AttributeField>; retry?: () => void; /** Le lab a refusé la lecture parce qu'une publication est en cours. */ busy?: boolean };
+/** Lab en publication (503 HEAVY_WORK_IN_PROGRESS) : trois nouveaux essais espacés, puis l'état est affiché tel quel. */
+export const PUBLICATION_RETRIES = 3;
+const busyError = (error: unknown): error is { code: string; retryAfterSeconds?: number } => !!error && typeof error === 'object' && (error as { code?: unknown }).code === 'HEAVY_WORK_IN_PROGRESS';
+export const publicationBusy = busyError;
+export const retryPublication = (failures: number, error: unknown): boolean => busyError(error) && failures < PUBLICATION_RETRIES;
+/** Délai avant l'essai suivant : au moins celui demandé par le lab, et de plus en plus long (5, 10, 20 s), 60 s au plus. */
+export const publicationRetryDelayMs = (attempt: number, error: unknown): number => Math.min(60, Math.max(busyError(error) && typeof error.retryAfterSeconds === 'number' ? error.retryAfterSeconds : 0, 5 * 2 ** Math.max(0, attempt))) * 1_000;
 export type AttributeCell = { text: string; title: string; reason: 'value' | 'pending' | 'no-value' | 'unsupported' | 'error' };
 export const ATTRIBUTE_SESSION_LIMIT = 200;
 export const ATTRIBUTE_NOT_DISPLAYABLE = 'ATTRIBUTE_NOT_DISPLAYABLE';
@@ -93,7 +100,7 @@ const display = (value: unknown): string => {
 export function attributeCellText(state: AttributeState | undefined, sessionId: string): string {
   if (!state || state.status === 'loading') return 'chargement…';
   if (state.status === 'not-displayable') return 'attribut non affichable';
-  if (state.status === 'error') return 'Non disponible';
+  if (state.status === 'error') return state.busy ? 'Publication en cours' : 'Non disponible';
   const item = state.values[sessionId];
   const shown = item ? item.values.map(display).filter(Boolean) : [];
   if (!item || !shown.length) return '—';
@@ -137,7 +144,7 @@ export function attributeCell(column: AttributeColumn, state: AttributeState | u
   if (!state || state.status === 'loading') return missing('pending', english ? 'loading…' : 'chargement…');
   if (state.status === 'not-displayable') return missing('unsupported', english ? 'attribute not displayable' : 'attribut non affichable');
   if (state.status === 'unsupported') return missing('unsupported');
-  if (state.status === 'error') return missing('error', english ? 'Unavailable' : 'Non disponible');
+  if (state.status === 'error') return state.busy ? { text: english ? 'Publication in progress' : 'Publication en cours', title: english ? 'The lab is publishing: this value could not be read yet. Retry from the column header.' : 'Le lab est en publication : cette valeur n\'a pas encore pu être lue. Réessayez depuis l\'en-tête de la colonne.', reason: 'error' } : missing('error', english ? 'Unavailable' : 'Non disponible');
   if (column.occurrence === 'distinct') {
     const shown = attributeCellText(state, sessionId);
     return shown === '—' ? missing('no-value') : { text: shown, title: attributeCellTitle(state, sessionId), reason: 'value' };

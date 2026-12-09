@@ -43,4 +43,4 @@ export const fetchQueryCatalog = (params: QueryParams = {}, signal?: AbortSignal
 export const identityShaped = (q: string): boolean => /\d{14,}/.test(q);
 export const searchQueryCatalog = (q: string, interfaces: string[] = [], signal?: AbortSignal) => request<CatalogSearchResponse>('/sessions/catalog/search', { params: { q, ...(interfaces.length ? { interfaces: interfaces.join(',') } : {}), limit: 50 }, ...(signal ? { signal } : {}) });
 export const fetchCatalogParam = (params: { interface: string; protocol: string; message: string; param_path: string }, signal?: AbortSignal) => request<CatalogParamDetail>('/sessions/catalog/param', { params, ...(signal ? { signal } : {}) });
-export const fetchSessionColumns = (body: SessionColumnsRequest, signal?: AbortSignal) => request<SessionWithProtocolFields[]>('/sessions/columns', { method: 'POST', body, ...(signal ? { signal } : {}), keepIdentities: true, retryHeavyWork: true });
+export const fetchSessionColumns = (body: SessionColumnsRequest, signal?: AbortSignal) => request<SessionWithProtocolFields[]>('/sessions/columns', { method: 'POST', body, ...(signal ? { signal } : {}), keepIdentities: true });

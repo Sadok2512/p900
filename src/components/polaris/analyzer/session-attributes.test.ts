@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attributeCondition, attributeCriterionValues, attributeFilterDraft, attributeSuggestions, attributeCell, attributeCellText, attributeCellTitle, attributeColumnKey, attributeFieldText, attributeFieldsBySession, attributeValuesBySession, duplicateAttributeColumn, formatsFor, isAttributeContainer, moveKey, normalizeAttributeColumn, occurrenceSupported, placeAfter, withAttributeColumn, withoutAttributeColumn, type AttributeColumn, type AttributeState } from './session-attributes';
+import { attributeCondition, attributeCriterionValues, attributeFilterDraft, attributeSuggestions, attributeCell, attributeCellText, attributeCellTitle, attributeColumnKey, attributeFieldText, attributeFieldsBySession, attributeValuesBySession, duplicateAttributeColumn, formatsFor, isAttributeContainer, moveKey, normalizeAttributeColumn, occurrenceSupported, placeAfter, withAttributeColumn, withoutAttributeColumn, publicationRetryDelayMs, retryPublication, type AttributeColumn, type AttributeState } from './session-attributes';
 import { hideAllColumns, parseColumnConfig, readAttributeColumns, readColumnConfig, readColumnVisibility, saveColumnConfig, saveColumnVisibility, showAllColumns } from './session-columns';
 
 const source = { interface: 'N2', protocol: 'NGAP', message: 'InitialUEMessage', param_path: 'cause.radio' };
@@ -127,5 +127,22 @@ describe('Sessions attribute columns', () => {
     expect(attributeFilterDraft({ ...draft, join: 'OU' }, added)).toEqual({ ...draft, conds: added, join: 'ET' });
     expect(attributeFilterDraft(draft, added, true).conds).toEqual(added);
     expect(attributeFilterDraft({ ...draft, conds: [attributeCondition(column, 'mt-Access')] }, added).conds).toEqual(added);
+  });
+});
+
+describe('lab en publication pendant la lecture d\'une colonne', () => {
+  const busy = { code: 'HEAVY_WORK_IN_PROGRESS', retryAfterSeconds: 5 };
+  it('réessaie trois fois, pas plus, et jamais pour une autre erreur', () => {
+    expect([0, 1, 2, 3].map(count => retryPublication(count, busy))).toEqual([true, true, true, false]);
+    expect(retryPublication(0, { code: 'HTTP_ERROR' })).toBe(false);
+  });
+  it('espace les essais sans jamais devancer le délai du lab', () => {
+    expect([0, 1, 2].map(attempt => publicationRetryDelayMs(attempt, busy))).toEqual([5_000, 10_000, 20_000]);
+    expect(publicationRetryDelayMs(0, { code: 'HEAVY_WORK_IN_PROGRESS', retryAfterSeconds: 30 })).toBe(30_000);
+    expect(publicationRetryDelayMs(9, busy)).toBe(60_000);
+  });
+  it('affiche « Publication en cours » au lieu d\'une valeur', () => {
+    expect(attributeCellText({ status: 'error', busy: true, values: {} }, 's1')).toBe('Publication en cours');
+    expect(attributeCellText({ status: 'error', values: {} }, 's1')).toBe('Non disponible');
   });
 });
