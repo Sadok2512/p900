@@ -137,8 +137,10 @@ export function ColumnFilterEditor({ column, filter, options, english = false, f
 const popup = 'flex max-h-(--radix-popover-content-available-height) w-[300px] max-w-[calc(100vw-24px)] flex-col gap-0 p-0';
 
 /** Icône de filtre d'un en-tête : discrète, à la couleur de marque quand un filtre est actif. Le contenu n'est construit qu'à l'ouverture. */
-export function ColumnFilterButton({ label, active, english = false, children }: { label: string; active: boolean; english?: boolean; children: (close: () => void) => ReactNode }) {
-  const [open, setOpen] = useState(false);
+export function ColumnFilterButton({ label, active, english = false, open: controlled, onOpenChange, children }: { label: string; active: boolean; english?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; children: (close: () => void) => ReactNode }) {
+  const [own, setOwn] = useState(false);
+  const open = controlled ?? own;
+  const setOpen = (next: boolean) => { setOwn(next); onOpenChange?.(next); };
   const title = `${english ? 'Column filter:' : 'Filtre de colonne :'} ${label}`;
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger asChild>

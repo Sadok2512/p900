@@ -141,5 +141,6 @@
 
 # Sessions — filtres de colonnes et « Appliquer comme filtre » (2.14.0)
 - [x] Icône de filtre par en-tête, popup selon le type ; « Appliquer comme filtre » au survol, clic droit (appliquer, exclure, copier) ; bandeau, compteurs, état vide, filtres par onglet ; colonnes d'attribut filtrées par le lab (« = valeur »). Tests et contrôle navigateur sur réponses simulées.
-- [ ] Non fait : menu d'en-tête (tri, masquer), tri conservé par onglet, booléens et thème sombre / anglais non contrôlés à l'écran, mesure sur gros volumes, vérification sur le lab connecté.
-- [ ] « Afficher comme KPI » / « Enregistrer comme KPI » depuis une colonne ou une valeur (faisabilité à valider avec le moteur KPI).
+- [ ] Non fait : tri conservé par onglet, booléens et thème sombre / anglais non contrôlés à l'écran, mesure sur gros volumes, vérification sur le lab connecté.
+- [x] « Afficher comme KPI » / « Enregistrer comme KPI » : colonnes d'attribut et leurs valeurs, via le KPI Builder prérempli (panneau de test ouvert pour « Afficher »).
+- [ ] KPI depuis une colonne standard (RAT, Résultat, Durée, Cellule…) et reprise des critères / filtres actifs : attend que le moteur KPI du lab les accepte (il ne connaît qu'interface, message, attribut).

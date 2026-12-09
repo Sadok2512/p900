@@ -3,6 +3,7 @@
 ## 2.14.0 — 2026-12-09
 
 - Sessions (Analyzer) : filtre par colonne (icône dans l'en-tête, popup selon le type : texte, sélection multiple, nombre avec unités de durée, date UTC, vide / non vide), « Appliquer comme filtre » au survol d'une cellule à la place de Copier (clic droit : appliquer, exclure, copier), bandeau des filtres actifs, compteur « 24 / 128 », état vide. ET entre colonnes, OU entre valeurs d'une colonne ; les filtres portent sur tout le résultat, restent propres à l'onglet et ne modifient pas la requête. Le filtre d'une colonne d'attribut est envoyé au lab comme critère « = valeur » de POST /sessions/filter ; les autres opérateurs y sont grisés « bientôt ».
+- Sessions (Analyzer) : clic droit sur un en-tête (tri, filtrer, masquer) ; « Afficher comme KPI » et « Enregistrer comme KPI » depuis une colonne d'attribut ou l'une de ses valeurs ouvrent le KPI Builder existant, prérempli (répartition par valeur pour la colonne, condition « attribut = valeur » pour une cellule) ; rien n'est calculé ni enregistré d'office. Les colonnes standard ne sont pas proposées : le moteur KPI n'accepte qu'un attribut de message.
 
 ## 2.13.0 — 2026-12-09
 

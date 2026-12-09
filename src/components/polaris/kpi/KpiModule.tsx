@@ -192,7 +192,7 @@ const LIBC = { SYSTEM: '#171717', PUBLIC: '#0062A1', PRIVATE: '#A15C07' };
 const Empty = ({ title, sub }) => <div className="h-full min-h-[220px] grid place-items-center text-center px-6"><div><div className="mx-auto w-9 h-9 rounded-full bg-muted grid place-items-center text-subtle">∅</div><div className="mt-3 text-[13px] font-medium text-foreground">{title}</div><div className="mt-1 text-[12.5px] text-muted-foreground max-w-[360px]">{sub}</div></div></div>;
 
 /* ===== Main ===== */
-export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmtV, DashboardView, user, userName, admin, lang }) {
+export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmtV, DashboardView, user, userName, admin, lang, kpiRequest, onKpiRequestHandled }) {
   const [dashboardKpi,setDashboardKpi]=useState<string>();
   const [tab, setTab] = useStore('polaris-kpi-tab', 'catalog');
   const { demo } = usePolarisMode();
@@ -217,6 +217,16 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
     setKpiEditors(items=>[...items,{key,record,name:record?.name??'',dirty:false}]);
     setTab(key);
   };
+  // Définition envoyée par le tableau Sessions : un nouvel onglet du KPI Builder, prérempli ; une demande n'est traitée qu'une fois.
+  const handledKpiRequest=useRef(null);
+  useEffect(()=>{
+    if(!kpiRequest||handledKpiRequest.current===kpiRequest)return;
+    handledKpiRequest.current=kpiRequest;
+    const key='kpi-edit-'+(++editorCount.current);
+    setKpiEditors(items=>[...items,{key,record:undefined,prefill:kpiRequest.draft,openTest:kpiRequest.test,name:kpiRequest.draft.name,dirty:true}]);
+    setTab(key);
+    onKpiRequestHandled?.();
+  },[kpiRequest]);
   const removeKpiEditor=(key)=>{
     setKpiEditors(items=>items.filter(item=>item.key!==key));
     setTab(value=>value===key?'catalog':value);
@@ -268,7 +278,7 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
           <RealKpiCatalogue visible={tab==='catalog'} openEditor={openKpiEditor} t={workspaceText} english={lang === 'en'} admin={admin} definitions={KPIS}/>
         </div>
         {userKpis.enabled&&kpiEditors.map(editor=><div key={editor.key} hidden={tab!==editor.key} className={tab===editor.key?'flex flex-1 min-h-0':'hidden'}>
-          <UserKpiEditor initial={editor.record} users={userRecords} role={userKpis.role} t={workspaceText} english={lang==='en'}
+          <UserKpiEditor initial={editor.record} prefill={editor.prefill} openTest={editor.openTest} users={userRecords} role={userKpis.role} t={workspaceText} english={lang==='en'}
             onTabState={(name,dirty)=>setKpiEditors(items=>{
               const current=items.find(item=>item.key===editor.key);
               if(!current||current.name===name&&current.dirty===dirty)return items;

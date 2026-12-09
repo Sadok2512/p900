@@ -27,9 +27,11 @@ const toDraft = (kpi: UserKpi): UserKpiDraft => ({
   attribute:kpi.attribute, values:kpi.values, group_by:kpi.group_by,count:kpi.count,divided_by:kpi.divided_by,visibility:kpi.visibility,
 });
 
-export function UserKpiEditor({initial,users,role,t,close,add,onTabState,english=false}:{english?:boolean;initial?:UserKpi | undefined;users:UserKpi[];role?:string | undefined;t:(s:string)=>string;close:()=>void;add:(id:string)=>void;onTabState?:(name:string,dirty:boolean)=>void}) {
+export function UserKpiEditor({initial,prefill,openTest=false,users,role,t,close,add,onTabState,english=false}:{english?:boolean;initial?:UserKpi | undefined;
+  /** Définition proposée depuis un autre module (colonne ou valeur du tableau Sessions) : déjà appliquée, jamais enregistrée d'office. */
+  prefill?:UserKpiDraft | undefined;openTest?:boolean | undefined;users:UserKpi[];role?:string | undefined;t:(s:string)=>string;close:()=>void;add:(id:string)=>void;onTabState?:(name:string,dirty:boolean)=>void}) {
   const [record,setRecord] = useState(initial);
-  const [draft,setDraft] = useState(()=>initial?toDraft(initial):empty);
+  const [draft,setDraft] = useState(()=>initial?toDraft(initial):prefill?structuredClone(prefill):empty);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   const [deleting,setDeleting] = useState(false);
@@ -59,8 +61,8 @@ export function UserKpiEditor({initial,users,role,t,close,add,onTabState,english
     }));
   },[catalogue.data,dimensions.data]);
   const observedNodes=[...new Set((catalogue.data?.data?.network_elements??[]).map(node=>node.role).filter((value):value is string=>typeof value==='string'))].sort();
-  const [applied,setApplied]=useState<UserKpiDraft>();
-  const [testOpen,setTestOpen]=useState(false);
+  const [applied,setApplied]=useState<UserKpiDraft | undefined>(()=>!initial&&prefill?structuredClone(prefill):undefined);
+  const [testOpen,setTestOpen]=useState(openTest);
   const [panelWidth,setPanelWidth]=useState(390);
   const appliedNow=applied!==undefined&&JSON.stringify(applied)===JSON.stringify(draft);
   useEffect(()=>{onTabState?.(draft.name,dirty);},[draft.name,dirty,onTabState]);

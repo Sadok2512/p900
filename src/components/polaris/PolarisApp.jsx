@@ -44,6 +44,8 @@ import { normalizeRaw, filterRows, distinctValues, inferFilterType, cellFilter, 
 import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem } from '@/components/ui/context-menu';
 import { Filter as FilterIcon, FilterX } from 'lucide-react';
 import { useColumnFilterSessions } from '@/lib/polaris-api/hooks';
+import { kpiDraftFromAttribute } from './analyzer/column-kpi';
+import { ArrowDownAZ, ArrowUpAZ, ChartNoAxesCombined, EyeOff, Save } from 'lucide-react';
 import { useSessionAttributeValues } from './analyzer/useSessionAttributeValues';
 import ProbeTypeBadge from './analyzer/ProbeTypeBadge';
 import Administration from './admin/Administration';
@@ -484,12 +486,14 @@ const FILTER_TYPES={start:'date',dur:'number',msgs:'number',comp:'number',handov
 const FILTER_RAW={start:r=>toMs(r.start_timestamp),dur:r=>durOf(r),msgs:r=>r.message_count,comp:r=>r.comp==null||r.comp==='—'?null:Number(r.comp),ifc:r=>[...new Set(r.interfaces??[])],ifaces:r=>interfaceEventsOf(r).map(item=>item.name),num:r=>r.session_id??sessionNumberLabel(r),res:r=>sessionOutcome(r)};
 const OUTCOME_LABELS={SUCCESS:'Succès',FAILED:'Échec',PARTIAL:'Partiel'};
 
-function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},queryDraft=null,onDraftChange,onColumnConfigInit,columnFilters,onColumnFilters,storedQuery=false}) {
+function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},queryDraft=null,onDraftChange,onColumnConfigInit,columnFilters,onColumnFilters,storedQuery=false,onKpi}) {
   const { demo } = usePolarisMode(); const sessions = useSessions({ page:1, page_size:100, sort:'capture_id', order:'asc' },false);
   const version = useVersion();
   const queryApiEnabled = supportsQueryApi(version.data);
   const [more,setMore] = useState(false);
   const [menuCell,setMenuCell] = useState(null);
+  const [menuHead,setMenuHead] = useState(null);
+  const [filterOpen,setFilterOpen] = useState(null);
   const [txt,setTxt] = useState('');
   const [sort,setSort] = useState(null);
   const tableRef = useRef(null);
@@ -752,6 +756,14 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     const values=state?.status==='ready'?attributeCriterionValues(c.attributeColumn,state,String(r.session_id??r.id)):[]; return values.length===1?values[0].value:undefined; };
   const cellActionable = (c,r) => { if(!filterable(c)) return false; const raw=cellRaw(c,r); return raw!==undefined&&raw!=='masqué'; };
   const applyCell = (c,r,exclude=false) => setFilter(c.k,cellFilter(filterTypeOf(c),cellRaw(c,r),exclude,c.k==='dur'?'ms':undefined));
+  // KPI : le moteur n'accepte qu'un attribut de message ; une colonne standard (RAT, durée, cellule…) ne peut pas devenir un KPI.
+  const kpiColumn = c => !!onKpi&&!!c.attributeColumn;
+  const openKpi = (c,value,test) => onKpi?.({draft:kpiDraftFromAttribute(c.attributeColumn,value),test});
+  const kpiItems = (c,value,enabled) => <>
+    <ContextMenuItem disabled={!enabled} onSelect={()=>openKpi(c,value,true)} className="gap-2 text-[12.5px]"><ChartNoAxesCombined className="h-3.5 w-3.5"/>{english?'Display as KPI':'Afficher comme KPI'}</ContextMenuItem>
+    <ContextMenuItem disabled={!enabled} onSelect={()=>openKpi(c,value,false)} className="gap-2 text-[12.5px]"><Save className="h-3.5 w-3.5"/>{english?'Save as KPI':'Enregistrer comme KPI'}</ContextMenuItem>
+    {!kpiColumn(c)&&<p className="px-2 pb-1 pt-0.5 text-[11px] text-muted-foreground">{english?'KPI: attribute columns only':"KPI : colonnes d'attribut uniquement"}</p>}
+  </>;
   const copyText = (c,r) => { const value=c.t?c.t(r):c.v(r); return value==null||value===''||value==='—'||value==='masqué'?null:String(value); };
   const cell = (c,r) => {
     const v = c.v(r);
@@ -847,15 +859,24 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
               {pinnedCount>0&&<td colSpan={pinnedCount} className="sticky left-0 z-10 h-6 border-b border-r border-border bg-card"/>}
               {queryHeaderGroups.map(group=><th key={group.key} colSpan={group.count} className="h-6 overflow-hidden border-b border-r border-border bg-card px-2 text-left text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{interfaceProtocolLabel(group.label)}</th>)}
             </tr>}
-            <tr>{visibleCols.map((c,k) => <th key={c.k} data-col-key={c.k} scope="col" title={t(c.l)} aria-label={t(c.l)} aria-sort={sort?.[0]===c.k?(sort[1]>0?'ascending':'descending'):'none'} onClick={()=>{if(!c.attributeColumn)setSort(s=>s?.[0]===c.k?(s[1]>0?[c.k,-1]:null):[c.k,1]);}} style={k<pinnedCount?{left:pinnedOffsets.get(c.k)}:undefined} className={`h-7 px-2 font-medium text-ink-2 analyzer-session-head border-b border-border cursor-pointer select-none hover:text-foreground ${k<pinnedCount?'sticky z-10':'relative'} ${k===pinnedCount-1?'analyzer-frozen-edge':''} ${['dur','comp'].includes(c.k)?'text-right':'text-left'}`}>
+            <ContextMenu><ContextMenuTrigger asChild><tr>{visibleCols.map((c,k) => <th key={c.k} data-col-key={c.k} scope="col" onContextMenu={()=>setMenuHead(c)} title={t(c.l)} aria-label={t(c.l)} aria-sort={sort?.[0]===c.k?(sort[1]>0?'ascending':'descending'):'none'} onClick={()=>{if(!c.attributeColumn)setSort(s=>s?.[0]===c.k?(s[1]>0?[c.k,-1]:null):[c.k,1]);}} style={k<pinnedCount?{left:pinnedOffsets.get(c.k)}:undefined} className={`h-7 px-2 font-medium text-ink-2 analyzer-session-head border-b border-border cursor-pointer select-none hover:text-foreground ${k<pinnedCount?'sticky z-10':'relative'} ${k===pinnedCount-1?'analyzer-frozen-edge':''} ${['dur','comp'].includes(c.k)?'text-right':'text-left'}`}>
               {c.attributeColumn&&<button type="button" aria-label={`Retirer ${c.l}`} title="Retirer la colonne" onClick={event=>{event.stopPropagation();deleteAttribute(c.k);}} className="float-right ml-1 mr-1 text-muted-foreground hover:text-foreground">×</button>}
               {c.attributeColumn&&attributeStates.current[c.k]?.status==='error'&&<button type="button" aria-label={`${english?'Retry':'Réessayer'} ${c.l}`} title={english?'Extraction failed: retry':'Extraction en erreur : réessayer'} onClick={event=>{event.stopPropagation();attributeStates.current[c.k]?.retry?.();}} className="float-right ml-1 text-warning hover:text-foreground">↻</button>}
-              {filterable(c)&&<ColumnFilterButton label={columnLabel(c)} active={!!filters[c.k]} english={english}>{close=>filterEditor(c,close)}</ColumnFilterButton>}
+              {filterable(c)&&<ColumnFilterButton label={columnLabel(c)} active={!!filters[c.k]} english={english} open={filterOpen===c.k} onOpenChange={next=>setFilterOpen(next?c.k:null)}>{close=>filterEditor(c,close)}</ColumnFilterButton>}
               <span className="block truncate">{c.lock && <I d={ic.lock} c="inline w-3 h-3 mr-1"/>}{t(c.l)}{c.pending&&<span className="ml-1 text-[10px] font-normal text-subtle" title="Donnée pas encore servie par l’Analyzer">à venir</span>}{sort?.[0]===c.k && <span className="ml-1 text-foreground">{sort[1]>0?'↑':'↓'}</span>}</span>
               <span role="separator" aria-orientation="vertical" aria-label={`${t('Redimensionner')} ${t(c.l)}`} aria-valuenow={W(c)}
                 aria-valuemin={48} aria-valuemax={DEFAULT_PINNED_COLUMNS.includes(c.k)?280:800} tabIndex={0}
                 onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();saveWidths({...widths,[c.k]:sessionColumnWidth(c,W(c)+(e.key==='ArrowLeft'?-12:12))});}}}
-                onMouseDown={e=>resize(e,c)} onClick={e=>e.stopPropagation()} onDoubleClick={e=>{e.stopPropagation();const next={...widths};delete next[c.k];saveWidths(next);}} title="Redimensionner" className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-[var(--app-accent)]/40"/></th>)}</tr>
+                onMouseDown={e=>resize(e,c)} onClick={e=>e.stopPropagation()} onDoubleClick={e=>{e.stopPropagation();const next={...widths};delete next[c.k];saveWidths(next);}} title="Redimensionner" className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-[var(--app-accent)]/40"/></th>)}</tr></ContextMenuTrigger>
+              <ContextMenuContent className="min-w-52">{menuHead&&(()=>{ const c=menuHead, sortable=!c.attributeColumn;
+                return <>
+                  <ContextMenuItem disabled={!sortable} onSelect={()=>setSort([c.k,1])} className="gap-2 text-[12.5px]"><ArrowUpAZ className="h-3.5 w-3.5"/>{english?'Sort ascending':'Tri croissant'}</ContextMenuItem>
+                  <ContextMenuItem disabled={!sortable} onSelect={()=>setSort([c.k,-1])} className="gap-2 text-[12.5px]"><ArrowDownAZ className="h-3.5 w-3.5"/>{english?'Sort descending':'Tri décroissant'}</ContextMenuItem>
+                  <ContextMenuItem disabled={!filterable(c)} onSelect={()=>setTimeout(()=>setFilterOpen(c.k),0)} className="gap-2 text-[12.5px]"><FilterIcon className="h-3.5 w-3.5"/>{english?'Filter':'Filtrer'}</ContextMenuItem>
+                  {kpiItems(c,undefined,kpiColumn(c))}
+                  <ContextMenuItem disabled={mandatoryColumn(c)} onSelect={()=>{updateColumnConfig({visibility:{...columnConfigRef.current.visibility,[c.k]:false}});if(sort?.[0]===c.k)setSort(null);}} className="gap-2 text-[12.5px]"><EyeOff className="h-3.5 w-3.5"/>{english?'Hide column':'Masquer la colonne'}</ContextMenuItem>
+                </>; })()}</ContextMenuContent>
+            </ContextMenu>
           </thead>
           <ContextMenu><ContextMenuTrigger asChild><tbody>
             {(grouped ? groupBySubscriber(pageRows).flatMap(g=>{ const open=g.key==null||openGroups.includes(g.key); return [g.key==null?null:{__group:g.key,n:g.rows.length,open}, ...(open?g.rows:[])].filter(Boolean); }) : pageRows).map((r,rowIndex) => {
@@ -881,6 +902,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
               return <>
                 <ContextMenuItem disabled={!act} onSelect={()=>applyCell(c,r)} className="gap-2 text-[12.5px]"><FilterIcon className="h-3.5 w-3.5"/>{english?'Apply as filter':'Appliquer comme filtre'}</ContextMenuItem>
                 <ContextMenuItem disabled={!act||soon} onSelect={()=>applyCell(c,r,true)} className="gap-2 text-[12.5px]"><FilterX className="h-3.5 w-3.5"/>{english?'Exclude this value':'Exclure cette valeur'}{soon&&<span className="ml-auto text-[10.5px] text-muted-foreground">{english?'soon':'bientôt'}</span>}</ContextMenuItem>
+                {kpiItems(c,soon?cellRaw(c,r):undefined,kpiColumn(c)&&cellRaw(c,r)!==undefined)}
                 <ContextMenuItem disabled={!copy} onSelect={()=>{ void navigator.clipboard?.writeText(copy).catch(()=>{}); }} className="gap-2 text-[12.5px]"><Copy className="h-3.5 w-3.5"/>{english?'Copy value':'Copier la valeur'}</ContextMenuItem>
               </>; })()}</ContextMenuContent>
           </ContextMenu>
@@ -1838,6 +1860,7 @@ function App({account}) {
   const homeAlerts = demo ? [] : visibleHomeAlerts(metrics.data?.data,health.data?.data,storageSafety.data?.data,health.isError);
   const [alertFocus,setAlertFocus] = useState(0);
   const [requestError,setRequestError] = useState('');
+  const [kpiRequest,setKpiRequest] = useState(null);
 
   const [lang,setLangS] = useState(()=>{ try { return localStorage.getItem('polaris-lang')||'fr'; } catch(e) { return 'fr'; } });
   const setLang = l => { try { localStorage.setItem('polaris-lang',l); } catch(e) {} setLangS(l); };
@@ -2150,12 +2173,12 @@ function App({account}) {
         {sessionFilter.publicationRetrySeconds != null
           ? <div role="status" className="polaris-workspace-notice border border-warning-line bg-warning-soft text-warning">Publication en cours, nouvel essai dans {sessionFilter.publicationRetrySeconds} s</div>
           : (requestError||(serverEnabled&&view==='library'&&serverSaved.error?.message))&&<div role="alert" className="polaris-workspace-notice border border-warning-line bg-warning-soft text-warning">{requestError||serverSaved.error?.message}</div>}
-      {page==='settings' ? <Settings account={account} theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} admin={admin} demo={demo} metrics={metrics} health={health} safety={storageSafety} alerts={homeAlerts} lang={lang} alertFocus={alertFocus} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule t={t} admin={admin} lang={lang} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} english={lang==='en'} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='docs' ? <DocsModule english={lang==='en'}/> : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
+      {page==='settings' ? <Settings account={account} theme={theme} setTheme={setTheme} displayMode={displayMode} setDisplayMode={setDisplayMode} lang={lang} setLang={setLang} onClose={()=>setPage('home')}/> : page==='home' ? <Home hidden={navHidden} admin={admin} demo={demo} metrics={metrics} health={health} safety={storageSafety} alerts={homeAlerts} lang={lang} alertFocus={alertFocus} setPage={setPage} onNew={()=>{ setPage('sessions'); newTab(); }}/> : page==='kpi' ? <KpiModule kpiRequest={kpiRequest} onKpiRequestHandled={()=>setKpiRequest(null)} t={t} admin={admin} lang={lang} setPage={setPage} KPIS={kpis.catalogue} mockSeries={kpis.mockSeries} MockChart={MockChart} fmtV={fmtV} user={user} userName={userName} DashboardView={<QueryLibrary saved={savedList} onNew={(d,tt)=>{setPage('sessions'); newTab(d,tt);}} onOpen={q=>{setPage('sessions'); openSaved(q);}}/>}/> : page==='live' ? (liveCallflowTraceId ? <LiveTraceCallflow traceId={liveCallflowTraceId} onClose={()=>setLiveCallflowTraceId(null)}/> : <LiveModule t={t} english={lang==='en'} setPage={setPage} onOpenTraceCallflow={setLiveCallflowTraceId}/>) : page==='docs' ? <DocsModule english={lang==='en'}/> : page==='trafic' ? (TRAFFIC_ENABLED && demo ? <Traffic setPage={setPage}/> : <div className="p-8">Non disponible : backend à venir</div>) : page==='nodes' ? <Administration Card={Card} nodeManager={<Nodes/>} hidden={hiddenMods} onToggle={toggleMod} onSettings={()=>setPage('settings')}/> : <>
       {!full && <Tabs tabs={tabs} active={view==='library'?null:tabId} home={view==='library'} onPick={pickTab} onClose={closeTab} onHome={()=>setAview('queries')} onNew={()=>newTab()}/>}
       {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} english={lang==='en'} saved={savedList.some(query=>query.n===active.draft?.name)} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} saving={savingServer||Boolean(active.serverQuery&&active.serverQuery.owner_role!==scope&&scope!=='administrator')} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className={`analyzer-workspace polaris-engineering-workspace relative flex-1 flex min-h-0 p-2 bg-surface-2 ${geoFocus && !full ? "geo-workspace-focus" : ""}`}>
         <main inert={geoActive && geoFullscreen && !full ? true : undefined} ref={mainRef} className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
           {!full && !gridHidden && <>
-            <Grid key={active?.id} columnFilters={active?.columnFilters} onColumnFilters={active?next=>patch(active.id,{columnFilters:next}):undefined} storedQuery={!!active?.serverQuery} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})} onColumnConfigInit={sessionColumns=>active?.draft&&patch(active.id,{draft:{...active.draft,sessionColumns}})}/>
+            <Grid key={active?.id} columnFilters={active?.columnFilters} onColumnFilters={active?next=>patch(active.id,{columnFilters:next}):undefined} storedQuery={!!active?.serverQuery} onKpi={request=>{setKpiRequest(request);setPage('kpi');}} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})} onColumnConfigInit={sessionColumns=>active?.draft&&patch(active.id,{draft:{...active.draft,sessionColumns}})}/>
             <div role="separator" aria-label={t('Hauteur du tableau des sessions')} aria-orientation="horizontal" aria-valuenow={Math.round(gridPct)} aria-valuemin={12} aria-valuemax={70} tabIndex={0}
               onKeyDown={event=>{
                 const delta = event.key==='ArrowDown'?2:event.key==='ArrowUp'?-2:0;
