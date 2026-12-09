@@ -186,7 +186,7 @@ export async function requestFrom<T>(base: string, path: string, options: Reques
         const signal = options.signal ? AbortSignal.any([timeout.signal, options.signal]) : timeout.signal;
         try {
           const headers: Record<string, string> = { Accept: 'application/json', ...(!hasJsonBody && !hasRawBody ? {} : { 'Content-Type': options.contentType ?? (hasJsonBody ? 'application/json' : 'application/octet-stream') }) };
-          const result = options.onUploadProgress && hasRawBody && typeof XMLHttpRequest !== 'undefined'
+          const result = false && options.onUploadProgress && hasRawBody && typeof XMLHttpRequest !== 'undefined' // MUTATION : envoi non mesuré
             ? await xhrFetch(url, method, headers, options.rawBody, signal, options.onUploadProgress)
             : await fetch(url, { method, credentials: 'same-origin', signal, headers, ...(!hasJsonBody && !hasRawBody ? {} : { body: hasRawBody ? options.rawBody : JSON.stringify(options.body) }) });
           let body: unknown;
