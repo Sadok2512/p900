@@ -1,3 +1,4 @@
+import { isAttributeColumn, type AttributeColumn } from './session-attributes';
 export const SESSION_COLUMN_PREFERENCE_KEY = 'polaris-session-column-visibility';
 export const SESSION_COLUMN_GROUPS = [
   { label: 'Cœur', keys: ['core_type', 'amf_id', 'mme_id', 'core_node_name', 'snssai', 'qos', 'apn', 'ebi', 'pdu_session_type', 'registration_type'] },
@@ -25,6 +26,15 @@ export function readColumnVisibility(storage: Pick<Storage, 'getItem'>): ColumnV
     return Object.fromEntries(Object.entries(parsed).filter(([, value]) => typeof value === 'boolean'));
   } catch { return {}; }
 }
-export function saveColumnVisibility(storage: Pick<Storage, 'setItem'>, choices: ColumnVisibility): void {
-  try { storage.setItem(SESSION_COLUMN_PREFERENCE_KEY, JSON.stringify(choices)); } catch { /* Storage can be unavailable. */ }
+/** Attribute columns live in the same stored preference, under a key no column uses. */
+export const ATTRIBUTE_COLUMNS_FIELD = '@attributes';
+export function readAttributeColumns(storage: Pick<Storage, 'getItem'>): AttributeColumn[] {
+  try {
+    const parsed: unknown = JSON.parse(storage.getItem(SESSION_COLUMN_PREFERENCE_KEY) ?? '{}');
+    const stored = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>)[ATTRIBUTE_COLUMNS_FIELD] : undefined;
+    return Array.isArray(stored) ? stored.filter(isAttributeColumn).map(({ interface: iface, protocol, message, param_path }) => ({ interface: iface, protocol, message, param_path })) : [];
+  } catch { return []; }
+}
+export function saveColumnVisibility(storage: Pick<Storage, 'setItem'>, choices: ColumnVisibility, attributes: AttributeColumn[] = []): void {
+  try { storage.setItem(SESSION_COLUMN_PREFERENCE_KEY, JSON.stringify(attributes.length ? { ...choices, [ATTRIBUTE_COLUMNS_FIELD]: attributes } : choices)); } catch { /* Storage can be unavailable. */ }
 }

@@ -81,7 +81,7 @@ export function redactScreenTree<T>(value: T): T {
 }
 
 export type RequestPriority = 'detail' | 'normal' | 'background';
-export type RequestOptions = { params?: QueryParams; method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; rawBody?: BodyInit; contentType?: string; signal?: AbortSignal; clearIdentityResponse?: boolean; keepIdentities?: boolean; screenTree?: boolean; timeoutMs?: number; priority?: RequestPriority; retryHeavyWork?: boolean; onHeavyWorkRetry?: (seconds: number | null) => void; onUploadProgress?: (sent: number, total: number) => void };
+export type RequestOptions = { params?: QueryParams; method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; rawBody?: BodyInit; contentType?: string; signal?: AbortSignal; clearIdentityResponse?: boolean; keepIdentities?: boolean; screenTree?: boolean; timeoutMs?: number; priority?: RequestPriority; retryHeavyWork?: boolean; /** Retry any HTTP 503 after its Retry-After delay (bounded). */ retryUnavailable?: boolean; onHeavyWorkRetry?: (seconds: number | null) => void; onUploadProgress?: (sent: number, total: number) => void };
 const MAX_CONCURRENT_REQUESTS = 4;
 // Opening one Analyzer session used to start five expensive endpoints at once.
 // Keep capacity for health/navigation and protect the single-CPU analyzer.
@@ -178,6 +178,7 @@ export async function requestFrom<T>(base: string, path: string, options: Reques
   let response: Response;
   let payload: unknown;
   let announcedRetry = false;
+  let unavailableRetries = 0;
   try {
     for (;;) {
       ({ response, payload } = await scheduled(async () => {
@@ -201,7 +202,9 @@ export async function requestFrom<T>(base: string, path: string, options: Reques
       const errorBody = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
       const detail = errorBody['error'] && typeof errorBody['error'] === 'object' ? errorBody['error'] as Record<string, unknown> : errorBody;
       const heavyWork = response.status === 503 && detail['code'] === 'HEAVY_WORK_IN_PROGRESS';
-      if (!heavyWork || !options.retryHeavyWork) break;
+      const unavailable = response.status === 503 && options.retryUnavailable === true && unavailableRetries < 5;
+      if (!(heavyWork && options.retryHeavyWork) && !unavailable) break;
+      if (!heavyWork) unavailableRetries += 1;
       const seconds = retryAfterSeconds(response);
       announcedRetry = true;
       options.onHeavyWorkRetry?.(seconds);

@@ -36,7 +36,9 @@ import { realLibraryUser } from '@/lib/library-user';
 import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
 import SessionColumnSelector from './analyzer/SessionColumnSelector';
-import { SESSION_EXTRA_KEYS, sessionColumnValue, columnIsVisible, readColumnVisibility, saveColumnVisibility } from './analyzer/session-columns';
+import { SESSION_EXTRA_KEYS, sessionColumnValue, columnIsVisible, readColumnVisibility, saveColumnVisibility, readAttributeColumns } from './analyzer/session-columns';
+import { attributeColumnKey, attributeColumnTitle, attributeCellText, withAttributeColumn, withoutAttributeColumn } from './analyzer/session-attributes';
+import { useSessionAttributeValues } from './analyzer/useSessionAttributeValues';
 import ProbeTypeBadge from './analyzer/ProbeTypeBadge';
 import Administration from './admin/Administration';
 import LiveCapture from './admin/LiveCapture';
@@ -532,8 +534,12 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   const removeCustomColumn = id => onDraftChange?.({...queryDraft,customColumns:(queryDraft.customColumns||[]).filter(column=>column.id!==id)});
   const [columnChoices,setColumnChoices] = useState({});
   const [columnChoicesReady,setColumnChoicesReady] = useState(false);
-  useEffect(()=>{try{setColumnChoices(readColumnVisibility(localStorage));}catch{}setColumnChoicesReady(true);},[]);
-  useEffect(()=>{if(columnChoicesReady){try{saveColumnVisibility(localStorage,columnChoices);}catch{}}},[columnChoices,columnChoicesReady]);
+  const [attributeColumns,setAttributeColumns] = useState([]);
+  // Les cellules lisent l'état courant des valeurs au rendu ; les identifiants de la page ne sont connus que plus bas.
+  const attributeStates = useRef({});
+  const attributeGridCols = useMemo(()=>attributeColumns.map(column=>{const key=attributeColumnKey(column);return {k:key,l:attributeColumnTitle(column),g:'attribute',w:200,attributeColumn:column,v:r=>attributeCellText(attributeStates.current[key],String(r.session_id??r.id))};}),[attributeColumns]);
+  useEffect(()=>{try{setColumnChoices(readColumnVisibility(localStorage));setAttributeColumns(readAttributeColumns(localStorage));}catch{}setColumnChoicesReady(true);},[]);
+  useEffect(()=>{if(columnChoicesReady){try{saveColumnVisibility(localStorage,columnChoices,attributeColumns);}catch{}}},[columnChoices,attributeColumns,columnChoicesReady]);
   const [columnLayout,setColumnLayout] = useState(readSessionColumns);
   useEffect(()=>{ try { localStorage.setItem(SESSION_COLUMN_LAYOUT_KEY,JSON.stringify(columnLayout)); } catch {} },[columnLayout]);
   const defaultVisibleCols = useMemo(()=>{
@@ -549,7 +555,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   },[columnLayout,hiddenCols,queryMode,queryColumnKeys,customGridCols]);
   const selectableCols = [...new Map([...defaultVisibleCols,...GRID_COLS.filter(c=>!c.queryOnly||SESSION_EXTRA_KEYS.includes(c.k))].map(c=>[c.k,c])).values()];
   const defaultColumnKeys = defaultVisibleCols.map(c=>c.k);
-  const visibleCols = [...new Map([...defaultVisibleCols,...selectableCols.filter(c=>columnChoices[c.k]===true)].map(c=>[c.k,c])).values()].filter(c=>columnIsVisible(c.k,defaultColumnKeys,columnChoices));
+  const visibleCols = [...[...new Map([...defaultVisibleCols,...selectableCols.filter(c=>columnChoices[c.k]===true)].map(c=>[c.k,c])).values()].filter(c=>columnIsVisible(c.k,defaultColumnKeys,columnChoices)),...attributeGridCols];
   const W = c => sessionColumnWidth(c,dragWidth?.key===c.k?dragWidth.width:widths[c.k]);
   const preferredPinnedCount=visibleCols.filter(c=>columnLayout.pinned.includes(c.k)).length;
   const pinBudget=Math.max(140,gridWidth-140);
@@ -665,6 +671,8 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   // N1 : les 6 cellules identity lisent cette shape compacte sans
   // nécessiter l'ouverture de la session.
   const pageRows=useMemo(()=>rawPageRows.map(row=>({...row,identities:identityMap[row.session_id] ?? row.identities})),[rawPageRows,identityMap]);
+  const attributeSessionIds=useMemo(()=>rawPageRows.map(row=>row.session_id??row.id).filter(value=>value!=null&&value!=='').map(String),[rawPageRows]);
+  attributeStates.current=useSessionAttributeValues(attributeColumns,attributeSessionIds);
   const outcomes = useMemo(()=>{
     const counts = {SUCCESS:0,FAILED:0,PARTIAL:0,ACTIVE:0,UNKNOWN:0};
     for(const row of shown){
@@ -744,7 +752,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
             {categories.map(([key,label])=><div key={key} className="flex justify-between gap-2"><dt>{t(label)}</dt><dd className="text-foreground">{outcomes[key]}</dd></div>)}
           </dl>
         </details>
-        <SessionColumnSelector columns={selectableCols} defaults={defaultColumnKeys} choices={columnChoices} onChange={choices=>{setColumnChoices(choices);setSort(null);}}/>
+        <SessionColumnSelector columns={selectableCols} defaults={defaultColumnKeys} choices={columnChoices} onChange={choices=>{setColumnChoices(choices);setSort(null);}} attributes={attributeColumns} onAddAttribute={column=>setAttributeColumns(columns=>withAttributeColumn(columns,column))} onRemoveAttribute={key=>setAttributeColumns(columns=>withoutAttributeColumn(columns,key))}/>
         <button onClick={onEdit} className="h-7 px-2.5 rounded-md border border-border text-[12px] flex items-center gap-1.5 text-ink-2 hover:bg-surface-2"><I d={ic.search} c="w-3.5 h-3.5"/>{t('Modifier la requête')}</button>
         <div className="relative">
           <button onClick={()=>{setMore(m=>!m);setManageCols(false);}} title={t("Plus d'actions")} aria-expanded={more} onKeyDown={e=>{if(e.key==='Escape')closeMore();}} className="relative z-40 h-7 w-7 rounded-md border border-border grid place-items-center text-ink-2 hover:bg-surface-2">⋯</button>
@@ -786,7 +794,8 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
               {pinnedCount>0&&<td colSpan={pinnedCount} className="sticky left-0 z-10 h-6 border-b border-r border-border bg-card"/>}
               {queryHeaderGroups.map(group=><th key={group.key} colSpan={group.count} className="h-6 overflow-hidden border-b border-r border-border bg-card px-2 text-left text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{interfaceProtocolLabel(group.label)}</th>)}
             </tr>}
-            <tr>{visibleCols.map((c,k) => <th key={c.k} scope="col" title={t(c.l)} aria-label={t(c.l)} aria-sort={sort?.[0]===c.k?(sort[1]>0?'ascending':'descending'):'none'} onClick={()=>setSort(s=>s?.[0]===c.k?(s[1]>0?[c.k,-1]:null):[c.k,1])} style={k<pinnedCount?{left:pinnedOffsets.get(c.k)}:undefined} className={`h-7 px-2 font-medium text-ink-2 analyzer-session-head border-b border-border cursor-pointer select-none hover:text-foreground ${k<pinnedCount?'sticky z-10':'relative'} ${k===pinnedCount-1?'analyzer-frozen-edge':''} ${['dur','comp'].includes(c.k)?'text-right':'text-left'}`}>
+            <tr>{visibleCols.map((c,k) => <th key={c.k} scope="col" title={t(c.l)} aria-label={t(c.l)} aria-sort={sort?.[0]===c.k?(sort[1]>0?'ascending':'descending'):'none'} onClick={()=>{if(!c.attributeColumn)setSort(s=>s?.[0]===c.k?(s[1]>0?[c.k,-1]:null):[c.k,1]);}} style={k<pinnedCount?{left:pinnedOffsets.get(c.k)}:undefined} className={`h-7 px-2 font-medium text-ink-2 analyzer-session-head border-b border-border cursor-pointer select-none hover:text-foreground ${k<pinnedCount?'sticky z-10':'relative'} ${k===pinnedCount-1?'analyzer-frozen-edge':''} ${['dur','comp'].includes(c.k)?'text-right':'text-left'}`}>
+              {c.attributeColumn&&<button type="button" aria-label={`Retirer ${c.l}`} title="Retirer la colonne" onClick={event=>{event.stopPropagation();setAttributeColumns(columns=>withoutAttributeColumn(columns,c.k));}} className="float-right ml-1 mr-1 text-muted-foreground hover:text-foreground">×</button>}
               <span className="block truncate">{c.lock && <I d={ic.lock} c="inline w-3 h-3 mr-1"/>}{t(c.l)}{c.pending&&<span className="ml-1 text-[10px] font-normal text-subtle" title="Donnée pas encore servie par l’Analyzer">à venir</span>}{sort?.[0]===c.k && <span className="ml-1 text-foreground">{sort[1]>0?'↑':'↓'}</span>}</span>
               <span role="separator" aria-orientation="vertical" aria-label={`${t('Redimensionner')} ${t(c.l)}`} aria-valuenow={W(c)}
                 aria-valuemin={48} aria-valuemax={PINNED_SESSION_COLUMNS.includes(c.k)?280:800} tabIndex={0}

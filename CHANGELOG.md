@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.11.1 — 2026-12-09
+
+- Sessions Analyzer : « + Colonne d'attribut » dans le menu « Colonnes » (Interface → Protocole → Message → Attribut depuis `protocol_tree` de GET /sessions/catalog), valeurs par POST /sessions/attribute-values pour la page affichée (200 sessions au plus), « +N » si tronqué, « — » sans valeur, 503 rejoué après Retry-After, « attribut non affichable », retrait (×) et mémorisation avec les autres colonnes.
+
 ## 2.11.0 — 2026-12-09
 
 - Sessions Analyzer : sélecteur « Colonnes » à droite, groupes Cœur / Radio / Site (référentiel), nouvelles colonnes masquées par défaut, choix mémorisés dans le navigateur, « Tout afficher » / « Par défaut » et « — » pour les clés absentes, sans changement du design.

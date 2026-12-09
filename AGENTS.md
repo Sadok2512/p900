@@ -67,3 +67,4 @@ use the editor.
 - Library rows (Queries, Dashboards) share LibraryDataTable pieces: LibraryRatBadge (tone from conditionTone 'RAT'), LibraryVisibility and the query-run action style; never restyle a badge or row action per module, so both libraries stay identical.
 
 - Session column visibility uses analyzer/session-columns pure rules and a portaled shared dropdown; browser-only preferences never change query criteria or trigger API calls.
+- Session attribute columns use analyzer/session-attributes pure rules (catalogue cascade, response indexing, cell text) and are stored in the same browser preference as column visibility; they are neither sortable nor searchable because values exist only for the displayed page.

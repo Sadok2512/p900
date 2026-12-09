@@ -108,3 +108,7 @@
 # Sessions — sélecteur de colonnes
 - [x] Menu partagé, catégories Cœur / Radio / Site, préférences locales protégées, valeurs absentes et version minor 2.11.0.
 - [x] Tableau vérifié à 1269 × 677 sur une session simulée : valeurs API, « — », zéro explicite, Tout afficher, Par défaut et persistance après rechargement ; 29 tests ciblés réussis. Connexion réelle au lab non disponible dans ce contrôle.
+
+# Sessions — colonnes d'attribut
+- [x] « + Colonne d'attribut » (cascade depuis le catalogue), valeurs de la page affichée, +N, —, 503 rejoué, « attribut non affichable », retrait et mémorisation ; vérifié à 1269 × 677 sur réponses simulées.
+- [ ] Confirmer sur le lab la forme réelle de la réponse de /sessions/attribute-values (champ donnant N) : nécessite une session connectée.
