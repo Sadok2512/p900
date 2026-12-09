@@ -204,7 +204,8 @@ export async function requestFrom<T>(base: string, path: string, options: Reques
       const heavyWork = response.status === 503 && detail['code'] === 'HEAVY_WORK_IN_PROGRESS';
       const unavailable = response.status === 503 && options.retryUnavailable === true && unavailableRetries < 5;
       if (!(heavyWork && options.retryHeavyWork) && !unavailable) break;
-      if (!heavyWork) unavailableRetries += 1;
+      // Une publication en cours n'est attendue sans limite que si l'appelant l'a demandé (retryHeavyWork).
+      if (!(heavyWork && options.retryHeavyWork)) unavailableRetries += 1;
       const seconds = retryAfterSeconds(response);
       announcedRetry = true;
       options.onHeavyWorkRetry?.(seconds);

@@ -218,4 +218,10 @@ describe('2.6.4 rafraîchissement de fond', () => {
     expect(source).not.toMatch(/refetchInterval: [1-9]_000\b/);
     expect(source).not.toMatch(/refetchIntervalInBackground: true/);
   });
+  it('stops retrying a busy lab after five attempts when only retryUnavailable is set', async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ error: { code: 'HEAVY_WORK_IN_PROGRESS', message: 'busy' } }), { status: 503, headers: { 'Content-Type': 'application/json', 'Retry-After': '0' } }));
+    vi.stubGlobal('fetch', fetcher);
+    await expect(request('/sessions/attribute-values', { method: 'POST', body: {}, retryUnavailable: true })).rejects.toMatchObject({ code: 'HEAVY_WORK_IN_PROGRESS', status: 503 });
+    expect(fetcher).toHaveBeenCalledTimes(6);
+  });
 });
