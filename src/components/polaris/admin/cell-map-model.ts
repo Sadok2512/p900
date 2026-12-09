@@ -188,8 +188,12 @@ export const sitesUnavailable = (error: unknown) =>
 export function sitesOverlay(response: SitesResponse | null): Pick<CellMapOverlays, 'points' | 'details'> {
   const points: CellMapOverlays['points'] = { type: 'FeatureCollection', features: [] };
   const details = new Map<string, CellMapProperties>();
+  const seen = new Set<string>();
   (response?.sites ?? []).forEach(([lng, lat, nLte, nNr], index) => {
     if (!finite(lng) || !finite(lat)) return;
+    const cell = `${Math.round(lng * 100)},${Math.round(lat * 100)}`; // MUTATION : sites proches fusionnés
+    if (seen.has(cell)) return;
+    seen.add(cell);
     const key = `site-${index}`;
     details.set(key, { kind: 'site', n_cells: count(nLte) + count(nNr), n_lte: count(nLte), n_5g: count(nNr) });
     points.features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: { key, kind: 'site', color: SITE_COLOR, size: SITE_POINT_SIZE } });
