@@ -49,6 +49,7 @@ import { loadHidden, saveHidden, toggleHidden, isVisible, sanitizeHidden } from 
 import SubscriberJourney, { OtherSessions } from './analyzer/SubscriberJourney';
 import './analyzer/workspace.css';
 import GeoPanel from './analyzer/GeoPanel';
+import { invalidProcedureOutcome, invalidProcedureOutcomeMessage } from './query/outcome-criteria';
 import SessionQueryEditor, { SESSION_QUERY_BASE_COLUMN_KEYS, SESSION_QUERY_INTERFACE_COLUMNS, defaultQueryColumns } from './query/SessionQueryEditor';
 import { COLUMN_CATALOG, CATALOG_DEFAULT_KEYS, XDR_COLUMNS, catalogStatusLabel, interfaceEventsOf, orderXdrFirst } from '@/lib/polaris-ui/column-catalog';
 import { shortPseudo, groupBySubscriber } from './analyzer/subscriber';
@@ -1953,6 +1954,7 @@ function App({account}) {
   const editSaved = q => { const id='q'+Date.now(); const draft=savedDraft(q); setTabs(ts=>[...ts,{id,k:'Requête',n:q.n,conds:draft.conds,join:draft.join||'ET',mode:'edit',draft,serverQuery:q.server,demoOnly:demo}]); setTabId(id); setAview('tab'); };
   const sessionRequestError = error => setRequestError(error.code==='SESSION_FILTER_CACHE_WARMING'
     ? (lang==='en'?'The index is rebuilding. Try again in a minute.':'Index en cours de reconstruction. Réessayez dans une minute.')
+    : invalidProcedureOutcome(error) ? invalidProcedureOutcomeMessage(error,lang==='en')
     : error.message);
   const runSaved = q => {
     if(libraryExecution.current!==null||sessionFilter.isPending) return;

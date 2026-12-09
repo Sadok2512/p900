@@ -51,5 +51,13 @@ export const outcomeLabel = (outcome: string | undefined, english = false) => {
   const found = PROCEDURE_OUTCOMES.find(item => item[0] === outcome) ?? PROCEDURE_OUTCOMES[0];
   return found[english ? 2 : 1];
 };
+/** Refus 400 INVALID_PROCEDURE_OUTCOME : le message du serveur est repris tel quel, les autres critères restent en place. */
+export const invalidProcedureOutcome = (error: unknown) => !!error && typeof error === 'object' && (error as { code?: unknown }).code === 'INVALID_PROCEDURE_OUTCOME';
+export const invalidProcedureOutcomeMessage = (error: unknown, english = false) => {
+  const detail = error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string' ? (error as { message: string }).message : '';
+  const head = english ? 'The Analyzer rejected a procedure outcome (INVALID_PROCEDURE_OUTCOME)' : "L'Analyzer a refusé l'issue d'une procédure (INVALID_PROCEDURE_OUTCOME)";
+  const tail = english ? 'The other criteria are unchanged.' : 'Les autres critères sont conservés.';
+  return `${head}${detail && detail !== 'INVALID_PROCEDURE_OUTCOME' ? ` : ${detail}` : ''}. ${tail}`;
+};
 /** Une route absente (404) : le critère Procédure demande un Analyzer plus récent. */
 export const proceduresUnsupported = (error: unknown) => !!error && typeof error === 'object' && (error as { status?: unknown }).status === 404;

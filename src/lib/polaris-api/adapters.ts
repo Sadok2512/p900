@@ -270,8 +270,8 @@ export function filterBody(d: Draft) {
   for (const c of d.conds) if (c[0] === 'Interface' && c[1]) (criteria as Record<string, unknown>[]).push({ interface: c[1], message: '', op: 'eq' });
   // 2.12.0 — une cause choisie dans la liste servie garde son domaine (c[3]).
   const causes = d.conds.filter(c => c[0] === 'Cause' && c[1]).map(c => ({ ...(c[3] ? { domain: c[3] } : {}), value: c[1] }));
-  // 2.12.0 — procédures : nom et issue (success, failure, all).
-  const procedures = d.conds.filter(c => c[0] === 'Procédure' && c[1]).map(c => ({ name: c[1], outcome: c[3] || 'all' }));
+  // 2.12.1 — procédures : le nom tel que servi, et l'issue seulement pour success / failure ; « toutes » n'envoie que le nom.
+  const procedures = d.conds.filter(c => c[0] === 'Procédure' && c[1]).map(c => ({ name: c[1], ...(c[3] === 'success' || c[3] === 'failure' ? { outcome: c[3] } : {}) }));
   const failuresOnly = d.conds.some(c => c[0] === 'Résultat' && /échec|failed|failure/i.test(c[1] ?? ''));
   const identity = d.conds.find(c => c[0] === 'IMSI' && c[1]);
   if (criteria.length) body['criteria'] = criteria;

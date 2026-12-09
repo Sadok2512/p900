@@ -132,4 +132,5 @@
 
 # Query Builder — Procédure · Résultat · Cause (2.12.0)
 - [x] 4e onglet, envoi procedures / failures_only / causes avec ET/OU, notice 404 « Analyzer 2.64.0 » ; tests et contrôle navigateur sur réponses simulées.
-- [ ] Confirmer les valeurs exactes de `outcome` attendues par l'Analyzer (success / failure / all utilisées) et vérifier sur le lab connecté.
+- [x] `outcome` confirmé (2.12.1) : success / failure, « toutes » sans `outcome` ; refus INVALID_PROCEDURE_OUTCOME affiché.
+- [ ] Vérifier sur le lab connecté (attend une session sur le lab).

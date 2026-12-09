@@ -352,6 +352,26 @@ describe('main screens with simulated REST responses',()=>{
         causes:[{domain:'NGAP',value:'radioNetwork/unspecified'}],combinator:'or'}));
     } finally { delete payloads['/sessions/available_procedures']; payloads['/sessions/available_causes']=['#27']; }
   },10000);
+  it('2.12.1 — « toutes » sends only the name, and INVALID_PROCEDURE_OUTCOME is shown without blocking the query', async()=>{
+    payloads['/sessions/available_procedures']=[{name:'Registration',sessions:4}];
+    const base=fetcher.getMockImplementation();
+    fetcher.mockImplementation(async (url: string, init?: RequestInit) => String(url)==='/api/v1/sessions/filter'&&init?.method==='POST'
+      ? new Response(JSON.stringify({error:{code:'INVALID_PROCEDURE_OUTCOME',message:'unknown outcome'}}),{status:400,headers:{'Content-Type':'application/json'}})
+      : base ? base(url,init) : Promise.reject(new Error("Missing fetch implementation")));
+    try {
+      open('sessions');fireEvent.click(newQueryButton());
+      fireEvent.click(screen.getByRole('tab',{name:'Procédure · Résultat · Cause'}));
+      fireEvent.click(await screen.findByRole('button',{name:/^Registration/}));
+      const execute=screen.getByRole('button',{name:'Exécuter'});
+      fireEvent.click(execute);
+      const alert=await screen.findByText(/INVALID_PROCEDURE_OUTCOME/);
+      expect(alert).toHaveTextContent('unknown outcome');
+      const call=fetcher.mock.calls.find(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options?.method==='POST');
+      expect(JSON.parse(String(call?.[1]?.body)).procedures).toEqual([{name:'Registration'}]);
+      expect(screen.getByRole('tab',{name:'Procédure · Résultat · Cause'})).toBeInTheDocument();
+      await waitFor(()=>expect(execute).toBeEnabled());
+    } finally { if(base)fetcher.mockImplementation(base); delete payloads['/sessions/available_procedures']; }
+  },10000);
   it('2.12.0 — a 404 on available_procedures shows the Analyzer 2.64.0 notice and offers no procedure', async()=>{
     const base=fetcher.getMockImplementation();
     fetcher.mockImplementation(async (url: string, init?: RequestInit) => String(url).includes('/sessions/available_procedures')

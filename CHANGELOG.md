@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.12.1 — 2026-12-09
+
+- Query Builder Analyzer : une procédure « toutes » n'envoie que `{name}` (sans `outcome`) ; `outcome` vaut `success` ou `failure` en minuscules, `name` reprend le libellé servi. Un refus 400 `INVALID_PROCEDURE_OUTCOME` est affiché avec le message du serveur, les autres critères restent en place.
+
 ## 2.12.0 — 2026-12-09
 
 - Query Builder Analyzer : 4e onglet « Procédure · Résultat · Cause ». Procédures depuis GET /sessions/available_procedures (nom, nombre de sessions) avec l'issue réussie / en échec / toutes, envoyées en `procedures:[{name,outcome}]` ; « Échec » envoie `failures_only:true` ; causes depuis GET /sessions/available_causes, envoyées en `causes:[{domain,value}]`. Ces critères se combinent en ET/OU avec les autres. Si la route des procédures répond 404 : « Disponible avec l'Analyzer 2.64.0 » et critère désactivé.

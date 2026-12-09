@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { filterBody, querySupport } from '@/lib/polaris-api';
 import { serverQueryDraft } from '@/lib/saved-query-api';
-import { availableCauses, availableProcedures, causeCondition, procedureCondition, proceduresUnsupported, FAILURE_CONDITION } from './outcome-criteria';
+import { availableCauses, availableProcedures, causeCondition, procedureCondition, proceduresUnsupported, invalidProcedureOutcome, invalidProcedureOutcomeMessage, FAILURE_CONDITION } from './outcome-criteria';
 
 describe('Procédure · Résultat · Cause criteria', () => {
   it('reads procedure names and session counts without inventing a count', () => {
@@ -16,7 +16,7 @@ describe('Procédure · Résultat · Cause criteria', () => {
     const conds = [procedureCondition('Registration', 'failure'), procedureCondition('Handover', 'all'), FAILURE_CONDITION, causeCondition({ domain: 'NGAP', value: 'radioNetwork/unspecified' })];
     expect(querySupport({ conds, join: 'OU' }, false)).toBeNull();
     expect(filterBody({ conds, join: 'OU' })).toEqual({
-      procedures: [{ name: 'Registration', outcome: 'failure' }, { name: 'Handover', outcome: 'all' }],
+      procedures: [{ name: 'Registration', outcome: 'failure' }, { name: 'Handover' }],
       failures_only: true,
       causes: [{ domain: 'NGAP', value: 'radioNetwork/unspecified' }],
       combinator: 'or',
@@ -34,6 +34,18 @@ describe('Procédure · Résultat · Cause criteria', () => {
     const draft = serverQueryDraft(body);
     expect(draft.conds).toEqual([['Cause', 'x', '=', 'NGAP'], ['Procédure', 'Registration', '=', 'failure'], ['Résultat', 'Échec']]);
     expect(filterBody(draft)).toEqual(body);
+  });
+  it('reads an absent outcome back as « toutes » and sends it again without outcome', () => {
+    const body = { procedures: [{ name: 'PDU Session Establishment' }], combinator: 'and' };
+    const draft = serverQueryDraft(body);
+    expect(draft.conds).toEqual([['Procédure', 'PDU Session Establishment', '=', 'all']]);
+    expect(filterBody(draft)).toEqual(body);
+  });
+  it('recognises INVALID_PROCEDURE_OUTCOME and keeps the server message', () => {
+    const error = { status: 400, code: 'INVALID_PROCEDURE_OUTCOME', message: "outcome must be 'success' or 'failure'" };
+    expect(invalidProcedureOutcome(error)).toBe(true);
+    expect(invalidProcedureOutcome({ status: 400, code: 'INVALID_FILTER' })).toBe(false);
+    expect(invalidProcedureOutcomeMessage(error)).toBe("L'Analyzer a refusé l'issue d'une procédure (INVALID_PROCEDURE_OUTCOME) : outcome must be 'success' or 'failure'. Les autres critères sont conservés.");
   });
   it('treats only a 404 as « available with a newer Analyzer »', () => {
     expect(proceduresUnsupported({ status: 404 })).toBe(true);
