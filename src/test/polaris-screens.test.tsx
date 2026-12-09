@@ -247,6 +247,16 @@ describe('main screens with simulated REST responses',()=>{
     expect(fetcher.mock.calls.filter(([url])=>String(url).includes('/dissect'))).toEqual([]);
     delete payloads['/packets/c1/45/decoded'];
   });
+  it('2.11.4 — Inspector does not call /packets automatically and hides the « Paquets : N » line', async()=>{
+    open('sessions'); fireEvent.click(newQueryButton());
+    await executeQuery();
+    await screen.findAllByText('Registration Accept');
+    const panel=await screen.findByRole('complementary',{name:'Décodage'});
+    fireEvent.click(within(panel).getByRole('button',{name:'Preuves'}));
+    await within(panel).findByText(/event_id/);
+    expect(within(panel).queryByText(/Paquets\s*:/)).not.toBeInTheDocument();
+    expect(fetcher.mock.calls.filter(([url])=>/\/packets(?:\?|$)/.test(String(url)))).toEqual([]);
+  });
   it('2.8.21 — an authentication message shows « Payload masqué », not an error (cœur #13 7381796968)', async()=>{
     const base=fetcher.getMockImplementation();
     fetcher.mockImplementation(async (url: string, init?: RequestInit) => String(url).includes('/decoded')

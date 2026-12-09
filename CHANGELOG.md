@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.11.4 — 2026-12-09
+
+- Inspecteur Analyzer : suppression de l'appel automatique à `/packets` (`usePackets`) à chaque sélection de message ainsi que de la ligne « Paquets : N » dans l'onglet Preuves.
+
 ## 2.11.3 — 2026-12-09
 
 - Sessions Analyzer : l'ancien panneau « Gérer les colonnes » du menu ⋯ est fusionné dans le menu « Colonnes », puis supprimé. Chaque colonne a une icône « figer à gauche » ; les colonnes de la vue xDR ont leur catégorie « xDR » ; les anciennes colonnes de protocole d'une requête deviennent des colonnes d'attribut (même source, même occurrence, sans doublon). Les choix de l'ancien panneau (colonnes figées, ordre, colonnes masquées) sont repris au premier chargement, puis les anciennes clés du navigateur sont effacées. Limite : une ancienne colonne de protocole convertie n'est plus triable ni cherchable, comme toute colonne d'attribut.
