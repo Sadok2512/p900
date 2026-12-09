@@ -38,4 +38,12 @@ describe('oiran-api 2.19 query contract', () => {
     expect(fetcher).toHaveBeenCalledWith('/api/v1/sessions/columns', expect.objectContaining({ method: 'POST', body: JSON.stringify(body) }));
     expect(fetcher.mock.calls.some(([url]) => String(url).includes('/sessions/filter'))).toBe(false);
   });
+  it('retries the column request while the lab is publishing instead of failing', async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 'HEAVY_WORK_IN_PROGRESS', message: 'busy' } }), { status: 503, headers: { 'Content-Type': 'application/json', 'Retry-After': '0' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: [], meta: {} }), { headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetcher);
+    await expect(fetchSessionColumns({ session_ids: ['session-test'], columns: [], fields: [] })).resolves.toMatchObject({ data: [] });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
 });
