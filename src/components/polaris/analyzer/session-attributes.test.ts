@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attributeCellText, attributeColumnKey, attributeColumnTitle, attributeOptions, attributeValuesBySession, withAttributeColumn, withoutAttributeColumn, type AttributeState } from './session-attributes';
+import { attributeCellText, attributeCellTitle, attributeColumnKey, attributeColumnTitle, attributeOptions, attributeValuesBySession, withAttributeColumn, withoutAttributeColumn, type AttributeState } from './session-attributes';
 import { readAttributeColumns, readColumnVisibility, saveColumnVisibility } from './session-columns';
 
 const column = { interface: 'N2', protocol: 'NGAP', message: 'InitialUEMessage', param_path: 'cause.radio' };
@@ -19,15 +19,18 @@ describe('Sessions attribute columns', () => {
   it('titles a column « Message · Attribut »', () => {
     expect(attributeColumnTitle(column)).toBe('InitialUEMessage · cause.radio');
   });
-  it('joins values with a comma, adds +N when truncated and — without a value', () => {
-    const state = ready([{ session_id: 's1', values: ['a', 'b'], truncated: true, total: 5 }, { session_id: 's2', values: [0], truncated: false }, { session_id: 's3', values: [] }]);
-    expect(attributeCellText(state, 's1')).toBe('a, b +3');
+  it('joins values with a comma, adds +N from distinct_total only when truncated, and — without a value', () => {
+    const state = ready({ s1: { values: ['a', 'b', 'c', 'd', 'e'], distinct_total: 8, occurrences: 23, truncated: true }, s2: { values: [0], distinct_total: 4, occurrences: 9, truncated: false }, s3: { values: [], distinct_total: 0, occurrences: 0, truncated: false } });
+    expect(attributeCellText(state, 's1')).toBe('a, b, c, d, e +3');
     expect(attributeCellText(state, 's2')).toBe('0');
     expect(attributeCellText(state, 's3')).toBe('—');
     expect(attributeCellText(state, 'absent')).toBe('—');
   });
-  it('never invents a remaining count the server did not send', () => {
-    expect(attributeCellText(ready({ s1: { values: ['a'], truncated: true } }), 's1')).toBe('a +…');
+  it('shows occurrences in the tooltip only and never uses them for N', () => {
+    const state = ready({ s1: { values: ['a'], occurrences: 23, truncated: true } });
+    expect(attributeCellText(state, 's1')).toBe('a +…');
+    expect(attributeCellTitle(state, 's1')).toBe('a +… · 23 occurrences');
+    expect(attributeCellTitle(state, 'absent')).toBe('—');
   });
   it('shows « attribut non affichable » for ATTRIBUTE_NOT_DISPLAYABLE', () => {
     expect(attributeCellText({ status: 'not-displayable', values: {} }, 's1')).toBe('attribut non affichable');

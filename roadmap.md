@@ -111,4 +111,5 @@
 
 # Sessions — colonnes d'attribut
 - [x] « + Colonne d'attribut » (cascade depuis le catalogue), valeurs de la page affichée, +N, —, 503 rejoué, « attribut non affichable », retrait et mémorisation ; vérifié à 1269 × 677 sur réponses simulées.
-- [ ] Confirmer sur le lab la forme réelle de la réponse de /sessions/attribute-values (champ donnant N) : nécessite une session connectée.
+- [x] Contrat confirmé par l'utilisateur : réponse indexée par session, N = distinct_total − valeurs reçues si truncated, occurrences en infobulle seulement.
+- [ ] Vérifier les colonnes d'attribut sur le lab avec une session connectée.

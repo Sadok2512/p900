@@ -37,7 +37,7 @@ import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
 import SessionColumnSelector from './analyzer/SessionColumnSelector';
 import { SESSION_EXTRA_KEYS, sessionColumnValue, columnIsVisible, readColumnVisibility, saveColumnVisibility, readAttributeColumns } from './analyzer/session-columns';
-import { attributeColumnKey, attributeColumnTitle, attributeCellText, withAttributeColumn, withoutAttributeColumn } from './analyzer/session-attributes';
+import { attributeColumnKey, attributeColumnTitle, attributeCellText, attributeCellTitle, withAttributeColumn, withoutAttributeColumn } from './analyzer/session-attributes';
 import { useSessionAttributeValues } from './analyzer/useSessionAttributeValues';
 import ProbeTypeBadge from './analyzer/ProbeTypeBadge';
 import Administration from './admin/Administration';
@@ -537,7 +537,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   const [attributeColumns,setAttributeColumns] = useState([]);
   // Les cellules lisent l'état courant des valeurs au rendu ; les identifiants de la page ne sont connus que plus bas.
   const attributeStates = useRef({});
-  const attributeGridCols = useMemo(()=>attributeColumns.map(column=>{const key=attributeColumnKey(column);return {k:key,l:attributeColumnTitle(column),g:'attribute',w:200,attributeColumn:column,v:r=>attributeCellText(attributeStates.current[key],String(r.session_id??r.id))};}),[attributeColumns]);
+  const attributeGridCols = useMemo(()=>attributeColumns.map(column=>{const key=attributeColumnKey(column);return {k:key,l:attributeColumnTitle(column),g:'attribute',w:200,attributeColumn:column,v:r=>attributeCellText(attributeStates.current[key],String(r.session_id??r.id)),tip:r=>attributeCellTitle(attributeStates.current[key],String(r.session_id??r.id))};}),[attributeColumns]);
   useEffect(()=>{try{setColumnChoices(readColumnVisibility(localStorage));setAttributeColumns(readAttributeColumns(localStorage));}catch{}setColumnChoicesReady(true);},[]);
   useEffect(()=>{if(columnChoicesReady){try{saveColumnVisibility(localStorage,columnChoices,attributeColumns);}catch{}}},[columnChoices,attributeColumns,columnChoicesReady]);
   const [columnLayout,setColumnLayout] = useState(readSessionColumns);
@@ -813,7 +813,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
                     const pinned = k<pinnedCount;
                     const value = c.t?c.t(r):c.v(r);
                     const copyable = (c.k==='num' && clickable) || (['sub','ue'].includes(c.k) && value && value!=='—' && value!=='masqué');
-                    return <td key={c.k} title={c.pending?'Donnée pas encore servie par l’Analyzer':String(value??'')} style={pinned?{left:pinnedOffsets.get(c.k)}:undefined} className={`h-7 overflow-hidden px-2 border-b border-border-subtle ${c.mono?'font-mono text-[11.5px]':''} ${pinned?'sticky z-10':''} ${k===pinnedCount-1?'analyzer-frozen-edge':''} ${['dur','comp'].includes(c.k)?'text-right tabular-nums':''} ${c.pending?'text-subtle':'text-foreground'}`}>
+                    return <td key={c.k} title={c.pending?'Donnée pas encore servie par l’Analyzer':c.tip?c.tip(r):String(value??'')} style={pinned?{left:pinnedOffsets.get(c.k)}:undefined} className={`h-7 overflow-hidden px-2 border-b border-border-subtle ${c.mono?'font-mono text-[11.5px]':''} ${pinned?'sticky z-10':''} ${k===pinnedCount-1?'analyzer-frozen-edge':''} ${['dur','comp'].includes(c.k)?'text-right tabular-nums':''} ${c.pending?'text-subtle':'text-foreground'}`}>
                       <span className={copyable?'flex min-w-0 items-center gap-1':'block truncate'}><span className="block min-w-0 truncate">{cell(c,r)}</span>{copyable&&<CopyValue key={String(value)} value={String(value)} label={c.k==='num'?'Copier l’identifiant de session':c.k==='ue'?'Copier l’identifiant UE':'Copier l’abonné'}/>}</span>
                     </td>;
                   })}

@@ -3,7 +3,7 @@
  *  POST /sessions/attribute-values ; rien n'est déduit ni inventé ici. */
 export type AttributeColumn = { interface: string; protocol: string; message: string; param_path: string };
 export type AttributeSelection = Partial<AttributeColumn>;
-export type AttributeEntry = { values: unknown[]; truncated: boolean; remaining: number | null };
+export type AttributeEntry = { values: unknown[]; truncated: boolean; remaining: number | null; occurrences: number | null };
 export type AttributeValues = Record<string, AttributeEntry>;
 export type AttributeState = { status: 'loading' | 'ready' | 'not-displayable' | 'error'; values: AttributeValues };
 export const ATTRIBUTE_SESSION_LIMIT = 200;
@@ -42,39 +42,17 @@ export function attributeOptions(catalog: unknown, selection: AttributeSelection
   };
 }
 
-const count = (node: Rec, keys: string[]): number | null => {
-  for (const key of keys) { const value = node[key]; if (typeof value === 'number' && Number.isFinite(value) && value >= 0) return value; }
-  return null;
-};
-function entry(value: unknown, truncatedByDefault: boolean): AttributeEntry | null {
-  if (Array.isArray(value)) return { values: value, truncated: truncatedByDefault, remaining: null };
-  const node = rec(value);
-  if (!node) return null;
-  const values = Array.isArray(node['values']) ? node['values'] : [];
-  const truncated = typeof node['truncated'] === 'boolean' ? node['truncated'] : truncatedByDefault;
-  const total = count(node, ['total', 'count', 'value_count', 'distinct_count']);
-  const remaining = count(node, ['remaining', 'more', 'omitted']) ?? (total !== null && total > values.length ? total - values.length : null);
-  return { values, truncated, remaining };
-}
-/** Indexe la réponse par session. Accepte une liste d'objets portant `session_id`
- *  ou un objet indexé par identifiant, éventuellement sous `sessions`/`values`/`results`. */
+const count = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+/** Contrat : `{ "<session_id>": { values, distinct_total, occurrences, truncated } }`.
+ *  N vient de `distinct_total` seulement ; `occurrences` compte aussi les doublons. */
 export function attributeValuesBySession(data: unknown): AttributeValues {
-  const root = rec(data);
-  const truncated = root?.['truncated'] === true;
-  const source = Array.isArray(data) ? data : root ? root['sessions'] ?? root['results'] ?? root['items'] ?? root['values'] ?? root : null;
   const out: AttributeValues = {};
-  if (Array.isArray(source)) {
-    for (const item of list(source)) {
-      const id = item['session_id'] ?? item['id'];
-      const parsed = entry(item, truncated);
-      if ((typeof id === 'string' || typeof id === 'number') && parsed) out[String(id)] = parsed;
-    }
-  } else {
-    for (const [id, value] of Object.entries(rec(source) ?? {})) {
-      if (source === root && id === 'truncated') continue;
-      const parsed = entry(value, truncated);
-      if (parsed) out[id] = parsed;
-    }
+  for (const [id, value] of Object.entries(rec(data) ?? {})) {
+    const node = rec(value);
+    if (!node) continue;
+    const values = Array.isArray(node['values']) ? node['values'] : [];
+    const distinct = count(node['distinct_total']);
+    out[id] = { values, truncated: node['truncated'] === true, remaining: distinct !== null && distinct > values.length ? distinct - values.length : null, occurrences: count(node['occurrences']) };
   }
   return out;
 }
@@ -94,4 +72,10 @@ export function attributeCellText(state: AttributeState | undefined, sessionId: 
   const shown = item ? item.values.map(display).filter(Boolean) : [];
   if (!item || !shown.length) return '—';
   return `${shown.join(', ')}${item.truncated ? ` +${item.remaining ?? '…'}` : ''}`;
+}
+/** Infobulle : le texte de la cellule, plus le nombre d'occurrences quand le serveur le donne. */
+export function attributeCellTitle(state: AttributeState | undefined, sessionId: string): string {
+  const shown = attributeCellText(state, sessionId);
+  const occurrences = state?.status === 'ready' ? state.values[sessionId]?.occurrences : null;
+  return occurrences == null ? shown : `${shown} · ${occurrences} occurrence${occurrences > 1 ? 's' : ''}`;
 }
