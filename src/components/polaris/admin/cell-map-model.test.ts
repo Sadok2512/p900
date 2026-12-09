@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CELL_LEVEL_ZOOM, FRANCE_BOUNDS, MIXED_COLOR, SITE_COLOR, SITE_LEVEL_ZOOM, TECHNOLOGY_COLORS, franceOpening, technologyLabel,
+  CELL_LEVEL_ZOOM, FRANCE_BOUNDS, MIXED_COLOR, SITE_COLOR, SITE_LEVEL_ZOOM, TECHNOLOGY_COLORS, franceOpening, shouldLoadCells, sitesOverlay, sitesStatus, sitesUnavailable, technologyLabel,
   bboxParam, beamRadiusMeters, cellMapOverlays, cellMapSheet, cellMapStatus, requestZoom, sectorCoords, technologyParam,
   type CellMapResponse,
 } from './cell-map-model';
@@ -105,8 +105,8 @@ describe('cell-reference map model', () => {
     expect(cellMapSheet({ kind: 'cell', technology: '5G', mcc: '208', mnc: '01', gnb_id: 100, nci: 1638407, cell_id: 7, azimuth: 0, height: null, vendor: 'VendorA', plaque: '', city: 'VilleA' })).toEqual([
       ['Technologie', '5G'], ['PLMN', '208-01'], ['gNB / eNB', '100'], ['NCI / ECI', '1638407'], ['Cell ID', '7'], ['Azimut (°)', '0'], ['Constructeur', 'VendorA'], ['Ville', 'VilleA'],
     ]);
-    expect(cellMapSheet({ kind: 'cluster', n_cells: 10, n_sites: 3, n_5g: 4, n_lte: 6 })).toEqual([['Sites', '3'], ['Cellules', '10'], ['5G', '4'], ['LTE', '6']]);
-    expect(cellMapSheet({ kind: 'site', n_cells: 6, n_5g: 0, n_lte: 6 })).toEqual([['Cellules', '6'], ['5G', '0'], ['LTE', '6']]);
+    expect(cellMapSheet({ kind: 'cluster', n_cells: 10, n_sites: 3, n_5g: 4, n_lte: 6 })).toEqual([['Sites', '3'], ['Cellules', '10'], ['NR', '4'], ['LTE', '6']]);
+    expect(cellMapSheet({ kind: 'site', n_cells: 6, n_5g: 0, n_lte: 6 })).toEqual([['Cellules', '6'], ['NR', '0'], ['LTE', '6']]);
   });
 
   // 2.10.102 (demande Sadok, ANR2 OIRAN-POLARIS #14 7543780880)
@@ -126,5 +126,31 @@ describe('cell-reference map model', () => {
     expect(technologyLabel('5G')).toBe('NR');
     expect(technologyLabel('LTE')).toBe('LTE');
     expect(new Set([SITE_COLOR, MIXED_COLOR, TECHNOLOGY_COLORS.LTE, TECHNOLOGY_COLORS['5G']]).size).toBe(4);
+  });
+
+  // 2.10.103 (demande Sadok, ANR2 OIRAN-POLARIS #14 7544008020)
+  it('draws one marker per site served by /sites, never merged, with its LTE / NR counts', () => {
+    const overlays = sitesOverlay({ sites: [[2.1, 48.1, 2, 1], [2.1001, 48.1001, 1, 0], [9.16, 41.39, 0, 3]], n_total: 3, n_returned: 3, truncated: false, reason: null, snapshot_id: 's' });
+    expect(overlays.points.features).toHaveLength(3);
+    expect(overlays.points.features.map(feature => feature.properties['color'])).toEqual([SITE_COLOR, SITE_COLOR, SITE_COLOR]);
+    expect(overlays.details.get('site-0')).toEqual({ kind: 'site', n_cells: 3, n_lte: 2, n_5g: 1 });
+    expect(sitesOverlay(null).points.features).toHaveLength(0);
+  });
+  it('says how many sites are shown and when the list is partial', () => {
+    const base = { n_returned: 3, truncated: false, reason: null, snapshot_id: 's', sites: [] as Array<[number, number, number, number]> };
+    expect(sitesStatus({ ...base, n_total: 3 })).toBe('3 sites dans la zone');
+    expect(sitesStatus({ ...base, n_total: 0, reason: 'empty_bbox' })).toBe('Aucun site dans cette zone.');
+    expect(sitesStatus({ ...base, n_total: 300000, n_returned: 250000, truncated: true })).toMatch(/^Affichage partiel : 250\s000 sites sur 300\s000\./);
+    expect(sitesStatus({ ...base, n_total: 0, reason: 'no_active_snapshot' })).toMatch(/Aucun référentiel actif/);
+  });
+  it('asks for cells and sectors from the cell zoom only, sites at every zoom', () => {
+    expect(shouldLoadCells(CELL_LEVEL_ZOOM - 0.01)).toBe(false);
+    expect(shouldLoadCells(CELL_LEVEL_ZOOM)).toBe(true);
+    expect(shouldLoadCells(5)).toBe(false);
+  });
+  it('falls back to /cells only when the Analyzer has no /sites (404)', () => {
+    expect(sitesUnavailable({ status: 404, code: 'NOT_FOUND' })).toBe(true);
+    expect(sitesUnavailable({ status: 500 })).toBe(false);
+    expect(sitesUnavailable(new Error('network'))).toBe(false);
   });
 });
