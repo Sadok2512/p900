@@ -6,7 +6,7 @@ import '../analyzer/GeoPanel.css';
 import { request } from '@/lib/polaris-api';
 import { geoBasemap } from '../analyzer/geo-basemaps';
 import {
-  FETCH_DEBOUNCE_MS, FRANCE_CENTER, MAP_INITIAL_ZOOM, MAP_MIN_ZOOM, MAX_FEATURES, MOVING_RETRY_MS, TECHNOLOGIES, TECHNOLOGY_COLORS,
+  FETCH_DEBOUNCE_MS, MAP_MIN_ZOOM, MAX_FEATURES, MOVING_RETRY_MS, SITE_COLOR, TECHNOLOGIES, TECHNOLOGY_COLORS, franceOpening, technologyLabel,
   bboxParam, cellMapOverlays, cellMapSheet, cellMapStatus, requestZoom, technologyParam,
   type CellMapProperties, type CellMapResponse, type CellTechnology,
 } from './cell-map-model';
@@ -43,7 +43,7 @@ export default function CellReferenceMap() {
     if (!box.current) return;
     const basemap = geoBasemap('street');
     const map = new maplibregl.Map({
-      container: box.current, style: basemap.style, center: FRANCE_CENTER, zoom: MAP_INITIAL_ZOOM, minZoom: MAP_MIN_ZOOM,
+      container: box.current, style: basemap.style, ...franceOpening(box.current.clientWidth, box.current.clientHeight), minZoom: MAP_MIN_ZOOM,
       attributionControl: { compact: false },
       // OSM requires a referrer. Send only the origin, scoped to its tile endpoint.
       transformRequest: url => url.startsWith('https://tile.openstreetmap.org/') ? { url, referrerPolicy: 'strict-origin' } : { url },
@@ -146,8 +146,9 @@ export default function CellReferenceMap() {
       {TECHNOLOGIES.map(technology => <label key={technology} className="inline-flex items-center gap-1.5">
         <input type="checkbox" checked={technologies.includes(technology)} onChange={() => toggle(technology)}/>
         <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: TECHNOLOGY_COLORS[technology] }}/>
-        {technology}
+        {technologyLabel(technology)}
       </label>)}
+      <span className="inline-flex items-center gap-1.5 text-muted-foreground"><span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full border-2 border-white" style={{ background: SITE_COLOR }}/>Sites</span>
       <span role="status" className={status.error ? 'text-danger' : 'text-muted-foreground'}>{status.loading ? 'Chargement…' : message}</span>
     </div>
     <div className="relative h-[560px] overflow-hidden rounded-md border border-border">

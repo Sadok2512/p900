@@ -8,7 +8,18 @@ import type { Feature, FeatureCollection, Point, Polygon } from 'geojson';
  */
 export const FRANCE_CENTER: [number, number] = [2.4, 46.6];
 export const MAP_INITIAL_ZOOM = 5;
-export const MAP_MIN_ZOOM = 4;
+export const MAP_MIN_ZOOM = 3;
+/**
+ * 2.10.102 (demande Sadok, ANR2 OIRAN-POLARIS #14 7543780880) — France
+ * métropolitaine, Corse comprise ([ouest, sud], [est, nord]). Les deux cartes
+ * s'ouvrent sur cette emprise, ajustée à la taille de l'écran (`fitBounds`).
+ */
+export const FRANCE_BOUNDS: [[number, number], [number, number]] = [[-5.3, 41.3], [9.7, 51.2]];
+/** Options d'ouverture d'une carte MapLibre : l'emprise France, sans centre ni zoom fixes. */
+export function franceOpening(width: number, height: number) {
+  const padding = Math.max(0, Math.min(24, width / 10, height / 10));
+  return { bounds: FRANCE_BOUNDS, fitBoundsOptions: { padding } };
+}
 /** Map zoom from which one point per site is requested. */
 export const SITE_LEVEL_ZOOM = 11;
 /** Map zoom from which cells and their sectors are requested. */
@@ -19,8 +30,13 @@ export const MOVING_RETRY_MS = 100;
 export const SECTOR_APERTURE_DEG = 60;
 export const TECHNOLOGIES = ['5G', 'LTE'] as const;
 export type CellTechnology = (typeof TECHNOLOGIES)[number];
-export const TECHNOLOGY_COLORS: Record<CellTechnology, string> = { '5G': '#7C3AED', LTE: '#F39C12' };
-export const MIXED_COLOR = '#2563EB';
+// 2.10.102 — LTE en ambre, NR en bleu (cellules et secteurs) ; les sites et
+// regroupements gardent un style à part, neutre ; une cellule sans technologie
+// connue est grise.
+export const TECHNOLOGY_COLORS: Record<CellTechnology, string> = { '5G': '#2563EB', LTE: '#F59E0B' };
+export const SITE_COLOR = '#334155';
+export const MIXED_COLOR = '#6B7280';
+export const technologyLabel = (technology: CellTechnology) => technology === '5G' ? 'NR' : technology;
 
 export type CellMapAggregation = 'cluster' | 'site' | 'cell';
 export type CellMapProperties = Record<string, unknown>;
@@ -105,11 +121,9 @@ export function technologyColor(technology: unknown): string {
   return MIXED_COLOR;
 }
 
-function groupColor(properties: CellMapProperties): string {
-  const nr = count(properties['n_5g']), lte = count(properties['n_lte']);
-  if (nr > 0 && lte === 0) return TECHNOLOGY_COLORS['5G'];
-  if (lte > 0 && nr === 0) return TECHNOLOGY_COLORS.LTE;
-  return MIXED_COLOR;
+// 2.10.102 — un site ou un regroupement n'est pas une cellule : couleur neutre, à part.
+function groupColor(_properties: CellMapProperties): string {
+  return SITE_COLOR;
 }
 
 /** Sources drawn on the map for one Analyzer response at the current map zoom. */

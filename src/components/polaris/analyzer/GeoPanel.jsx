@@ -184,7 +184,8 @@ export default function GeoPanel({ s, msg, setMsg, onHide, focus, onFocus, fulls
         <Icon label="Zoom arrière" glyph={Minus} onClick={() => api.current?.zoom(-1)}/>
       </div>
     </div>
-    {!localState?.point&&shown.length > 0 && <div className="geo-legend" aria-label="Légende cartographique">
+    {/* 2.10.102 — la légende LTE / NR / Sites suit aussi les couches du référentiel, même sans point de session. */}
+    {!localState?.point&&(shown.length > 0 || reference.sites || reference.technologies.length > 0) && <div className="geo-legend" aria-label="Légende cartographique">
       {Object.entries(LAYERS).filter(([key]) => available[key] && key!=='labels' && layers[key] !== false).map(([key, label]) => <span key={key}><i data-layer={key}/>{label}</span>)}
     </div>}
     {expanded && <div role="separator" aria-label="Hauteur du contexte session" aria-orientation="horizontal"

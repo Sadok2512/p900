@@ -6,12 +6,13 @@ import type { GeoPoint } from './geo';
 import type { Feature, FeatureCollection, LineString, Polygon } from 'geojson';
 import { request } from '@/lib/polaris-api';
 import {
-  FETCH_DEBOUNCE_MS, MAX_FEATURES, MOVING_RETRY_MS, bboxParam, cellMapOverlays, cellMapStatus, technologyParam,
+  FETCH_DEBOUNCE_MS, MAX_FEATURES, MOVING_RETRY_MS, TECHNOLOGY_COLORS, bboxParam, cellMapOverlays, cellMapStatus, franceOpening, technologyParam,
   type CellMapResponse, type CellTechnology,
 } from '../admin/cell-map-model';
 
 maplibregl.setWorkerUrl(workerUrl);
-const RAT_COLORS = { NR: '#2563EB', LTE: '#16A34A' };
+// 2.10.102 — mêmes couleurs que le référentiel : LTE en ambre, NR en bleu.
+const RAT_COLORS = { NR: TECHNOLOGY_COLORS['5G'], LTE: TECHNOLOGY_COLORS.LTE };
 const SOURCE = 'polaris-geo-overlays';
 const location = (p: GeoPoint): [number, number] => [p.lon, p.lat];
 type Options = {
@@ -110,7 +111,10 @@ export default function GeoMap(options: Options) {
     if (!box.current) return;
     const element = box.current;
     const m = new maplibregl.Map({
-      container: element, style: initialBasemap.current.style, center: [0, 20], zoom: 2,
+      // 2.10.102 (demande Sadok, ANR2 OIRAN-POLARIS #14 7543780880) — ouverture sur la
+      // France métropolitaine ; la localisation explicite d'une session, quand elle
+      // existe, est cadrée une fois par session (effet `fitted`), jamais ensuite.
+      container: element, style: initialBasemap.current.style, ...franceOpening(element.clientWidth, element.clientHeight),
       attributionControl: { compact: false },
       ...(initialBasemap.current.id==='local-reference'?{renderWorldCopies:false}: {}),
       // OSM requires a referrer. Send only the origin, scoped to its tile endpoint.

@@ -26,7 +26,8 @@
 .geo-legend { flex-wrap:wrap; gap:3px 10px; font-size:11px; }
 .geo-legend span { display:inline-flex; align-items:center; gap:4px; }
 .geo-legend i { width:8px; height:8px; border-radius:50%; border:1px solid currentColor; }
-.geo-legend i[data-layer=LTE] { color:#16a34a; background:currentColor; }
+.geo-legend i[data-layer=LTE] { color:#f59e0b; background:currentColor; }
+.geo-legend i[data-layer=site] { color:#334155; background:currentColor; border-color:#fff; box-shadow:0 0 0 1px #334155; }
 .geo-legend i[data-layer=NR] { color:#2563eb; background:currentColor; }
 .geo-legend i[data-layer=serving] { border-width:2px; }
 .geo-legend i[data-layer=ue-actual] { background:currentColor; }

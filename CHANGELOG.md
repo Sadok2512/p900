@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.10.102 — 2026-12-09
+
+- **Cartes du référentiel et de Geolocating : France et couleurs radio** (demande Sadok, ANR2 OIRAN-POLARIS #14 7543780880).
+  - **Ouverture sur la France métropolitaine**, Corse comprise : emprise `FRANCE_BOUNDS` ajustée à la taille de l’écran (`fitBounds` à l’ouverture, marge selon la taille), au lieu d’un centre et d’un zoom fixes (référentiel) ou du monde entier (Geolocating). Geolocating garde le cadrage de la localisation explicite d’une session quand elle existe, une seule fois par session ; **aucun recentrage** ensuite pendant la navigation.
+  - **LTE en ambre (`#F59E0B`), NR en bleu (`#2563EB`)**, cellules et secteurs associés, dans les deux cartes (référentiel et cellules de la session). Les **sites et regroupements** ont leur propre style neutre (`#334155`) ; une cellule sans technologie connue est grise. Légende **LTE / NR / Sites** sur la carte du référentiel ; la légende de Geolocating s’affiche aussi quand seules les couches du référentiel sont visibles.
+- Tests : emprise France (villes métropolitaines et Corse dedans, outre-mer et Rome dehors ; pas de centre ni de zoom), couleurs LTE / NR / sites distinctes, ouverture de la carte du référentiel sur l’emprise (MapLibre simulé) et légende sans « 5G ». Preuve `test/web-2.10.102-proof`.
+
 ## 2.10.101 — 2026-12-09
 
 - **Référentiel cellules : envoi mesuré, bilan et un seul bouton** (demande Sadok, ANR2 OIRAN-POLARIS #14 7543702237).
