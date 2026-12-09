@@ -12,6 +12,7 @@ declare const SessionQueryEditor: ComponentType<{
   save: () => void;
   cancel: () => void;
   sessionRows?: Record<string, unknown>[];
+  onKpi?: (mode: 'display' | 'save', draft: Record<string, unknown>) => void;
 }>;
 export default SessionQueryEditor;
 

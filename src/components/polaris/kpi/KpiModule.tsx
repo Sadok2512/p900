@@ -2,6 +2,9 @@
 import { Plus as NewTabIcon, X as CloseTabIcon } from 'lucide-react';
 import { workspaceTabClass } from '../LibraryControls';
 import { UserKpiEditor } from './UserKpiEditor';
+import KpiDisplayView from './KpiDisplayView';
+import SaveKpiDialog from './SaveKpiDialog';
+import { interfaceTechnology } from './query-kpi';
 import { useAnalyzerKpis } from './user-kpi-api';
 import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import { usePolarisMode, useKpiDemo } from '@/lib/polaris-api';
@@ -217,14 +220,31 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
     setKpiEditors(items=>[...items,{key,record,name:record?.name??'',dirty:false}]);
     setTab(key);
   };
+  const openKpiDraft=(draft)=>{
+    const key='kpi-edit-'+(++editorCount.current);
+    setKpiEditors(items=>[...items,{key,record:undefined,prefill:draft,openTest:false,name:draft.name,dirty:true}]);
+    setTab(key);
+  };
+  // « Afficher le KPI » : une vue graphique dédiée par demande, jamais ajoutée à un graphique existant.
+  const [kpiDisplays,setKpiDisplays]=useState([]);
+  const [saveSource,setSaveSource]=useState(null);
+  const openKpiDisplay=(draft,record)=>{
+    const key='kpi-display-'+(++editorCount.current);
+    setKpiDisplays(items=>[...items,{key,draft,record,name:draft.name}]);
+    setTab(key);
+  };
+  const closeKpiDisplay=(key)=>{
+    setKpiDisplays(items=>items.filter(item=>item.key!==key));
+    setTab(value=>value===key?'catalog':value);
+  };
   // Définition envoyée par le tableau Sessions : un nouvel onglet du KPI Builder, prérempli ; une demande n'est traitée qu'une fois.
   const handledKpiRequest=useRef(null);
   useEffect(()=>{
     if(!kpiRequest||handledKpiRequest.current===kpiRequest)return;
     handledKpiRequest.current=kpiRequest;
-    const key='kpi-edit-'+(++editorCount.current);
-    setKpiEditors(items=>[...items,{key,record:undefined,prefill:kpiRequest.draft,openTest:kpiRequest.test,name:kpiRequest.draft.name,dirty:true}]);
-    setTab(key);
+    if(kpiRequest.test)openKpiDisplay(kpiRequest.draft,kpiRequest.record);
+    else if(kpiRequest.record)openKpiEditor(kpiRequest.record);
+    else openKpiDraft(kpiRequest.draft);
     onKpiRequestHandled?.();
   },[kpiRequest]);
   const removeKpiEditor=(key)=>{
@@ -243,7 +263,7 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
   };
   const userRecords=Array.isArray(userKpis.users.data?.data)?userKpis.users.data.data:[];
   const workspaceText = label => lang === 'en' ? (WORKSPACE_EN[label] ?? t(label)) : t(label);
-  useEffect(() => { if (!demo && tab !== 'catalog' && tab !== 'dash' && !kpiEditors.some(item=>item.key===tab)&&!dashboardTabs.some(item=>'dashboard-'+item.id===tab)) setTab('catalog'); }, [demo, tab, kpiEditors, dashboardTabs]);
+  useEffect(() => { if (!demo && tab !== 'catalog' && tab !== 'dash' && !kpiEditors.some(item=>item.key===tab)&&!kpiDisplays.some(item=>item.key===tab)&&!dashboardTabs.some(item=>'dashboard-'+item.id===tab)) setTab('catalog'); }, [demo, tab, kpiEditors, kpiDisplays, dashboardTabs]);
   return (
     <div className="kpi-module flex-1 min-h-0 flex flex-col">
       <WorkspaceTabs value={tab} onChange={value=>{setTab(value);setOpenDash(null);}} t={workspaceText} demo={demo}>
@@ -261,6 +281,11 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
             if(!editor.dirty||window.confirm(workspaceText('Abandonner les modifications non enregistrées ?')))removeKpiEditor(editor.key);
           }}><CloseTabIcon size={12}/></button>
         </div>)}
+        {!demo&&kpiDisplays.map(view=><div key={view.key} className={workspaceTabClass(tab===view.key)}>
+          <button type="button" className="max-w-52 truncate" aria-current={tab===view.key?'page':undefined} onClick={()=>setTab(view.key)}>{view.name||workspaceText('Nouveau KPI')}</button>
+          <span className="text-[11px] text-muted-foreground">{lang==='en'?'Graph':'Graphique'}</span>
+          <button type="button" className="w-5 h-5 grid place-items-center rounded hover:bg-muted hover:text-danger" aria-label={lang==='en'?'Close KPI graph':'Fermer le graphique KPI'} onClick={()=>closeKpiDisplay(view.key)}><CloseTabIcon size={12}/></button>
+        </div>)}
         {!demo&&userKpis.enabled&&userKpis.users.isSuccess&&<button type="button" className="h-8 w-8 shrink-0 grid place-items-center text-muted-foreground hover:text-foreground" aria-label={workspaceText('Nouvel onglet KPI')} onClick={()=>openKpiEditor()}><NewTabIcon size={16}/></button>}
       </WorkspaceTabs>
       {!demo ? <>
@@ -277,6 +302,13 @@ export default function KpiModule({ t, setPage, KPIS, mockSeries, MockChart, fmt
         <div hidden={tab!=='catalog'} className={tab==='catalog'?'flex flex-col flex-1 min-h-0':'hidden'}>
           <RealKpiCatalogue visible={tab==='catalog'} openEditor={openKpiEditor} t={workspaceText} english={lang === 'en'} admin={admin} definitions={KPIS}/>
         </div>
+        {kpiDisplays.map(view=><div key={view.key} hidden={tab!==view.key} className={tab===view.key?'flex flex-1 min-h-0':'hidden'}>
+          <KpiDisplayView definition={view.draft} record={view.record} role={userKpis.role} t={workspaceText} english={lang==='en'} close={()=>closeKpiDisplay(view.key)}
+            onSave={userKpis.enabled?draft=>setSaveSource({draft,technology:interfaceTechnology(draft.interface),blockers:[]}):undefined}
+            onEdit={(draft,record)=>record?openKpiEditor(record):openKpiDraft(draft)}/>
+        </div>)}
+        {saveSource&&<SaveKpiDialog source={saveSource} mode="save" english={lang==='en'} onClose={()=>setSaveSource(null)}
+          onOpen={kpi=>{setSaveSource(null);openKpiEditor(kpi);}} onDisplay={(draft,kpi)=>{setSaveSource(null);openKpiDisplay(draft,kpi);}}/>}
         {userKpis.enabled&&kpiEditors.map(editor=><div key={editor.key} hidden={tab!==editor.key} className={tab===editor.key?'flex flex-1 min-h-0':'hidden'}>
           <UserKpiEditor initial={editor.record} prefill={editor.prefill} openTest={editor.openTest} users={userRecords} role={userKpis.role} t={workspaceText} english={lang==='en'}
             onTabState={(name,dirty)=>setKpiEditors(items=>{

@@ -1,0 +1,2 @@
+- A request becomes a KPI only through the pure kpiFromQuery rule (kpi/query-kpi.ts): it maps to the fields the lab stores or returns blockers; SaveKpiDialog and KpiDisplayView never send a field the lab does not store — avoids silently dropped criteria and rejected writes.
+- Display KPI outside the catalogue is KpiDisplayView (a KPI workspace tab): unsaved definitions are measured through /kpi/user/preview only after the first OK, and display-versus-data changes reuse withVisualChanges — one behaviour for every Display KPI entry point.

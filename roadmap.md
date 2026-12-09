@@ -1,3 +1,10 @@
+# KPI depuis le Request Builder (Afficher le KPI / Enregistrer comme KPI)
+- [x] Règle requête → définition KPI : uniquement ce que l'Analyzer stocke, blocage expliqué sinon.
+- [x] Dialogue « Enregistrer comme KPI » (nom, description, visibilité, technologie en lecture seule), enregistrement sur le lab et liste rafraîchie.
+- [x] Vue graphique dédiée « Afficher le KPI » : graphique vide, réglages à droite, calcul au premier OK puis Appliquer.
+- [ ] Champs `technology`, `category`, `query` : en attente des noms exacts d'une version Analyzer ultérieure.
+- [ ] Essai sur le lab connecté avec des données LTE et NR réelles, et persistance après rechargement.
+
 # Sessions — gestion des colonnes (2.11.2)
 - [x] Fenêtre « Colonnes » compacte : recherche, actions rapides, ordre par glisser-déposer, colonnes personnalisées avec menu.
 - [x] Dialogue « Ajouter une colonne d'attribut » avec le sélecteur du Query Builder, nom, occurrence, format et position.

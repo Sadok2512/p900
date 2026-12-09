@@ -4,7 +4,7 @@
 import type { UserKpiDraft } from '../kpi/user-kpi-api';
 import type { AttributeColumn } from './session-attributes';
 
-export type KpiRequest = { draft: UserKpiDraft; /** Ouvre le panneau de test (période, agrégation, graphique vide) au lieu du seul formulaire. */ test: boolean };
+export type KpiRequest = { draft: UserKpiDraft; /** Ouvre la vue graphique dédiée (graphique vide, réglages à droite) au lieu du KPI Builder. */ test: boolean; /** KPI déjà enregistré sur le lab. */ record?: import('../kpi/user-kpi-api').UserKpi };
 const NAME_LIMIT = 80;
 
 /** Colonne entière : répartition par valeur de l'attribut. Valeur d'une cellule : le KPI porte la condition « attribut = valeur ».

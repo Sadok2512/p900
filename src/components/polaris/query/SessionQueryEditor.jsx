@@ -5,7 +5,7 @@ import { CATALOG_DEFAULT_KEYS } from '@/lib/polaris-ui/column-catalog';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
 import { Button as ActionButton } from '@/components/ui/button';
 
-import { Check, Filter, Play } from 'lucide-react';
+import { ChartNoAxesCombined, Check, Filter, Play } from 'lucide-react';
 import TimeRangeSelector from '../kpi/TimeRangeSelector';
 import { formatTimestamp } from '../kpi/time-range';
 import { QUERY_PERIODS, queryPeriodOption } from '@/lib/query-period';
@@ -582,7 +582,7 @@ function normalizeDraft(draft) {
 }
 
 
-export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,save,saving=false,cancel,sessionRows=[],english=false,saved=false}) {
+export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,save,saving=false,cancel,sessionRows=[],english=false,saved=false,onKpi}) {
   const d = normalizeDraft(draft);
   const { demo } = usePolarisMode();
   const L=(fr,en)=>english?en:fr;
@@ -722,6 +722,10 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
          {executing?L('Exécution…','Running…'):`${saved&&!dirty?L('Enregistrée','Saved'):L('Brouillon','Draft')} · ${validation||L('Prête à exécuter','Ready to run')}`}
        </span>}>
        <ActionButton type="button" variant="outline" disabled={executing} onClick={cancel}>{L('Annuler','Cancel')}</ActionButton>
+       {onKpi&&<>
+         <ActionButton type="button" variant="outline" disabled={executing||!criteria.length} title={L('Graphique de ce critère dans le module KPI','Graph of this criterion in the KPI module')} onClick={()=>onKpi('display',snapshot())}><ChartNoAxesCombined size={14}/> {L('Afficher le KPI','Display KPI')}</ActionButton>
+         <ActionButton type="button" variant="outline" disabled={executing||!criteria.length} onClick={()=>onKpi('save',snapshot())}>{L('Enregistrer comme KPI','Save as KPI')}</ActionButton>
+       </>}
        <ActionButton type="button" variant="outline" disabled={!canAct||saving} onClick={()=>save(snapshot())}>{L('Enregistrer','Save')}</ActionButton>
        <ActionButton type="button" disabled={!canAct} onClick={()=>run(snapshot())} className="query-builder-primary"><Play size={14}/> {L('Exécuter','Run')}</ActionButton>
      </BuilderFooter>
