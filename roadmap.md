@@ -1,3 +1,7 @@
+# Sessions — catalogue et causes de libération
+- [x] Catalogue : attente de 120 s, deux nouveaux essais et état de chargement prioritaire ; tests réussis.
+- [x] Cause : repli sur release_cause et badges normal/échec ; 29 tests ciblés réussis et contrôle navigateur sur réponses simulées (lab connecté non vérifié).
+
 # Maintien de la session
 - [x] Remember me: retain opted-in username and checkbox locally; never store passwords or change lab session expiry.
 - [x] Conserver le compte affiché lors d’une coupure temporaire de vérification, sans masquer une expiration confirmée.

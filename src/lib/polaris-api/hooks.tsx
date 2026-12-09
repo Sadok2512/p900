@@ -31,10 +31,10 @@ export const useHealth = () => useQuery({ ...resourceOptions<Health>('/health', 
 export const useVersion = () => useQuery({ ...resourceOptions<Version>('/version', {}, false), refetchInterval: 60_000, refetchIntervalInBackground: false });
 export const useQueryCatalog = (enabled = false, params: QueryParams = {}, refetchInterval: number | false = false) => useQuery({
   queryKey: ['polaris', 'api', '/sessions/catalog', params],
-  queryFn: ({ signal }) => fetchQueryCatalog(params, signal),
+  queryFn: ({ signal }) => fetchQueryCatalog(params, signal, 120_000),
   refetchInterval,
   enabled,
-  retry: false,
+  retry: 2,
   refetchOnWindowFocus: false,
   staleTime: 60_000,
 });

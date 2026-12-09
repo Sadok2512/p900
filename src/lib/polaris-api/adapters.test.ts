@@ -2,6 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { available, toLegacySession, toLegacyCallflow, healthKpi, querySupport, filterBody, filterSessionRows, versionComponents } from './adapters';
 import { demoResponse, shouldUseDemo } from './demo';
 describe('POLARIS data rules', () => {
+  it('uses release_cause with the explicit normal kind when failure_causes is empty', () => {
+    expect(toLegacySession({ failure_causes: [], release_cause: 'User inactivity', release_cause_kind: 'normal' })).toMatchObject({ cause: 'User inactivity', causeKind: 'normal' });
+  });
+  it('uses release_cause with the explicit failure kind when failure_causes is empty', () => {
+    expect(toLegacySession({ failure_causes: [], release_cause: 'Radio connection lost', release_cause_kind: 'failure' })).toMatchObject({ cause: 'Radio connection lost', causeKind: 'failure' });
+  });
+  it('keeps failure_causes ahead of release_cause', () => {
+    expect(toLegacySession({ failure_causes: [{ domain: 'NAS', value: 'Rejected' }], release_cause: 'User inactivity', release_cause_kind: 'normal' })).toMatchObject({ cause: 'NAS Rejected', causeKind: null });
+  });
+  it('never invents a release cause or its classification', () => {
+    for (const session of [{}, { release_cause_kind: 'normal' }, { release_cause: 'Unknown', release_cause_kind: 'other' }]) {
+      expect(toLegacySession(session)).toMatchObject({ cause: '—', causeKind: null });
+    }
+  });
   it('uses existing isolated demo rows only when demo is on', () => {
     expect(shouldUseDemo(false)).toBe(false);
     expect(shouldUseDemo(true)).toBe(true);

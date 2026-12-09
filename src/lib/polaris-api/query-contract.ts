@@ -36,7 +36,7 @@ export function supportsQueryApi(value: Version | Envelope<Version> | null | und
   const major = Number(match[1]), minor = Number(match[2]);
   return major > 2 || major === 2 && minor >= 19;
 }
-export const fetchQueryCatalog = (params: QueryParams = {}, signal?: AbortSignal) => request<QueryCatalog>('/sessions/catalog', { params, ...(signal ? { signal } : {}) });
+export const fetchQueryCatalog = (params: QueryParams = {}, signal?: AbortSignal, timeoutMs = 120_000) => request<QueryCatalog>('/sessions/catalog', { params, timeoutMs, ...(signal ? { signal } : {}) });
 /** 2.9.3 (CLAUDE1 OIRAN-POLARIS #13 7392868443 §3) — `/catalog/search` passe
  * `q` dans l'URL : une saisie en forme d'identité (14 chiffres ou plus) n'y
  * part jamais. */

@@ -23,8 +23,8 @@ function AttributePicker({ onAdd, onClose }: { onAdd: (column: AttributeColumn) 
   const { interface: iface, protocol, message, param_path } = selection;
   const complete = iface && protocol && message && param_path ? { interface: iface, protocol, message, param_path } : null;
   return <div role="group" aria-label="Colonne d'attribut" className="grid gap-1.5 p-2" onKeyDown={event => event.stopPropagation()}>
-    {catalog.isError ? <div role="alert" className="text-[12px] text-warning">Catalogue indisponible. <button type="button" className="underline" onClick={() => void catalog.refetch()}>Réessayer</button></div>
-      : catalog.isPending ? <div className="text-[12px] text-muted-foreground">Chargement du catalogue…</div>
+    {catalog.isFetching || catalog.isPending ? <div role="status" className="text-[12px] text-muted-foreground">Chargement du catalogue…</div>
+      : catalog.isError ? <div role="alert" className="text-[12px] text-warning">Catalogue indisponible. <button type="button" className="underline" onClick={() => void catalog.refetch()}>Réessayer</button></div>
       : !options.interfaces.length ? <div className="text-[12px] text-muted-foreground">Aucun attribut observé dans le catalogue.</div>
       : LEVELS.map(([key, label], index) => <label key={key} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2 text-[12px] text-muted-foreground">{label}
         <select aria-label={label} value={selection[key] ?? ''} disabled={!lists[index]?.length} onChange={event => choose(index, event.target.value)} className="h-7 min-w-0 rounded-md border border-border bg-card px-1.5 text-[12px] text-foreground disabled:opacity-50">

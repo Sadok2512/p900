@@ -715,7 +715,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
       const title = values.map(x=>`${x.value} — ${x.role} — ${x.capture_id}·${x.packet_number}`).join('\n');
       return <span className="font-mono" title={title||undefined}>{v==='—'?t('non observé'):v}{extra>0&&<span className="ml-1 rounded bg-brand-soft text-brand px-1 font-sans text-[10px]">+{extra}</span>}</span>;
     }
-    if (c.k==='cause') return <span className={sessionOutcome(r)==='FAILED'?'text-danger':'text-muted-foreground'}>{v}</span>;
+    if (c.k==='cause') return <span className={`inline-flex items-center gap-1.5 ${r.causeKind==='failure'||sessionOutcome(r)==='FAILED'?'text-danger':'text-muted-foreground'}`}><span>{v}</span>{r.causeKind&&<span className={`rounded border px-1 py-0.5 text-[10px] ${r.causeKind==='failure'?'border-danger-line bg-danger-soft text-danger':'border-border bg-surface-2 text-muted-foreground'}`}>{r.causeKind==='failure'?'échec':'normal'}</span>}</span>;
     return v;
   };
   const queryHeaderGroups = [];

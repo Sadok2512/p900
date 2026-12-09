@@ -23,7 +23,11 @@ function decodedShare(value: unknown): number | '—' {
   return Math.round(decoded * 100 / (decoded + partial));
 }
 export function toLegacySession(s: Session, firstEvent?: Event) {
-  return { ...s, id: s.session_id, key: s.dataset_id ? `${s.dataset_id}|${s.session_id ?? ''}` : s.session_id, session_id: s.session_id, missingSessionId: !s.session_id, cap: available(s.anchor_capture_id ?? firstEvent?.capture_id), seq: available(s.first_packet_number ?? firstEvent?.packet_references?.[0]?.packet_number), ue: /^unknown$/i.test(String(s.ue_pseudonym ?? '')) ? '—' : str(s.ue_pseudonym), rat: str(s.technology), proc: str(s.procedure), res: s['result'] === 'FAILURE' ? 'FAILED' : '—', cause: failureCausesText(s['failure_causes']), cell: str(s['cell']), ex: available(s.correlation_status), comp: decodedShare(s.decode_completeness), dur: '—', interfaces: Array.isArray(s.interfaces) ? s.interfaces : [], d: { nodes: [], procs: [], msgs: [], links: [], evidence: [], summary: 'Non disponible' } };
+  const failures = failureCausesText(s['failure_causes']);
+  const releaseKind = s['release_cause_kind'];
+  const release = str(s['release_cause']);
+  const useRelease = records(s['failure_causes']).length === 0 && release !== '—' && (releaseKind === 'normal' || releaseKind === 'failure');
+  return { ...s, id: s.session_id, key: s.dataset_id ? `${s.dataset_id}|${s.session_id ?? ''}` : s.session_id, session_id: s.session_id, missingSessionId: !s.session_id, cap: available(s.anchor_capture_id ?? firstEvent?.capture_id), seq: available(s.first_packet_number ?? firstEvent?.packet_references?.[0]?.packet_number), ue: /^unknown$/i.test(String(s.ue_pseudonym ?? '')) ? '—' : str(s.ue_pseudonym), rat: str(s.technology), proc: str(s.procedure), res: s['result'] === 'FAILURE' ? 'FAILED' : '—', cause: useRelease ? release : failures, causeKind: useRelease ? releaseKind : null, cell: str(s['cell']), ex: available(s.correlation_status), comp: decodedShare(s.decode_completeness), dur: '—', interfaces: Array.isArray(s.interfaces) ? s.interfaces : [], d: { nodes: [], procs: [], msgs: [], links: [], evidence: [], summary: 'Non disponible' } };
 }
 /** 2.8.14 (lot 28) — export du call flow, scopé au jeu de la ligne quand il est connu. */
 export function callflowExportPath(id: string, dataset?: string | null): string {
