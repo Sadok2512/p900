@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.100 — 2026-12-09
+
+- **Référentiel cellules : import partiel explicite** (cœur OIRAN-POLARIS #14 7535847751, Analyzer 2.59.23). Quand la validation à blanc trouve des erreurs et des lignes valides, un bouton **« Importer les lignes valides (N) »** appelle `POST /cell-reference?skip_invalid=true` avec le même fichier en corps : les lignes en erreur et toutes les variantes des cellules en conflit sont écartées, aucune variante n’est choisie. « Confirmer l’import » reste l’import en tout ou rien et reste désactivé tant qu’il y a des erreurs. Le bouton n’apparaît qu’avec un Analyzer qui sert `rows_skipped` (≥ 2.59.23).
+- L’écran affiche les **doublons ignorés**, les **lignes écartées**, les **conflits exclus** et les **erreurs par code** (`error_counts`), à la validation puis dans le résultat de l’import (cellules importées, lignes écartées par code).
+- Tests : `offers to import only the valid cell-reference rows (skip_invalid)…`, `does not offer a partial import to an Analyzer without skip_invalid…`. Preuve `test/web-2.10.100-proof`.
+
 ## 2.10.99 — 2026-12-08
 
 - **Geolocating (Analyzer) : les couches « Réseau radio » affichent le référentiel cellules** (ordre cœur OIRAN-POLARIS #14 7534314012). `GeoMap` charge `GET /api/v1/cell-reference/cells` par emprise visible, avec la même séquence que la carte du référentiel (250 ms, ré-attente tant que la carte bouge, annulation de la requête précédente) et le même modèle (`cell-map-model.ts`, géométrie BC4) : grappes, sites, puis cellules avec secteurs orientés par azimut, selon le « Zoom de détail radio » du panneau (cellules dès ce zoom, sites jusqu’à 3 niveaux en dessous, grappes au-delà). Les cases LTE et NR filtrent par `technology` ; Sites et Secteurs montrent ou cachent leur couche ; ces quatre couches sont désormais toujours disponibles. Sans snapshot actif, le panneau l’écrit (`no_active_snapshot`). Test `geo-reference.test.ts`.

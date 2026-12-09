@@ -7,7 +7,7 @@ import { TR_CATS, TR_APPS, TR_CELLS, TR_V, TR_FLOWS } from './demo/traffic';
 import { SYS_DASH, ANOMS } from './demo/kpi';
 import { DIR, S5G, SLTE, NODES, IFC_C } from './demo/live';
 import { records, toLegacyCallflow, filterBody, querySupport, type Draft } from './adapters';
-import type { Health, Version, Metrics, Safety, Session, Event, Probe, RecordData, QueryParams, Envelope, Correlation, SessionIdentities, CellReferenceList, CellReferenceReport } from './types';
+import type { Health, Version, Metrics, Safety, Session, Event, Probe, RecordData, QueryParams, Envelope, Correlation, SessionIdentities, CellReferenceList, CellReferenceReport, CellReferenceSnapshot } from './types';
 import { fetchCatalogParam, fetchQueryCatalog, fetchSessionColumns, identityShaped, searchQueryCatalog, type SessionColumnsRequest } from './query-contract';
 import { decodedPath } from '@/lib/polaris-ui/decoded';
 const Mode = createContext({ demo: false, setDemo: (_value: boolean) => {} });
@@ -265,9 +265,14 @@ export const useCellReference = () => useResource<CellReferenceList>('/cell-refe
 export function useCellReferenceValidation() {
   return useMutation({mutationFn:(csv:Blob)=>request<CellReferenceReport>('/cell-reference',{method:'POST',params:{dry_run:true},rawBody:csv,contentType:'text/csv',timeoutMs:CELL_REFERENCE_UPLOAD_TIMEOUT_MS})});
 }
+// 2.10.100 (cœur OIRAN-POLARIS #14 7535847751) — skipInvalid: explicit partial import
+// (POST /cell-reference?skip_invalid=true, Analyzer 2.59.23); without it the import stays all-or-nothing.
 export function useCellReferenceImport() {
   const client=useQueryClient();
-  return useMutation({mutationFn:(csv:Blob)=>request<RecordData>('/cell-reference',{method:'POST',rawBody:csv,contentType:'text/csv',timeoutMs:CELL_REFERENCE_UPLOAD_TIMEOUT_MS}),onSuccess:()=>client.invalidateQueries({queryKey:['polaris']})});
+  return useMutation({mutationFn:(input:Blob|{csv:Blob;skipInvalid?:boolean})=>{
+    const {csv,skipInvalid}=input instanceof Blob?{csv:input,skipInvalid:false}:input;
+    return request<CellReferenceSnapshot>('/cell-reference',{method:'POST',params:skipInvalid?{skip_invalid:true}:{},rawBody:csv,contentType:'text/csv',timeoutMs:CELL_REFERENCE_UPLOAD_TIMEOUT_MS});
+  },onSuccess:()=>client.invalidateQueries({queryKey:['polaris']})});
 }
 export function useCellReferenceActivation() {
   const client=useQueryClient();
