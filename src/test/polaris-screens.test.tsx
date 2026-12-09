@@ -915,6 +915,46 @@ describe('main screens with simulated REST responses',()=>{
     const imported=fetcher.mock.calls.find(([url,options])=>String(url).endsWith('/cell-reference')&&(options as RequestInit|undefined)?.method==='POST');
     expect(imported?.[1]?.body).toBe(file);
   });
+  // 2.10.100 (cœur OIRAN-POLARIS #14 7535847751, Analyzer 2.59.23) — explicit partial import.
+  it('offers to import only the valid cell-reference rows (skip_invalid) and shows duplicates, skipped rows by code and excluded conflicts', async()=>{
+    const csv='technology,mcc,mnc,gnb_id,gnb_id_length,nci,enb_id,eci,cell_id,latitude,longitude\n5G,001,01,100,22,1638407,,,7,48.1,2.1\n';
+    const counters={duplicates_ignored:6,rows_skipped:8030,conflicts_excluded:4};
+    fetcher.mockImplementation(async (url:string,options:RequestInit={})=>{
+      if(String(url).includes('/cell-reference?dry_run=true')) return new Response(JSON.stringify({data:{valid_rows:2,errors:[{line:5,column:'row',code:'MISSING_FIELD',message:'row has the wrong number of columns'}],error_count:8032,errors_truncated:false,error_counts:{MISSING_FIELD:8027,BAD_TEXT:3,CONFLICTING_CELL:2},...counters,snapshot_id:'snapshot-test',cells_by_technology:{'5G':1,LTE:1},preview:[]},meta:{}}),{headers:{'Content-Type':'application/json'}});
+      if(String(url).includes('/cell-reference?skip_invalid=true')&&options.method==='POST') return new Response(JSON.stringify({data:{snapshot_id:'snapshot-test',cell_count:2,...counters,error_counts:{MISSING_FIELD:8027,BAD_TEXT:3,CONFLICTING_CELL:2}},meta:{}}),{status:201,headers:{'Content-Type':'application/json'}});
+      const path=String(url).replace('/api/v1','').split('?')[0]??'';
+      return new Response(JSON.stringify({data:payloads[path]??[],meta:{total:1}}),{headers:{'Content-Type':'application/json'}});
+    });
+    openNodesAsAdministrator(); fireEvent.click(await screen.findByRole('tab',{name:'Référentiel cellules'}));
+    const file=new File([csv],'cells.csv',{type:'text/csv'});
+    fireEvent.change(screen.getByLabelText('Fichier CSV du référentiel'),{target:{files:[file]}});
+    const partial=await screen.findByRole('button',{name:'Importer les lignes valides (2)'});
+    expect(screen.getByRole('button',{name:"Confirmer l'import"})).toBeDisabled();
+    expect(screen.getByText('Doublons ignorés')).toBeInTheDocument();
+    expect(screen.getByText('8030')).toBeInTheDocument();
+    expect(screen.getByText('BAD_TEXT : 3 · CONFLICTING_CELL : 2 · MISSING_FIELD : 8027')).toBeInTheDocument();
+    fireEvent.click(partial);
+    await screen.findByText('Snapshot importé.');
+    expect(screen.getByText('Cellules importées :')).toBeInTheDocument();
+    expect(screen.getAllByText('Conflits exclus').length).toBe(2);
+    const imported=fetcher.mock.calls.find(([url,options])=>String(url).includes('/cell-reference?skip_invalid=true')&&(options as RequestInit|undefined)?.method==='POST');
+    expect(imported?.[1]?.body).toBe(file);
+    // Never a strict import behind the user's back.
+    expect(fetcher.mock.calls.some(([url,options])=>/\/cell-reference$/.test(String(url))&&(options as RequestInit|undefined)?.method==='POST')).toBe(false);
+  });
+  it('does not offer a partial import to an Analyzer without skip_invalid (no rows_skipped served)', async()=>{
+    const csv='technology,mcc,mnc,gnb_id,gnb_id_length,nci,enb_id,eci,cell_id,latitude,longitude\n';
+    fetcher.mockImplementation(async (url:string)=>{
+      if(String(url).includes('/cell-reference?dry_run=true')) return new Response(JSON.stringify({data:{valid_rows:2,errors:[{line:3,column:'nci/eci',code:'DUPLICATE_CELL',message:'cell already appears in this snapshot'}],error_count:1,snapshot_id:'snapshot-test',cells_by_technology:{'5G':2},preview:[]},meta:{}}),{headers:{'Content-Type':'application/json'}});
+      const path=String(url).replace('/api/v1','').split('?')[0]??'';
+      return new Response(JSON.stringify({data:payloads[path]??[],meta:{total:1}}),{headers:{'Content-Type':'application/json'}});
+    });
+    openNodesAsAdministrator(); fireEvent.click(await screen.findByRole('tab',{name:'Référentiel cellules'}));
+    fireEvent.change(screen.getByLabelText('Fichier CSV du référentiel'),{target:{files:[new File([csv],'cells.csv',{type:'text/csv'})]}});
+    expect(await screen.findByText('DUPLICATE_CELL')).toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:/Importer les lignes valides/})).toBeNull();
+    expect(screen.queryByText('Doublons ignorés')).toBeNull();
+  });
   it('keeps POLARIS connected when only probes fails and names the failing endpoint', async()=>{
     fetcher.mockImplementation(async (url: string) => {
       const path=url.replace('/api/v1','').split('?')[0] ?? '';
