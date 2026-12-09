@@ -402,7 +402,7 @@ describe('main screens with simulated REST responses',()=>{
       await screen.findByText('Aucune session',{selector:'td'});
     } finally {payloads['/version']=version;payloads['/sessions/catalog']=catalog;payloads['/sessions/filter']=result;}
   });
-  it('2.9.3 explores observed values, executes the criterion with proof, then adds a protocol column without refiltering', async()=>{
+  it('2.9.3 explores observed values, executes the criterion with proof', async()=>{
     const previousVersion=payloads['/version']; const previousFilter=payloads['/sessions/filter'];
     payloads['/version']={backend_api:'2.19.1'};
     payloads['/sessions/filter']=[{...session,matched_criteria:[{criterion_index:0,event_id:'e1',capture_id:'c1',seq:45}]}];
@@ -427,15 +427,6 @@ describe('main screens with simulated REST responses',()=>{
       await screen.findByRole('button',{name:'✓ C1'});
       const filterCall=fetcher.mock.calls.find(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options?.method==='POST'&&JSON.parse(String(options?.body)).limit===100);
       expect(JSON.parse(String(filterCall?.[1]?.body))).toEqual(expect.objectContaining({criteria:[expect.objectContaining({interface:'N2',protocol:'NGAP',message:'TEST.Message',param_path:'test/cause',op:'eq',value:'ok'})],combinator:'and'}));
-      const before=fetcher.mock.calls.filter(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options?.method==='POST').length;
-      fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
-      fireEvent.change(screen.getByRole('textbox',{name:'Rechercher un paramètre après affichage'}),{target:{value:'cause'}});
-      fireEvent.click(await screen.findByRole('button',{name:/N2: NGAP\s+TEST\.Message · test\/cause \+/}));
-      await waitFor(()=>expect(fetcher.mock.calls.some(([url,options])=>String(url)==='/api/v1/sessions/columns'&&options?.method==='POST')).toBe(true));
-      const after=fetcher.mock.calls.filter(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options?.method==='POST').length;
-      expect(after).toBe(before);
-      // ANR1 7394389977 : « ok » apparaît aussi dans le critère ; la valeur de la colonne se lit dans sa cellule.
-      expect(await screen.findAllByRole('cell',{name:'ok'})).not.toHaveLength(0);
     } finally { payloads['/version']=previousVersion; payloads['/sessions/filter']=previousFilter; }
   },15000);
   it('2.9.3 keeps the six base columns and derives three columns per N1/N2/N3 interface from the criteria', async()=>{
@@ -544,15 +535,16 @@ describe('main screens with simulated REST responses',()=>{
     expect(at('Durée')).toBeLessThan(at('Volume DL / UL'));
     expect(headers[at('Type de session')]).toContain('à venir');
     expect(headers[at('Cellule')]).not.toContain('à venir');
-    fireEvent.click(screen.getByTitle("Plus d'actions"));
-    fireEvent.click(screen.getByRole('button',{name:'Gérer les colonnes'}));
-    const manager=screen.getByRole('dialog',{name:'Gérer les colonnes'});
-    expect(manager).toHaveTextContent('Radio / cellule');
-    expect(screen.getByRole('checkbox',{name:'Cellule (NCI / ECI)'})).not.toBeDisabled();
-    expect(screen.getByRole('checkbox',{name:'TAC'})).toBeDisabled();
-    expect(screen.getByRole('checkbox',{name:'PCI'})).toBeDisabled();
-    expect(manager).toHaveTextContent('à venir');
-    expect(manager).toHaveTextContent('non capturé');
+    // L'ancien panneau est fusionné dans « Colonnes » : la vue xDR y a sa catégorie, chaque colonne une seule fois.
+    fireEvent.click(screen.getByRole('button',{name:'Colonnes'}));
+    const xdr=await screen.findByRole('region',{name:'xDR'});
+    expect(within(xdr).getByRole('checkbox',{name:'Type de session'})).toBeChecked();
+    expect(xdr).toHaveTextContent('à venir');
+    expect(within(xdr).getByRole('button',{name:'Figer Type de session'})).toHaveAttribute('aria-pressed','false');
+    expect(within(xdr).queryByRole('checkbox',{name:'Résultat'})).not.toBeInTheDocument();
+    expect(screen.getAllByRole('checkbox',{name:'MSISDN / GPSI'})).toHaveLength(1);
+    fireEvent.click(within(xdr).getByRole('checkbox',{name:'Type de session'}));
+    await waitFor(()=>expect(screen.getAllByRole('columnheader').some(header=>(header.textContent||'').startsWith('Type de session'))).toBe(false));
   },15000);
   it('2.9.8 shows the interfaces of each session with their event counts, and filters by interface', async()=>{
     const previousFilter=payloads['/sessions/filter'];
@@ -576,101 +568,13 @@ describe('main screens with simulated REST responses',()=>{
       expect(screen.getByTitle('N2: NGAP · 3 events')).toBeInTheDocument();
     } finally { payloads['/sessions/filter']=previousFilter; }
   },15000);
-  it('2.9.10 adds a protocol column from the four-level explorer, with a readable header, labelled values, the raw value in the tooltip, sorting and saving', async()=>{
-    const previous={version:payloads['/version'],catalog:payloads['/sessions/catalog'],columns:payloads['/sessions/columns']};
-    payloads['/version']={...(payloads['/version'] as Record<string, unknown>),backend_api:'2.19.1'};
-    payloads['/sessions/catalog']={...(payloads['/sessions/catalog'] as Record<string,unknown>),protocol_tree:[
-      {interface:'N2',protocols:[{protocol:'NGAP',messages:[{message:'InitialUEMessage',detail:{occurrences:1,params:[{param_path:'RRCEstablishmentCause/rrc_establishment_cause',occurrences:1}]}}]}]},
-      {interface:'S1-MME',protocols:[{protocol:'S1AP',messages:[{message:'InitialUEMessage',detail:{occurrences:1,params:[{param_path:'RRC-Establishment-Cause/rrc_establishment_cause',occurrences:1}]}}]}]},
-    ]};
-    payloads['/sessions/columns']=[{...session,fields:[
-      {interface:'N2',protocol:'NGAP',message:'InitialUEMessage',param_path:'RRCEstablishmentCause/rrc_establishment_cause',mode:'last',value:'3',label:'3 (mo-Signalling)',proof:[{event_id:'e1',capture_id:'c1',seq:45}]},
-      {interface:'S1-MME',protocol:'S1AP',message:'InitialUEMessage',param_path:'RRC-Establishment-Cause/rrc_establishment_cause',mode:'last',value:'6',label:null,proof:[{event_id:'e1',capture_id:'c1',seq:45}]},
-    ]}];
-    try {
-      open('sessions'); fireEvent.click(newQueryButton()); await executeQuery();
-      await screen.findAllByText('Registration Accept');
-      fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Gérer les colonnes'}));
-      const section=screen.getByRole('region',{name:'Colonnes de protocole'});
-      fireEvent.click(within(section).getByRole('button',{name:'+ Ajouter'}));
-      const dialog=screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'});
-      expect(within(dialog).getByRole('combobox',{name:'Agrégation après affichage'})).toHaveValue('last');
-      const explorer=within(dialog).getByRole('group',{name:'Interface → Protocole → Message → Champ'});
-      fireEvent.click(await within(explorer).findByRole('button',{name:'Interface S1-MME: S1AP'}));
-      fireEvent.click(within(explorer).getByRole('button',{name:'Protocole S1-MME: S1AP'}));
-      fireEvent.click(within(explorer).getByRole('button',{name:'Message InitialUEMessage'}));
-      fireEvent.click(within(explorer).getByRole('button',{name:'Ajouter S1-MME: S1AP · InitialUEMessage · RRC Establishment Cause'}));
-      fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
-      const again=within(screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'})).getByRole('group',{name:'Interface → Protocole → Message → Champ'});
-      fireEvent.click(await within(again).findByRole('button',{name:'Interface N2: NGAP'}));
-      fireEvent.click(within(again).getByRole('button',{name:'Protocole N2: NGAP'}));
-      fireEvent.click(within(again).getByRole('button',{name:'Message InitialUEMessage'}));
-      fireEvent.click(within(again).getByRole('button',{name:'Ajouter N2: NGAP · InitialUEMessage · RRC Establishment Cause'}));
-      const headers=()=>screen.getAllByRole('columnheader').map(header=>header.textContent||'');
-      await waitFor(()=>expect(headers().some(text=>text.startsWith('S1-MME: S1AP · InitialUEMessage · RRC Establishment Cause'))).toBe(true));
-      expect(headers().some(text=>text.startsWith('N2: NGAP · InitialUEMessage · RRC Establishment Cause'))).toBe(true);
-      const labelled=await screen.findByRole('button',{name:'3 (mo-Signalling)'});
-      expect(labelled.getAttribute('title')).toContain('valeur brute : 3');
-      expect(screen.getAllByRole('button',{name:'6'}).some(button=>(button.getAttribute('title')||'').includes('valeur brute : 6'))).toBe(true);
-      const columnsCall=[...fetcher.mock.calls].reverse().find(([url,options])=>String(url)==='/api/v1/sessions/columns'&&options?.method==='POST');
-      expect(JSON.parse(String(columnsCall?.[1]?.body)).fields).toEqual([
-        {interface:'S1-MME',protocol:'S1AP',message:'InitialUEMessage',param_path:'RRC-Establishment-Cause/rrc_establishment_cause',mode:'last'},
-        {interface:'N2',protocol:'NGAP',message:'InitialUEMessage',param_path:'RRCEstablishmentCause/rrc_establishment_cause',mode:'last'},
-      ]);
-      fireEvent.click(screen.getAllByRole('columnheader').find(header=>(header.textContent||'').startsWith('N2: NGAP · InitialUEMessage'))!);
-      expect(screen.getByRole('button',{name:'3 (mo-Signalling)'})).toBeInTheDocument();
-      fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Gérer les colonnes'}));
-      const listed=screen.getByRole('region',{name:'Colonnes de protocole'});
-      expect(within(listed).getByText('S1-MME: S1AP · InitialUEMessage · RRC Establishment Cause')).toBeInTheDocument();
-      fireEvent.click(within(listed).getByRole('button',{name:'Retirer S1-MME: S1AP · InitialUEMessage · RRC Establishment Cause'}));
-      await waitFor(()=>expect(headers().some(text=>text.startsWith('S1-MME: S1AP · InitialUEMessage'))).toBe(false));
-    } finally { payloads['/version']=previous.version; payloads['/sessions/catalog']=previous.catalog; payloads['/sessions/columns']=previous.columns; }
-  },20000);
-  it('2.9.11 the field explorer reports a catalog failure instead of an empty catalog, and retries', async()=>{
-    const base=fetcher.getMockImplementation();
-    let failing=true;
-    fetcher.mockImplementation(async (url: string, options?: RequestInit) => failing&&/\/sessions\/catalog(\?|$)/.test(String(url))
-      ? new Response(JSON.stringify({error:{code:'HEAVY_WORK_IN_PROGRESS',message:'publication'}}),{status:503,headers:{'Content-Type':'application/json','Retry-After':'60'}})
-      : base ? base(url, options) : Promise.reject(new Error("Missing fetch implementation")));
-    try {
-      payloads['/version']={...(payloads['/version'] as Record<string, unknown>),backend_api:'2.19.1'};
-      open('sessions'); fireEvent.click(newQueryButton()); await executeQuery();
-      await screen.findAllByText('Registration Accept');
-      fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
-      const explorer=within(screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'})).getByRole('group',{name:'Interface → Protocole → Message → Champ'});
-      // Le catalogue est réessayé deux fois avant d'afficher l'échec.
-      expect(await within(explorer).findByRole('alert',{},{timeout:8000})).toHaveTextContent('Publication en cours : nouvel essai dans 60 s.');
-      expect(explorer).not.toHaveTextContent('Aucun champ observé');
-      failing=false;
-      fireEvent.click(within(explorer).getByRole('button',{name:'Réessayer'}));
-      expect(await within(explorer).findByRole('button',{name:'Interface N2: NGAP'})).toBeInTheDocument();
-    } finally { if (base) fetcher.mockImplementation(base); payloads['/version']={...(payloads['/version'] as Record<string, unknown>),backend_api:'2.11.6'}; }
-  },15000);
-  it('2.9.6 protocol search explains an empty field and a publication in progress', async()=>{
-    const base=fetcher.getMockImplementation();
-    fetcher.mockImplementation(async (url: string, options?: RequestInit) => String(url).includes('/sessions/catalog/search')
-      ? new Response(JSON.stringify({error:{code:'HEAVY_WORK_IN_PROGRESS',message:'publication'}}),{status:503,headers:{'Content-Type':'application/json','Retry-After':'60'}})
-      : base ? base(url, options) : Promise.reject(new Error("Missing fetch implementation")));
-    try {
-      payloads['/version']={...(payloads['/version'] as Record<string, unknown>),backend_api:'2.19.1'};
-      open('sessions'); fireEvent.click(newQueryButton()); await executeQuery();
-      await screen.findAllByText('Registration Accept');
-      fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
-      const dialog=screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'});
-      await waitFor(()=>expect(dialog).toHaveTextContent('Tapez un nom de paramètre'));
-      fireEvent.change(screen.getByRole('textbox',{name:'Rechercher un paramètre après affichage'}),{target:{value:'amf'}});
-      await waitFor(()=>expect(dialog).toHaveTextContent('Publication en cours'));
-      expect(screen.getByRole('checkbox',{name:'Toutes les interfaces'})).toBeInTheDocument();
-    } finally { if (base) fetcher.mockImplementation(base); payloads['/version']={...(payloads['/version'] as Record<string, unknown>),backend_api:'2.11.6'}; }
-  },15000);
-  it('2.7.0 opens protocol-column management after results without rerunning the filter', async()=>{
+  it('2.11.3 no longer offers the old column panel or protocol columns in the actions menu', async()=>{
     open('sessions'); fireEvent.click(newQueryButton()); await executeQuery();
     await screen.findAllByText('Registration Accept');
-    const before=fetcher.mock.calls.filter(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options?.method==='POST').length;
-    fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
-    expect(screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'})).toHaveTextContent('disponibles avec oiran-api 2.19.0');
-    const after=fetcher.mock.calls.filter(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options?.method==='POST').length;
-    expect(after).toBe(before);
+    fireEvent.click(screen.getByTitle("Plus d'actions"));
+    expect(screen.getByRole('button',{name:'Réinitialiser les colonnes'})).toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Gérer les colonnes'})).not.toBeInTheDocument();
+    expect(screen.queryByRole('button',{name:'Ajouter une colonne de protocole'})).not.toBeInTheDocument();
   });
   it('2.9.3 restores the criteria of a saved query', async()=>{
     const previousVersion=payloads['/version']; payloads['/version']={backend_api:'2.19.1'};
@@ -748,22 +652,33 @@ describe('main screens with simulated REST responses',()=>{
     expect(screen.getAllByText('Toutes les sessions').length).toBeGreaterThan(0);
     expect(screen.queryByRole('checkbox',{name:'Démo'})).not.toBeInTheDocument(); // demo removed
   });
-  it('manages session columns from the actions menu and restores defaults', async()=>{
-    open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Afficher toutes les sessions'}));
-    await screen.findAllByText('ue-test');
-    fireEvent.click(screen.getByTitle("Plus d'actions"));
-    fireEvent.click(screen.getByRole('button',{name:'Gérer les colonnes'}));
-    const manager=screen.getByRole('dialog',{name:'Gérer les colonnes'});
-    expect(manager).toHaveTextContent('NAS — 5GS / EPS');
-    expect(manager).toHaveTextContent('NGAP / S1AP');
-    expect(manager).toHaveTextContent('Corrélation multi-protocole');
-    // 2.9.1 (W4, cœur #13 7390174712) — colonne « Numéro » renommée « Session » (fusion avec Session ID), toujours obligatoire.
-    expect(screen.getByRole('checkbox',{name:'Session'})).toBeDisabled();
-    fireEvent.click(screen.getByRole('checkbox',{name:'Cause'}));
-    await waitFor(()=>expect(screen.queryByRole('columnheader',{name:'Cause'})).not.toBeInTheDocument());
-    fireEvent.click(screen.getByLabelText('Retour aux actions'));
-    fireEvent.click(screen.getByRole('button',{name:'Réinitialiser les colonnes'}));
-    expect(screen.getByRole('columnheader',{name:'Cause'})).toBeInTheDocument();
+  it('2.11.3 takes over the old column panel choices, pins from « Colonnes » and restores defaults', async()=>{
+    localStorage.setItem('polaris-session-column-layout',JSON.stringify({order:[],pinned:['start','sub','rat'],hidden:[]}));
+    localStorage.setItem('polaris-grid-hidden-cols',JSON.stringify(['cause']));
+    try {
+      open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Afficher toutes les sessions'}));
+      await screen.findAllByText('ue-test');
+      // Les choix de l'ancien panneau sont repris, puis ses clés effacées.
+      expect(screen.queryByRole('columnheader',{name:'Cause'})).not.toBeInTheDocument();
+      expect(localStorage.getItem('polaris-session-column-layout')).toBeNull();
+      expect(localStorage.getItem('polaris-grid-hidden-cols')).toBeNull();
+      const order=()=>screen.getAllByRole('columnheader').map(header=>header.getAttribute('aria-label'));
+      expect(order().slice(0,3)).toEqual(['Début UTC','Abonné','RAT']);
+      fireEvent.click(screen.getByRole('button',{name:'Colonnes'}));
+      // 2.9.1 (W4, cœur #13 7390174712) — colonne « Session » toujours obligatoire.
+      expect(await screen.findByRole('checkbox',{name:'Session'})).toBeDisabled();
+      expect(screen.getByRole('checkbox',{name:'Cause'})).not.toBeChecked();
+      expect(screen.getByRole('button',{name:'Libérer RAT'})).toHaveAttribute('aria-pressed','true');
+      fireEvent.click(screen.getByRole('button',{name:'Libérer RAT'}));
+      await waitFor(()=>expect(order().slice(0,3)).not.toContain('RAT'));
+      const last=order().at(-1);
+      fireEvent.click(screen.getByRole('button',{name:`Figer ${last}`}));
+      await waitFor(()=>expect(order()[2]).toBe(last));
+      fireEvent.click(screen.getByRole('button',{name:'Par défaut'}));
+      await waitFor(()=>expect(screen.getByRole('columnheader',{name:'Cause'})).toBeInTheDocument());
+      expect(order().slice(0,2)).toEqual(['Début UTC','Abonné']);
+      expect(order()[2]).not.toBe(last);
+    } finally { localStorage.removeItem('polaris-session-column-layout'); localStorage.removeItem('polaris-grid-hidden-cols'); localStorage.removeItem('polaris-session-column-visibility'); }
   });
   it('2.9.1 (W4) — one session identifier column, no separate Session ID column (cœur #13 7390174712)', async()=>{
     open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Afficher toutes les sessions'}));

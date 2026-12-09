@@ -18,7 +18,7 @@ import { Modal as LibModal, Menu as LibMenu, btn as libBtn, btnP as libBtnP, inp
 import { ConditionBadge } from './ui/ConditionBadge';
 import { LibraryDataTable, LibraryFavorite, LibraryOwner, LibraryRatBadge, LibraryTechnologyFilter } from './LibraryDataTable';
 import LiveModule from './live/LiveModule';
-import { useHealth, useAuthMe, useVersion, useMetrics, useLiveMetrics, useInterfaceRuntime, useStorageSafety, useSessions, useSessionBundle, useLiveTraceCallflow, useProbes, useProbeResources, useDatasets, useAvailableCauses, useTrafficDemo, useKpiCatalogue, useDemoLibrary, usePolarisMode, useSessionFilter, useSessionIdentities, useEvent, useProvenance, usePackets, usePacketDecoded, useCorrelationRules, useQueryCatalog, useQueryCatalogSearch, useSessionColumns, supportsQueryApi, apiPath, records, useCaptureAction, TRAFFIC_ENABLED, UI_VERSION, toLegacySession, toLegacyCallflow, callflowExportPath, toLegacyProbe, available, querySupport, filterSessionRows, versionComponents, decoderVersions, topBarLiveIndicator, identityValue, identityProofs, observedIdentity, screenIdentityValue } from '@/lib/polaris-api';
+import { useHealth, useAuthMe, useVersion, useMetrics, useLiveMetrics, useInterfaceRuntime, useStorageSafety, useSessions, useSessionBundle, useLiveTraceCallflow, useProbes, useProbeResources, useDatasets, useAvailableCauses, useTrafficDemo, useKpiCatalogue, useDemoLibrary, usePolarisMode, useSessionFilter, useSessionIdentities, useEvent, useProvenance, usePackets, usePacketDecoded, useCorrelationRules, supportsQueryApi, apiPath, records, useCaptureAction, TRAFFIC_ENABLED, UI_VERSION, toLegacySession, toLegacyCallflow, callflowExportPath, toLegacyProbe, available, querySupport, filterSessionRows, versionComponents, decoderVersions, topBarLiveIndicator, identityValue, identityProofs, observedIdentity, screenIdentityValue } from '@/lib/polaris-api';
 import { decodedViewState } from '@/lib/polaris-ui/decoded';
 import { cellFromTree } from '@/lib/polaris-ui/ie-tree';
 import DecodeTree from './ui/DecodeTree';
@@ -37,7 +37,7 @@ import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
 import SessionColumnManager from './analyzer/SessionColumnManager';
 import AttributeColumnBuilder from './analyzer/AttributeColumnBuilder';
-import { SESSION_EXTRA_KEYS, sessionColumnValue, columnIsVisible, EMPTY_COLUMN_CONFIG, parseColumnConfig, readColumnConfig, saveColumnConfig, hideAllColumns, showAllColumns } from './analyzer/session-columns';
+import { SESSION_EXTRA_KEYS, sessionColumnValue, columnIsVisible, EMPTY_COLUMN_CONFIG, DEFAULT_PINNED_COLUMNS, parseColumnConfig, readColumnConfig, saveColumnConfig, hideAllColumns, showAllColumns, pinnedColumns, togglePinned, migrateLegacyColumnStorage, adoptProtocolColumns } from './analyzer/session-columns';
 import { attributeColumnKey, attributeCell, withAttributeColumn, withoutAttributeColumn, duplicateAttributeColumn, placeAfter, moveKey } from './analyzer/session-attributes';
 import { useSessionAttributeValues } from './analyzer/useSessionAttributeValues';
 import ProbeTypeBadge from './analyzer/ProbeTypeBadge';
@@ -51,8 +51,6 @@ import './analyzer/workspace.css';
 import GeoPanel from './analyzer/GeoPanel';
 import SessionQueryEditor, { SESSION_QUERY_BASE_COLUMN_KEYS, SESSION_QUERY_INTERFACE_COLUMNS, defaultQueryColumns } from './query/SessionQueryEditor';
 import { COLUMN_CATALOG, CATALOG_DEFAULT_KEYS, XDR_COLUMNS, catalogStatusLabel, interfaceEventsOf, orderXdrFirst } from '@/lib/polaris-ui/column-catalog';
-import { PROTOCOL_COLUMN_MODES, protocolColumnHeader, protocolFieldDisplay } from '@/lib/polaris-ui/protocol-columns';
-import FieldColumnExplorer from './query/FieldColumnExplorer';
 import { shortPseudo, groupBySubscriber } from './analyzer/subscriber';
 import { InterfaceBadge, AvailabilityStatus, TechnicalValue, BpfFilterDisplay } from './ui/InterfaceBadge';
 import { interfaceInk } from '@/lib/polaris-ui/interfaceColors';
@@ -92,7 +90,7 @@ Object.assign(EN,{
 Object.assign(EN, {
   'Début UTC':'Start UTC', Abonné:'Subscriber', Résultat:'Result', Durée:'Duration', Succès:'Success',
   Échecs:'Failures', 'En cours':'In progress', Partiels:'Partial', Inconnus:'Unknown',
-  'Gérer les colonnes':'Columns', 'Ordre et colonnes figées':'Column order and pinning', Restaurer:'Restore',
+  Restaurer:'Restore',
   Monter:'Move up', Descendre:'Move down', Figer:'Pin', 'Toutes interfaces':'All interfaces', 'Passe par':'Includes', Sans:'Excludes',
   'Rechercher dans les sessions':'Search sessions', 'Rechercher dans les sessions…':'Search sessions…', 'Modifier la requête':'Edit query',
   'Lignes par page':'Rows per page', 'Première page':'First page', 'Page précédente':'Previous page', 'Page suivante':'Next page', 'Dernière page':'Last page',
@@ -352,16 +350,8 @@ function QueryPanel({conds,setConds}) {
 }
 
 const durOf = r => { if (r.multiCapture) return null; if (r.durMs!==undefined) return r.durMs; const a=toMs(r.start_timestamp), b=toMs(r.end_timestamp); return a!=null&&b!=null ? b-a : null; };
-const GRID_GROUPS = [
-  {k:'session',l:'Tous protocoles'},
-  {k:'nas',l:'NAS — 5GS / EPS'},
-  {k:'ran',l:'NGAP / S1AP'},
-  {k:'correlation',l:'Corrélation multi-protocole'},
-];
 const firstObserved = (row,keys) => { for (const key of keys) { const value=row[key]; if(value!==undefined&&value!==null&&value!=='') return value; } return '—'; };
 const joinedObserved = (row,left,right,unit='') => { const a=firstObserved(row,left), b=firstObserved(row,right); return a==='—'&&b==='—'?'—':`${a==='—'?'—':a}${unit} / ${b==='—'?'—':b}${unit}`; };
-/** 2.9.6 (audit CLAUDE1 7405228341) — une recherche de paramètres refusée n'est jamais une liste vide muette. */
-const protocolSearchErrorText = error => error?.code==='HEAVY_WORK_IN_PROGRESS' ? `Publication en cours : nouvel essai dans ${error?.retryAfterSeconds??60} s.` : `Recherche impossible : ${error?.code||'erreur'}.`;
 function sessionOutcome(row) {
   const reported = String(row.result ?? row.res ?? '').trim().toUpperCase();
   switch (reported) {
@@ -401,17 +391,8 @@ function CopyValue({ value, label }) {
   </button>;
 }
 
-const PINNED_SESSION_COLUMNS = ['start','sub'];
 const SESSION_COLUMN_LABELS = {core_type:'core_type (EPC/5GC)',qos:'qos (5QI/QCI)'};
 const newColumnId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;
-const SESSION_COLUMN_LAYOUT_KEY = 'polaris-session-column-layout';
-const readSessionColumns = () => {
-  try {
-    const saved = JSON.parse(localStorage.getItem(SESSION_COLUMN_LAYOUT_KEY));
-    if (Array.isArray(saved?.order) && Array.isArray(saved?.pinned)) return saved;
-  } catch {}
-  return {order:[], pinned:PINNED_SESSION_COLUMNS};
-};
 const isGridPseudonym = value => /^psn-[0-9a-f]{32}$/i.test(String(value ?? ''));
 const gridIdentity = (identities,kind) => {
   const clear=screenIdentityValue(identities,kind);
@@ -420,7 +401,7 @@ const gridIdentity = (identities,kind) => {
   return value==='non observé'||isGridPseudonym(value)?value:'masqué';
 };
 const sessionColumnWidth = (column, width) => Number.isFinite(width)
-  ? Math.max(48,Math.min(PINNED_SESSION_COLUMNS.includes(column.k)?280:800,Math.round(width)))
+  ? Math.max(48,Math.min(DEFAULT_PINNED_COLUMNS.includes(column.k)?280:800,Math.round(width)))
   : column.w;
 
 const GRID_COLS = [
@@ -487,22 +468,11 @@ const GRID_COLS = [
   {k:'s1urate',l:'Débit max',g:'correlation',w:110,queryOnly:true,v:r=>firstObserved(r,['max_bitrate_bps','peak_bitrate_bps'])},
   {k:'s1uteid',l:'TEID',g:'correlation',w:116,queryOnly:true,v:r=>firstObserved(r,['teid','teids']),mono:true},
 ];
-function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},queryDraft=null,onColumnsChange,onDraftChange,onColumnConfigInit}) {
+function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},queryDraft=null,onDraftChange,onColumnConfigInit}) {
   const { demo } = usePolarisMode(); const sessions = useSessions({ page:1, page_size:100, sort:'capture_id', order:'asc' },false);
   const version = useVersion();
   const queryApiEnabled = supportsQueryApi(version.data);
-  const [addProtocolColumn,setAddProtocolColumn] = useState(false);
-  // 2.9.11 (CLAUDE1 #13 7406772778 §2) — le catalogue complet n'est chargé qu'à l'ouverture de « Ajouter une colonne de protocole ».
-  const protocolCatalog = useQueryCatalog(queryApiEnabled&&addProtocolColumn);
-  const protocolColumns = useSessionColumns(queryApiEnabled);
-  const [protocolSearch,setProtocolSearch] = useState('');
-  const [protocolMode,setProtocolMode] = useState('last');
-  // 2.9.6 (audit CLAUDE1 7405228341) — « Toutes les interfaces » : la recherche n'est plus limitée à celles des critères.
-  const [protocolAllInterfaces,setProtocolAllInterfaces] = useState(false);
-  const protocolSearchResults = useQueryCatalogSearch(protocolSearch,protocolAllInterfaces?[]:queryDraft?.interfaces||[],queryApiEnabled);
-  const [protocolValues,setProtocolValues] = useState({});
   const [more,setMore] = useState(false);
-  const [manageCols,setManageCols] = useState(false);
   const [txt,setTxt] = useState('');
   const [sort,setSort] = useState(null);
   const tableRef = useRef(null);
@@ -514,35 +484,29 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   });
   useEffect(()=>()=>stopResize.current?.(),[]);
   const widths = {...storedWidths,...queryDraft?.columnWidths};
-  const [hiddenCols,setHiddenCols] = useState(()=>{ try { const value=JSON.parse(localStorage.getItem('polaris-grid-hidden-cols'))||[]; return Array.isArray(value)?value.filter(k=>GRID_COLS.some(c=>c.k===k&&!c.required)):[]; } catch(e) { return []; } });
-  useEffect(()=>{ try { localStorage.setItem('polaris-grid-hidden-cols',JSON.stringify(hiddenCols)); } catch(e) {} },[hiddenCols]);
   const queryMode=!!queryDraft&&!queryDraft.legacyColumns;
-  const customColumns=useMemo(()=>queryMode&&Array.isArray(queryDraft.customColumns)?queryDraft.customColumns:[],[queryMode,queryDraft]);
-  const customKey=JSON.stringify(customColumns);
-  const fieldKey=field=>`${field.interface}|${field.protocol}|${field.message||''}|${field.param_path}|${field.mode}`;
-  useEffect(()=>{
-    const ids=rows.map(row=>row.session_id??row.id).filter(Boolean).map(String);
-    if(!queryApiEnabled||!queryMode||!ids.length||!customColumns.length){setProtocolValues({});return;}
-    protocolColumns.mutate({session_ids:ids,columns:[],fields:customColumns.map(column=>({interface:column.interface,protocol:column.protocol,message:column.message,param_path:column.param_path,mode:column.mode}))},{onSuccess:response=>{
-      const next={};
-      records(response.data).forEach(row=>{const id=String(row.session_id??'');next[id]={};records(row.fields).forEach(field=>{next[id][fieldKey(field)]=field;});});
-      setProtocolValues(next);
-    }});
-  },[queryApiEnabled,queryMode,customKey,rows]);
   // 2.9.6 (cœur #13 7405300148) — la vue xDR d'abord, dans son ordre, puis les autres colonnes.
   const queryColumnKeys=useMemo(()=>queryMode?orderXdrFirst([...SESSION_QUERY_BASE_COLUMN_KEYS,...(Array.isArray(queryDraft.variableColumns)?queryDraft.variableColumns:defaultQueryColumns(queryDraft.interfaces||[]))]):null,[queryMode,queryDraft]);
-  // 2.9.10 (cœur #13 7406299982 §3) — en-tête lisible, valeur étiquetée par l'Analyzer (2.38.2), valeur brute en info-bulle ; triable et filtrable.
-  const customGridCols=useMemo(()=>customColumns.map(column=>({k:`protocol:${column.id}`,l:protocolColumnHeader(column),g:'protocol',w:200,protocolColumn:column,v:r=>{const field=protocolValues[String(r.session_id??r.id)]?.[fieldKey(column)];if(!field)return protocolColumns.isPending?'calcul…':'—';return protocolFieldDisplay(field).text;}})),[customKey,protocolValues,protocolColumns.isPending]);
-  const addCustomColumn = item => { const id=`${item.interface}|${item.protocol}|${item.message}|${item.param_path}|${protocolMode}`; const next={id,label:protocolColumnHeader(item),interface:item.interface,protocol:item.protocol,message:item.message,param_path:item.param_path,mode:protocolMode}; onDraftChange?.({...queryDraft,customColumns:[...(queryDraft.customColumns||[]).filter(column=>column.id!==id),next]}); closeMore(); };
-  const removeCustomColumn = id => onDraftChange?.({...queryDraft,customColumns:(queryDraft.customColumns||[]).filter(column=>column.id!==id)});
   // Configuration des colonnes : celle de la requête (brouillon de l'onglet) quand elle en porte une, sinon la dernière utilisée dans ce navigateur.
   const [columnConfig,setColumnConfig] = useState(EMPTY_COLUMN_CONFIG);
   const columnConfigRef = useRef(columnConfig);
   const [attributeBuilder,setAttributeBuilder] = useState(null);
   const [revealColumn,setRevealColumn] = useState(null);
-  useEffect(()=>{let stored=EMPTY_COLUMN_CONFIG;try{stored=queryDraft?.sessionColumns?parseColumnConfig(queryDraft.sessionColumns):readColumnConfig(localStorage);}catch{}columnConfigRef.current=stored;setColumnConfig(stored);
+  useEffect(()=>{let stored=EMPTY_COLUMN_CONFIG;
+    try{
+      // Les choix de l'ancien panneau « Gérer les colonnes » sont repris une fois, puis ses clés effacées.
+      migrateLegacyColumnStorage(localStorage);
+      const browser=readColumnConfig(localStorage);
+      stored=queryDraft?.sessionColumns?parseColumnConfig(queryDraft.sessionColumns):browser;
+      stored={...stored,order:stored.order.length?stored.order:browser.order,pinned:stored.pinned??browser.pinned};
+    }catch{}
+    // Les anciennes colonnes de protocole de la requête deviennent des colonnes d'attribut, sans doublon.
+    const protocolColumns=queryMode&&Array.isArray(queryDraft.customColumns)?queryDraft.customColumns:[];
+    if(protocolColumns.length) stored=adoptProtocolColumns(stored,protocolColumns);
+    columnConfigRef.current=stored;setColumnConfig(stored);
+    if(protocolColumns.length) onDraftChange?.({...queryDraft,customColumns:[],sessionColumns:stored});
     // Un onglet sans configuration propre fige celle du moment : les autres onglets ne la modifient plus.
-    if(queryDraft&&!queryDraft.sessionColumns) onColumnConfigInit?.(stored);},[]);
+    else if(queryDraft&&!queryDraft.sessionColumns) onColumnConfigInit?.(stored);},[]);
   // Un seul changement de brouillon par action : deux écritures successives s'écraseraient.
   const updateColumnConfig = (change,draftChange={}) => {
     const next={...columnConfigRef.current,...change};
@@ -557,38 +521,32 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   // Les cellules lisent l'état courant des valeurs au rendu ; les identifiants de la page ne sont connus que plus bas.
   const attributeStates = useRef({});
   const attributeGridCols = useMemo(()=>attributeColumns.map(column=>{const key=attributeColumnKey(column);const at=r=>attributeCell(column,attributeStates.current[key],String(r.session_id??r.id),english);return {k:key,l:column.name,g:'attribute',w:200,attributeColumn:column,v:r=>at(r).text,tip:r=>at(r).title,reason:r=>at(r).reason};}),[attributeColumns,english]);
-  const [columnLayout,setColumnLayout] = useState(readSessionColumns);
-  useEffect(()=>{ try { localStorage.setItem(SESSION_COLUMN_LAYOUT_KEY,JSON.stringify(columnLayout)); } catch {} },[columnLayout]);
   const defaultVisibleCols = useMemo(()=>{
-    const columns = queryMode
-      ? [...queryColumnKeys.map(key=>GRID_COLS.find(c=>c.k===key)).filter(Boolean),...customGridCols]
-      : GRID_COLS.filter(c=>!c.queryOnly&&!hiddenCols.includes(c.k));
-    const ranked=new Map(columnLayout.order.map((key,index)=>[key,index]));
-    const pinned=new Set(columnLayout.pinned);
-    const hidden=new Set(columnLayout.hidden??[]);
-    return [...new Map([...PINNED_SESSION_COLUMNS.map(key=>GRID_COLS.find(c=>c.k===key)),...columns].map(column=>[column.k,column])).values()]
-      .filter(column=>!hidden.has(column.k)||column.required)
-      .sort((a,b)=>Number(pinned.has(b.k))-Number(pinned.has(a.k)) || (ranked.get(a.k)??ranked.size)-(ranked.get(b.k)??ranked.size));
-  },[columnLayout,hiddenCols,queryMode,queryColumnKeys,customGridCols]);
-  const selectableCols = [...new Map([...defaultVisibleCols,...GRID_COLS.filter(c=>!c.queryOnly||SESSION_EXTRA_KEYS.includes(c.k))].map(c=>[c.k,c])).values()];
+    const columns = queryMode ? queryColumnKeys.map(key=>GRID_COLS.find(c=>c.k===key)).filter(Boolean) : GRID_COLS.filter(c=>!c.queryOnly);
+    return [...new Map([...DEFAULT_PINNED_COLUMNS.map(key=>GRID_COLS.find(c=>c.k===key)),...columns].map(column=>[column.k,column])).values()];
+  },[queryMode,queryColumnKeys]);
+  // Colonnes proposées par une requête : vue xDR, catalogue servi et colonnes des interfaces de la requête.
+  const xdrStatus = useMemo(()=>new Map(queryMode?XDR_COLUMNS.filter(column=>!SESSION_QUERY_BASE_COLUMN_KEYS.includes(column.key)).map(column=>[column.key,column.status]):[]),[queryMode]);
+  const queryInterfaces = queryMode?(queryDraft.interfaces||[]).join('|'):'';
+  const queryOfferedKeys = useMemo(()=>new Set(queryMode?[...xdrStatus.keys(),...COLUMN_CATALOG.flatMap(group=>group.columns.map(column=>column.gridKey).filter(Boolean)),...(queryDraft.interfaces||[]).flatMap(name=>(SESSION_QUERY_INTERFACE_COLUMNS[name]||[]).map(([key])=>key))]:[]),[queryMode,xdrStatus,queryInterfaces]);
+  const selectableCols = [...new Map([...defaultVisibleCols,...GRID_COLS.filter(c=>!c.queryOnly||SESSION_EXTRA_KEYS.includes(c.k)||queryOfferedKeys.has(c.k))].map(c=>[c.k,c])).values()];
   const defaultColumnKeys = defaultVisibleCols.map(c=>c.k);
   // Obligatoire : jamais masquée, même par « Tout masquer ».
   const mandatoryColumn = c => queryMode?SESSION_QUERY_BASE_COLUMN_KEYS.includes(c.k):!!c.required;
   const columnShown = c => mandatoryColumn(c)||(c.attributeColumn?columnChoices[c.k]!==false:columnIsVisible(c.k,defaultColumnKeys,columnChoices));
   // Un seul ordre pour les colonnes standard et personnalisées ; les colonnes figées restent en tête.
-  const columnRank = new Map((columnConfig.order.length?columnConfig.order:columnLayout.order).map((key,index)=>[key,index]));
-  const pinnedKeys = new Set(columnLayout.pinned);
+  const columnRank = new Map(columnConfig.order.map((key,index)=>[key,index]));
+  const pinnedKeys = new Set(pinnedColumns(columnConfig));
   const orderedCols = [...new Map([...defaultVisibleCols,...selectableCols,...attributeGridCols].map(c=>[c.k,c])).values()].map((c,index)=>[c,index])
     .sort(([a,i],[b,j])=>Number(pinnedKeys.has(b.k))-Number(pinnedKeys.has(a.k))||(columnRank.get(a.k)??1e6+i)-(columnRank.get(b.k)??1e6+j)).map(([c])=>c);
   const columnKeys = orderedCols.map(c=>c.k);
   const visibleCols = orderedCols.filter(columnShown);
   const W = c => sessionColumnWidth(c,dragWidth?.key===c.k?dragWidth.width:widths[c.k]);
-  const preferredPinnedCount=visibleCols.filter(c=>columnLayout.pinned.includes(c.k)).length;
-  const pinBudget=Math.max(140,gridWidth-140);
+    const pinBudget=Math.max(140,gridWidth-140);
   let occupied=0;
   let pinnedCount=0;
   for(const column of visibleCols){
-    if(!columnLayout.pinned.includes(column.k)||occupied+W(column)>pinBudget)break;
+    if(!pinnedKeys.has(column.k)||occupied+W(column)>pinBudget)break;
     occupied+=W(column);
     pinnedCount++;
   }
@@ -598,14 +556,6 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     pinnedOffset+=W(c);
     return [c.k,left];
   }));
-  const moveColumn = (index,delta) => {
-    const target=index+delta;
-    if(target<0 || target>=visibleCols.length || (index<preferredPinnedCount)!==(target<preferredPinnedCount)) return;
-    const order=[...columnKeys];
-    const from=order.indexOf(visibleCols[index].k), to=order.indexOf(visibleCols[target].k);
-    [order[from],order[to]]=[order[to],order[from]];
-    updateColumnConfig({order});
-  };
   const submitAttributeColumn = (draft,after) => {
     const column={...draft,id:draft.id??newColumnId()};
     const key=attributeColumnKey(column);
@@ -627,10 +577,9 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     if(sort?.[0]===key) setSort(null);
   };
   const defaultColumns = () => {
-    setColumnLayout({order:[],pinned:PINNED_SESSION_COLUMNS});
     setStoredWidths({});
     try { localStorage.removeItem('polaris-session-column-widths'); } catch {}
-    updateColumnConfig({visibility:{},order:[]},{columnWidths:{}});
+    updateColumnConfig({visibility:{},order:[],pinned:null},{columnWidths:{}});
     setSort(null);
   };
   useEffect(()=>{
@@ -643,18 +592,14 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     try { localStorage.setItem('polaris-session-column-widths',JSON.stringify(columnWidths)); } catch {}
     onDraftChange?.({...queryDraft,columnWidths});
   };
-  const closeMore = () => { setMore(false); setManageCols(false); setAddProtocolColumn(false); };
+  const closeMore = () => setMore(false);
   const resetCols = () => {
-    setColumnLayout({order:[],pinned:PINNED_SESSION_COLUMNS});
     setStoredWidths({});
     try { localStorage.removeItem('polaris-session-column-widths'); } catch {}
-    if(queryDraft) updateColumnConfig({order:[]},{columnWidths:{},...(queryMode?{variableColumns:defaultQueryColumns(queryDraft.interfaces||[])}:{})});
-    else updateColumnConfig({order:[]});
-    if(!queryMode) setHiddenCols([]);
+    updateColumnConfig({visibility:{},order:[],pinned:null},queryDraft?{columnWidths:{},...(queryMode?{variableColumns:defaultQueryColumns(queryDraft.interfaces||[])}:{})}:{});
     setSort(null);
     closeMore();
   };
-  const toggleCol = c => { if((queryMode&&SESSION_QUERY_BASE_COLUMN_KEYS.includes(c.k))||c.required) return; if(queryMode){const current=queryDraft.variableColumns||defaultQueryColumns(queryDraft.interfaces||[]);onColumnsChange?.(current.includes(c.k)?current.filter(key=>key!==c.k):[...current,c.k]);}else setHiddenCols(value=>value.includes(c.k)?value.filter(k=>k!==c.k):[...value,c.k]); if(sort?.[0]===c.k) setSort(null); };
   const resize = (event,c) => {
     event.preventDefault();
     event.stopPropagation();
@@ -709,14 +654,13 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   const [ifaceFilter,setIfaceFilter] = useState({name:'',mode:'via'});
   const ifaceNames = useMemo(()=>[...new Set(rows.flatMap(r=>interfaceEventsOf(r).map(item=>item.name)))].sort(),[rows]);
   const shown = useMemo(()=>{
-    // 2.9.10 — les colonnes de protocole sont filtrables et triables comme les autres.
-    const allCols=[...GRID_COLS,...customGridCols];
+    const allCols=GRID_COLS;
     let out = q ? rows.filter(r=>allCols.some(c=>!c.identity&&String(c.v(r)).toLowerCase().includes(q))) : rows;
     if (ifaceFilter.name) out = out.filter(r=>{ const has=interfaceEventsOf(r).some(item=>item.name===ifaceFilter.name); return ifaceFilter.mode==='without'?!has:has; });
     const sortCol = sort ? allCols.find(x=>x.k===sort[0]) : null;
     if (sortCol) { const c=sortCol; const f=c.sort||c.v; out=[...out].sort((a,b)=>{const x=f(a),y=f(b); return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*sort[1];}); }
     return out;
-  },[rows,q,sort,ifaceFilter,customGridCols]);
+  },[rows,q,sort,ifaceFilter]);
   const [grouped,setGrouped] = useState(false); const [openGroups,setOpenGroups] = useState([]);
   const [size,setSize] = useState(25); const [page,setPage] = useState(1);
   const condKey = JSON.stringify(conds);
@@ -750,7 +694,6 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   const cell = (c,r) => {
     const v = c.v(r);
     if (c.attributeColumn) return <span className={c.reason(r)==='value'?undefined:'text-subtle'}>{String(v)}</span>;
-    if (c.protocolColumn) { const field=protocolValues[String(r.session_id??r.id)]?.[fieldKey(c.protocolColumn)]; const proof=records(field?.proof); const raw=protocolFieldDisplay(field).raw; return <button type="button" disabled={!proof.length} onClick={event=>{event.stopPropagation();setSel(r.key ?? r.id);}} title={[raw!=null?`valeur brute : ${raw}`:null,...proof.map(item=>`${item.capture_id}·${item.seq} · ${item.event_id}`)].filter(Boolean).join('\n')||undefined} className="block w-full truncate text-left disabled:cursor-default">{String(v)}</button>; }
     if (c.k==='start' && Array.isArray(r.matched_criteria) && r.matched_criteria.length) return <span>{String(v)}{r.matched_criteria.map((hit,index)=><button type="button" key={`${hit.criterion_index}-${hit.event_id}-${index}`} onClick={event=>{event.stopPropagation();setSel(r.key ?? r.id);}} title={`${hit.capture_id}·${hit.seq} · ${hit.event_id}`} className="ml-1 rounded bg-success-soft px-1 text-[10px] font-semibold text-success">✓ C{Number(hit.criterion_index)+1}</button>)}</span>;
     if (c.k==='res') return v==='—'
       ? <span className="text-muted-foreground" title={t('Aucun résultat de procédure fourni pour cette session')}>—</span>
@@ -783,7 +726,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   if(queryMode) {
     for(const column of visibleCols.slice(pinnedCount)) {
       const label = XDR_COLUMNS.some(item=>item.key===column.k) ? 'VUE xDR'
-        : column.protocolColumn?.interface
+        : column.attributeColumn?.interface
           ?? (queryDraft.interfaces||[]).find(name=>(SESSION_QUERY_INTERFACE_COLUMNS[name]||[]).some(([key])=>key===column.k))
           ?? '';
       const previous = queryHeaderGroups.at(-1);
@@ -795,7 +738,6 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     <section className="analyzer-panel flex flex-col min-h-0 bg-card shrink-0 border border-border" style={{height}}>
       <div className="analyzer-session-toolbar shrink-0 border-b border-border">
         <span className="text-[13px] font-semibold text-foreground">Sessions</span>
-        {protocolColumns.error?.code==='FIELD_NOT_EXPOSABLE'&&<span role="alert" className="text-[11.5px] text-warning">Colonne de protocole refusée : champ d'identité ou de clé (FIELD_NOT_EXPOSABLE).</span>}
         <select aria-label={t('Filtrer par interface')} value={ifaceFilter.name} onChange={event=>setIfaceFilter(f=>({...f,name:event.target.value}))} className="h-7 rounded-md border border-border bg-card px-1.5 text-[12px]"><option value="">{t('Toutes interfaces')}</option>{ifaceNames.map(name=><option key={name} value={name}>{interfaceProtocolLabel(name)}</option>)}</select>
         <select aria-label={t("Mode du filtre d'interface")} value={ifaceFilter.mode} onChange={event=>setIfaceFilter(f=>({...f,mode:event.target.value}))} className="h-7 rounded-md border border-border bg-card px-1.5 text-[12px]"><option value="via">{t('Passe par')}</option><option value="without">{t('Sans')}</option></select>
         <div className="analyzer-search flex-1 h-7 rounded-md border border-border flex items-center gap-1.5 px-2 focus-within:border-[var(--app-accent)]">
@@ -813,46 +755,24 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
             {categories.map(([key,label])=><div key={key} className="flex justify-between gap-2"><dt>{t(label)}</dt><dd className="text-foreground">{outcomes[key]}</dd></div>)}
           </dl>
         </details>
-        <SessionColumnManager english={english} columns={orderedCols.map(c=>({k:c.k,l:SESSION_COLUMN_LABELS[c.k]??t(c.l),visible:columnShown(c),mandatory:mandatoryColumn(c),...(c.attributeColumn?{attribute:c.attributeColumn}:{})}))}
+        <SessionColumnManager english={english} columns={orderedCols.map(c=>({k:c.k,l:SESSION_COLUMN_LABELS[c.k]??t(c.l),visible:columnShown(c),mandatory:mandatoryColumn(c),pinned:pinnedKeys.has(c.k),...(xdrStatus.has(c.k)?{group:'xdr',...(xdrStatus.get(c.k)!=='served'&&catalogStatusLabel(xdrStatus.get(c.k))?{note:catalogStatusLabel(xdrStatus.get(c.k))}:{})}:{}),...(c.attributeColumn?{attribute:c.attributeColumn}:{})}))}
           onToggle={(key,visible)=>{updateColumnConfig({visibility:{...columnConfigRef.current.visibility,[key]:visible}});if(sort?.[0]===key)setSort(null);}}
           onShowAll={()=>updateColumnConfig({visibility:showAllColumns(columnKeys)})}
           onHideAll={()=>{updateColumnConfig({visibility:hideAllColumns(columnKeys,orderedCols.filter(mandatoryColumn).map(c=>c.k))});setSort(null);}}
-          onDefault={defaultColumns} onReorder={(moved,target)=>updateColumnConfig({order:moveKey(columnKeys,moved,target)})}
+          onDefault={defaultColumns} onPin={key=>updateColumnConfig({pinned:togglePinned(columnConfigRef.current,key)})} onReorder={(moved,target)=>updateColumnConfig({order:moveKey(columnKeys,moved,target)})}
           onAdd={()=>setAttributeBuilder({column:null})} onEdit={column=>setAttributeBuilder({column})} onDuplicate={duplicateAttribute} onDelete={column=>deleteAttribute(attributeColumnKey(column))}/>
         {attributeBuilder&&<AttributeColumnBuilder key={attributeBuilder.column?.id??'new'} initial={attributeBuilder.column} english={english} queryApi={queryApiEnabled}
           positions={visibleCols.filter(c=>!attributeBuilder.column||c.k!==attributeColumnKey(attributeBuilder.column)).map(c=>({k:c.k,l:SESSION_COLUMN_LABELS[c.k]??t(c.l)}))}
           onCancel={()=>setAttributeBuilder(null)} onSubmit={submitAttributeColumn}/>}
         <button onClick={onEdit} className="h-7 px-2.5 rounded-md border border-border text-[12px] flex items-center gap-1.5 text-ink-2 hover:bg-surface-2"><I d={ic.search} c="w-3.5 h-3.5"/>{t('Modifier la requête')}</button>
         <div className="relative">
-          <button onClick={()=>{setMore(m=>!m);setManageCols(false);}} title={t("Plus d'actions")} aria-expanded={more} onKeyDown={e=>{if(e.key==='Escape')closeMore();}} className="relative z-40 h-7 w-7 rounded-md border border-border grid place-items-center text-ink-2 hover:bg-surface-2">⋯</button>
-          {more && <><div className="fixed inset-0 z-30" onClick={closeMore}/>{manageCols ? <div role="dialog" aria-label={t('Gérer les colonnes')} className="absolute right-0 top-8 z-40 w-80 bg-card border border-border rounded-lg shadow-lg text-[12.5px] overflow-hidden">
-            <div className="h-9 px-3 flex items-center border-b border-border"><button onClick={()=>setManageCols(false)} aria-label="Retour aux actions" className="mr-2 text-muted-foreground hover:text-foreground">←</button><span className="font-semibold text-foreground">{t('Gérer les colonnes')}</span><button onClick={()=>queryMode?onColumnsChange?.(defaultQueryColumns(queryDraft.interfaces||[])):setHiddenCols([])} className="ml-auto text-[11.5px] text-brand">{t("Tout afficher")}</button></div>
-            <div className="max-h-[420px] overflow-auto scroll-thin p-2.5 space-y-3">
-              <section aria-label={t('Ordre et colonnes figées')}>
-                <div className="flex justify-between px-1 text-[11px] text-muted-foreground"><span>{t('Ordre et colonnes figées')}</span><button type="button" className="text-brand" onClick={()=>{setColumnLayout({order:[],pinned:PINNED_SESSION_COLUMNS});updateColumnConfig({order:[]});}}>{t('Restaurer')}</button></div>
-                {(columnLayout.hidden??[]).map(key=>{
-                  const column=GRID_COLS.find(item=>item.k===key)??customGridCols.find(item=>item.k===key);
-                  return column&&<button type="button" className="mr-2 text-brand" key={key} onClick={()=>setColumnLayout(previous=>({...previous,hidden:previous.hidden.filter(item=>item!==key)}))}>{t('Afficher')} {t(column.l)}</button>;
-                })}
-                {visibleCols.map((column,index)=><div className="flex h-7 items-center gap-1 px-1" key={column.k}>
-                  <span className="flex-1 truncate" title={t(column.l)}>{t(column.l)}</span>
-                  <button type="button" disabled={index===0||index===preferredPinnedCount} aria-label={`${t('Monter')} ${t(column.l)}`} onClick={()=>moveColumn(index,-1)} className="px-1 disabled:opacity-30">↑</button>
-                  <button type="button" disabled={index===visibleCols.length-1||index===preferredPinnedCount-1} aria-label={`${t('Descendre')} ${t(column.l)}`} onClick={()=>moveColumn(index,1)} className="px-1 disabled:opacity-30">↓</button>
-                  {!column.required&&<button type="button" className="px-1 text-muted-foreground" aria-label={`${t('Masquer')} ${t(column.l)}`} onClick={()=>setColumnLayout(previous=>({...previous,hidden:[...(previous.hidden??[]),column.k]}))}>×</button>}
-                  <input type="checkbox" className="accent-[var(--app-accent)]" aria-label={`${t('Figer')} ${t(column.l)}`} checked={columnLayout.pinned.includes(column.k)} onChange={()=>setColumnLayout(previous=>({...previous,pinned:previous.pinned.includes(column.k)?previous.pinned.filter(key=>key!==column.k):[...previous.pinned,column.k]}))}/>
-                </div>)}
-              </section>
-            {queryMode?<><section aria-label="Base"><div className="px-1 mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Base</div>{SESSION_QUERY_BASE_COLUMN_KEYS.map(key=>GRID_COLS.find(c=>c.k===key)).filter(Boolean).map(c=><label key={c.k} className="h-7 px-1 flex items-center gap-2 rounded cursor-not-allowed"><input type="checkbox" aria-label={c.l} checked disabled/><span>{c.l}</span><span className="ml-auto text-[11px] text-subtle">verrouillée</span></label>)}</section><section aria-label="Vue xDR"><div className="px-1 mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Vue xDR (par défaut)</div>{XDR_COLUMNS.filter(column=>!SESSION_QUERY_BASE_COLUMN_KEYS.includes(column.key)).map(column=>{const c=GRID_COLS.find(item=>item.k===column.key);return c?<label key={column.key} className="h-7 px-1 flex items-center gap-2 rounded hover:bg-surface-2 cursor-pointer"><input type="checkbox" aria-label={`xDR · ${column.label}`} checked={(queryDraft.variableColumns||[]).includes(c.k)} onChange={()=>toggleCol(c)}/><span>{column.label}</span>{column.status!=='served'&&<span className="ml-auto text-[11px] text-subtle">{catalogStatusLabel(column.status)}</span>}</label>:null;})}</section>{COLUMN_CATALOG.map(group=><section key={group.group} aria-label={group.group}><div className="px-1 mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{group.group}</div>{group.columns.map(column=>{const c=column.gridKey?GRID_COLS.find(item=>item.k===column.gridKey):null;const reason=catalogStatusLabel(column.status);return c?<label key={column.label} className="h-7 px-1 flex items-center gap-2 rounded hover:bg-surface-2 cursor-pointer"><input type="checkbox" aria-label={column.label} checked={(queryDraft.variableColumns||[]).includes(c.k)} onChange={()=>toggleCol(c)}/><span>{column.label}</span></label>:<label key={column.label} className="h-7 px-1 flex items-center gap-2 rounded cursor-not-allowed text-subtle"><input type="checkbox" aria-label={column.label} checked={false} disabled/><span>{column.label}</span><span className="ml-auto text-[11px]">{reason}</span></label>;})}</section>)}<section aria-label="Colonnes de protocole"><div className="px-1 mb-1 flex items-center text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Colonnes de protocole<button type="button" onClick={()=>{setManageCols(false);setAddProtocolColumn(true);}} className="ml-auto normal-case tracking-normal font-semibold text-brand">+ Ajouter</button></div>{customColumns.length?customColumns.map(column=>{const header=protocolColumnHeader(column);return <div key={column.id} className="h-7 px-1 flex items-center gap-2 rounded"><span className="min-w-0 flex-1 truncate" title={column.param_path}>{header}</span><span className="text-[11px] text-subtle">{PROTOCOL_COLUMN_MODES.find(mode=>mode.value===column.mode)?.label??column.mode}</span><button type="button" aria-label={`Retirer ${header}`} onClick={()=>removeCustomColumn(column.id)} className="text-muted-foreground hover:text-foreground">×</button></div>;}):<div className="px-1 text-[11.5px] text-subtle">N'importe quel champ observé, de n'importe quel message.</div>}</section>{(queryDraft.interfaces||[]).map(name=><details key={name} open aria-label={interfaceProtocolLabel(name)}><summary className="px-1 mb-1 cursor-pointer text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{interfaceProtocolLabel(name)}</summary>{(SESSION_QUERY_INTERFACE_COLUMNS[name]||[]).map(([key,label])=>{const c=GRID_COLS.find(column=>column.k===key);return c?<label key={key} className="h-7 px-1 flex items-center gap-2 rounded hover:bg-surface-2 cursor-pointer"><input type="checkbox" aria-label={`${interfaceProtocolLabel(name)} · ${label}`} checked={(queryDraft.variableColumns||[]).includes(key)} onChange={()=>toggleCol(c)}/><span>{label}</span></label>:null;})}</details>)}</>:GRID_GROUPS.map(group=><section key={group.k} aria-label={group.l}><div className="px-1 mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{group.l}</div>{GRID_COLS.filter(c=>c.g===group.k&&!c.queryOnly).map(c=><label key={c.k} className={`h-7 px-1 flex items-center gap-2 rounded hover:bg-surface-2 ${c.required?'cursor-not-allowed':'cursor-pointer'}`}><input type="checkbox" aria-label={c.l} checked={!hiddenCols.includes(c.k)} disabled={c.required} onChange={()=>toggleCol(c)}/><span>{c.l}</span>{c.required&&<span className="ml-auto text-[11px] text-subtle">obligatoire</span>}</label>)}</section>)}
-            </div>
-            <div className="p-2 border-t border-border text-[11px] text-muted-foreground">{queryMode?'Les choix sont enregistrés avec la requête.':'Les choix sont enregistrés dans ce navigateur.'}</div>
-          </div> : addProtocolColumn ? <div role="dialog" aria-label="Ajouter une colonne de protocole" className="absolute right-0 top-8 z-40 w-[40rem] rounded-lg border border-border bg-card p-4 shadow-lg"><div className="flex items-center"><span className="font-semibold">Ajouter une colonne de protocole</span><button type="button" onClick={()=>setAddProtocolColumn(false)} className="ml-auto text-muted-foreground">×</button></div>{queryApiEnabled?<><div className="mt-3 flex gap-2"><input aria-label="Rechercher un paramètre après affichage" value={protocolSearch} onChange={event=>setProtocolSearch(event.target.value)} placeholder="Rechercher un paramètre observé" className="h-8 min-w-64 flex-1 rounded border border-border px-2 text-[12px]"/><label className="flex items-center gap-1 text-[11.5px] text-muted-foreground"><input type="checkbox" aria-label="Toutes les interfaces" checked={protocolAllInterfaces} onChange={event=>setProtocolAllInterfaces(event.target.checked)}/>Toutes les interfaces</label><select aria-label="Agrégation après affichage" value={protocolMode} onChange={event=>setProtocolMode(event.target.value)} className="h-8 rounded border border-border bg-card px-2 text-[12px]">{PROTOCOL_COLUMN_MODES.map(mode=><option key={mode.value} value={mode.value}>{mode.label}</option>)}</select></div><div className="mt-2 max-h-64 overflow-auto rounded border border-border p-1">{!protocolSearch.trim()?<><div className="p-2 text-[12px] text-muted-foreground">Tapez un nom de paramètre (ex. amf, cause, snssai), ou parcourez les champs observés.</div><FieldColumnExplorer catalog={protocolCatalog.data?.data} loading={protocolCatalog.isFetching} error={protocolCatalog.isError&&!protocolCatalog.isFetching?protocolCatalog.error:null} onRetry={()=>protocolCatalog.refetch()} onPick={addCustomColumn}/></>:protocolSearchResults.isFetching?<div className="p-2 text-[12px] text-muted-foreground">Recherche…</div>:protocolSearchResults.isError?<div role="alert" className="p-2 text-[12px] text-warning">{protocolSearchErrorText(protocolSearchResults.error)} <button type="button" onClick={()=>protocolSearchResults.refetch()} className="underline">Réessayer</button></div>:records(protocolSearchResults.data?.data?.results).length===0?<div className="p-2 text-[12px] text-muted-foreground">Aucun paramètre observé pour « {protocolSearch.trim()} ».</div>:records(protocolSearchResults.data?.data?.results).map((item,position)=>!item.param_path?<div key={`message-${item.interface}-${item.protocol}-${item.message}-${position}`} className="px-2 pt-2 text-[11px] font-semibold text-muted-foreground">{interfaceProtocolLabel(item.interface,item.protocol)} · {item.message}</div>:<button type="button" key={`${item.interface}-${item.protocol}-${item.message}-${item.param_path}-${position}`} onClick={()=>addCustomColumn(item)} className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11.5px] hover:bg-surface-2"><InterfaceBadge name={item.interface} protocol={item.protocol}/><span className="font-mono">{item.message} · {item.param_path}</span><span className="ml-auto">+</span></button>)}</div><div className="mt-2 text-[11px] text-muted-foreground">Les valeurs sont chargées par POST /sessions/columns, sans relancer la requête.</div></>:<><div className="mt-3 rounded-md border border-dashed border-border bg-surface-2 p-3 text-[12px] text-muted-foreground">Arbre des paramètres, agrégation et calcul sur tout le résultat disponibles avec oiran-api 2.19.0.</div><button type="button" disabled className="mt-3 h-8 rounded-md border border-border px-3 text-[12px] opacity-50">GET /api/v1/sessions/catalog</button></>}</div> : <div className="absolute right-0 top-8 z-40 w-60 bg-card border border-border rounded-lg shadow-lg py-1 text-[12.5px]">
-            <button onClick={()=>setManageCols(true)} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>{t('Gérer les colonnes')}</button>
-            {queryMode&&<button onClick={()=>setAddProtocolColumn(true)} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.plus} c="w-3.5 h-3.5 text-muted-foreground"/>Ajouter une colonne de protocole</button>}
+          <button onClick={()=>setMore(m=>!m)} title={t("Plus d'actions")} aria-expanded={more} onKeyDown={e=>{if(e.key==='Escape')closeMore();}} className="relative z-40 h-7 w-7 rounded-md border border-border grid place-items-center text-ink-2 hover:bg-surface-2">⋯</button>
+          {more && <><div className="fixed inset-0 z-30" onClick={closeMore}/><div className="absolute right-0 top-8 z-40 w-60 bg-card border border-border rounded-lg shadow-lg py-1 text-[12.5px]">
             <button onClick={()=>{setGrouped(g=>!g);closeMore();}} aria-pressed={grouped} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>{t(grouped?'Ne plus grouper':'Grouper par abonné')}</button>
             <button onClick={fitColumns} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>{t("Ajuster les colonnes")}</button>
             <button onClick={resetCols} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.cols} c="w-3.5 h-3.5 text-muted-foreground"/>{t("Réinitialiser les colonnes")}</button>
             <button onClick={closeMore} className="w-full px-3 h-8 flex items-center gap-2 hover:bg-surface-2"><I d={ic.dl} c="w-3.5 h-3.5 text-muted-foreground"/>{t("Exporter")}</button>
-          </div>}</>}
+          </div></>}
         </div>
       </div>
       <div ref={gridViewport} className="flex-1 min-w-0 overflow-y-auto overflow-x-auto scroll-thin">
@@ -868,7 +788,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
               {c.attributeColumn&&attributeStates.current[c.k]?.status==='error'&&<button type="button" aria-label={`${english?'Retry':'Réessayer'} ${c.l}`} title={english?'Extraction failed: retry':'Extraction en erreur : réessayer'} onClick={event=>{event.stopPropagation();attributeStates.current[c.k]?.retry?.();}} className="float-right ml-1 text-warning hover:text-foreground">↻</button>}
               <span className="block truncate">{c.lock && <I d={ic.lock} c="inline w-3 h-3 mr-1"/>}{t(c.l)}{c.pending&&<span className="ml-1 text-[10px] font-normal text-subtle" title="Donnée pas encore servie par l’Analyzer">à venir</span>}{sort?.[0]===c.k && <span className="ml-1 text-foreground">{sort[1]>0?'↑':'↓'}</span>}</span>
               <span role="separator" aria-orientation="vertical" aria-label={`${t('Redimensionner')} ${t(c.l)}`} aria-valuenow={W(c)}
-                aria-valuemin={48} aria-valuemax={PINNED_SESSION_COLUMNS.includes(c.k)?280:800} tabIndex={0}
+                aria-valuemin={48} aria-valuemax={DEFAULT_PINNED_COLUMNS.includes(c.k)?280:800} tabIndex={0}
                 onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();saveWidths({...widths,[c.k]:sessionColumnWidth(c,W(c)+(e.key==='ArrowLeft'?-12:12))});}}}
                 onMouseDown={e=>resize(e,c)} onClick={e=>e.stopPropagation()} onDoubleClick={e=>{e.stopPropagation();const next={...widths};delete next[c.k];saveWidths(next);}} title="Redimensionner" className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-[var(--app-accent)]/40"/></th>)}</tr>
           </thead>
@@ -2161,7 +2081,7 @@ function App({account}) {
       {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} english={lang==='en'} saved={savedList.some(query=>query.n===active.draft?.name)} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} saving={savingServer||Boolean(active.serverQuery&&active.serverQuery.owner_role!==scope&&scope!=='administrator')} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className={`analyzer-workspace polaris-engineering-workspace relative flex-1 flex min-h-0 p-2 bg-surface-2 ${geoFocus && !full ? "geo-workspace-focus" : ""}`}>
         <main inert={geoActive && geoFullscreen && !full ? true : undefined} ref={mainRef} className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
           {!full && !gridHidden && <>
-            <Grid key={active?.id} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})} onColumnConfigInit={sessionColumns=>active?.draft&&patch(active.id,{draft:{...active.draft,sessionColumns}})}/>
+            <Grid key={active?.id} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})} onColumnConfigInit={sessionColumns=>active?.draft&&patch(active.id,{draft:{...active.draft,sessionColumns}})}/>
             <div role="separator" aria-label={t('Hauteur du tableau des sessions')} aria-orientation="horizontal" aria-valuenow={Math.round(gridPct)} aria-valuemin={12} aria-valuemax={70} tabIndex={0}
               onKeyDown={event=>{
                 const delta = event.key==='ArrowDown'?2:event.key==='ArrowUp'?-2:0;

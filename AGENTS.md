@@ -66,6 +66,7 @@ use the editor.
 - Never write the lab's real address or hostname in tests, comments or documentation; use an RFC 5737 documentation address (192.0.2.x) or example.org. The only tolerated occurrence is the relay's default upstream in src/routes/api/v1/$.ts, due to be removed once POLARIS_UPSTREAM_URL is set.
 - Library rows (Queries, Dashboards) share LibraryDataTable pieces: LibraryRatBadge (tone from conditionTone 'RAT'), LibraryVisibility and the query-run action style; never restyle a badge or row action per module, so both libraries stay identical.
 
-- Session column configuration (visibility, one shared order, custom attribute columns) uses analyzer/session-columns and session-attributes pure rules and travels in the tab's query draft (`sessionColumns`); the browser keeps only the last-used one, so tabs stay independent.
-- Custom attribute columns are keyed by their own id and read values per displayed page, one request per attribute and mode; not sortable or searchable, and an unserved occurrence mode stays disabled, never substituted.
+- Session column configuration (visibility, order, attribute columns) uses analyzer/session-columns and session-attributes pure rules and travels in the tab's query draft (`sessionColumns`); the browser keeps only the last-used one, so tabs stay independent.
+- Sessions columns have one manager (« Colonnes » popup); pinning is `pinned` in the same configuration and legacy stores are converted once by pure rules in session-columns.ts — never a second panel or storage key.
+- Attribute columns are keyed by their own id and read values per displayed page (one request per attribute and mode); not sortable or searchable; an unserved occurrence mode stays disabled, never substituted.
 - The Interface → Protocol → Message → Attribute selector is always the Query Builder's ProtocolExplorer (`source` or `attributePick`); never a second catalogue browser.

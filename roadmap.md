@@ -125,3 +125,7 @@
 - [x] « + Colonne d'attribut » (cascade depuis le catalogue), valeurs de la page affichée, +N, —, 503 rejoué, « attribut non affichable », retrait et mémorisation ; vérifié à 1269 × 677 sur réponses simulées.
 - [x] Contrat confirmé par l'utilisateur : réponse indexée par session, N = distinct_total − valeurs reçues si truncated, occurrences en infobulle seulement.
 - [ ] Vérifier les colonnes d'attribut sur le lab avec une session connectée.
+
+# Sessions — fusion de l'ancien panneau de colonnes
+- [x] Icône « figer » par colonne, catégorie xDR, colonnes de protocole converties en colonnes d'attribut, reprise des anciens choix du navigateur puis effacement des anciennes clés, entrée « Gérer les colonnes » retirée ; vérifié à 1269 × 677 sur réponses simulées, 594 tests.
+- [ ] Vérifier sur le lab qu'une requête enregistrée avec d'anciennes colonnes de protocole s'ouvre avec ses colonnes d'attribut : demande une session connectée.

@@ -87,14 +87,14 @@ describe('Sessions attribute columns', () => {
   });
   it('stores visibility, order and definitions together, per query or in the browser', () => {
     const { store, storage } = memory();
-    const config = { visibility: { core_type: true, 'attr:c1': false }, order: ['start', 'attr:c1', 'sub'], attributes: [column] };
+    const config = { visibility: { core_type: true, 'attr:c1': false }, order: ['start', 'attr:c1', 'sub'], attributes: [column], pinned: null };
     saveColumnConfig(storage, config);
     expect(store.size).toBe(1);
     expect(readColumnConfig(storage)).toEqual(config);
     expect(readColumnVisibility(storage)).toEqual(config.visibility);
     expect(parseColumnConfig(JSON.parse(JSON.stringify(config)))).toEqual(config);
-    expect(parseColumnConfig({ visibility: { a: 'yes' }, order: [1, 'b'], attributes: [{ interface: 'N2' }, 3] })).toEqual({ visibility: {}, order: ['b'], attributes: [] });
-    expect(parseColumnConfig(undefined)).toEqual({ visibility: {}, order: [], attributes: [] });
+    expect(parseColumnConfig({ visibility: { a: 'yes' }, order: [1, 'b'], attributes: [{ interface: 'N2' }, 3] })).toEqual({ visibility: {}, order: ['b'], attributes: [], pinned: null });
+    expect(parseColumnConfig(undefined)).toEqual({ visibility: {}, order: [], attributes: [], pinned: null });
   });
   it('still reads a preference saved by the previous version', () => {
     const { store, storage } = memory();
