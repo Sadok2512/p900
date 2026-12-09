@@ -52,7 +52,7 @@ use the editor.
 - Keep declaration files for JavaScript modules aligned with their public exports so strict TypeScript consumers can validate imports.
 - Home capture stock and traffic presentation stays in pure tested home telemetry rules; explicit server bytes and UE timestamps prevent inferred quotas or invented activity.
 - Main navigation measures available width and moves overflowing tabs into the shared dropdown menu; every module stays reachable without a horizontal menu scrollbar.
-- The sign-in page is styled by src/components/polaris/login.css with tokens scoped to .pl-login; it keeps the existing /auth/login call and stores only the language code — the unauthenticated look stays independent of the app palette.
+- The sign-in page uses login.css tokens scoped to .pl-login and keeps /auth/login; login-preference stores only the opted-in username and checkbox, never passwords or tokens — appearance stays independent and the lab owns session expiry.
 - Dashboard Builder edits are live: widget editors write straight to the dashboard draft (saved configuration, draft and panel editing state stay distinct), Apply only confirms, Cancel restores, and only the toolbar Save writes to the lab; avoids a preview step and accidental persistence.
 - Dashboard technology (ALL/LTE/NR) is a classification only, resolved by the pure dashboardTechnology rule and stored in the dashboard's visual block; ALL is never written, so dashboards that do not use it are saved exactly as before and KPI filters are never touched.
 - Dashboard Fullscreen is a mode of DashboardLibrary rendered in normal flow (sidebars and editing controls not rendered), never browser fullscreen; View and Fullscreen show the unsaved draft read-only so switching modes loses nothing.

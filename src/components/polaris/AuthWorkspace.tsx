@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { PolarisApiError, request } from '@/lib/polaris-api/client';
 import { UI_VERSION } from '@/lib/polaris-api';
+import { readLoginPreference, saveLoginPreference } from './login-preference';
 import './login.css';
 
 const roles=['viewer','operator','administrator'] as const;
@@ -38,6 +39,7 @@ export function LoginScreen({unavailable=false,expired=false}:{unavailable?:bool
   const [english,setEnglish]=useState(()=>{try{return localStorage.getItem('polaris-lang')==='en';}catch{return false;}});
   const [visible,setVisible]=useState(false);
   const [remember,setRemember]=useState(false);
+  const [loginName,setLoginName]=useState('');
   const [busy,setBusy]=useState(false);
   const [menu,setMenu]=useState(false);
   const [missing,setMissing]=useState<LoginField[]>([]);
@@ -46,6 +48,15 @@ export function LoginScreen({unavailable=false,expired=false}:{unavailable?:bool
   const langRef=useRef<HTMLDivElement>(null);
   const [error,setError]=useState<unknown>();
   const label=(fr:string,en:string)=>tr(english,fr,en);
+  useEffect(()=>{
+    try {
+      const preference=readLoginPreference(localStorage);
+      setRemember(preference.remember);setLoginName(preference.login);
+    } catch { /* Access to browser storage can itself be denied. */ }
+  },[]);
+  const rememberLogin=(selected:boolean,login:string)=>{
+    try { saveLoginPreference(localStorage,selected,login); } catch {}
+  };
   useEffect(()=>{
     const lang=english?'en':'fr';
     try{localStorage.setItem('polaris-lang',lang);}catch{}
@@ -126,6 +137,7 @@ export function LoginScreen({unavailable=false,expired=false}:{unavailable?:bool
             <label className="pl-label" htmlFor="polaris-login">{label('Identifiant','Username')}</label>
             <div className="pl-control">
               <input className="pl-input" id="polaris-login" name="login" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false}
+                value={loginName} onChange={event=>{setLoginName(event.target.value);rememberLogin(remember,event.target.value);}}
                 maxLength={64} aria-invalid={missing.includes('login')||undefined} aria-describedby={missing.includes('login')?'polaris-login-error':undefined} onInput={clear('login')}/>
             </div>
             {missing.includes('login')&&<span className="pl-error" id="polaris-login-error">{required}</span>}
@@ -147,7 +159,7 @@ export function LoginScreen({unavailable=false,expired=false}:{unavailable?:bool
           </div>
         </div>
         <div className="pl-form__row">
-          <label className="pl-check"><input type="checkbox" checked={remember} onChange={event=>setRemember(event.target.checked)}/> <span>{label('Se souvenir de moi','Remember me')}</span></label>
+          <label className="pl-check"><input type="checkbox" checked={remember} onChange={event=>{setRemember(event.target.checked);rememberLogin(event.target.checked,loginName);}}/> <span>{label('Se souvenir de moi','Remember me')}</span></label>
         </div>
         <button type="submit" className="pl-btn pl-btn--primary" disabled={busy} aria-busy={busy}>
           {busy&&<span className="pl-spin" aria-hidden="true"/>}

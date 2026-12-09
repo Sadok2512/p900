@@ -1,4 +1,5 @@
 # Maintien de la session
+- [x] Remember me: retain opted-in username and checkbox locally; never store passwords or change lab session expiry.
 - [x] Conserver le compte affiché lors d’une coupure temporaire de vérification, sans masquer une expiration confirmée.
 - [x] Tester la règle, supprimer la boucle de vérification et vérifier les deux cas dans l’aperçu (26 tests ; captures navigateur, aucune erreur).
 
