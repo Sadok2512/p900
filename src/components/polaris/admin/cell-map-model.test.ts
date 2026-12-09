@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CELL_LEVEL_ZOOM, MIXED_COLOR, SITE_LEVEL_ZOOM, TECHNOLOGY_COLORS,
+  CELL_LEVEL_ZOOM, FRANCE_BOUNDS, MIXED_COLOR, SITE_COLOR, SITE_LEVEL_ZOOM, TECHNOLOGY_COLORS, franceOpening, technologyLabel,
   bboxParam, beamRadiusMeters, cellMapOverlays, cellMapSheet, cellMapStatus, requestZoom, sectorCoords, technologyParam,
   type CellMapResponse,
 } from './cell-map-model';
@@ -82,13 +82,13 @@ describe('cell-reference map model', () => {
     expect(overlays.details.get('cell-2')).toMatchObject({ id: '208-01-eci-3', kind: 'cell' });
   });
 
-  it('colours a cluster or a site by technology and draws no sector for them', () => {
+  it('colours a cluster or a site apart from cells (2.10.102) and draws no sector for them', () => {
     const overlays = cellMapOverlays(response({ aggregation: 'cluster', n_total_in_bbox: 30, n_returned: 3, features: [
       point(2, 48, { kind: 'cluster', n_cells: 10, n_sites: 3, n_5g: 10, n_lte: 0 }),
       point(3, 48, { kind: 'cluster', n_cells: 10, n_sites: 3, n_5g: 0, n_lte: 10 }),
       point(4, 48, { kind: 'cluster', n_cells: 10, n_sites: 3, n_5g: 4, n_lte: 6 }),
     ] }), 6);
-    expect(overlays.points.features.map(feature => feature.properties['color'])).toEqual([TECHNOLOGY_COLORS['5G'], TECHNOLOGY_COLORS.LTE, MIXED_COLOR]);
+    expect(overlays.points.features.map(feature => feature.properties['color'])).toEqual([SITE_COLOR, SITE_COLOR, SITE_COLOR]);
     expect(overlays.sectors.features).toHaveLength(0);
     expect(cellMapOverlays(null, 6).points.features).toHaveLength(0);
   });
@@ -107,5 +107,24 @@ describe('cell-reference map model', () => {
     ]);
     expect(cellMapSheet({ kind: 'cluster', n_cells: 10, n_sites: 3, n_5g: 4, n_lte: 6 })).toEqual([['Sites', '3'], ['Cellules', '10'], ['5G', '4'], ['LTE', '6']]);
     expect(cellMapSheet({ kind: 'site', n_cells: 6, n_5g: 0, n_lte: 6 })).toEqual([['Cellules', '6'], ['5G', '0'], ['LTE', '6']]);
+  });
+
+  // 2.10.102 (demande Sadok, ANR2 OIRAN-POLARIS #14 7543780880)
+  it('opens on metropolitan France, Corsica included and overseas excluded, fitted to the screen size', () => {
+    const [[west, south], [east, north]] = FRANCE_BOUNDS;
+    const inside = ([lng, lat]: [number, number]) => lng >= west && lng <= east && lat >= south && lat <= north;
+    for (const town of [[-4.49, 48.39], [7.26, 43.7], [7.75, 48.58], [2.9, 42.7], [2.38, 51.03], [9.16, 41.39], [9.45, 42.7]] as [number, number][]) expect(inside(town)).toBe(true);
+    for (const away of [[-61.5, 16.2], [55.5, -21.1], [-52.3, 4.9], [12.5, 41.9]] as [number, number][]) expect(inside(away)).toBe(false);
+    expect(franceOpening(1200, 560)).toEqual({ bounds: FRANCE_BOUNDS, fitBoundsOptions: { padding: 24 } });
+    expect(franceOpening(320, 160).fitBoundsOptions.padding).toBe(16);
+    expect(franceOpening(320, 160)).not.toHaveProperty('center');
+    expect(franceOpening(320, 160)).not.toHaveProperty('zoom');
+  });
+  it('draws LTE in amber and NR in blue, cells and sectors alike, sites in their own colour', () => {
+    expect(TECHNOLOGY_COLORS.LTE).toBe('#F59E0B');
+    expect(TECHNOLOGY_COLORS['5G']).toBe('#2563EB');
+    expect(technologyLabel('5G')).toBe('NR');
+    expect(technologyLabel('LTE')).toBe('LTE');
+    expect(new Set([SITE_COLOR, MIXED_COLOR, TECHNOLOGY_COLORS.LTE, TECHNOLOGY_COLORS['5G']]).size).toBe(4);
   });
 });
