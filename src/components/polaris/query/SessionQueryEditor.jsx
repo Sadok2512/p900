@@ -11,6 +11,8 @@ import { formatTimestamp } from '../kpi/time-range';
 import { QUERY_PERIODS, queryPeriodOption } from '@/lib/query-period';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { acceptsManualCriterion, criteriaValues } from './criteria-values';
+import DocHelp from '../docs/DocHelp';
+import { QUERY_HELP, QUERY_HELP_SLUG } from '../docs/docs-rules';
 import { availableCauses, availableProcedures, causeCondition, procedureCondition, proceduresUnsupported, isOutcomeCondition, outcomeLabel, FAILURE_CONDITION, PROCEDURE_OUTCOMES, PROCEDURES_MIN_ANALYZER } from './outcome-criteria';
 import './session-query-editor.css';
 
@@ -303,13 +305,14 @@ function OutcomeSearch({d,up,english,procedures,causes}) {
     if((existing[3]||'all')===outcome)return up({conds:d.conds.filter(c=>c!==existing)});
     up({conds:d.conds.map(c=>c===existing?procedureCondition(name,outcome):c)});
   };
+  const help=(topic,label)=><span className="inline-flex items-center gap-1.5">{label}<DocHelp slug={QUERY_HELP_SLUG} anchor={QUERY_HELP[topic]} label={label} english={english}/></span>;
   const failure=d.conds.find(c=>c[0]==='Résultat'&&isOutcomeCondition(c));
   const toggleCause=cause=>{
     const existing=d.conds.find(c=>sameCause(c,cause));
     up({conds:existing?d.conds.filter(c=>c!==existing):[...d.conds,causeCondition(cause)]});
   };
   return <div className="query-builder-grid" style={{gridTemplateColumns:'minmax(0,1.3fr) 1px minmax(0,.7fr) 1px minmax(0,1.3fr)'}}>
-    <Column title={L('Procédure','Procedure')}>
+    <Column title={help('procedure',L('Procédure','Procedure'))}>
       {unsupported ? <p role="status" className="p-2 text-[12px] text-warning">{L(`Disponible avec l'Analyzer ${PROCEDURES_MIN_ANALYZER}`,`Available with Analyzer ${PROCEDURES_MIN_ANALYZER}`)}</p> : <>
         <div role="radiogroup" aria-label={L('Issue de la procédure','Procedure outcome')} className="mb-1.5 flex flex-wrap gap-1">
           {PROCEDURE_OUTCOMES.map(item=><Button key={item[0]} role="radio" aria-checked={outcome===item[0]} active={outcome===item[0]} onClick={()=>setOutcome(item[0])}>{item[english?2:1]}</Button>)}
@@ -324,12 +327,12 @@ function OutcomeSearch({d,up,english,procedures,causes}) {
       </>}
     </Column>
     <div className="bg-border" aria-hidden="true"/>
-    <Column title={L('Résultat','Result')}>
+    <Column title={help('result',L('Résultat','Result'))}>
       <Pick active={!!failure} aria-pressed={!!failure} onClick={()=>up({conds:failure?d.conds.filter(c=>c!==failure):[...d.conds,FAILURE_CONDITION]})}>{L('Échec','Failure')}</Pick>
       {note(L('Sessions en échec uniquement.','Failed sessions only.'))}
     </Column>
     <div className="bg-border" aria-hidden="true"/>
-    <Column title="Cause">
+    <Column title={help('cause','Cause')}>
       <input aria-label={L('Rechercher une cause','Search causes')} value={causeFilter} onChange={e=>setCauseFilter(e.target.value)} placeholder={L('Rechercher une cause…','Search causes…')} className={inputClass}/>
       {causes.isFetching&&!causeList.length ? <p role="status" className="p-2 text-[12px] text-muted-foreground">{L('Chargement des causes…','Loading causes…')}</p>
         : causes.isError ? <p role="alert" className="p-2 text-[12px] text-danger">{L('Causes indisponibles.','Causes unavailable.')} <button type="button" className="underline" onClick={()=>void causes.refetch()}>{L('Réessayer','Retry')}</button></p>

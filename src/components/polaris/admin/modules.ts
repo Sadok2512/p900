@@ -5,6 +5,7 @@ export const NAV_MODULES: NavModule[] = [
   { key: 'sessions', label: 'Analyzer' },
   { key: 'kpi', label: 'KPI' },
   { key: 'live', label: 'Live' },
+  { key: 'docs', label: 'Documentation' },
   { key: 'trafic', label: 'Traffic' },
   { key: 'nodes', label: 'Administration', locked: true },
 ];

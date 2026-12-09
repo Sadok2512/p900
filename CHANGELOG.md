@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.13.0 — 2026-12-09
+
+- Nouvelle page « Documentation » (barre du haut, après Live) : sommaire depuis GET /docs, contenu Markdown depuis GET /docs/:slug (tableaux, code, liens internes), recherche plein texte sur les pages chargées ; un 404 affiche « Documentation disponible avec l'Analyzer 2.63.3 ». Un « ? » à côté de Procédure, Résultat et Cause ouvre `criteres-requete` (#procedure, #resultat, #cause) depuis l'éditeur de requête et `colonnes-sessions#<clé>` depuis le menu Colonnes ; les ancres sont explicites, une ancre absente ouvre la page en haut.
+
 ## 2.12.1 — 2026-12-09
 
 - Query Builder Analyzer : une procédure « toutes » n'envoie que `{name}` (sans `outcome`) ; `outcome` vaut `success` ou `failure` en minuscules, `name` reprend le libellé servi. Un refus 400 `INVALID_PROCEDURE_OUTCOME` est affiché avec le message du serveur, les autres critères restent en place.

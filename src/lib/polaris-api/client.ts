@@ -232,3 +232,34 @@ export async function requestFrom<T>(base: string, path: string, options: Reques
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<Envelope<T>> {
   return requestFrom<T>(relativeBase(), path, options);
 }
+
+/**
+ * 2.13.0 — lecture d'un corps texte (Markdown de la documentation) : même file d'attente, mêmes
+ * erreurs et même signal d'expiration que `request`, sans exiger l'enveloppe JSON `{data}`.
+ */
+export async function requestText(path: string, options: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<{ text: string; contentType: string }> {
+  const url = apiPath(path), timeoutMs = options.timeoutMs ?? 60_000;
+  const { response, text } = await scheduled(async () => {
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(), timeoutMs);
+    const signal = options.signal ? AbortSignal.any([timeout.signal, options.signal]) : timeout.signal;
+    try {
+      const result = await fetch(url, { method: 'GET', credentials: 'same-origin', signal, headers: { Accept: 'application/json, text/markdown;q=0.9, text/plain;q=0.8' } });
+      return { response: result, text: await result.text() };
+    } catch (error) {
+      if (options.signal?.aborted) throw abortError();
+      if (timeout.signal.aborted) throw new PolarisApiError('TIMEOUT', `Délai dépassé (${Math.round(timeoutMs / 1000)} s) pour GET ${path}`, 0);
+      throw new PolarisApiError('NETWORK_ERROR', `Erreur réseau pour GET ${path}`, 0);
+    } finally { clearTimeout(timer); }
+  }, 'normal', options.signal);
+  if (response.headers?.get?.('x-polaris-unreachable') === '1') throw new PolarisApiError('BACKEND_UNREACHABLE', `Relais indisponible pour GET ${path} (HTTP 502)`, 502);
+  if (response.status === 401 && response.headers?.get?.('x-polaris-session-expired') === '1' && typeof window !== 'undefined') window.dispatchEvent(new Event('polaris-session-expired'));
+  if (!response.ok) {
+    let detail: Record<string, unknown> = {};
+    try { const parsed = JSON.parse(text) as unknown; if (parsed && typeof parsed === 'object') { const object = parsed as Record<string, unknown>; detail = object['error'] && typeof object['error'] === 'object' ? object['error'] as Record<string, unknown> : object; } } catch { /* corps non JSON */ }
+    throw new PolarisApiError(typeof detail['code'] === 'string' ? detail['code'] : 'HTTP_ERROR', `GET ${path} · HTTP ${response.status}${typeof detail['message'] === 'string' ? ` · ${redact(detail['message'])}` : ''}`, response.status);
+  }
+  const contentType = response.headers?.get?.('content-type') ?? '';
+  if (/text\/html/i.test(contentType)) throw new PolarisApiError('INVALID_RESPONSE', `Réponse invalide pour GET ${path} (HTTP ${response.status})`, response.status);
+  return { text, contentType };
+}

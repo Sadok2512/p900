@@ -1,0 +1,2 @@
+- Documentation rules are pure in docs-rules.ts; pages come only from /docs, never from files here — the lab owns the content.
+- « ? » targets are explicit slug+anchor constants in docs-rules.ts; anchors are never derived from headings and a missing anchor opens the page top — the lab defines its anchors.

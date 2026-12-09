@@ -134,3 +134,7 @@
 - [x] 4e onglet, envoi procedures / failures_only / causes avec ET/OU, notice 404 « Analyzer 2.64.0 » ; tests et contrôle navigateur sur réponses simulées.
 - [x] `outcome` confirmé (2.12.1) : success / failure, « toutes » sans `outcome` ; refus INVALID_PROCEDURE_OUTCOME affiché.
 - [ ] Vérifier sur le lab connecté (attend une session sur le lab).
+
+# Documentation (2.13.0)
+- [x] Page « Documentation » après Live : sommaire GET /docs, contenu Markdown GET /docs/:slug, recherche sur les pages chargées, notice 404 « Analyzer 2.63.3 » ; « ? » vers criteres-requete (#procedure, #resultat, #cause) et colonnes-sessions#<clé>. Tests et contrôle navigateur sur réponses simulées.
+- [ ] Vérifier sur le lab connecté ; confirmer les ancres des colonnes Procédure et Résultat (procedure / result supposées, Cause = release_cause).

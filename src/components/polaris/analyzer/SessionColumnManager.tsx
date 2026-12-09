@@ -5,6 +5,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import ActionMenu from '../kpi/ActionMenu';
 import { attributeSourceLabel, type AttributeColumn } from './session-attributes';
+import DocHelp from '../docs/DocHelp';
+import { COLUMN_HELP, COLUMNS_HELP_SLUG } from '../docs/docs-rules';
 
 export type ManagedColumn = { k: string; l: string; visible: boolean; mandatory: boolean; pinned: boolean; group?: 'xdr'; note?: string; attribute?: AttributeColumn };
 type Props = {
@@ -51,6 +53,7 @@ export default function SessionColumnManager({ columns, english = false, onToggl
   const plain = (column: ManagedColumn, group: ManagedColumn[]) => <div key={column.k} {...drag(column.k)} className={`${row} h-7`}>
     {handle(column, group)}
     <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">{box(column)}<span className="truncate" title={column.l}>{column.l}</span></label>
+    {COLUMN_HELP[column.k] && <DocHelp slug={COLUMNS_HELP_SLUG} anchor={COLUMN_HELP[column.k] ?? ''} label={column.l} english={english} />}
     {(column.mandatory || column.note) && <span className="shrink-0 text-[11px] text-subtle">{column.mandatory ? L('obligatoire', 'required') : column.note}</span>}
     {pin(column)}
   </div>;

@@ -383,6 +383,48 @@ describe('main screens with simulated REST responses',()=>{
     expect(screen.queryByRole('radiogroup',{name:'Issue de la procédure'})).toBeNull();
     expect(await screen.findByRole('button',{name:/^#27/})).toBeInTheDocument();
   },10000);
+  it('2.13.0 — Documentation lists the served pages, renders Markdown and opens the explicit anchor', async()=>{
+    payloads['/docs']=[{slug:'colonnes-sessions',title:'Colonnes des sessions',order:2},{slug:'criteres-requete',title:'Critères de requête',order:1}];
+    payloads['/docs/criteres-requete']={slug:'criteres-requete',markdown:'# Critères de requête\n\n## Procédure {#procedure}\n\nNom servi.\n\n<a id="resultat"></a>\n\n## Résultat\n\n| Valeur | Sens |\n|---|---|\n| `failures_only` | sessions en échec |\n\nVoir [les colonnes](colonnes-sessions.md#release_cause) et [le site](https://example.org/x).\n'};
+    payloads['/docs/colonnes-sessions']={markdown:'# Colonnes des sessions\n\n## Cause de fin {#release_cause}\n\nLibellé PFCP servi.\n'};
+    try {
+      open('docs/criteres-requete/procedure');
+      const pages=await screen.findByRole('navigation',{name:'Pages'});
+      await waitFor(()=>expect(within(pages).getAllByRole('link').map(link=>link.textContent)).toEqual(['Critères de requête','Colonnes des sessions']));
+      const heading=await screen.findByRole('heading',{name:'Procédure',level:2});
+      expect(heading).toHaveAttribute('data-doc-target','true');
+      expect(screen.getByRole('table')).toBeInTheDocument();
+      expect(screen.getByText('failures_only').tagName).toBe('CODE');
+      expect(screen.getByRole('link',{name:'les colonnes'})).toHaveAttribute('href','#docs/colonnes-sessions/release_cause');
+      expect(screen.getByRole('link',{name:'le site'})).toHaveAttribute('target','_blank');
+      // Une ancre absente de la page : la page s'ouvre en haut, sans titre ciblé.
+      window.location.hash='docs/criteres-requete/inconnue';
+      await waitFor(()=>expect(document.querySelector('[data-doc-target]')).toBeNull());
+      // Recherche plein texte sur les pages chargées.
+      fireEvent.change(screen.getByRole('searchbox',{name:'Rechercher dans la documentation'}),{target:{value:'pfcp'}});
+      const results=await screen.findByRole('navigation',{name:'Résultats de recherche'});
+      await waitFor(()=>expect(within(results).getByRole('link')).toHaveAttribute('href','#docs/colonnes-sessions/release_cause'));
+      expect(within(results).getByText(/2\/2 pages chargées/)).toBeInTheDocument();
+    } finally { delete payloads['/docs']; delete payloads['/docs/criteres-requete']; delete payloads['/docs/colonnes-sessions']; }
+  },10000);
+  it('2.13.0 — a 404 on /docs shows the Analyzer 2.63.3 notice', async()=>{
+    const base=fetcher.getMockImplementation();
+    fetcher.mockImplementation(async (url: string, init?: RequestInit) => String(url).split('?')[0]==='/api/v1/docs'
+      ? new Response(JSON.stringify({error:{code:'NOT_FOUND',message:'not found'}}),{status:404,headers:{'Content-Type':'application/json'}})
+      : base ? base(url,init) : Promise.reject(new Error("Missing fetch implementation")));
+    try {
+      open('docs');
+      expect(await screen.findByText("Documentation disponible avec l'Analyzer 2.63.3")).toBeInTheDocument();
+      expect(screen.queryByRole('navigation',{name:'Pages'})).toBeNull();
+    } finally { if(base)fetcher.mockImplementation(base); }
+  },10000);
+  it('2.13.0 — the « ? » of Procédure, Résultat and Cause point at criteres-requete and its explicit anchors', async()=>{
+    open('sessions');fireEvent.click(newQueryButton());
+    fireEvent.click(screen.getByRole('tab',{name:'Procédure · Résultat · Cause'}));
+    expect(screen.getByRole('link',{name:'Documentation : Procédure'})).toHaveAttribute('href','#docs/criteres-requete/procedure');
+    expect(screen.getByRole('link',{name:'Documentation : Résultat'})).toHaveAttribute('href','#docs/criteres-requete/resultat');
+    expect(screen.getByRole('link',{name:'Documentation : Cause'})).toHaveAttribute('href','#docs/criteres-requete/cause');
+  },10000);
   it('enables Execute without Apply and requires completion of a new criterion', async()=>{
     open('sessions');fireEvent.click(newQueryButton());
     const execute=screen.getByRole('button',{name:'Exécuter'});
