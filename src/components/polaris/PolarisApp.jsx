@@ -38,7 +38,12 @@ import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
 import SessionColumnManager from './analyzer/SessionColumnManager';
 import AttributeColumnBuilder from './analyzer/AttributeColumnBuilder';
 import { SESSION_EXTRA_KEYS, sessionColumnValue, columnIsVisible, EMPTY_COLUMN_CONFIG, DEFAULT_PINNED_COLUMNS, parseColumnConfig, readColumnConfig, saveColumnConfig, hideAllColumns, showAllColumns, pinnedColumns, togglePinned, migrateLegacyColumnStorage, adoptProtocolColumns } from './analyzer/session-columns';
-import { attributeColumnKey, attributeCell, withAttributeColumn, withoutAttributeColumn, duplicateAttributeColumn, placeAfter, moveKey } from './analyzer/session-attributes';
+import { attributeColumnKey, attributeCell, withAttributeColumn, withoutAttributeColumn, duplicateAttributeColumn, placeAfter, moveKey, attributeCriterionValues, attributeSuggestions, attributeCondition, attributeFilterDraft } from './analyzer/session-attributes';
+import { ColumnFilterEditor, ColumnFilterButton, ActiveFilterStrip, CellFilterAction } from './analyzer/SessionColumnFilters';
+import { normalizeRaw, filterRows, distinctValues, inferFilterType, cellFilter, filterSummary, withFilter, utcInputValue } from './analyzer/column-filters';
+import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem } from '@/components/ui/context-menu';
+import { Filter as FilterIcon, FilterX } from 'lucide-react';
+import { useColumnFilterSessions } from '@/lib/polaris-api/hooks';
 import { useSessionAttributeValues } from './analyzer/useSessionAttributeValues';
 import ProbeTypeBadge from './analyzer/ProbeTypeBadge';
 import Administration from './admin/Administration';
@@ -60,7 +65,7 @@ import { APP_THEMES, DEFAULT_THEME, POLARIS_TEAL, accentOf, normalizeTheme } fro
 import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import { PayloadValue } from './ui/PayloadValue';
 import { visibleMessages, withoutNestedNas, withNestedNasLabels, filterOptions, emptyFilter, filterActive, pageItems, pageSlice, timeOf, toMs, fmtUtc, fmtDuration, sessionNumberLabel, procedureDisplayName } from './analyzer/analysis';
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 
 /* Données fictives — PLMN de test 001/01. Tri canonique (capture_id, seq). */
 const fmtV = (v,u) => u==='%'?v.toFixed(1)+' %':u==='ms'?Math.round(v)+' ms':u==='s'?v.toFixed(1)+' s':String(Math.round(v));
@@ -376,6 +381,16 @@ const compactProcedure = value => procedureDisplayName(value)
   .replace(/^[\s·:/–—-]+|[\s·:/–—-]+$/g,'')
   .replace(/\s{2,}/g,' ');
 
+
+const SESSION_COLUMN_LABELS = {core_type:'core_type (EPC/5GC)',qos:'qos (5QI/QCI)'};
+const newColumnId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;
+const isGridPseudonym = value => /^psn-[0-9a-f]{32}$/i.test(String(value ?? ''));
+const gridIdentity = (identities,kind) => {
+  const clear=screenIdentityValue(identities,kind);
+  if(clear)return clear;
+  const value = observedIdentity(identities,kind);
+  return value==='non observé'||isGridPseudonym(value)?value:'masqué';
+};
 function CopyValue({ value, label }) {
   const [status,setStatus] = useState('');
   return <button type="button" data-copy-value aria-label={label} title={status||label} className="shrink-0 rounded px-0.5 text-subtle hover:text-brand focus-visible:text-brand"
@@ -393,15 +408,6 @@ function CopyValue({ value, label }) {
   </button>;
 }
 
-const SESSION_COLUMN_LABELS = {core_type:'core_type (EPC/5GC)',qos:'qos (5QI/QCI)'};
-const newColumnId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;
-const isGridPseudonym = value => /^psn-[0-9a-f]{32}$/i.test(String(value ?? ''));
-const gridIdentity = (identities,kind) => {
-  const clear=screenIdentityValue(identities,kind);
-  if(clear)return clear;
-  const value = observedIdentity(identities,kind);
-  return value==='non observé'||isGridPseudonym(value)?value:'masqué';
-};
 const sessionColumnWidth = (column, width) => Number.isFinite(width)
   ? Math.max(48,Math.min(DEFAULT_PINNED_COLUMNS.includes(column.k)?280:800,Math.round(width)))
   : column.w;
@@ -470,11 +476,20 @@ const GRID_COLS = [
   {k:'s1urate',l:'Débit max',g:'correlation',w:110,queryOnly:true,v:r=>firstObserved(r,['max_bitrate_bps','peak_bitrate_bps'])},
   {k:'s1uteid',l:'TEID',g:'correlation',w:116,queryOnly:true,v:r=>firstObserved(r,['teid','teids']),mono:true},
 ];
-function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},queryDraft=null,onDraftChange,onColumnConfigInit}) {
+// Filtres de colonnes du tableau Sessions : type et valeur de filtrage des colonnes standard.
+const NO_SELECTION='__none__';
+const EMPTY_FILTERS={};
+const FILTER_TYPES={start:'date',dur:'number',msgs:'number',comp:'number',handover_count:'number',height:'number',azimuth:'number',res:'category',rat:'category',proc:'category',cause:'category',ifc:'category',ifaces:'category',core_type:'category',pdu_session_type:'category',registration_type:'category',vendor:'category',site_type:'category',arcep_category:'category',dataset:'category'};
+// Valeur comparée : la donnée elle-même (millisecondes, nombre, identifiant complet), jamais le texte formaté.
+const FILTER_RAW={start:r=>toMs(r.start_timestamp),dur:r=>durOf(r),msgs:r=>r.message_count,comp:r=>r.comp==null||r.comp==='—'?null:Number(r.comp),ifc:r=>[...new Set(r.interfaces??[])],ifaces:r=>interfaceEventsOf(r).map(item=>item.name),num:r=>r.session_id??sessionNumberLabel(r),res:r=>sessionOutcome(r)};
+const OUTCOME_LABELS={SUCCESS:'Succès',FAILED:'Échec',PARTIAL:'Partiel'};
+
+function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},queryDraft=null,onDraftChange,onColumnConfigInit,columnFilters,onColumnFilters,storedQuery=false}) {
   const { demo } = usePolarisMode(); const sessions = useSessions({ page:1, page_size:100, sort:'capture_id', order:'asc' },false);
   const version = useVersion();
   const queryApiEnabled = supportsQueryApi(version.data);
   const [more,setMore] = useState(false);
+  const [menuCell,setMenuCell] = useState(null);
   const [txt,setTxt] = useState('');
   const [sort,setSort] = useState(null);
   const tableRef = useRef(null);
@@ -563,6 +578,8 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     const key=attributeColumnKey(column);
     const current=columnConfigRef.current;
     updateColumnConfig({attributes:withAttributeColumn(current.attributes,column),order:after===undefined?current.order:placeAfter(columnKeys,key,after),visibility:{...current.visibility,[key]:true}});
+    // La définition de la colonne a changé : son filtre, posé sur l'ancien attribut, est retiré explicitement.
+    if(draft.id&&filters[key]) setFilter(key,null);
     setAttributeBuilder(null);
     setRevealColumn(key);
   };
@@ -576,6 +593,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     const visibility={...current.visibility};
     delete visibility[key];
     updateColumnConfig({attributes:withoutAttributeColumn(current.attributes,key),order:current.order.filter(item=>item!==key),visibility});
+    if(filters[key]) setFilter(key,null);
     if(sort?.[0]===key) setSort(null);
   };
   const defaultColumns = () => {
@@ -651,6 +669,31 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     saveWidths(fitted);
     closeMore();
   };
+  // Filtres de colonnes : ils affinent le résultat sans modifier la requête ; leur état vit dans l'onglet.
+  const filters = columnFilters ?? EMPTY_FILTERS;
+  const filterColumns = useMemo(()=>new Map([...GRID_COLS,...attributeGridCols].map(c=>[c.k,c])),[attributeGridCols]);
+  const filterRaw = useCallback((row,key)=>{ const c=filterColumns.get(key); if(!c||c.attributeColumn) return null;
+    return normalizeRaw(FILTER_RAW[key]?FILTER_RAW[key](row):SESSION_EXTRA_KEYS.includes(key)?row[key]:c.t?c.t(row):c.v(row)); },[filterColumns]);
+  const inferredTypes = useMemo(()=>new Map(),[rows]);
+  const filterTypeOf = c => { if(c.attributeColumn) return 'text'; if(filters[c.k]) return filters[c.k].type; if(FILTER_TYPES[c.k]) return FILTER_TYPES[c.k];
+    if(!inferredTypes.has(c.k)) inferredTypes.set(c.k,inferFilterType(rows.slice(0,500).map(row=>filterRaw(row,c.k))));
+    return inferredTypes.get(c.k); };
+  // Une colonne « à venir » n'a pas de donnée ; un nombre d'occurrences n'est pas une valeur d'attribut que le lab sait comparer.
+  const filterable = c => !!onColumnFilters&&!c.pending&&(!c.attributeColumn||(c.attributeColumn.occurrence!=='count'&&!!queryDraft));
+  const filterFormat = c => value => c.k==='start'?utcInputValue(Number(value)).replace('T',' '):c.k==='dur'?fmtDuration(Number(value)):c.k==='res'?t(OUTCOME_LABELS[value]??String(value)):['ifc','ifaces'].includes(c.k)?interfaceProtocolLabel(value):c.k==='proc'?(compactProcedure(value)||String(value)):String(value);
+  const filterRender = c => c.k==='res'?value=><VerdictBadge v={value}/>:['ifc','ifaces'].includes(c.k)?value=><Tag i={value}/>:undefined;
+  const columnLabel = c => c.attributeColumn?c.l:(SESSION_COLUMN_LABELS[c.k]??t(c.l));
+  const setFilter = (key,filter) => onColumnFilters?.(withFilter(filters,key,filter));
+  // Le filtre d'une colonne d'attribut est un critère serveur « = valeur », ajouté en ET à ceux de la requête.
+  const attributeConditions = useMemo(()=>attributeColumns.flatMap(column=>{const f=filters[attributeColumnKey(column)];return f&&f.type==='text'&&f.op==='eq'&&f.value!==''?[attributeCondition(column,f.value)]:[];}),[attributeColumns,filters]);
+  const serverFilter = useColumnFilterSessions(attributeConditions.length&&queryDraft?attributeFilterDraft(queryDraft,attributeConditions,storedQuery):null);
+  const serverSessions = useMemo(()=>{ if(!serverFilter.data) return null; const list=records(serverFilter.data.data,'sessions'), id=r=>String(r.session_id??r.id);
+    return {scoped:new Set(list.filter(r=>r.dataset_id!=null).map(r=>`${r.dataset_id}|${id(r)}`)),bare:new Set(list.map(id)),unscoped:new Set(list.filter(r=>r.dataset_id==null).map(id))}; },[serverFilter.data]);
+  const standardFilters = useMemo(()=>Object.fromEntries(Object.entries(filters).filter(([key])=>!key.startsWith('attr:'))),[filters]);
+  const filterEntries = Object.keys(filters).map(key=>[key,filterColumns.get(key)]).filter(([,c])=>c);
+  const hasFilters = filterEntries.length>0;
+  const filterBusy = attributeConditions.length>0&&!serverSessions&&!serverFilter.isError;
+  const filterSignature = JSON.stringify(filters);
   const q = txt.trim().toLowerCase();
   // 2.9.8 (cœur #13 7406138035) — filtre par interface sur la liste chargée : « passe par » ou « sans ».
   const [ifaceFilter,setIfaceFilter] = useState({name:'',mode:'via'});
@@ -659,14 +702,19 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     const allCols=GRID_COLS;
     let out = q ? rows.filter(r=>allCols.some(c=>!c.identity&&String(c.v(r)).toLowerCase().includes(q))) : rows;
     if (ifaceFilter.name) out = out.filter(r=>{ const has=interfaceEventsOf(r).some(item=>item.name===ifaceFilter.name); return ifaceFilter.mode==='without'?!has:has; });
+    // Colonnes d'attribut : les sessions rendues par le lab pour la requête et ces critères ; le jeu de la ligne est respecté.
+    if (attributeConditions.length) out = serverSessions ? out.filter(r=>{ const id=String(r.session_id??r.id); return r.dataset_id!=null?(serverSessions.scoped.has(`${r.dataset_id}|${id}`)||serverSessions.unscoped.has(id)):serverSessions.bare.has(id); }) : [];
+    out = filterRows(out,standardFilters,filterRaw).rows;
     const sortCol = sort ? allCols.find(x=>x.k===sort[0]) : null;
     if (sortCol) { const c=sortCol; const f=c.sort||c.v; out=[...out].sort((a,b)=>{const x=f(a),y=f(b); return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*sort[1];}); }
     return out;
-  },[rows,q,sort,ifaceFilter]);
+  },[rows,q,sort,ifaceFilter,attributeConditions.length,serverSessions,standardFilters,filterRaw]);
   const [grouped,setGrouped] = useState(false); const [openGroups,setOpenGroups] = useState([]);
   const [size,setSize] = useState(25); const [page,setPage] = useState(1);
   const condKey = JSON.stringify(conds);
-  useEffect(()=>{ setPage(1); },[q,condKey,size]);
+  useEffect(()=>{ setPage(1); },[q,condKey,size,filterSignature]);
+  // Une session sélectionnée qui ne correspond plus aux filtres n'est plus affichée comme sélectionnée ; aucune autre n'est choisie à sa place.
+  useEffect(()=>{ if(!hasFilters||filterBusy||sel==null) return; if(!shown.some(r=>(r.key??r.id)===sel)) setSel(NO_SELECTION); },[filterSignature,shown,filterBusy]);
   const pages = Math.max(1,Math.ceil(shown.length/size)); const cur = Math.min(page,pages);
   const rawPageRows = useMemo(()=>pageSlice(shown,cur,size),[shown,cur,size]);
   // 2.4.0 (ANR1 #10) — identityMap porte la version détaillée
@@ -693,6 +741,18 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     ['PARTIAL','Partiels','bg-warning'],['UNKNOWN','Inconnus','bg-track'],
   ];
   const outcomeSummary=categories.map(([key,label])=>`${t(label)} ${outcomes[key]}`).join(' · ');
+  const filterEditor = (c,close) => { const type=filterTypeOf(c), state=c.attributeColumn?attributeStates.current[c.k]:null;
+    return <ColumnFilterEditor key={`${c.k}:${type}`} english={english} column={{key:c.k,label:columnLabel(c),type,duration:c.k==='dur',server:!!c.attributeColumn}} filter={filters[c.k]}
+      options={c.attributeColumn?{values:[],missing:0,loading:state?.status==='loading'}:['category','boolean'].includes(type)?distinctValues(rows,row=>filterRaw(row,c.k)):{values:[],missing:0}}
+      suggestions={c.attributeColumn?attributeSuggestions(c.attributeColumn,state?.status==='ready'?state:undefined,attributeSessionIds):[]}
+      format={filterFormat(c)} render={filterRender(c)} onApply={next=>{setFilter(c.k,next);close();}}/>; };
+  const stripItems = filterEntries.map(([key,c])=>({key,summary:filterSummary(columnLabel(c),filters[key],filterFormat(c),english),pending:!!c.attributeColumn&&serverFilter.isFetching}));
+  // Valeur d'une cellule pour un filtre : la donnée complète ; pour un attribut, l'unique valeur extraite sur la page (undefined sinon).
+  const cellRaw = (c,r) => { if(!c.attributeColumn) return filterRaw(r,c.k); const state=attributeStates.current[c.k];
+    const values=state?.status==='ready'?attributeCriterionValues(c.attributeColumn,state,String(r.session_id??r.id)):[]; return values.length===1?values[0].value:undefined; };
+  const cellActionable = (c,r) => { if(!filterable(c)) return false; const raw=cellRaw(c,r); return raw!==undefined&&raw!=='masqué'; };
+  const applyCell = (c,r,exclude=false) => setFilter(c.k,cellFilter(filterTypeOf(c),cellRaw(c,r),exclude,c.k==='dur'?'ms':undefined));
+  const copyText = (c,r) => { const value=c.t?c.t(r):c.v(r); return value==null||value===''||value==='—'||value==='masqué'?null:String(value); };
   const cell = (c,r) => {
     const v = c.v(r);
     if (c.attributeColumn) return <span className={c.reason(r)==='value'?undefined:'text-subtle'}>{String(v)}</span>;
@@ -749,7 +809,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
             placeholder={t('Rechercher dans les sessions…')} className="flex-1 min-w-[140px] outline-none text-[12.5px] placeholder:text-subtle"/>
         </div>
         <details className="analyzer-session-summary relative text-[12px] text-muted-foreground" title={outcomeSummary}><summary className="flex items-center gap-2 cursor-pointer">
-          <span className="text-foreground">{demo || sessions.data || rows.length ? shown.length : '—'}</span> sessions
+          <span className="text-foreground tabular-nums">{demo || sessions.data || rows.length ? (hasFilters?`${shown.length} / ${rows.length}`:shown.length) : '—'}</span> sessions
           <div className="analyzer-result-bar" aria-hidden="true">{categories.map(([key,,color])=><i key={key} className={color} style={{width:shown.length?100*outcomes[key]/shown.length+'%':0}}/>)}</div>
           <span>{outcomes.FAILED} {t('échecs')}</span>
           </summary>
@@ -777,6 +837,8 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
           </div></>}
         </div>
       </div>
+      <ActiveFilterStrip english={english} items={stripItems} onRemove={key=>setFilter(key,null)} onClear={()=>onColumnFilters?.({})} editor={(key,close)=>filterEditor(filterColumns.get(key),close)}/>
+      {attributeConditions.length>0&&serverFilter.isError&&<div role="alert" className="shrink-0 border-b border-border px-3 py-1 text-[12px] text-danger">{english?'Attribute filter unavailable':"Filtre d'attribut indisponible"} — {serverFilter.error?.message}</div>}
       <div ref={gridViewport} className="flex-1 min-w-0 overflow-y-auto overflow-x-auto scroll-thin">
         <table ref={tableRef} className="analyzer-session-grid text-[12px] whitespace-nowrap border-separate border-spacing-0 table-fixed" style={{width:visibleCols.reduce((total,c)=>total+W(c),0)}}>
           <colgroup>{visibleCols.map(c=><col key={c.k} style={{width:W(c)}}/>)}</colgroup>
@@ -788,13 +850,14 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
             <tr>{visibleCols.map((c,k) => <th key={c.k} data-col-key={c.k} scope="col" title={t(c.l)} aria-label={t(c.l)} aria-sort={sort?.[0]===c.k?(sort[1]>0?'ascending':'descending'):'none'} onClick={()=>{if(!c.attributeColumn)setSort(s=>s?.[0]===c.k?(s[1]>0?[c.k,-1]:null):[c.k,1]);}} style={k<pinnedCount?{left:pinnedOffsets.get(c.k)}:undefined} className={`h-7 px-2 font-medium text-ink-2 analyzer-session-head border-b border-border cursor-pointer select-none hover:text-foreground ${k<pinnedCount?'sticky z-10':'relative'} ${k===pinnedCount-1?'analyzer-frozen-edge':''} ${['dur','comp'].includes(c.k)?'text-right':'text-left'}`}>
               {c.attributeColumn&&<button type="button" aria-label={`Retirer ${c.l}`} title="Retirer la colonne" onClick={event=>{event.stopPropagation();deleteAttribute(c.k);}} className="float-right ml-1 mr-1 text-muted-foreground hover:text-foreground">×</button>}
               {c.attributeColumn&&attributeStates.current[c.k]?.status==='error'&&<button type="button" aria-label={`${english?'Retry':'Réessayer'} ${c.l}`} title={english?'Extraction failed: retry':'Extraction en erreur : réessayer'} onClick={event=>{event.stopPropagation();attributeStates.current[c.k]?.retry?.();}} className="float-right ml-1 text-warning hover:text-foreground">↻</button>}
+              {filterable(c)&&<ColumnFilterButton label={columnLabel(c)} active={!!filters[c.k]} english={english}>{close=>filterEditor(c,close)}</ColumnFilterButton>}
               <span className="block truncate">{c.lock && <I d={ic.lock} c="inline w-3 h-3 mr-1"/>}{t(c.l)}{c.pending&&<span className="ml-1 text-[10px] font-normal text-subtle" title="Donnée pas encore servie par l’Analyzer">à venir</span>}{sort?.[0]===c.k && <span className="ml-1 text-foreground">{sort[1]>0?'↑':'↓'}</span>}</span>
               <span role="separator" aria-orientation="vertical" aria-label={`${t('Redimensionner')} ${t(c.l)}`} aria-valuenow={W(c)}
                 aria-valuemin={48} aria-valuemax={DEFAULT_PINNED_COLUMNS.includes(c.k)?280:800} tabIndex={0}
                 onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();saveWidths({...widths,[c.k]:sessionColumnWidth(c,W(c)+(e.key==='ArrowLeft'?-12:12))});}}}
                 onMouseDown={e=>resize(e,c)} onClick={e=>e.stopPropagation()} onDoubleClick={e=>{e.stopPropagation();const next={...widths};delete next[c.k];saveWidths(next);}} title="Redimensionner" className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-[var(--app-accent)]/40"/></th>)}</tr>
           </thead>
-          <tbody>
+          <ContextMenu><ContextMenuTrigger asChild><tbody>
             {(grouped ? groupBySubscriber(pageRows).flatMap(g=>{ const open=g.key==null||openGroups.includes(g.key); return [g.key==null?null:{__group:g.key,n:g.rows.length,open}, ...(open?g.rows:[])].filter(Boolean); }) : pageRows).map((r,rowIndex) => {
               if (r.__group) return <tr key={`g-${r.__group}`} onClick={()=>setOpenGroups(o=>o.includes(r.__group)?o.filter(x=>x!==r.__group):[...o,r.__group])} className="cursor-pointer"><td colSpan={visibleCols.length} className="h-7 px-2 border-b border-border bg-surface-2 text-[12px] font-medium text-foreground">{r.open?'▾':'▸'} Abonné <span className="font-mono" title={r.__group}>{shortPseudo(r.__group)}</span> <span className="ml-1 rounded bg-brand-soft text-brand px-1 text-[11px] font-semibold">{r.n} sessions</span></td></tr>;
               const on = sel===(r.key ?? r.id);
@@ -804,16 +867,23 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
                   {visibleCols.map((c,k)=>{
                     const pinned = k<pinnedCount;
                     const value = c.t?c.t(r):c.v(r);
-                    const copyable = (c.k==='num' && clickable) || (['sub','ue'].includes(c.k) && value && value!=='—' && value!=='masqué') || (c.attributeColumn && c.reason(r)==='value');
-                    return <td key={c.k} title={c.pending?'Donnée pas encore servie par l’Analyzer':c.tip?c.tip(r):String(value??'')} style={pinned?{left:pinnedOffsets.get(c.k)}:undefined} className={`h-7 overflow-hidden px-2 border-b border-border-subtle ${c.mono?'font-mono text-[11.5px]':''} ${pinned?'sticky z-10':''} ${k===pinnedCount-1?'analyzer-frozen-edge':''} ${['dur','comp'].includes(c.k)?'text-right tabular-nums':''} ${c.pending?'text-subtle':'text-foreground'}`}>
-                      <span className={copyable?'flex min-w-0 items-center gap-1':'block truncate'}><span className="block min-w-0 truncate">{cell(c,r)}</span>{copyable&&<CopyValue key={String(value)} value={String(value)} label={c.attributeColumn?(english?'Copy value':'Copier la valeur'):c.k==='num'?'Copier l’identifiant de session':c.k==='ue'?'Copier l’identifiant UE':'Copier l’abonné'}/>}</span>
+                    const actionable = cellActionable(c,r);
+                    return <td key={c.k} title={c.pending?'Donnée pas encore servie par l’Analyzer':c.tip?c.tip(r):String(value??'')} style={pinned?{left:pinnedOffsets.get(c.k)}:undefined} onContextMenu={event=>{ if(actionable||copyText(c,r)) setMenuCell({c,r}); else event.stopPropagation(); }} className={`h-7 overflow-hidden px-2 border-b border-border-subtle ${c.mono?'font-mono text-[11.5px]':''} ${pinned?'sticky z-10':'relative'} ${k===pinnedCount-1?'analyzer-frozen-edge':''} ${['dur','comp'].includes(c.k)?'text-right tabular-nums':''} ${c.pending?'text-subtle':'text-foreground'}`}>
+                      <span className="block truncate">{cell(c,r)}</span>{actionable&&<CellFilterAction english={english} onApply={()=>applyCell(c,r)}/>}
                     </td>;
                   })}
                 </tr>
               );
             })}
-            {shown.length===0 && <tr><td colSpan={visibleCols.length} className="px-3 py-8 text-left text-muted-foreground">{t(q?'Aucune session ne correspond à la recherche':demo||sessions.data?'Aucune session':'POLARIS non connecté')}</td></tr>}
-          </tbody>
+            {shown.length===0 && <tr><td colSpan={visibleCols.length} className="px-3 py-8 text-left text-muted-foreground">{hasFilters ? (filterBusy ? <span role="status">{english?'Filtering…':'Filtrage en cours…'}</span> : <>{english?'No sessions match the filters.':'Aucune session ne correspond aux filtres.'}<button type="button" className="ml-2 underline hover:text-foreground" onClick={()=>onColumnFilters?.({})}>{english?'Clear filters':'Effacer les filtres'}</button></>) : t(q?'Aucune session ne correspond à la recherche':demo||sessions.data?'Aucune session':'POLARIS non connecté')}</td></tr>}
+          </tbody></ContextMenuTrigger>
+            <ContextMenuContent className="min-w-48">{menuCell&&(()=>{ const {c,r}=menuCell, act=cellActionable(c,r), copy=copyText(c,r), soon=!!c.attributeColumn;
+              return <>
+                <ContextMenuItem disabled={!act} onSelect={()=>applyCell(c,r)} className="gap-2 text-[12.5px]"><FilterIcon className="h-3.5 w-3.5"/>{english?'Apply as filter':'Appliquer comme filtre'}</ContextMenuItem>
+                <ContextMenuItem disabled={!act||soon} onSelect={()=>applyCell(c,r,true)} className="gap-2 text-[12.5px]"><FilterX className="h-3.5 w-3.5"/>{english?'Exclude this value':'Exclure cette valeur'}{soon&&<span className="ml-auto text-[10.5px] text-muted-foreground">{english?'soon':'bientôt'}</span>}</ContextMenuItem>
+                <ContextMenuItem disabled={!copy} onSelect={()=>{ void navigator.clipboard?.writeText(copy).catch(()=>{}); }} className="gap-2 text-[12.5px]"><Copy className="h-3.5 w-3.5"/>{english?'Copy value':'Copier la valeur'}</ContextMenuItem>
+              </>; })()}</ContextMenuContent>
+          </ContextMenu>
         </table>
       </div>
       <div className="h-8 shrink-0 flex items-center gap-3 px-3 border-t border-border bg-card text-[12px] text-ink-2 whitespace-nowrap overflow-hidden">
@@ -1938,7 +2008,8 @@ function App({account}) {
     return demo ? data.filter(s=>(!ue || (Array.isArray(ue)?ue.includes(s.ue):s.ue===ue)) && (!draftRat || s.rat===draftRat) && matchQ(s,active.conds,active.join)) : data;
   },[active?.apiRows,active?.ue,active?.ran,active?.draft?.legacyColumns,active?.draft?.rat,active?.conds,active?.join,demo,sessionsQuery.data]);
   const [sel,setSel] = useState(3);
-  const s = rows.find(r=>(r.key ?? r.id)===sel) || rows.find(r=>r.id!=null);
+  // NO_SELECTION : la session sélectionnée a été écartée par un filtre de colonne ; aucune autre n'est choisie à sa place.
+  const s = sel===NO_SELECTION ? undefined : (rows.find(r=>(r.key ?? r.id)===sel) || rows.find(r=>r.id!=null));
   const selectedIdentities = useSessionIdentities(page==='sessions' && view==='results' && !demo ? s?.session_id : null, true, s?.dataset_id);
   const listIdentityMap = useMemo(()=>s?.session_id && selectedIdentities.data?.data ? {[s.session_id]:selectedIdentities.data.data} : {},[s?.session_id,selectedIdentities.data]);
   const bundle = useSessionBundle(page==='sessions' && view==='results' ? s?.id : null, s?.dataset_id);
@@ -2084,7 +2155,7 @@ function App({account}) {
       {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} english={lang==='en'} saved={savedList.some(query=>query.n===active.draft?.name)} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} saving={savingServer||Boolean(active.serverQuery&&active.serverQuery.owner_role!==scope&&scope!=='administrator')} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className={`analyzer-workspace polaris-engineering-workspace relative flex-1 flex min-h-0 p-2 bg-surface-2 ${geoFocus && !full ? "geo-workspace-focus" : ""}`}>
         <main inert={geoActive && geoFullscreen && !full ? true : undefined} ref={mainRef} className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
           {!full && !gridHidden && <>
-            <Grid key={active?.id} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})} onColumnConfigInit={sessionColumns=>active?.draft&&patch(active.id,{draft:{...active.draft,sessionColumns}})}/>
+            <Grid key={active?.id} columnFilters={active?.columnFilters} onColumnFilters={active?next=>patch(active.id,{columnFilters:next}):undefined} storedQuery={!!active?.serverQuery} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})} onColumnConfigInit={sessionColumns=>active?.draft&&patch(active.id,{draft:{...active.draft,sessionColumns}})}/>
             <div role="separator" aria-label={t('Hauteur du tableau des sessions')} aria-orientation="horizontal" aria-valuenow={Math.round(gridPct)} aria-valuemin={12} aria-valuemax={70} tabIndex={0}
               onKeyDown={event=>{
                 const delta = event.key==='ArrowDown'?2:event.key==='ArrowUp'?-2:0;

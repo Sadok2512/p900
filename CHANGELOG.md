@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.14.0 — 2026-12-09
+
+- Sessions (Analyzer) : filtre par colonne (icône dans l'en-tête, popup selon le type : texte, sélection multiple, nombre avec unités de durée, date UTC, vide / non vide), « Appliquer comme filtre » au survol d'une cellule à la place de Copier (clic droit : appliquer, exclure, copier), bandeau des filtres actifs, compteur « 24 / 128 », état vide. ET entre colonnes, OU entre valeurs d'une colonne ; les filtres portent sur tout le résultat, restent propres à l'onglet et ne modifient pas la requête. Le filtre d'une colonne d'attribut est envoyé au lab comme critère « = valeur » de POST /sessions/filter ; les autres opérateurs y sont grisés « bientôt ».
+
 ## 2.13.0 — 2026-12-09
 
 - Nouvelle page « Documentation » (barre du haut, après Live) : sommaire depuis GET /docs, contenu Markdown depuis GET /docs/:slug (tableaux, code, liens internes), recherche plein texte sur les pages chargées ; un 404 affiche « Documentation disponible avec l'Analyzer 2.63.3 ». Un « ? » à côté de Procédure, Résultat et Cause ouvre `criteres-requete` (#procedure, #resultat, #cause) depuis l'éditeur de requête et `colonnes-sessions#<clé>` depuis le menu Colonnes ; les ancres sont explicites, une ancre absente ouvre la page en haut.

@@ -228,6 +228,13 @@ export function useSessionFilter() {
   const mutation = useMutation({ mutationFn: async (draft: Draft) => { const unsupported = draft.storedFilter ? null : querySupport(draft, demo); if (unsupported) throw new PolarisApiError('UNAVAILABLE', unsupported, 0); return demo ? demoResponse<Session[]>('/sessions/filter') as Envelope<Session[]> : fetchAllFilteredSessions(draft.storedFilter ?? filterBody(draft), (body) => request<Session[]>('/sessions/filter', { method: 'POST', body, keepIdentities: true, retryHeavyWork: true, onHeavyWorkRetry: setPublicationRetrySeconds })); }, onSuccess: () => { client.invalidateQueries({ queryKey: ['polaris', 'api', '/sessions'] }); } });
   return { ...mutation, publicationRetrySeconds };
 }
+/** 2.14.0 — filtres de colonnes d'attribut : la même route que la requête, avec les critères ajoutés ;
+ *  renvoie les sessions correspondantes. Une réponse périmée est annulée par la clé de requête. */
+export const useColumnFilterSessions = (draft: Draft | null) => { const body = draft ? filterBody(draft) : null; return useQuery({
+  queryKey: ['polaris', 'api', '/sessions/filter', 'column-filter', body],
+  queryFn: ({ signal }) => fetchAllFilteredSessions(body ?? {}, page => request<Session[]>('/sessions/filter', { method: 'POST', body: page, signal, keepIdentities: true, retryHeavyWork: true })),
+  enabled: body !== null, retry: false, refetchOnWindowFocus: false, staleTime: 60_000,
+}); };
 export function estimateSessionDraft(draft: Draft, signal: AbortSignal) {
   return request<Session[]>('/sessions/filter', { method: 'POST', body: { ...filterBody(draft), limit: 0 }, signal, retryHeavyWork: true });
 }

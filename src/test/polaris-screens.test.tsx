@@ -757,6 +757,39 @@ describe('main screens with simulated REST responses',()=>{
     expect(screen.getAllByText('Toutes les sessions').length).toBeGreaterThan(0);
     expect(screen.queryByRole('checkbox',{name:'Démo'})).not.toBeInTheDocument(); // demo removed
   });
+  it('2.14.0 — column filters refine the whole result without changing the query, and a cell value applies as a filter', async()=>{
+    const base=payloads['/sessions/filter'];
+    payloads['/sessions/filter']=[{...session,session_id:'s1',technology:'5G SA',result:'SUCCESS',message_count:3},{...session,session_id:'s2',technology:'LTE',result:'FAILURE',message_count:9,ue_pseudonym:'ue-lte'},{...session,session_id:'s3',technology:'LTE',result:'SUCCESS',message_count:12,ue_pseudonym:'ue-lte-2'}];
+    try {
+      open('sessions'); fireEvent.click(screen.getByRole('button',{name:'Afficher toutes les sessions'}));
+      await screen.findAllByText('ue-lte');
+      const rowCount=()=>document.querySelectorAll('tr.polaris-session-row').length;
+      expect(rowCount()).toBe(3);
+      expect(screen.queryByRole('group',{name:'Filtres actifs'})).toBeNull();
+      const requests=()=>fetcher.mock.calls.filter(([url,options])=>String(url)==='/api/v1/sessions/filter'&&options?.method==='POST').length;
+      const before=requests();
+      // Depuis une cellule : la valeur complète devient le filtre de sa colonne.
+      const lteCell=screen.getAllByRole('cell').find(cell=>cell.textContent?.startsWith('LTE'));
+      fireEvent.click(within(lteCell as HTMLElement).getByRole('button',{name:'Appliquer comme filtre'}));
+      const strip=await screen.findByRole('group',{name:'Filtres actifs'});
+      expect(strip).toHaveTextContent('RAT = LTE');
+      await waitFor(()=>expect(rowCount()).toBe(2));
+      expect(document.querySelector('.analyzer-session-summary summary')).toHaveTextContent('2 / 3');
+      // Un second filtre sur une autre colonne se combine en ET.
+      const failed=screen.getAllByRole('cell').find(cell=>cell.textContent?.includes('FAILED'));
+      fireEvent.click(within(failed as HTMLElement).getByRole('button',{name:'Appliquer comme filtre'}));
+      await waitFor(()=>expect(rowCount()).toBe(1));
+      expect(strip).toHaveTextContent('Résultat = Échec');
+      expect(document.querySelector('.analyzer-session-summary summary')).toHaveTextContent('1 / 3');
+      // La requête d'origine n'est pas rejouée ni modifiée par un filtre de colonne standard.
+      expect(requests()).toBe(before);
+      fireEvent.click(within(strip).getByRole('button',{name:/^Retirer le filtre RAT/}));
+      await waitFor(()=>expect(rowCount()).toBe(1));
+      fireEvent.click(within(strip).getByRole('button',{name:'Tout effacer'}));
+      await waitFor(()=>expect(rowCount()).toBe(3));
+      expect(screen.queryByRole('group',{name:'Filtres actifs'})).toBeNull();
+    } finally { payloads['/sessions/filter']=base; }
+  },10000);
   it('2.11.3 takes over the old column panel choices, pins from « Colonnes » and restores defaults', async()=>{
     localStorage.setItem('polaris-session-column-layout',JSON.stringify({order:[],pinned:['start','sub','rat'],hidden:[]}));
     localStorage.setItem('polaris-grid-hidden-cols',JSON.stringify(['cause']));

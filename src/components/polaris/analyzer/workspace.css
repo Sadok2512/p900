@@ -9,8 +9,13 @@
 .analyzer-session-head { background:var(--surface-2); }
 .analyzer-frozen-edge { border-inline-end:1px solid var(--border); }
 .analyzer-session-grid td { height:27px; }
-.analyzer-session-grid .group [data-copy-value] { opacity:0; }
-.analyzer-session-grid .group:hover [data-copy-value],.analyzer-session-grid [data-copy-value]:focus-visible { opacity:1; }
+/* « Appliquer comme filtre » : en surcouche à droite de la cellule, visible au survol ou au clavier. */
+.session-cell-filter { position:absolute; right:1px; top:50%; transform:translateY(-50%); display:grid; place-items:center; width:18px; height:20px; border-radius:4px; color:var(--brand); background:inherit; opacity:0; }
+.analyzer-session-grid td:hover > .session-cell-filter,.session-cell-filter:focus-visible { opacity:1; }
+.session-cell-filter:hover { background:var(--brand-soft); }
+/* Bandeau des filtres actifs : affiché seulement quand un filtre de colonne existe. */
+.session-filter-strip { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; max-height:52px; overflow-y:auto; padding:3px 8px; border-bottom:1px solid var(--border); background:var(--surface-2); font-size:12px; }
+.session-filter-chip { display:inline-flex; align-items:center; gap:2px; max-width:260px; height:20px; padding:0 2px 0 7px; border:1px solid var(--border); border-radius:5px; background:var(--card); color:var(--ink-2); white-space:nowrap; }
 .analyzer-ladder-header { position:sticky; top:0; z-index:2; display:block; background:var(--card); border-bottom:1px solid var(--border-subtle); }
 .analyzer-flow-row > .analyzer-flow-bg { fill:var(--card); }
 .analyzer-flow-row:nth-of-type(even) > .analyzer-flow-bg { fill:var(--surface-2); }

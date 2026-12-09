@@ -1,0 +1,3 @@
+- Session column filters use the typed model and pure rules in column-filters.ts (one filter per column, AND across columns, OR within one); UI pieces live in SessionColumnFilters.tsx — reusable by other tables without copying logic.
+- Column filters are stored on the work tab (`columnFilters`), never in the query draft — a temporary exploration layer must not be saved with the query.
+- Standard columns are filtered in the browser on the complete loaded result using raw values (FILTER_RAW), never formatted text; an attribute column filter is sent to POST /sessions/filter as a « Paramètre = value » criterion and intersected with the original result — attribute-values is read for the displayed page only, never in batches.

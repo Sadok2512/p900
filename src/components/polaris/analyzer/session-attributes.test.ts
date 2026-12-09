@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attributeCell, attributeCellText, attributeCellTitle, attributeColumnKey, attributeFieldText, attributeFieldsBySession, attributeValuesBySession, duplicateAttributeColumn, formatsFor, isAttributeContainer, moveKey, normalizeAttributeColumn, occurrenceSupported, placeAfter, withAttributeColumn, withoutAttributeColumn, type AttributeColumn, type AttributeState } from './session-attributes';
+import { attributeCondition, attributeCriterionValues, attributeFilterDraft, attributeSuggestions, attributeCell, attributeCellText, attributeCellTitle, attributeColumnKey, attributeFieldText, attributeFieldsBySession, attributeValuesBySession, duplicateAttributeColumn, formatsFor, isAttributeContainer, moveKey, normalizeAttributeColumn, occurrenceSupported, placeAfter, withAttributeColumn, withoutAttributeColumn, type AttributeColumn, type AttributeState } from './session-attributes';
 import { hideAllColumns, parseColumnConfig, readAttributeColumns, readColumnConfig, readColumnVisibility, saveColumnConfig, saveColumnVisibility, showAllColumns } from './session-columns';
 
 const source = { interface: 'N2', protocol: 'NGAP', message: 'InitialUEMessage', param_path: 'cause.radio' };
@@ -106,5 +106,26 @@ describe('Sessions attribute columns', () => {
   it('keeps mandatory columns when hiding all and leaves definitions alone', () => {
     expect(hideAllColumns(['start', 'sub', 'cell', 'attr:c1'], ['start', 'sub'])).toEqual({ cell: false, 'attr:c1': false });
     expect(showAllColumns(['a', 'b'])).toEqual({ a: true, b: true });
+  });
+  it('turns an attribute column filter into the « Paramètre » criterion of the protocol tab, with raw values', () => {
+    expect(attributeCondition(column, 'mo-Data')).toEqual(['Paramètre', 'InitialUEMessage', '=', 'N2', 'Paramètre', 'cause.radio', 'NGAP', 'mo-Data']);
+    const state = ready({ s1: { values: ['mo-Data'], distinct_total: 1 }, s2: { values: [{ value: 3, label: 'mo-Signalling' }, 'mo-Data'], distinct_total: 2 }, s3: { values: [] } });
+    expect(attributeCriterionValues(column, state, 's2')).toEqual([{ value: '3', label: 'mo-Signalling' }, { value: 'mo-Data', label: 'mo-Data' }]);
+    expect(attributeCriterionValues(column, state, 's3')).toEqual([]);
+    expect(attributeCriterionValues({ ...column, occurrence: 'count' }, state, 's1')).toEqual([]);
+    // Valeurs proposées : celles de la page affichée seulement, au plus `limit`.
+    expect(attributeSuggestions(column, state, ['s1', 's2', 's3'])).toEqual([{ value: 'mo-Data', label: 'mo-Data', count: 2 }, { value: '3', label: 'mo-Signalling', count: 1 }]);
+    expect(attributeSuggestions(column, state, ['s1', 's2'], 1)).toHaveLength(1);
+    expect(attributeSuggestions(column, undefined, ['s1'])).toEqual([]);
+  });
+  it('adds the criterion with AND to the query criteria and never rewrites the original draft', () => {
+    const added = [attributeCondition(column, 'mo-Data')];
+    const draft = { conds: [['Message', 'Registration Request', '=', 'N1']], join: 'ET', rat: '5G SA' };
+    expect(attributeFilterDraft(draft, added)).toEqual({ ...draft, conds: [...draft.conds, ...added], join: 'ET' });
+    expect(draft.conds).toHaveLength(1);
+    // Non exprimable dans un seul corps : seuls périmètre et période sont repris, l'appelant garde l'intersection.
+    expect(attributeFilterDraft({ ...draft, join: 'OU' }, added)).toEqual({ ...draft, conds: added, join: 'ET' });
+    expect(attributeFilterDraft(draft, added, true).conds).toEqual(added);
+    expect(attributeFilterDraft({ ...draft, conds: [attributeCondition(column, 'mt-Access')] }, added).conds).toEqual(added);
   });
 });

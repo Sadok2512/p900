@@ -152,3 +152,39 @@ export function attributeCell(column: AttributeColumn, state: AttributeState | u
   const raw = scalar(field?.value);
   return { text: shown, title: raw === shown ? shown : `${shown} · ${english ? 'raw value' : 'valeur brute'} : ${raw}`, reason: 'value' };
 }
+
+/** Valeurs brutes d'une cellule d'attribut, telles qu'un critère serveur les compare ; aucune pour « count »
+ *  (un nombre d'occurrences n'est pas une valeur d'attribut) ni tant que rien n'a été extrait. */
+export function attributeCriterionValues(column: AttributeColumn, state: Pick<AttributeState, 'values' | 'fields'> | undefined, sessionId: string): { value: string; label: string }[] {
+  if (!state || column.occurrence === 'count') return [];
+  if (column.occurrence === 'distinct') return (state.values[sessionId]?.values ?? []).flatMap(item => {
+    const node = rec(item), raw = node ? node['value'] ?? node['label'] : item;
+    const value = typeof raw === 'string' || typeof raw === 'number' || typeof raw === 'boolean' ? String(raw) : '';
+    return value ? [{ value, label: display(item) || value }] : [];
+  });
+  const field = state.fields?.[sessionId], value = scalar(field?.value);
+  return value ? [{ value, label: attributeFieldText(field, column.format) || value }] : [];
+}
+/** Au plus `limit` valeurs proposées dans le menu du filtre, lues sur la page affichée seulement. */
+export function attributeSuggestions(column: AttributeColumn, state: Pick<AttributeState, 'values' | 'fields'> | undefined, sessionIds: readonly string[], limit = 50): { value: string; label: string; count: number }[] {
+  const found = new Map<string, { value: string; label: string; count: number }>();
+  for (const id of sessionIds) for (const item of new Map(attributeCriterionValues(column, state, id).map(entry => [entry.value, entry])).values()) {
+    const known = found.get(item.value);
+    if (known) known.count += 1; else found.set(item.value, { ...item, count: 1 });
+  }
+  return [...found.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, undefined, { numeric: true })).slice(0, limit);
+}
+/** Critère serveur d'un filtre « = valeur » posé sur une colonne d'attribut : la même condition « Paramètre »
+ *  que l'onglet « Interface · Protocole · Message » produit pour un attribut avec valeur. */
+export const attributeCondition = (column: AttributeSource, value: string): string[] => ['Paramètre', column.message, '=', column.interface, 'Paramètre', column.param_path, column.protocol, value];
+type FilterDraft = { conds?: unknown; join?: unknown } & Record<string, unknown>;
+/** Brouillon envoyé à POST /sessions/filter pour des filtres de colonnes d'attribut, sans toucher à la requête d'origine.
+ *  Les critères s'ajoutent en ET à ceux de la requête. Quand ce n'est pas exprimable dans un seul corps (requête en « OU »,
+ *  requête enregistrée exécutée telle quelle, attribut déjà critère de la requête), seuls le périmètre et la période sont
+ *  repris : l'appelant garde alors l'intersection avec le résultat d'origine, ce qui revient au même ET. */
+export function attributeFilterDraft<T extends FilterDraft>(draft: T, conditions: string[][], stored = false): T {
+  const conds = Array.isArray(draft.conds) ? draft.conds as unknown[][] : [];
+  const same = (a: unknown[], b: string[]) => a[0] === 'Paramètre' && a[1] === b[1] && a[3] === b[3] && a[5] === b[5] && (a[6] ?? '') === (b[6] ?? '');
+  const direct = !stored && draft.join !== 'OU' && !conds.some(existing => conditions.some(added => same(existing, added)));
+  return { ...draft, conds: direct ? [...conds, ...conditions] : conditions, join: 'ET' };
+}

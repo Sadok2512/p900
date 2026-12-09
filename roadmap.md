@@ -138,3 +138,8 @@
 # Documentation (2.13.0)
 - [x] Page « Documentation » après Live : sommaire GET /docs, contenu Markdown GET /docs/:slug, recherche sur les pages chargées, notice 404 « Analyzer 2.63.3 » ; « ? » vers criteres-requete (#procedure, #resultat, #cause) et colonnes-sessions#<clé>. Tests et contrôle navigateur sur réponses simulées.
 - [ ] Vérifier sur le lab connecté ; confirmer les ancres des colonnes Procédure et Résultat (procedure / result supposées, Cause = release_cause).
+
+# Sessions — filtres de colonnes et « Appliquer comme filtre » (2.14.0)
+- [x] Icône de filtre par en-tête, popup selon le type ; « Appliquer comme filtre » au survol, clic droit (appliquer, exclure, copier) ; bandeau, compteurs, état vide, filtres par onglet ; colonnes d'attribut filtrées par le lab (« = valeur »). Tests et contrôle navigateur sur réponses simulées.
+- [ ] Non fait : menu d'en-tête (tri, masquer), tri conservé par onglet, booléens et thème sombre / anglais non contrôlés à l'écran, mesure sur gros volumes, vérification sur le lab connecté.
+- [ ] « Afficher comme KPI » / « Enregistrer comme KPI » depuis une colonne ou une valeur (faisabilité à valider avec le moteur KPI).
