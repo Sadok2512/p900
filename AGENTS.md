@@ -65,3 +65,5 @@ use the editor.
 - UI density comes from the --ui-* tokens in src/styles.css (header, control, row, tree-row heights, text) and the shared Button/Input/Select; the root font size is fixed — never zoom/scale the app or grow text with the viewport, larger screens show more content.
 - Never write the lab's real address or hostname in tests, comments or documentation; use an RFC 5737 documentation address (192.0.2.x) or example.org. The only tolerated occurrence is the relay's default upstream in src/routes/api/v1/$.ts, due to be removed once POLARIS_UPSTREAM_URL is set.
 - Library rows (Queries, Dashboards) share LibraryDataTable pieces: LibraryRatBadge (tone from conditionTone 'RAT'), LibraryVisibility and the query-run action style; never restyle a badge or row action per module, so both libraries stay identical.
+
+- Session column visibility uses analyzer/session-columns pure rules and a portaled shared dropdown; browser-only preferences never change query criteria or trigger API calls.

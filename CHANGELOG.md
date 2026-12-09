@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.11.0 — 2026-12-09
+
+- Sessions Analyzer : sélecteur « Colonnes » à droite, groupes Cœur / Radio / Site (référentiel), nouvelles colonnes masquées par défaut, choix mémorisés dans le navigateur, « Tout afficher » / « Par défaut » et « — » pour les clés absentes, sans changement du design.
+
 ## 2.10.103 — 2026-12-09
 
 - **Cartes : un marqueur par site à tous les zooms, commandes de carte** (demande Sadok, ANR2 OIRAN-POLARIS #14 7544008020 ; périmètre CLAUDE2 7544026434 ; Analyzer 2.59.25).

@@ -35,6 +35,8 @@ import { preserveAccountOnAuthError } from '@/lib/polaris-api/auth-session';
 import { realLibraryUser } from '@/lib/library-user';
 import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
+import SessionColumnSelector from './analyzer/SessionColumnSelector';
+import { SESSION_EXTRA_KEYS, sessionColumnValue, columnIsVisible, readColumnVisibility, saveColumnVisibility } from './analyzer/session-columns';
 import ProbeTypeBadge from './analyzer/ProbeTypeBadge';
 import Administration from './admin/Administration';
 import LiveCapture from './admin/LiveCapture';
@@ -417,6 +419,7 @@ const sessionColumnWidth = (column, width) => Number.isFinite(width)
   : column.w;
 
 const GRID_COLS = [
+  ...SESSION_EXTRA_KEYS.map(key=>({k:key,l:key,g:'session',w:140,queryOnly:true,v:row=>sessionColumnValue(row,key)})),
   // 2.9.1 (W4) — Numéro et Session ID fusionnés : une seule colonne d'identifiant,
   // l'identifiant complet en info-bulle.
   {k:'num',l:'Session',g:'session',w:132,v:r=>sessionNumberLabel(r),t:r=>r.session_id??sessionNumberLabel(r),mono:true,required:true},
@@ -436,7 +439,7 @@ const GRID_COLS = [
   {k:'msisdn',l:'MSISDN / GPSI',g:'nas',w:164,v:r=>gridIdentity(r.identities,'directory'),identity:true,kind:'directory',mono:true},
   {k:'cause',l:'Cause',g:'nas',w:120,v:r=>r.cause||'—'},
   {k:'pdu',l:'PDU Session',g:'nas',w:88,v:r=>r.pdu_session_id??'—',mono:true},
-  {k:'cell',l:'Cellule',g:'ran',w:84,v:r=>r.cell??'—'},
+  {k:'cell',l:'Cellule',g:'ran',w:84,v:r=>sessionColumnValue(r,'cell')},
   {k:'core',l:'AMF/MME',g:'ran',w:90,v:r=>r.core_node??r.serving_node??'—'},
   {k:'ran',l:'gNB/eNB',g:'ran',w:90,v:r=>r.serving_ran_node??r.ran_node??r.gnb??r.enb??r.serving_node??'—'},
   {k:'ifc',l:'Interfaces',g:'correlation',w:132,v:r=>[...new Set(r.interfaces??[])].map(name=>interfaceProtocolLabel(name)).join(', ')},
@@ -527,9 +530,13 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   const customGridCols=useMemo(()=>customColumns.map(column=>({k:`protocol:${column.id}`,l:protocolColumnHeader(column),g:'protocol',w:200,protocolColumn:column,v:r=>{const field=protocolValues[String(r.session_id??r.id)]?.[fieldKey(column)];if(!field)return protocolColumns.isPending?'calcul…':'—';return protocolFieldDisplay(field).text;}})),[customKey,protocolValues,protocolColumns.isPending]);
   const addCustomColumn = item => { const id=`${item.interface}|${item.protocol}|${item.message}|${item.param_path}|${protocolMode}`; const next={id,label:protocolColumnHeader(item),interface:item.interface,protocol:item.protocol,message:item.message,param_path:item.param_path,mode:protocolMode}; onDraftChange?.({...queryDraft,customColumns:[...(queryDraft.customColumns||[]).filter(column=>column.id!==id),next]}); closeMore(); };
   const removeCustomColumn = id => onDraftChange?.({...queryDraft,customColumns:(queryDraft.customColumns||[]).filter(column=>column.id!==id)});
+  const [columnChoices,setColumnChoices] = useState({});
+  const [columnChoicesReady,setColumnChoicesReady] = useState(false);
+  useEffect(()=>{try{setColumnChoices(readColumnVisibility(localStorage));}catch{}setColumnChoicesReady(true);},[]);
+  useEffect(()=>{if(columnChoicesReady){try{saveColumnVisibility(localStorage,columnChoices);}catch{}}},[columnChoices,columnChoicesReady]);
   const [columnLayout,setColumnLayout] = useState(readSessionColumns);
   useEffect(()=>{ try { localStorage.setItem(SESSION_COLUMN_LAYOUT_KEY,JSON.stringify(columnLayout)); } catch {} },[columnLayout]);
-  const visibleCols = useMemo(()=>{
+  const defaultVisibleCols = useMemo(()=>{
     const columns = queryMode
       ? [...queryColumnKeys.map(key=>GRID_COLS.find(c=>c.k===key)).filter(Boolean),...customGridCols]
       : GRID_COLS.filter(c=>!c.queryOnly&&!hiddenCols.includes(c.k));
@@ -540,6 +547,9 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
       .filter(column=>!hidden.has(column.k)||column.required)
       .sort((a,b)=>Number(pinned.has(b.k))-Number(pinned.has(a.k)) || (ranked.get(a.k)??ranked.size)-(ranked.get(b.k)??ranked.size));
   },[columnLayout,hiddenCols,queryMode,queryColumnKeys,customGridCols]);
+  const selectableCols = [...new Map([...defaultVisibleCols,...GRID_COLS.filter(c=>!c.queryOnly||SESSION_EXTRA_KEYS.includes(c.k))].map(c=>[c.k,c])).values()];
+  const defaultColumnKeys = defaultVisibleCols.map(c=>c.k);
+  const visibleCols = [...new Map([...defaultVisibleCols,...selectableCols.filter(c=>columnChoices[c.k]===true)].map(c=>[c.k,c])).values()].filter(c=>columnIsVisible(c.k,defaultColumnKeys,columnChoices));
   const W = c => sessionColumnWidth(c,dragWidth?.key===c.k?dragWidth.width:widths[c.k]);
   const preferredPinnedCount=visibleCols.filter(c=>columnLayout.pinned.includes(c.k)).length;
   const pinBudget=Math.max(140,gridWidth-140);
@@ -734,6 +744,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
             {categories.map(([key,label])=><div key={key} className="flex justify-between gap-2"><dt>{t(label)}</dt><dd className="text-foreground">{outcomes[key]}</dd></div>)}
           </dl>
         </details>
+        <SessionColumnSelector columns={selectableCols} defaults={defaultColumnKeys} choices={columnChoices} onChange={choices=>{setColumnChoices(choices);setSort(null);}}/>
         <button onClick={onEdit} className="h-7 px-2.5 rounded-md border border-border text-[12px] flex items-center gap-1.5 text-ink-2 hover:bg-surface-2"><I d={ic.search} c="w-3.5 h-3.5"/>{t('Modifier la requête')}</button>
         <div className="relative">
           <button onClick={()=>{setMore(m=>!m);setManageCols(false);}} title={t("Plus d'actions")} aria-expanded={more} onKeyDown={e=>{if(e.key==='Escape')closeMore();}} className="relative z-40 h-7 w-7 rounded-md border border-border grid place-items-center text-ink-2 hover:bg-surface-2">⋯</button>

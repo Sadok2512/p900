@@ -103,3 +103,7 @@
 
 # Dashboard Library — visual alignment with Queries
 - [x] Shared technology badge (5G NSA violet), visibility indicators with icons, green Open action, Edit moved into the ⋮ menu; browser check at 1366 × 768 with simulated dashboards (badges, menu per permission, Open in View mode, Open = Run style, identical row/header heights), 224 tests.
+
+# Sessions — sélecteur de colonnes
+- [x] Menu partagé, catégories Cœur / Radio / Site, préférences locales protégées, valeurs absentes et version minor 2.11.0.
+- [x] Tableau vérifié à 1269 × 677 sur une session simulée : valeurs API, « — », zéro explicite, Tout afficher, Par défaut et persistance après rechargement ; 29 tests ciblés réussis. Connexion réelle au lab non disponible dans ce contrôle.
