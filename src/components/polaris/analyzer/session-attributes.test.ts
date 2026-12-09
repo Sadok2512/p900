@@ -1,51 +1,110 @@
 import { describe, expect, it } from 'vitest';
-import { attributeCellText, attributeCellTitle, attributeColumnKey, attributeColumnTitle, attributeOptions, attributeValuesBySession, withAttributeColumn, withoutAttributeColumn, type AttributeState } from './session-attributes';
-import { readAttributeColumns, readColumnVisibility, saveColumnVisibility } from './session-columns';
+import { attributeCell, attributeCellText, attributeCellTitle, attributeColumnKey, attributeFieldText, attributeFieldsBySession, attributeValuesBySession, duplicateAttributeColumn, formatsFor, isAttributeContainer, moveKey, normalizeAttributeColumn, occurrenceSupported, placeAfter, withAttributeColumn, withoutAttributeColumn, type AttributeColumn, type AttributeState } from './session-attributes';
+import { hideAllColumns, parseColumnConfig, readAttributeColumns, readColumnConfig, readColumnVisibility, saveColumnConfig, saveColumnVisibility, showAllColumns } from './session-columns';
 
-const column = { interface: 'N2', protocol: 'NGAP', message: 'InitialUEMessage', param_path: 'cause.radio' };
-const catalog = { protocol_tree: [
-  { interface: 'N2', protocols: [{ protocol: 'NGAP', messages: [{ message: 'InitialUEMessage', detail: { occurrences: 3, params: [{ param_path: 'cause.radio' }, { param_path: 'tai.tac' }] } }] }] },
-  { interface: 'S1-MME', protocols: [{ protocol: 'S1AP', messages: [{ message: 'Attach', detail: { occurrences: 1, params: [{ param_path: 'plmn' }] } }] }] },
-] };
+const source = { interface: 'N2', protocol: 'NGAP', message: 'InitialUEMessage', param_path: 'cause.radio' };
+const column: AttributeColumn = { ...source, id: 'c1', name: 'Cause radio', occurrence: 'distinct', format: 'decoded' };
 const ready = (data: unknown): AttributeState => ({ status: 'ready', values: attributeValuesBySession(data) });
+const memory = () => {
+  const store = new Map<string, string>();
+  return { store, storage: { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); } } };
+};
 
 describe('Sessions attribute columns', () => {
-  it('fills the four cascading lists from protocol_tree only', () => {
-    expect(attributeOptions(catalog, {})).toEqual({ interfaces: ['N2', 'S1-MME'], protocols: [], messages: [], attributes: [] });
-    expect(attributeOptions(catalog, { interface: 'N2', protocol: 'NGAP', message: 'InitialUEMessage' }).attributes).toEqual(['cause.radio', 'tai.tac']);
-    expect(attributeOptions(catalog, { interface: 'S1-MME' }).protocols).toEqual(['S1AP']);
-    expect(attributeOptions(undefined, {}).interfaces).toEqual([]);
+  it('identifies a column by its own id, never by its display name', () => {
+    expect(attributeColumnKey(column)).toBe('attr:c1');
+    const renamed = { ...column, name: 'Autre nom' };
+    expect(attributeColumnKey(renamed)).toBe('attr:c1');
   });
-  it('titles a column « Message · Attribut »', () => {
-    expect(attributeColumnTitle(column)).toBe('InitialUEMessage · cause.radio');
+  it('reads a column stored before names and occurrences existed without changing its key or title', () => {
+    expect(normalizeAttributeColumn(source)).toEqual({ ...source, id: 'N2|NGAP|InitialUEMessage|cause.radio', name: 'InitialUEMessage · cause.radio', occurrence: 'distinct', format: 'decoded' });
+    expect(normalizeAttributeColumn({ interface: 'N2' })).toBeNull();
+    expect(normalizeAttributeColumn({ ...column, occurrence: 'median', format: 'hex' })).toMatchObject({ occurrence: 'distinct', format: 'decoded' });
   });
-  it('joins values with a comma, adds +N from distinct_total only when truncated, and — without a value', () => {
-    const state = ready({ s1: { values: ['a', 'b', 'c', 'd', 'e'], distinct_total: 8, occurrences: 23, truncated: true }, s2: { values: [0], distinct_total: 4, occurrences: 9, truncated: false }, s3: { values: [], distinct_total: 0, occurrences: 0, truncated: false } });
-    expect(attributeCellText(state, 's1')).toBe('a, b, c, d, e +3');
-    expect(attributeCellText(state, 's2')).toBe('0');
+  it('joins distinct values with « , », adds « +N » from distinct_total only when truncated, and « — » without value', () => {
+    const state = ready({ s1: { values: ['a', 'b'], distinct_total: 5, occurrences: 23, truncated: true }, s2: { values: ['c'], distinct_total: 9, occurrences: 4, truncated: false }, s3: { values: [], distinct_total: 0, occurrences: 0, truncated: false } });
+    expect(attributeCellText(state, 's1')).toBe('a, b +3');
+    expect(attributeCellText(state, 's2')).toBe('c');
     expect(attributeCellText(state, 's3')).toBe('—');
     expect(attributeCellText(state, 'absent')).toBe('—');
+    expect(attributeCellTitle(state, 's1')).toBe('a, b +3 · 23 occurrences');
+    expect(attributeCell(column, state, 's1')).toEqual({ text: 'a, b +3', title: 'a, b +3 · 23 occurrences', reason: 'value' });
+    expect(attributeCell(column, state, 'absent').reason).toBe('no-value');
   });
-  it('shows occurrences in the tooltip only and never uses them for N', () => {
-    const state = ready({ s1: { values: ['a'], occurrences: 23, truncated: true } });
-    expect(attributeCellText(state, 's1')).toBe('a +…');
-    expect(attributeCellTitle(state, 's1')).toBe('a +… · 23 occurrences');
-    expect(attributeCellTitle(state, 'absent')).toBe('—');
+  it('counts occurrences from the served field, keeps a real zero and never turns a missing session into zero', () => {
+    const count: AttributeColumn = { ...column, occurrence: 'count' };
+    const state = ready({ s1: { values: ['a'], distinct_total: 1, occurrences: 23, truncated: false }, s2: { values: [], distinct_total: 0, occurrences: 0, truncated: false } });
+    expect(attributeCell(count, state, 's1').text).toBe('23');
+    expect(attributeCell(count, state, 's2')).toMatchObject({ text: '0', reason: 'value' });
+    expect(attributeCell(count, state, 'absent')).toMatchObject({ text: '—', reason: 'no-value' });
   });
-  it('shows « attribut non affichable » for ATTRIBUTE_NOT_DISPLAYABLE', () => {
-    expect(attributeCellText({ status: 'not-displayable', values: {} }, 's1')).toBe('attribut non affichable');
+  it('shows first and last occurrences in the chosen format without inventing a label', () => {
+    const fields = attributeFieldsBySession([{ session_id: 's1', fields: [{ value: 3, label: 'mo-Signalling' }] }, { session_id: 's2', fields: [{ value: 0 }] }, { session_id: 's3', fields: [{ value: null }] }]);
+    const state: AttributeState = { status: 'ready', values: {}, fields };
+    const first: AttributeColumn = { ...column, occurrence: 'first' };
+    expect(attributeCell({ ...first, format: 'decoded' }, state, 's1').text).toBe('mo-Signalling');
+    expect(attributeCell({ ...first, format: 'raw' }, state, 's1').text).toBe('3');
+    expect(attributeCell({ ...first, format: 'both' }, state, 's1').text).toBe('3 — mo-Signalling');
+    expect(attributeCell({ ...first, format: 'both' }, state, 's2')).toMatchObject({ text: '0', reason: 'value' });
+    expect(attributeCell(first, state, 's3').reason).toBe('no-value');
+    expect(attributeFieldText(undefined, 'decoded')).toBe('');
   });
-  it('adds without duplicates, removes, and is stored with the other columns', () => {
-    const columns = withAttributeColumn(withAttributeColumn([], column), column);
-    expect(columns).toHaveLength(1);
-    const store = new Map<string, string>();
-    const storage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); } };
-    saveColumnVisibility(storage, { core_type: true }, columns);
+  it('tells pending, refused, unsupported and failed extractions apart', () => {
+    expect(attributeCell(column, undefined, 's1').reason).toBe('pending');
+    expect(attributeCell(column, { status: 'not-displayable', values: {} }, 's1')).toMatchObject({ text: 'attribut non affichable', reason: 'unsupported' });
+    expect(attributeCell(column, { status: 'unsupported', values: {} }, 's1')).toMatchObject({ text: '—', reason: 'unsupported' });
+    expect(attributeCell(column, { status: 'error', values: {} }, 's1').reason).toBe('error');
+  });
+  it('disables first and last occurrence without the columns endpoint and offers formats only where the lab serves a label', () => {
+    expect(['first', 'last', 'distinct', 'count'].map(mode => occurrenceSupported(mode as AttributeColumn['occurrence'], false))).toEqual([false, false, true, true]);
+    expect(occurrenceSupported('first', true)).toBe(true);
+    expect(formatsFor('last')).toEqual(['decoded', 'raw', 'both']);
+    expect(formatsFor('distinct')).toEqual([]);
+    expect(formatsFor('count')).toEqual([]);
+  });
+  it('refuses a structural container as a value', () => {
+    const paths = ['Cause', 'Cause/radioNetwork', 'UserLocation'];
+    expect(isAttributeContainer('Cause', paths)).toBe(true);
+    expect(isAttributeContainer('Cause/radioNetwork', paths)).toBe(false);
+    expect(isAttributeContainer('UserLocation', paths)).toBe(false);
+  });
+  it('edits in place, duplicates an independent copy after the original, and deletes only the definition', () => {
+    const second: AttributeColumn = { ...column, id: 'c2', name: 'Autre' };
+    const columns = withAttributeColumn(withAttributeColumn([], column), second);
+    expect(withAttributeColumn(columns, { ...column, name: 'Renommée' }).map(item => item.name)).toEqual(['Renommée', 'Autre']);
+    const copied = duplicateAttributeColumn(columns, 'attr:c1', 'c3');
+    expect(copied.map(item => [item.id, item.name])).toEqual([['c1', 'Cause radio'], ['c3', 'Cause radio (copie)'], ['c2', 'Autre']]);
+    expect(copied[1]).toMatchObject(source);
+    expect(withoutAttributeColumn(copied, 'attr:c1').map(item => item.id)).toEqual(['c3', 'c2']);
+  });
+  it('places a column after another or at the end, and reorders by drag', () => {
+    expect(placeAfter(['a', 'b', 'c'], 'x', 'a')).toEqual(['a', 'x', 'b', 'c']);
+    expect(placeAfter(['a', 'b', 'c'], 'x', null)).toEqual(['a', 'b', 'c', 'x']);
+    expect(placeAfter(['a', 'x', 'b'], 'x', 'gone')).toEqual(['a', 'b', 'x']);
+    expect(moveKey(['a', 'b', 'c', 'd'], 'a', 'c')).toEqual(['b', 'c', 'a', 'd']);
+    expect(moveKey(['a', 'b', 'c', 'd'], 'd', 'b')).toEqual(['a', 'd', 'b', 'c']);
+    expect(moveKey(['a', 'b'], 'a', 'missing')).toEqual(['a', 'b']);
+  });
+  it('stores visibility, order and definitions together, per query or in the browser', () => {
+    const { store, storage } = memory();
+    const config = { visibility: { core_type: true, 'attr:c1': false }, order: ['start', 'attr:c1', 'sub'], attributes: [column] };
+    saveColumnConfig(storage, config);
     expect(store.size).toBe(1);
-    expect(readColumnVisibility(storage)).toEqual({ core_type: true });
-    expect(readAttributeColumns(storage)).toEqual([column]);
-    expect(withoutAttributeColumn(columns, attributeColumnKey(column))).toEqual([]);
-    store.set([...store.keys()][0] ?? '', '{"@attributes":[{"interface":"N2"},3]}');
-    expect(readAttributeColumns(storage)).toEqual([]);
+    expect(readColumnConfig(storage)).toEqual(config);
+    expect(readColumnVisibility(storage)).toEqual(config.visibility);
+    expect(parseColumnConfig(JSON.parse(JSON.stringify(config)))).toEqual(config);
+    expect(parseColumnConfig({ visibility: { a: 'yes' }, order: [1, 'b'], attributes: [{ interface: 'N2' }, 3] })).toEqual({ visibility: {}, order: ['b'], attributes: [] });
+    expect(parseColumnConfig(undefined)).toEqual({ visibility: {}, order: [], attributes: [] });
+  });
+  it('still reads a preference saved by the previous version', () => {
+    const { store, storage } = memory();
+    saveColumnVisibility(storage, { core_type: true }, []);
+    store.set([...store.keys()][0] ?? '', JSON.stringify({ core_type: true, '@attributes': [source] }));
+    expect(readAttributeColumns(storage)).toEqual([normalizeAttributeColumn(source)]);
+    expect(readColumnConfig(storage).order).toEqual([]);
+  });
+  it('keeps mandatory columns when hiding all and leaves definitions alone', () => {
+    expect(hideAllColumns(['start', 'sub', 'cell', 'attr:c1'], ['start', 'sub'])).toEqual({ cell: false, 'attr:c1': false });
+    expect(showAllColumns(['a', 'b'])).toEqual({ a: true, b: true });
   });
 });

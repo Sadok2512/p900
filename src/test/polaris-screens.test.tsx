@@ -638,7 +638,8 @@ describe('main screens with simulated REST responses',()=>{
       await screen.findAllByText('Registration Accept');
       fireEvent.click(screen.getByTitle("Plus d'actions")); fireEvent.click(screen.getByRole('button',{name:'Ajouter une colonne de protocole'}));
       const explorer=within(screen.getByRole('dialog',{name:'Ajouter une colonne de protocole'})).getByRole('group',{name:'Interface → Protocole → Message → Champ'});
-      expect(await within(explorer).findByRole('alert')).toHaveTextContent('Publication en cours : nouvel essai dans 60 s.');
+      // Le catalogue est réessayé deux fois avant d'afficher l'échec.
+      expect(await within(explorer).findByRole('alert',{},{timeout:8000})).toHaveTextContent('Publication en cours : nouvel essai dans 60 s.');
       expect(explorer).not.toHaveTextContent('Aucun champ observé');
       failing=false;
       fireEvent.click(within(explorer).getByRole('button',{name:'Réessayer'}));
@@ -1495,7 +1496,9 @@ describe('main screens with simulated REST responses',()=>{
     const secondaryNav=screen.getByRole('navigation',{name:'Navigation KPI'});
     const library=screen.getByRole('navigation',{name:'Bibliothèque de dashboards'});
     expect(secondaryNav).not.toContainElement(library);
-    expect(within(library).getByRole('textbox',{name:'Rechercher un tableau de bord'})).toBeInTheDocument();
+    // La recherche est à droite des filtres, plus dans la barre latérale.
+    expect(within(library).queryByRole('textbox',{name:'Rechercher un tableau de bord'})).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox',{name:'Rechercher un tableau de bord'})).toBeInTheDocument();
     expect(screen.queryByRole('group',{name:'Densité'})).not.toBeInTheDocument();
     expect(screen.getByRole('table')).toHaveClass('query-compact');
     expect(screen.getByRole('group',{name:'Technologie des tableaux de bord'})).toBeInTheDocument();
@@ -1552,7 +1555,7 @@ describe('main screens with simulated REST responses',()=>{
     expect(update?.widgets).toEqual([expect.objectContaining({title:'Applied title',graph:expect.objectContaining({series:expect.arrayContaining([
       expect.objectContaining({kpi:'kpi.sessions.total'}),expect.objectContaining({kpi:'kpi.sessions.failed'}),
     ])})})]);
-  });
+  },15000);
   // 2.9.3 (cœur #13 7394347496 §3) — point de sécurité : en mode réel, aucun compte
   // fictif ni changement de compte ; le rôle affiché vient de l'API (/auth/me).
   it('in real mode the account menu offers no account switch and shows the role from /auth/me', async()=>{

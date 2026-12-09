@@ -293,7 +293,9 @@ function AttributeTree({attributes,render,depth=0}) {
     </details>);
 }
 
-export function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria,source,reserveHeight=0,initial,english=false}) {
+// `attributePick` : même sélecteur, mais le quatrième panneau choisit un seul attribut extractible
+// (colonnes d'attribut du tableau Sessions) au lieu de composer des critères.
+export function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCriteria,source,reserveHeight=0,initial,english=false,attributePick=null}) {
   const L=(fr,en)=>english?en:fr;
   const initialMessage=source?.initial??initial;
   const interfaces = useMemo(()=>unique(messages.map(m=>m.interface)).sort(),[messages]);
@@ -348,19 +350,29 @@ export function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCrit
   const controlMessages = useMemo(()=>messages.filter(m=>interfaces.includes(m.interface)),[messages,interfaces]);
   const q = query.trim().toLowerCase();
   const hits = useMemo(()=>{ if(!q) return []; const out=[]; controlMessages.forEach(m=>{ if(`${m.name} ${interfaceProtocolLabel(m.interface,m.protocol)} ${m.protocol}`.toLowerCase().includes(q)) out.push({m,attr:null}); (demo?demoAttributes(m.name):records(m.params).map(x=>({path:x.param_path}))).forEach(a=>{ if(String(a.path).toLowerCase().includes(q)) out.push({m,attr:a.path}); }); }); return out.sort((a,b)=>(a.attr?1:0)-(b.attr?1:0)||a.m.name.localeCompare(b.m.name)||String(a.attr??'').localeCompare(String(b.attr??''))); },[q,controlMessages,demo]);
-  const jump = (m,attr=null) => { jumping.current=true; setIface(m.interface); setPending({protocol:m.protocol,name:m.name,attr}); setQuery(''); selectMessage(m); };
+  const containerIn = (paths,path) => paths.some(other=>other!==path&&String(other).startsWith(`${path}/`));
+  const jump = (m,attr=null) => { jumping.current=true; setIface(m.interface); setPending({protocol:m.protocol,name:m.name,attr}); setQuery(''); selectMessage(m); if(attributePick&&attr&&!containerIn(records(m.params).map(x=>x.param_path),attr)) attributePick.onPick(m,attr); };
   const protocols = useMemo(()=>{ const names=unique(messages.filter(m=>m.interface===current).map(m=>m.protocol)); const main=INTERFACE_PROTOCOL[current]; return names.sort((a,b)=>(a===main?-1:b===main?1:a.localeCompare(b))); },[messages,current]);
   const protocol = current ? (protocols.includes(proto) ? proto : protocols[0] ?? null) : null;
   // Saut depuis la recherche ou un raccourci : les trois niveaux sont posés ensemble,
   // et les remises à zéro en cascade sont suspendues le temps que la sélection se stabilise.
-  useEffect(()=>{ if(jumping.current) return; setProto(null); },[current]);
-  useEffect(()=>{ if(jumping.current) return; setMessage(null); setOpenAttr(null); setFilter(''); },[current,protocol]);
-  useEffect(()=>{ if(jumping.current) return; setOpenAttr(null); setAttrFilter(''); },[message]);
+  // Les remises à zéro suivent un vrai changement de niveau, jamais le montage : une sélection initiale survit aussi au double montage de développement.
+  const lastLevels = useRef({current,protocol,message});
+  useEffect(()=>{
+    const previous=lastLevels.current;
+    lastLevels.current={current,protocol,message};
+    if(jumping.current) return;
+    if(previous.current!==current) setProto(null);
+    if(previous.current!==current||previous.protocol!==protocol){ setMessage(null); setOpenAttr(null); setFilter(''); }
+    if(previous.message!==message){ setOpenAttr(null); setAttrFilter(''); }
+  },[current,protocol,message]);
   useEffect(()=>{ if(!pending) return; jumping.current=true; setProto(pending.protocol); setMessage(pending.name); setFilter(''); setAttrFilter(''); setOpenAttr(pending.attr); setPending(null); const timer=setTimeout(()=>{ jumping.current=false; document.querySelector('[data-picked-message="true"]')?.scrollIntoView?.({block:'nearest'}); },60); return ()=>clearTimeout(timer); },[pending]);
   useEffect(()=>{jumping.current=false;},[]);
   const list = messages.filter(m=>m.interface===current&&m.protocol===protocol).filter(m=>!filter.trim()||m.name.toLowerCase().includes(filter.trim().toLowerCase())).sort((a,b)=>a.name.localeCompare(b.name));
   const picked = message ? messages.find(m=>m.interface===current&&m.protocol===protocol&&m.name===message) : null;
   const attributes = useMemo(()=>{ if(!picked) return []; if(demo) return demoAttributes(picked.name); return records(picked.params).map(param=>({ path:param.param_path, type:param.type??'', observed:param.observed, enumerated:param.enumerated===true, values:param.enumerated===true?criteriaValues(param.values):null })); },[picked,demo]);
+  const pickedName = picked?.name ?? null;
+  useEffect(()=>{ attributePick?.onContext?.({interface:current,protocol,message:pickedName}); },[current,protocol,pickedName]);
   const shownAttributes = attributes.filter(a=>!attrFilter.trim()||a.path.toLowerCase().includes(attrFilter.trim().toLowerCase()));
   const matchesMessage=(c,m)=>protocolCondition(c)&&c[1]===m?.name&&c[3]===m?.interface&&(!c[6]||c[6]===m?.protocol);
   const isWhole = picked && !d.conds.some(c=>c[0]==='Paramètre'&&matchesMessage(c,picked));
@@ -368,6 +380,7 @@ export function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCrit
   const valuesOf = path => { if(source&&picked)return source.valuesOf(picked,path); return String(condOf(path)?.[7]??'').split(' | ').filter(Boolean); };
   const whole = m => ['Message',m.name,'=',m.interface,'Message','',m.protocol,''];
   const selectMessage=m=>{
+    if(attributePick)return;
     if(source){source.onMessage(m);return;}
     if(!d.conds.some(c=>matchesMessage(c,m)))up({conds:[...d.conds,whole(m)]});
   };
@@ -425,7 +438,7 @@ export function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCrit
         <input aria-label={L("Rechercher un message ou un attribut","Search messages or attributes")} value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{ if(e.key==='Enter'&&hits[0]) jump(hits[0].m,hits[0].attr); if(e.key==='Escape') setQuery(''); }} placeholder={L("Rechercher un message ou un attribut…","Search messages or attributes…")} className="h-10 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-[13px] outline-none focus:border-[var(--app-accent)]"/>
         {q&&<div role="listbox" aria-label="Résultats" className="absolute inset-x-0 top-11 z-30 max-h-72 overflow-auto scroll-thin rounded-lg border border-border bg-card p-1 shadow-lg">{hits.length?hits.map((hit,position)=><button type="button" role="option" aria-selected={position===0} key={`${hit.m.interface}-${hit.m.protocol}-${hit.m.name}-${hit.attr??''}`} onClick={()=>jump(hit.m,hit.attr)} className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] hover:bg-surface-2 ${position===0?'bg-surface-2':''}`}><InterfaceBadge name={hit.m.interface} protocol={hit.m.protocol}/><span className="text-muted-foreground">{hit.m.protocol}</span><span className="min-w-0 flex-1 truncate"><b className="font-semibold">{hit.m.name.startsWith(hit.m.protocol+' ')?hit.m.name.slice(hit.m.protocol.length+1):hit.m.name}</b>{hit.attr&&<span className="font-mono text-[11.5px] text-ink-2"> · {hit.attr}</span>}</span><span className="text-[11px] text-muted-foreground">{hit.attr?'attribut':'message'}</span></button>):<div className="p-2 text-[12.5px] text-muted-foreground">Aucun message ni attribut ne correspond à « {query.trim()} ».</div>}</div>}
       </div>
-      <nav aria-label="Sélection en cours" className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">{current&&<InterfaceBadge name={current} protocol={protocol}/>}{picked&&<><span>›</span><span className="truncate font-semibold text-foreground">{picked.name.startsWith(protocol+' ')?picked.name.slice(protocol.length+1):picked.name}</span><button type="button" onClick={()=>setMessage(null)} className="ml-1 text-[11.5px] text-brand">changer</button></>}</nav>
+      <nav aria-label="Sélection en cours" className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">{current&&<InterfaceBadge name={current} protocol={protocol}/>}{picked&&<><span>›</span><span className="truncate font-semibold text-foreground">{picked.name.startsWith(protocol+' ')?picked.name.slice(protocol.length+1):picked.name}</span>{attributePick?.selected&&<><span>›</span><span className="truncate font-mono text-[11.5px] text-foreground" title={attributePick.selected}>{attributePick.selected}</span></>}<button type="button" onClick={()=>setMessage(null)} className="ml-1 text-[11.5px] text-brand">{L('changer','change')}</button></>}</nav>
     </div>
     <div className="query-builder-grid" ref={grid} style={{gridTemplateColumns:widths.map(width=>`minmax(0,${width}fr)`).join(' 5px ')}}>
       <Column title="Interface">
@@ -452,8 +465,12 @@ export function ProtocolExplorer({d,up,messages,demo,queryApiEnabled,appliedCrit
           {!list.length&&<div className="p-2 text-[12px] text-muted-foreground">Aucun message ne correspond.</div>}</> : <div className="p-2 text-[12px] text-muted-foreground">Les messages du catalogue apparaissent ici.</div>}
       </Column>
       {separator(2)}
-      <Column title={L("Attributs et valeurs","Attributes and values")}>
-        {!picked ? <p className="p-2 text-xs text-muted-foreground">Sélectionnez un message</p> : <>
+      <Column title={attributePick?L("Attribut","Attribute"):L("Attributs et valeurs","Attributes and values")}>
+        {!picked ? <p className="p-2 text-xs text-muted-foreground">{L('Sélectionnez un message','Select a message')}</p> : attributePick ? <>
+          <input aria-label={L("Filtrer les attributs","Filter attributes")} value={attrFilter} onChange={e=>setAttrFilter(e.target.value)} placeholder={L("Filtrer les attributs…","Filter attributes…")} className="mb-1.5 h-8 w-full rounded-md border border-border px-2.5 text-[12px] outline-none focus:border-[var(--app-accent)]"/>
+          <AttributeTree attributes={shownAttributes} render={attribute=>{ const container=containerIn(attributes.map(item=>item.path),attribute.path); const on=attributePick.selected===attribute.path; return <button key={attribute.path} type="button" disabled={container} aria-pressed={on} aria-label={`${L('Attribut','Attribute')} ${attribute.path}`} title={container?L('Conteneur : choisissez un de ses champs','Container: pick one of its fields'):attribute.path} onClick={()=>attributePick.onPick(picked,attribute.path)} className={`w-full min-h-8 px-2.5 py-1 rounded-md flex items-center gap-2 text-left text-[12px] disabled:cursor-not-allowed disabled:opacity-50 ${on?'bg-brand-soft text-brand font-semibold':'text-ink-2 hover:bg-surface-2'}`}><span className="min-w-0 flex-1 truncate font-mono">{attribute.path}</span>{attribute.type&&<span className="text-[10.5px] text-subtle">{attribute.type}</span>}{attribute.observed===false&&<span className="text-[10px] text-muted-foreground">{L('Non observé','Not observed')}</span>}</button>; }}/>
+          {!shownAttributes.length&&<div className="p-2 text-[12px] text-muted-foreground">{L('Aucun attribut ne correspond.','No attribute matches.')}</div>}
+        </> : <>
           <div className="flex flex-wrap gap-1" role="group" aria-label={L('Sélection des valeurs','Value selection')}>
             <Button active={source?!attributes.some(attr=>source.valuesOf(picked,attr.path).length):!!isWhole} onClick={setWhole}>{L('Toutes les valeurs','All values')}</Button>
             {!source&&<Button active={!isWhole} disabled={!attributes.length} onClick={()=>{

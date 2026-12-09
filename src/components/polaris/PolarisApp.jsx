@@ -35,9 +35,10 @@ import { preserveAccountOnAuthError } from '@/lib/polaris-api/auth-session';
 import { realLibraryUser } from '@/lib/library-user';
 import { DataStatus } from '@/lib/polaris-api/status';
 import SessionAnalysis, { VerdictBadge } from './analyzer/SessionAnalysis';
-import SessionColumnSelector from './analyzer/SessionColumnSelector';
-import { SESSION_EXTRA_KEYS, sessionColumnValue, columnIsVisible, readColumnVisibility, saveColumnVisibility, readAttributeColumns } from './analyzer/session-columns';
-import { attributeColumnKey, attributeColumnTitle, attributeCellText, attributeCellTitle, withAttributeColumn, withoutAttributeColumn } from './analyzer/session-attributes';
+import SessionColumnManager from './analyzer/SessionColumnManager';
+import AttributeColumnBuilder from './analyzer/AttributeColumnBuilder';
+import { SESSION_EXTRA_KEYS, sessionColumnValue, columnIsVisible, EMPTY_COLUMN_CONFIG, parseColumnConfig, readColumnConfig, saveColumnConfig, hideAllColumns, showAllColumns } from './analyzer/session-columns';
+import { attributeColumnKey, attributeCell, withAttributeColumn, withoutAttributeColumn, duplicateAttributeColumn, placeAfter, moveKey } from './analyzer/session-attributes';
 import { useSessionAttributeValues } from './analyzer/useSessionAttributeValues';
 import ProbeTypeBadge from './analyzer/ProbeTypeBadge';
 import Administration from './admin/Administration';
@@ -401,6 +402,8 @@ function CopyValue({ value, label }) {
 }
 
 const PINNED_SESSION_COLUMNS = ['start','sub'];
+const SESSION_COLUMN_LABELS = {core_type:'core_type (EPC/5GC)',qos:'qos (5QI/QCI)'};
+const newColumnId = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}`;
 const SESSION_COLUMN_LAYOUT_KEY = 'polaris-session-column-layout';
 const readSessionColumns = () => {
   try {
@@ -484,7 +487,7 @@ const GRID_COLS = [
   {k:'s1urate',l:'Débit max',g:'correlation',w:110,queryOnly:true,v:r=>firstObserved(r,['max_bitrate_bps','peak_bitrate_bps'])},
   {k:'s1uteid',l:'TEID',g:'correlation',w:116,queryOnly:true,v:r=>firstObserved(r,['teid','teids']),mono:true},
 ];
-function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},queryDraft=null,onColumnsChange,onDraftChange}) {
+function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},queryDraft=null,onColumnsChange,onDraftChange,onColumnConfigInit}) {
   const { demo } = usePolarisMode(); const sessions = useSessions({ page:1, page_size:100, sort:'capture_id', order:'asc' },false);
   const version = useVersion();
   const queryApiEnabled = supportsQueryApi(version.data);
@@ -532,14 +535,28 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   const customGridCols=useMemo(()=>customColumns.map(column=>({k:`protocol:${column.id}`,l:protocolColumnHeader(column),g:'protocol',w:200,protocolColumn:column,v:r=>{const field=protocolValues[String(r.session_id??r.id)]?.[fieldKey(column)];if(!field)return protocolColumns.isPending?'calcul…':'—';return protocolFieldDisplay(field).text;}})),[customKey,protocolValues,protocolColumns.isPending]);
   const addCustomColumn = item => { const id=`${item.interface}|${item.protocol}|${item.message}|${item.param_path}|${protocolMode}`; const next={id,label:protocolColumnHeader(item),interface:item.interface,protocol:item.protocol,message:item.message,param_path:item.param_path,mode:protocolMode}; onDraftChange?.({...queryDraft,customColumns:[...(queryDraft.customColumns||[]).filter(column=>column.id!==id),next]}); closeMore(); };
   const removeCustomColumn = id => onDraftChange?.({...queryDraft,customColumns:(queryDraft.customColumns||[]).filter(column=>column.id!==id)});
-  const [columnChoices,setColumnChoices] = useState({});
-  const [columnChoicesReady,setColumnChoicesReady] = useState(false);
-  const [attributeColumns,setAttributeColumns] = useState([]);
+  // Configuration des colonnes : celle de la requête (brouillon de l'onglet) quand elle en porte une, sinon la dernière utilisée dans ce navigateur.
+  const [columnConfig,setColumnConfig] = useState(EMPTY_COLUMN_CONFIG);
+  const columnConfigRef = useRef(columnConfig);
+  const [attributeBuilder,setAttributeBuilder] = useState(null);
+  const [revealColumn,setRevealColumn] = useState(null);
+  useEffect(()=>{let stored=EMPTY_COLUMN_CONFIG;try{stored=queryDraft?.sessionColumns?parseColumnConfig(queryDraft.sessionColumns):readColumnConfig(localStorage);}catch{}columnConfigRef.current=stored;setColumnConfig(stored);
+    // Un onglet sans configuration propre fige celle du moment : les autres onglets ne la modifient plus.
+    if(queryDraft&&!queryDraft.sessionColumns) onColumnConfigInit?.(stored);},[]);
+  // Un seul changement de brouillon par action : deux écritures successives s'écraseraient.
+  const updateColumnConfig = (change,draftChange={}) => {
+    const next={...columnConfigRef.current,...change};
+    columnConfigRef.current=next;
+    setColumnConfig(next);
+    try{saveColumnConfig(localStorage,next);}catch{}
+    if(queryDraft) onDraftChange?.({...queryDraft,...draftChange,sessionColumns:next});
+  };
+  const columnChoices=columnConfig.visibility;
+  const attributeColumns=columnConfig.attributes;
+  const english=LANG==='en';
   // Les cellules lisent l'état courant des valeurs au rendu ; les identifiants de la page ne sont connus que plus bas.
   const attributeStates = useRef({});
-  const attributeGridCols = useMemo(()=>attributeColumns.map(column=>{const key=attributeColumnKey(column);return {k:key,l:attributeColumnTitle(column),g:'attribute',w:200,attributeColumn:column,v:r=>attributeCellText(attributeStates.current[key],String(r.session_id??r.id)),tip:r=>attributeCellTitle(attributeStates.current[key],String(r.session_id??r.id))};}),[attributeColumns]);
-  useEffect(()=>{try{setColumnChoices(readColumnVisibility(localStorage));setAttributeColumns(readAttributeColumns(localStorage));}catch{}setColumnChoicesReady(true);},[]);
-  useEffect(()=>{if(columnChoicesReady){try{saveColumnVisibility(localStorage,columnChoices,attributeColumns);}catch{}}},[columnChoices,attributeColumns,columnChoicesReady]);
+  const attributeGridCols = useMemo(()=>attributeColumns.map(column=>{const key=attributeColumnKey(column);const at=r=>attributeCell(column,attributeStates.current[key],String(r.session_id??r.id),english);return {k:key,l:column.name,g:'attribute',w:200,attributeColumn:column,v:r=>at(r).text,tip:r=>at(r).title,reason:r=>at(r).reason};}),[attributeColumns,english]);
   const [columnLayout,setColumnLayout] = useState(readSessionColumns);
   useEffect(()=>{ try { localStorage.setItem(SESSION_COLUMN_LAYOUT_KEY,JSON.stringify(columnLayout)); } catch {} },[columnLayout]);
   const defaultVisibleCols = useMemo(()=>{
@@ -555,7 +572,16 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   },[columnLayout,hiddenCols,queryMode,queryColumnKeys,customGridCols]);
   const selectableCols = [...new Map([...defaultVisibleCols,...GRID_COLS.filter(c=>!c.queryOnly||SESSION_EXTRA_KEYS.includes(c.k))].map(c=>[c.k,c])).values()];
   const defaultColumnKeys = defaultVisibleCols.map(c=>c.k);
-  const visibleCols = [...[...new Map([...defaultVisibleCols,...selectableCols.filter(c=>columnChoices[c.k]===true)].map(c=>[c.k,c])).values()].filter(c=>columnIsVisible(c.k,defaultColumnKeys,columnChoices)),...attributeGridCols];
+  // Obligatoire : jamais masquée, même par « Tout masquer ».
+  const mandatoryColumn = c => queryMode?SESSION_QUERY_BASE_COLUMN_KEYS.includes(c.k):!!c.required;
+  const columnShown = c => mandatoryColumn(c)||(c.attributeColumn?columnChoices[c.k]!==false:columnIsVisible(c.k,defaultColumnKeys,columnChoices));
+  // Un seul ordre pour les colonnes standard et personnalisées ; les colonnes figées restent en tête.
+  const columnRank = new Map((columnConfig.order.length?columnConfig.order:columnLayout.order).map((key,index)=>[key,index]));
+  const pinnedKeys = new Set(columnLayout.pinned);
+  const orderedCols = [...new Map([...defaultVisibleCols,...selectableCols,...attributeGridCols].map(c=>[c.k,c])).values()].map((c,index)=>[c,index])
+    .sort(([a,i],[b,j])=>Number(pinnedKeys.has(b.k))-Number(pinnedKeys.has(a.k))||(columnRank.get(a.k)??1e6+i)-(columnRank.get(b.k)??1e6+j)).map(([c])=>c);
+  const columnKeys = orderedCols.map(c=>c.k);
+  const visibleCols = orderedCols.filter(columnShown);
   const W = c => sessionColumnWidth(c,dragWidth?.key===c.k?dragWidth.width:widths[c.k]);
   const preferredPinnedCount=visibleCols.filter(c=>columnLayout.pinned.includes(c.k)).length;
   const pinBudget=Math.max(140,gridWidth-140);
@@ -573,12 +599,45 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     return [c.k,left];
   }));
   const moveColumn = (index,delta) => {
-    const order=visibleCols.map(c=>c.k);
     const target=index+delta;
-    if(target<0 || target>=order.length || (index<preferredPinnedCount)!==(target<preferredPinnedCount)) return;
-    [order[index],order[target]]=[order[target],order[index]];
-    setColumnLayout(previous=>({...previous,order}));
+    if(target<0 || target>=visibleCols.length || (index<preferredPinnedCount)!==(target<preferredPinnedCount)) return;
+    const order=[...columnKeys];
+    const from=order.indexOf(visibleCols[index].k), to=order.indexOf(visibleCols[target].k);
+    [order[from],order[to]]=[order[to],order[from]];
+    updateColumnConfig({order});
   };
+  const submitAttributeColumn = (draft,after) => {
+    const column={...draft,id:draft.id??newColumnId()};
+    const key=attributeColumnKey(column);
+    const current=columnConfigRef.current;
+    updateColumnConfig({attributes:withAttributeColumn(current.attributes,column),order:after===undefined?current.order:placeAfter(columnKeys,key,after),visibility:{...current.visibility,[key]:true}});
+    setAttributeBuilder(null);
+    setRevealColumn(key);
+  };
+  const duplicateAttribute = column => {
+    const id=newColumnId(), key=attributeColumnKey(column), copy=attributeColumnKey({id});
+    const current=columnConfigRef.current;
+    updateColumnConfig({attributes:duplicateAttributeColumn(current.attributes,key,id,english?'copy':'copie'),order:placeAfter(columnKeys,copy,key),visibility:{...current.visibility,[copy]:true}});
+  };
+  const deleteAttribute = key => {
+    const current=columnConfigRef.current;
+    const visibility={...current.visibility};
+    delete visibility[key];
+    updateColumnConfig({attributes:withoutAttributeColumn(current.attributes,key),order:current.order.filter(item=>item!==key),visibility});
+    if(sort?.[0]===key) setSort(null);
+  };
+  const defaultColumns = () => {
+    setColumnLayout({order:[],pinned:PINNED_SESSION_COLUMNS});
+    setStoredWidths({});
+    try { localStorage.removeItem('polaris-session-column-widths'); } catch {}
+    updateColumnConfig({visibility:{},order:[]},{columnWidths:{}});
+    setSort(null);
+  };
+  useEffect(()=>{
+    if(!revealColumn) return;
+    const head=[...(tableRef.current?.querySelectorAll('th[data-col-key]')??[])].find(node=>node.dataset.colKey===revealColumn);
+    if(head){ head.scrollIntoView?.({block:'nearest',inline:'nearest'}); setRevealColumn(null); }
+  },[revealColumn,columnConfig]);
   const saveWidths = columnWidths => {
     setStoredWidths(columnWidths);
     try { localStorage.setItem('polaris-session-column-widths',JSON.stringify(columnWidths)); } catch {}
@@ -589,7 +648,8 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
     setColumnLayout({order:[],pinned:PINNED_SESSION_COLUMNS});
     setStoredWidths({});
     try { localStorage.removeItem('polaris-session-column-widths'); } catch {}
-    onDraftChange?.({...queryDraft,columnWidths:{},...(queryMode?{variableColumns:defaultQueryColumns(queryDraft.interfaces||[])}:{})});
+    if(queryDraft) updateColumnConfig({order:[]},{columnWidths:{},...(queryMode?{variableColumns:defaultQueryColumns(queryDraft.interfaces||[])}:{})});
+    else updateColumnConfig({order:[]});
     if(!queryMode) setHiddenCols([]);
     setSort(null);
     closeMore();
@@ -672,7 +732,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   // nécessiter l'ouverture de la session.
   const pageRows=useMemo(()=>rawPageRows.map(row=>({...row,identities:identityMap[row.session_id] ?? row.identities})),[rawPageRows,identityMap]);
   const attributeSessionIds=useMemo(()=>rawPageRows.map(row=>row.session_id??row.id).filter(value=>value!=null&&value!=='').map(String),[rawPageRows]);
-  attributeStates.current=useSessionAttributeValues(attributeColumns,attributeSessionIds);
+  attributeStates.current=useSessionAttributeValues(attributeColumns,attributeSessionIds,queryApiEnabled);
   const outcomes = useMemo(()=>{
     const counts = {SUCCESS:0,FAILED:0,PARTIAL:0,ACTIVE:0,UNKNOWN:0};
     for(const row of shown){
@@ -689,6 +749,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
   const outcomeSummary=categories.map(([key,label])=>`${t(label)} ${outcomes[key]}`).join(' · ');
   const cell = (c,r) => {
     const v = c.v(r);
+    if (c.attributeColumn) return <span className={c.reason(r)==='value'?undefined:'text-subtle'}>{String(v)}</span>;
     if (c.protocolColumn) { const field=protocolValues[String(r.session_id??r.id)]?.[fieldKey(c.protocolColumn)]; const proof=records(field?.proof); const raw=protocolFieldDisplay(field).raw; return <button type="button" disabled={!proof.length} onClick={event=>{event.stopPropagation();setSel(r.key ?? r.id);}} title={[raw!=null?`valeur brute : ${raw}`:null,...proof.map(item=>`${item.capture_id}·${item.seq} · ${item.event_id}`)].filter(Boolean).join('\n')||undefined} className="block w-full truncate text-left disabled:cursor-default">{String(v)}</button>; }
     if (c.k==='start' && Array.isArray(r.matched_criteria) && r.matched_criteria.length) return <span>{String(v)}{r.matched_criteria.map((hit,index)=><button type="button" key={`${hit.criterion_index}-${hit.event_id}-${index}`} onClick={event=>{event.stopPropagation();setSel(r.key ?? r.id);}} title={`${hit.capture_id}·${hit.seq} · ${hit.event_id}`} className="ml-1 rounded bg-success-soft px-1 text-[10px] font-semibold text-success">✓ C{Number(hit.criterion_index)+1}</button>)}</span>;
     if (c.k==='res') return v==='—'
@@ -752,7 +813,15 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
             {categories.map(([key,label])=><div key={key} className="flex justify-between gap-2"><dt>{t(label)}</dt><dd className="text-foreground">{outcomes[key]}</dd></div>)}
           </dl>
         </details>
-        <SessionColumnSelector columns={selectableCols} defaults={defaultColumnKeys} choices={columnChoices} onChange={choices=>{setColumnChoices(choices);setSort(null);}} attributes={attributeColumns} onAddAttribute={column=>setAttributeColumns(columns=>withAttributeColumn(columns,column))} onRemoveAttribute={key=>setAttributeColumns(columns=>withoutAttributeColumn(columns,key))}/>
+        <SessionColumnManager english={english} columns={orderedCols.map(c=>({k:c.k,l:SESSION_COLUMN_LABELS[c.k]??t(c.l),visible:columnShown(c),mandatory:mandatoryColumn(c),...(c.attributeColumn?{attribute:c.attributeColumn}:{})}))}
+          onToggle={(key,visible)=>{updateColumnConfig({visibility:{...columnConfigRef.current.visibility,[key]:visible}});if(sort?.[0]===key)setSort(null);}}
+          onShowAll={()=>updateColumnConfig({visibility:showAllColumns(columnKeys)})}
+          onHideAll={()=>{updateColumnConfig({visibility:hideAllColumns(columnKeys,orderedCols.filter(mandatoryColumn).map(c=>c.k))});setSort(null);}}
+          onDefault={defaultColumns} onReorder={(moved,target)=>updateColumnConfig({order:moveKey(columnKeys,moved,target)})}
+          onAdd={()=>setAttributeBuilder({column:null})} onEdit={column=>setAttributeBuilder({column})} onDuplicate={duplicateAttribute} onDelete={column=>deleteAttribute(attributeColumnKey(column))}/>
+        {attributeBuilder&&<AttributeColumnBuilder key={attributeBuilder.column?.id??'new'} initial={attributeBuilder.column} english={english} queryApi={queryApiEnabled}
+          positions={visibleCols.filter(c=>!attributeBuilder.column||c.k!==attributeColumnKey(attributeBuilder.column)).map(c=>({k:c.k,l:SESSION_COLUMN_LABELS[c.k]??t(c.l)}))}
+          onCancel={()=>setAttributeBuilder(null)} onSubmit={submitAttributeColumn}/>}
         <button onClick={onEdit} className="h-7 px-2.5 rounded-md border border-border text-[12px] flex items-center gap-1.5 text-ink-2 hover:bg-surface-2"><I d={ic.search} c="w-3.5 h-3.5"/>{t('Modifier la requête')}</button>
         <div className="relative">
           <button onClick={()=>{setMore(m=>!m);setManageCols(false);}} title={t("Plus d'actions")} aria-expanded={more} onKeyDown={e=>{if(e.key==='Escape')closeMore();}} className="relative z-40 h-7 w-7 rounded-md border border-border grid place-items-center text-ink-2 hover:bg-surface-2">⋯</button>
@@ -760,7 +829,7 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
             <div className="h-9 px-3 flex items-center border-b border-border"><button onClick={()=>setManageCols(false)} aria-label="Retour aux actions" className="mr-2 text-muted-foreground hover:text-foreground">←</button><span className="font-semibold text-foreground">{t('Gérer les colonnes')}</span><button onClick={()=>queryMode?onColumnsChange?.(defaultQueryColumns(queryDraft.interfaces||[])):setHiddenCols([])} className="ml-auto text-[11.5px] text-brand">{t("Tout afficher")}</button></div>
             <div className="max-h-[420px] overflow-auto scroll-thin p-2.5 space-y-3">
               <section aria-label={t('Ordre et colonnes figées')}>
-                <div className="flex justify-between px-1 text-[11px] text-muted-foreground"><span>{t('Ordre et colonnes figées')}</span><button type="button" className="text-brand" onClick={()=>setColumnLayout({order:[],pinned:PINNED_SESSION_COLUMNS})}>{t('Restaurer')}</button></div>
+                <div className="flex justify-between px-1 text-[11px] text-muted-foreground"><span>{t('Ordre et colonnes figées')}</span><button type="button" className="text-brand" onClick={()=>{setColumnLayout({order:[],pinned:PINNED_SESSION_COLUMNS});updateColumnConfig({order:[]});}}>{t('Restaurer')}</button></div>
                 {(columnLayout.hidden??[]).map(key=>{
                   const column=GRID_COLS.find(item=>item.k===key)??customGridCols.find(item=>item.k===key);
                   return column&&<button type="button" className="mr-2 text-brand" key={key} onClick={()=>setColumnLayout(previous=>({...previous,hidden:previous.hidden.filter(item=>item!==key)}))}>{t('Afficher')} {t(column.l)}</button>;
@@ -794,8 +863,9 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
               {pinnedCount>0&&<td colSpan={pinnedCount} className="sticky left-0 z-10 h-6 border-b border-r border-border bg-card"/>}
               {queryHeaderGroups.map(group=><th key={group.key} colSpan={group.count} className="h-6 overflow-hidden border-b border-r border-border bg-card px-2 text-left text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{interfaceProtocolLabel(group.label)}</th>)}
             </tr>}
-            <tr>{visibleCols.map((c,k) => <th key={c.k} scope="col" title={t(c.l)} aria-label={t(c.l)} aria-sort={sort?.[0]===c.k?(sort[1]>0?'ascending':'descending'):'none'} onClick={()=>{if(!c.attributeColumn)setSort(s=>s?.[0]===c.k?(s[1]>0?[c.k,-1]:null):[c.k,1]);}} style={k<pinnedCount?{left:pinnedOffsets.get(c.k)}:undefined} className={`h-7 px-2 font-medium text-ink-2 analyzer-session-head border-b border-border cursor-pointer select-none hover:text-foreground ${k<pinnedCount?'sticky z-10':'relative'} ${k===pinnedCount-1?'analyzer-frozen-edge':''} ${['dur','comp'].includes(c.k)?'text-right':'text-left'}`}>
-              {c.attributeColumn&&<button type="button" aria-label={`Retirer ${c.l}`} title="Retirer la colonne" onClick={event=>{event.stopPropagation();setAttributeColumns(columns=>withoutAttributeColumn(columns,c.k));}} className="float-right ml-1 mr-1 text-muted-foreground hover:text-foreground">×</button>}
+            <tr>{visibleCols.map((c,k) => <th key={c.k} data-col-key={c.k} scope="col" title={t(c.l)} aria-label={t(c.l)} aria-sort={sort?.[0]===c.k?(sort[1]>0?'ascending':'descending'):'none'} onClick={()=>{if(!c.attributeColumn)setSort(s=>s?.[0]===c.k?(s[1]>0?[c.k,-1]:null):[c.k,1]);}} style={k<pinnedCount?{left:pinnedOffsets.get(c.k)}:undefined} className={`h-7 px-2 font-medium text-ink-2 analyzer-session-head border-b border-border cursor-pointer select-none hover:text-foreground ${k<pinnedCount?'sticky z-10':'relative'} ${k===pinnedCount-1?'analyzer-frozen-edge':''} ${['dur','comp'].includes(c.k)?'text-right':'text-left'}`}>
+              {c.attributeColumn&&<button type="button" aria-label={`Retirer ${c.l}`} title="Retirer la colonne" onClick={event=>{event.stopPropagation();deleteAttribute(c.k);}} className="float-right ml-1 mr-1 text-muted-foreground hover:text-foreground">×</button>}
+              {c.attributeColumn&&attributeStates.current[c.k]?.status==='error'&&<button type="button" aria-label={`${english?'Retry':'Réessayer'} ${c.l}`} title={english?'Extraction failed: retry':'Extraction en erreur : réessayer'} onClick={event=>{event.stopPropagation();attributeStates.current[c.k]?.retry?.();}} className="float-right ml-1 text-warning hover:text-foreground">↻</button>}
               <span className="block truncate">{c.lock && <I d={ic.lock} c="inline w-3 h-3 mr-1"/>}{t(c.l)}{c.pending&&<span className="ml-1 text-[10px] font-normal text-subtle" title="Donnée pas encore servie par l’Analyzer">à venir</span>}{sort?.[0]===c.k && <span className="ml-1 text-foreground">{sort[1]>0?'↑':'↓'}</span>}</span>
               <span role="separator" aria-orientation="vertical" aria-label={`${t('Redimensionner')} ${t(c.l)}`} aria-valuenow={W(c)}
                 aria-valuemin={48} aria-valuemax={PINNED_SESSION_COLUMNS.includes(c.k)?280:800} tabIndex={0}
@@ -812,9 +882,9 @@ function Grid({rows,sel,setSel,conds,setConds,onEdit,height,identityMap={},query
                   {visibleCols.map((c,k)=>{
                     const pinned = k<pinnedCount;
                     const value = c.t?c.t(r):c.v(r);
-                    const copyable = (c.k==='num' && clickable) || (['sub','ue'].includes(c.k) && value && value!=='—' && value!=='masqué');
+                    const copyable = (c.k==='num' && clickable) || (['sub','ue'].includes(c.k) && value && value!=='—' && value!=='masqué') || (c.attributeColumn && c.reason(r)==='value');
                     return <td key={c.k} title={c.pending?'Donnée pas encore servie par l’Analyzer':c.tip?c.tip(r):String(value??'')} style={pinned?{left:pinnedOffsets.get(c.k)}:undefined} className={`h-7 overflow-hidden px-2 border-b border-border-subtle ${c.mono?'font-mono text-[11.5px]':''} ${pinned?'sticky z-10':''} ${k===pinnedCount-1?'analyzer-frozen-edge':''} ${['dur','comp'].includes(c.k)?'text-right tabular-nums':''} ${c.pending?'text-subtle':'text-foreground'}`}>
-                      <span className={copyable?'flex min-w-0 items-center gap-1':'block truncate'}><span className="block min-w-0 truncate">{cell(c,r)}</span>{copyable&&<CopyValue key={String(value)} value={String(value)} label={c.k==='num'?'Copier l’identifiant de session':c.k==='ue'?'Copier l’identifiant UE':'Copier l’abonné'}/>}</span>
+                      <span className={copyable?'flex min-w-0 items-center gap-1':'block truncate'}><span className="block min-w-0 truncate">{cell(c,r)}</span>{copyable&&<CopyValue key={String(value)} value={String(value)} label={c.attributeColumn?(english?'Copy value':'Copier la valeur'):c.k==='num'?'Copier l’identifiant de session':c.k==='ue'?'Copier l’identifiant UE':'Copier l’abonné'}/>}</span>
                     </td>;
                   })}
                 </tr>
@@ -2091,7 +2161,7 @@ function App({account}) {
       {view==='library' ? <QueryLibrary saved={savedList} system={systemQueries} onRename={renameSaved} onNew={newTab} onOpen={openSaved} onRun={runSaved} onEdit={editSaved} onToggleFav={toggleFav} onDelete={deleteSaved} onTogglePub={togglePub} onDuplicate={duplicateSaved} user={user} flt={libFilter} setFlt={setLibFilter} onDisplayAll={displayAllSessions} executing={executing??(sessionFilter.isPending?'editor':null)} lang={lang}/> : view==='edit' ? <SessionQueryEditor key={active.id} english={lang==='en'} saved={savedList.some(query=>query.n===active.draft?.name)} draft={active.draft} setDraft={setDraft} dirty={active.dirty} run={runQuery} executing={sessionFilter.isPending} save={saveQuery} saving={savingServer||Boolean(active.serverQuery&&active.serverQuery.owner_role!==scope&&scope!=='administrator')} cancel={cancelEdit} sessionRows={sourceRows}/> : <div ref={rowRef} className={`analyzer-workspace polaris-engineering-workspace relative flex-1 flex min-h-0 p-2 bg-surface-2 ${geoFocus && !full ? "geo-workspace-focus" : ""}`}>
         <main inert={geoActive && geoFullscreen && !full ? true : undefined} ref={mainRef} className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
           {!full && !gridHidden && <>
-            <Grid key={active?.id} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})}/>
+            <Grid key={active?.id} rows={rows} sel={s?.key ?? s?.id} setSel={setSel} conds={conds} setConds={setConds} onEdit={editActive} height={`${gridPct}%`} identityMap={listIdentityMap} queryDraft={active?.draft} onColumnsChange={variableColumns=>active&&patch(active.id,{draft:{...active.draft,variableColumns},dirty:true})} onDraftChange={draft=>active&&patch(active.id,{draft,dirty:true})} onColumnConfigInit={sessionColumns=>active?.draft&&patch(active.id,{draft:{...active.draft,sessionColumns}})}/>
             <div role="separator" aria-label={t('Hauteur du tableau des sessions')} aria-orientation="horizontal" aria-valuenow={Math.round(gridPct)} aria-valuemin={12} aria-valuemax={70} tabIndex={0}
               onKeyDown={event=>{
                 const delta = event.key==='ArrowDown'?2:event.key==='ArrowUp'?-2:0;

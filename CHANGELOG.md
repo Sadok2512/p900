@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.11.2 — 2026-12-09
+
+- Sessions Analyzer : gestion des colonnes séparée en deux interfaces. Le bouton « Colonnes » ouvre une fenêtre compacte (recherche, « Tout afficher » / « Tout masquer » / « Par défaut », colonnes standard et colonnes personnalisées, réordonnancement par glisser-déposer, menu Modifier / Dupliquer / Supprimer) ; « Ajouter une colonne d'attribut » ouvre un dialogue distinct qui réutilise le sélecteur Interface → Protocole → Message → Attribut du Query Builder.
+- Colonne d'attribut : nom modifiable, occurrence (première, dernière, valeurs distinctes, nombre d'occurrences), format (décodée, brute, valeur et libellé) et position. Première et dernière occurrence viennent de POST /sessions/columns et sont désactivées si le lab ne le sert pas ; valeurs distinctes et nombre d'occurrences viennent de POST /sessions/attribute-values. Une requête par attribut et par mode pour la page affichée ; masquer une colonne ne recalcule rien.
+- La configuration des colonnes (visibilité, ordre, colonnes personnalisées) suit le brouillon de chaque onglet de requête ; le navigateur garde la dernière utilisée pour les nouveaux onglets.
+- Limites : tri et filtre des colonnes personnalisées non proposés (valeurs connues pour la page affichée seulement) ; la liste complète des valeurs distinctes n'est pas servie (cinq au plus, « +N ») ; une requête enregistrée sur le lab ne conserve pas la configuration des colonnes.
+
 ## 2.11.1 — 2026-12-09
 
 - Sessions Analyzer : « + Colonne d'attribut » dans le menu « Colonnes » (Interface → Protocole → Message → Attribut depuis `protocol_tree` de GET /sessions/catalog), valeurs par POST /sessions/attribute-values pour la page affichée (200 sessions au plus), « +N » si tronqué, « — » sans valeur, 503 rejoué après Retry-After, « attribut non affichable », retrait (×) et mémorisation avec les autres colonnes.

@@ -1,3 +1,11 @@
+# Sessions — gestion des colonnes (2.11.2)
+- [x] Fenêtre « Colonnes » compacte : recherche, actions rapides, ordre par glisser-déposer, colonnes personnalisées avec menu.
+- [x] Dialogue « Ajouter une colonne d'attribut » avec le sélecteur du Query Builder, nom, occurrence, format et position.
+- [x] Configuration par onglet de requête ; contrôles navigateur sur réponses simulées (1366 × 768, 1269 × 676, clair/sombre, français/anglais).
+- [ ] Tri et filtre globaux des colonnes personnalisées, liste complète des valeurs distinctes, export : en attente du serveur (valeurs servies pour la page affichée seulement).
+- [ ] Conserver la configuration des colonnes dans une requête enregistrée sur le lab : le lab n'enregistre que le filtre.
+- [ ] Vérifier sur le lab connecté : première/dernière occurrence par POST /sessions/columns, masquage des identités, performances sur gros résultats.
+
 # Sessions — catalogue et causes de libération
 - [x] Catalogue : attente de 120 s, deux nouveaux essais et état de chargement prioritaire ; tests réussis.
 - [x] Cause : repli sur release_cause et badges normal/échec ; 29 tests ciblés réussis et contrôle navigateur sur réponses simulées (lab connecté non vérifié).

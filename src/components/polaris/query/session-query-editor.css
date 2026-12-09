@@ -125,3 +125,5 @@
 }
 .query-criterion-row > :not(.flex-1) { flex-shrink: 0; }
 .query-criterion-row button { padding-inline: .4rem; }
+/* Le même sélecteur dans le dialogue « Ajouter une colonne d'attribut » : hauteur bornée par la fenêtre. */
+.attribute-column-builder .query-builder-grid { height: clamp(14rem, calc(100dvh - 25rem), 32rem); }
