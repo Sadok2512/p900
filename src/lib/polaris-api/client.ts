@@ -81,7 +81,7 @@ export function redactScreenTree<T>(value: T): T {
 }
 
 export type RequestPriority = 'detail' | 'normal' | 'background';
-export type RequestOptions = { params?: QueryParams; method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; rawBody?: BodyInit; contentType?: string; signal?: AbortSignal; clearIdentityResponse?: boolean; keepIdentities?: boolean; screenTree?: boolean; timeoutMs?: number; priority?: RequestPriority; retryHeavyWork?: boolean; onHeavyWorkRetry?: (seconds: number | null) => void };
+export type RequestOptions = { params?: QueryParams; method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; rawBody?: BodyInit; contentType?: string; signal?: AbortSignal; clearIdentityResponse?: boolean; keepIdentities?: boolean; screenTree?: boolean; timeoutMs?: number; priority?: RequestPriority; retryHeavyWork?: boolean; onHeavyWorkRetry?: (seconds: number | null) => void; onUploadProgress?: (sent: number, total: number) => void };
 const MAX_CONCURRENT_REQUESTS = 4;
 // Opening one Analyzer session used to start five expensive endpoints at once.
 // Keep capacity for health/navigation and protect the single-CPU analyzer.
@@ -141,6 +141,35 @@ function waitForRetry(seconds: number, signal?: AbortSignal): Promise<void> {
     signal?.addEventListener('abort', aborted, { once: true });
   });
 }
+// 2.10.101 (demande Sadok, ANR2 OIRAN-POLARIS #14 7543702237) — `fetch` ne mesure pas
+// l'envoi du corps : XHR expose `upload.onprogress` (octets réellement envoyés). La
+// réponse est rendue comme un `Response` : le reste du client ne change pas.
+function xhrFetch(url: string, method: string, headers: Record<string, string>, body: BodyInit | undefined, signal: AbortSignal, onProgress: (sent: number, total: number) => void): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) { reject(abortError()); return; }
+    const xhr = new XMLHttpRequest();
+    const onAbort = () => xhr.abort();
+    const done = () => signal.removeEventListener('abort', onAbort);
+    xhr.open(method, url, true);
+    Object.entries(headers).forEach(([name, value]) => xhr.setRequestHeader(name, value));
+    xhr.upload.onprogress = event => { if (event.lengthComputable) onProgress(event.loaded, event.total); };
+    xhr.onload = () => {
+      done();
+      if (xhr.status < 200 || xhr.status > 599) { reject(new TypeError('Network request failed')); return; }
+      const responseHeaders = new Headers();
+      xhr.getAllResponseHeaders().trim().split(/[\r\n]+/).forEach(line => {
+        const colon = line.indexOf(':');
+        if (colon > 0) responseHeaders.append(line.slice(0, colon).trim(), line.slice(colon + 1).trim());
+      });
+      const empty = xhr.status === 204 || xhr.status === 205 || xhr.status === 304;
+      resolve(new Response(empty ? null : xhr.responseText, { status: xhr.status, headers: responseHeaders }));
+    };
+    xhr.onerror = () => { done(); reject(new TypeError('Network request failed')); };
+    xhr.onabort = () => { done(); reject(abortError()); };
+    signal.addEventListener('abort', onAbort, { once: true });
+    xhr.send((body ?? null) as XMLHttpRequestBodyInit | null);
+  });
+}
 export async function requestFrom<T>(base: string, path: string, options: RequestOptions = {}): Promise<Envelope<T>> {
   const url = apiPath(path, options.params, base);
   const timeoutMs = options.timeoutMs ?? 60_000;
@@ -156,7 +185,10 @@ export async function requestFrom<T>(base: string, path: string, options: Reques
         const timer = setTimeout(() => timeout.abort(), timeoutMs);
         const signal = options.signal ? AbortSignal.any([timeout.signal, options.signal]) : timeout.signal;
         try {
-          const result = await fetch(url, { method, credentials: 'same-origin', signal, headers: { Accept: 'application/json', ...(!hasJsonBody && !hasRawBody ? {} : { 'Content-Type': options.contentType ?? (hasJsonBody ? 'application/json' : 'application/octet-stream') }) }, ...(!hasJsonBody && !hasRawBody ? {} : { body: hasRawBody ? options.rawBody : JSON.stringify(options.body) }) });
+          const headers: Record<string, string> = { Accept: 'application/json', ...(!hasJsonBody && !hasRawBody ? {} : { 'Content-Type': options.contentType ?? (hasJsonBody ? 'application/json' : 'application/octet-stream') }) };
+          const result = options.onUploadProgress && hasRawBody && typeof XMLHttpRequest !== 'undefined'
+            ? await xhrFetch(url, method, headers, options.rawBody, signal, options.onUploadProgress)
+            : await fetch(url, { method, credentials: 'same-origin', signal, headers, ...(!hasJsonBody && !hasRawBody ? {} : { body: hasRawBody ? options.rawBody : JSON.stringify(options.body) }) });
           let body: unknown;
           try { body = await result.json(); } catch { body = null; }
           return { response: result, payload: body };

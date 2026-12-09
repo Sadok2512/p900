@@ -262,16 +262,17 @@ export const useAuditLog = () => useResource<RecordData[]>('/audit', {}, true, f
 // the lab proxy stops receiving a request at five minutes, so the screen must give up first.
 const CELL_REFERENCE_UPLOAD_TIMEOUT_MS = 240_000;
 export const useCellReference = () => useResource<CellReferenceList>('/cell-reference', {}, true, false);
-export function useCellReferenceValidation() {
-  return useMutation({mutationFn:(csv:Blob)=>request<CellReferenceReport>('/cell-reference',{method:'POST',params:{dry_run:true},rawBody:csv,contentType:'text/csv',timeoutMs:CELL_REFERENCE_UPLOAD_TIMEOUT_MS})});
+// 2.10.101 — onUploadProgress(sent, total): octets du CSV réellement envoyés (XHR).
+export function useCellReferenceValidation(onUploadProgress?:(sent:number,total:number)=>void) {
+  return useMutation({mutationFn:(csv:Blob)=>request<CellReferenceReport>('/cell-reference',{method:'POST',params:{dry_run:true},rawBody:csv,contentType:'text/csv',timeoutMs:CELL_REFERENCE_UPLOAD_TIMEOUT_MS,...(onUploadProgress?{onUploadProgress}:{})})});
 }
 // 2.10.100 (cœur OIRAN-POLARIS #14 7535847751) — skipInvalid: explicit partial import
 // (POST /cell-reference?skip_invalid=true, Analyzer 2.59.23); without it the import stays all-or-nothing.
-export function useCellReferenceImport() {
+export function useCellReferenceImport(onUploadProgress?:(sent:number,total:number)=>void) {
   const client=useQueryClient();
   return useMutation({mutationFn:(input:Blob|{csv:Blob;skipInvalid?:boolean})=>{
     const {csv,skipInvalid}=input instanceof Blob?{csv:input,skipInvalid:false}:input;
-    return request<CellReferenceSnapshot>('/cell-reference',{method:'POST',params:skipInvalid?{skip_invalid:true}:{},rawBody:csv,contentType:'text/csv',timeoutMs:CELL_REFERENCE_UPLOAD_TIMEOUT_MS});
+    return request<CellReferenceSnapshot>('/cell-reference',{method:'POST',params:skipInvalid?{skip_invalid:true}:{},rawBody:csv,contentType:'text/csv',timeoutMs:CELL_REFERENCE_UPLOAD_TIMEOUT_MS,...(onUploadProgress?{onUploadProgress}:{})});
   },onSuccess:()=>client.invalidateQueries({queryKey:['polaris']})});
 }
 export function useCellReferenceActivation() {

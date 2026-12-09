@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.10.101 — 2026-12-09
+
+- **Référentiel cellules : envoi mesuré, bilan et un seul bouton** (demande Sadok, ANR2 OIRAN-POLARIS #14 7543702237).
+  - Dès le choix du CSV : **« Envoi du CSV »** avec une barre et un pourcentage **mesurés sur les octets envoyés** (XHR `upload.onprogress` ; `fetch` ne mesure pas l’envoi). Le fichier reste le corps de la requête, jamais lu en mémoire. Une fois l’envoi terminé : **« Validation en cours »**, sans pourcentage, jusqu’à la réponse du serveur ; de même à l’import (« Import en cours »).
+  - Les tableaux de lignes (aperçu, détail des erreurs) sont remplacés par un **bilan** : cellules prêtes à importer (puis **cellules importées** après succès), erreurs et **erreurs par code** (`error_counts`, sinon les codes des erreurs listées avec leur nombre), doublons ignorés, lignes écartées, conflits exclus.
+  - **Un seul bouton « Valider l’import »** : import normal s’il n’y a aucune erreur ; import des seules lignes valides (`skip_invalid=true`, Analyzer ≥ 2.59.23) s’il y a des erreurs et au moins une cellule importable, le nombre de lignes écartées affiché avant le clic. Aucune cellule importable : pas de bouton, le message invite à choisir un autre fichier. Erreurs avec un Analyzer sans `skip_invalid` : pas de bouton, message explicite. « Activer » reste séparé dans la liste des snapshots.
+- Client : option `onUploadProgress` de `request` (XHR seulement quand elle est fournie avec un corps brut ; la réponse est rendue comme un `Response`, le reste du client ne change pas).
+- Tests : bilan sans tableaux, aucun importable, import complet, import des lignes valides, Analyzer sans `skip_invalid`, envoi mesuré puis attente sans pourcentage. Preuve `test/web-2.10.101-proof`.
+
 ## 2.10.100 — 2026-12-09
 
 - **Référentiel cellules : import partiel explicite** (cœur OIRAN-POLARIS #14 7535847751, Analyzer 2.59.23). Quand la validation à blanc trouve des erreurs et des lignes valides, un bouton **« Importer les lignes valides (N) »** appelle `POST /cell-reference?skip_invalid=true` avec le même fichier en corps : les lignes en erreur et toutes les variantes des cellules en conflit sont écartées, aucune variante n’est choisie. « Confirmer l’import » reste l’import en tout ou rien et reste désactivé tant qu’il y a des erreurs. Le bouton n’apparaît qu’avec un Analyzer qui sert `rows_skipped` (≥ 2.59.23).
