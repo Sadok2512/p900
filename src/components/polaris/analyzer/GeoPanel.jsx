@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useMemo, useRef, useState, useEffect } from 'react';
-import { ChevronDown, Crosshair, Focus, Layers, LocateFixed, Maximize, Minimize, Minus, Plus, X } from 'lucide-react';
+import { ChevronDown, Crosshair, Focus, House, Layers, LocateFixed, Maximize, Minimize, Minus, Plus, X } from 'lucide-react';
 import { GEO_BASEMAPS, LOCAL_REFERENCE_MAP, geoBasemap } from './geo-basemaps';
 import { extractGeo, localCellReference, radioContext } from './geo';
 import './GeoPanel.css';
@@ -182,6 +182,8 @@ export default function GeoPanel({ s, msg, setMsg, onHide, focus, onFocus, fulls
       <div className="geo-map-actions">
         <Icon label="Zoom avant" glyph={Plus} onClick={() => api.current?.zoom(1)}/>
         <Icon label="Zoom arrière" glyph={Minus} onClick={() => api.current?.zoom(-1)}/>
+        {/* 2.10.103 (demande Sadok, ANR2 OIRAN-POLARIS #14 7544008020) — Zoom et Plein écran existent déjà ; on ajoute le recentrage. */}
+        <Icon label="Recentrer sur la France" glyph={House} onClick={() => api.current?.france?.()}/>
       </div>
     </div>
     {/* 2.10.102 — la légende LTE / NR / Sites suit aussi les couches du référentiel, même sans point de session. */}

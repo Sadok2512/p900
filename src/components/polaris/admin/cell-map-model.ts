@@ -166,6 +166,45 @@ export function cellMapOverlays(response: CellMapResponse | null, mapZoom: numbe
 const UNITS: Record<CellMapAggregation, string> = { cluster: 'grappes', site: 'sites', cell: 'cellules' };
 
 /** One line under the map: what is shown, and what to do when it is partial or empty. */
+// ---- 2.10.103 (demande Sadok, ANR2 OIRAN-POLARIS #14 7544008020) — un marqueur par site
+// distinct à tous les zooms : GET /cell-reference/sites (Analyzer 2.59.25), jamais de
+// grappe ; les cellules et leurs secteurs restent servis par /cells au zoom cellule.
+export type SiteRow = [number, number, number, number];
+export type SitesResponse = {
+  sites: SiteRow[]; n_total: number; n_returned: number; truncated: boolean;
+  reason: string | null; snapshot_id: string | null; bbox?: [number, number, number, number];
+};
+export const SITE_POINT_SIZE = 3.5;
+/** Cells and sectors are requested from the cell zoom only; sites at every zoom. */
+export const shouldLoadCells = (mapZoom: number) => mapZoom >= CELL_LEVEL_ZOOM;
+/**
+ * An Analyzer before 2.59.25 has no /sites (404): the map then keeps the 2.10.102
+ * behaviour (/cells at every zoom, clusters below the site zoom) instead of going blank.
+ */
+export const sitesUnavailable = (error: unknown) =>
+  typeof error === 'object' && error !== null && (error as { status?: unknown }).status === 404;
+
+/** One point per site row, never merged; details carry the site's LTE / NR counts. */
+export function sitesOverlay(response: SitesResponse | null): Pick<CellMapOverlays, 'points' | 'details'> {
+  const points: CellMapOverlays['points'] = { type: 'FeatureCollection', features: [] };
+  const details = new Map<string, CellMapProperties>();
+  (response?.sites ?? []).forEach(([lng, lat, nLte, nNr], index) => {
+    if (!finite(lng) || !finite(lat)) return;
+    const key = `site-${index}`;
+    details.set(key, { kind: 'site', n_cells: count(nLte) + count(nNr), n_lte: count(nLte), n_5g: count(nNr) });
+    points.features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: { key, kind: 'site', color: SITE_COLOR, size: SITE_POINT_SIZE } });
+  });
+  return { points, details };
+}
+
+export function sitesStatus(response: SitesResponse | null): string {
+  if (!response) return '';
+  if (response.reason === 'no_active_snapshot') return 'Aucun référentiel actif : importez un CSV puis activez un snapshot.';
+  if (response.reason === 'empty_bbox' || response.n_total === 0) return 'Aucun site dans cette zone.';
+  if (response.truncated) return `Affichage partiel : ${response.n_returned.toLocaleString('fr-FR')} sites sur ${response.n_total.toLocaleString('fr-FR')}. Zoomez pour tout voir.`;
+  return `${response.n_total.toLocaleString('fr-FR')} sites dans la zone`;
+}
+
 export function cellMapStatus(response: CellMapResponse | null): string {
   if (!response) return '';
   if (response.reason === 'no_active_snapshot') return 'Aucun référentiel actif : importez un CSV puis activez un snapshot.';
@@ -197,7 +236,7 @@ export function cellMapSheet(properties: CellMapProperties): Array<[string, stri
   }
   if (properties['kind'] === 'cluster') add('Sites', properties['n_sites']);
   add('Cellules', properties['n_cells']);
-  add('5G', properties['n_5g']);
+  add('NR', properties['n_5g']);
   add('LTE', properties['n_lte']);
   return rows;
 }

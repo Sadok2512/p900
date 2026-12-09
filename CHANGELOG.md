@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.10.103 — 2026-12-09
+
+- **Cartes : un marqueur par site à tous les zooms, commandes de carte** (demande Sadok, ANR2 OIRAN-POLARIS #14 7544008020 ; périmètre CLAUDE2 7544026434 ; Analyzer 2.59.25).
+  - La couche **Sites** lit `GET /cell-reference/sites` (Analyzer 2.59.25) **à tous les zooms**, cadrage France compris : un marqueur neutre par site distinct, **jamais de grappe**, par emprise (attente de 250 ms, annulation de la requête précédente). Un clic sur un site, hors zoom cellule, zoome dessus ; au zoom cellule, sa fiche (cellules, NR, LTE).
+  - **Cellules et secteurs** : `GET /cell-reference/cells` au zoom cellule seulement (référentiel) ou à partir du zoom de détail radio (Geolocating), sans demander l’ensemble des cellules détaillées au cadrage large. Filtres LTE / NR conservés, transmis aux deux routes.
+  - Avec un Analyzer sans `/sites` (404, avant 2.59.25), la carte garde le comportement 2.10.102 (`/cells` à tous les zooms) au lieu de rester vide.
+  - **Commandes** : carte du référentiel — Zoom + / −, **Plein écran** (`FullscreenControl`) et **Recentrer sur la France** ; Geolocating — boutons existants (Zoom + / −, Plein écran) et **Recentrer sur la France**. Les fiches disent « NR » au lieu de « 5G ».
+- Tests : un point par site jamais fusionné (deux sites à 0,0001°), comptes LTE / NR, statut (nombre de sites, liste partielle, aucun référentiel), cellules seulement au zoom cellule, repli sans `/sites`, commandes de la carte du référentiel et recentrage sur l’emprise France (MapLibre simulé). Preuve `test/web-2.10.103-proof`.
+
 ## 2.10.102 — 2026-12-09
 
 - **Cartes du référentiel et de Geolocating : France et couleurs radio** (demande Sadok, ANR2 OIRAN-POLARIS #14 7543780880).
