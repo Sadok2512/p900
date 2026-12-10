@@ -29,15 +29,19 @@ export function useResource<T>(path: string, params: QueryParams = {}, enabled =
 export const BACKGROUND_POLL_MS = 15_000;
 export const useHealth = () => useQuery({ ...resourceOptions<Health>('/health', {}, false, { timeoutMs: 8_000 }), refetchInterval: BACKGROUND_POLL_MS, refetchIntervalInBackground: false });
 export const useVersion = () => useQuery({ ...resourceOptions<Version>('/version', {}, false), refetchInterval: 60_000, refetchIntervalInBackground: false });
-export const useQueryCatalog = (enabled = false, params: QueryParams = {}, refetchInterval: number | false = false) => useQuery({
+export const useQueryCatalog = (enabled = false, params: QueryParams = {}, refetchInterval: number | false = false) => {
+  const catalog = useQuery({
   queryKey: ['polaris', 'api', '/sessions/catalog', params],
-  queryFn: ({ signal }) => fetchQueryCatalog(params, signal, 120_000),
+  queryFn: ({ signal }) => fetchQueryCatalog(params, signal, 30_000),
   refetchInterval,
   enabled,
-  retry: 2,
+  retry: 1,
   refetchOnWindowFocus: false,
   staleTime: 60_000,
-});
+  });
+  // Show the first failure while the single retry is pending, without clearing cached data.
+  return { ...catalog, error: catalog.error ?? catalog.failureReason };
+};
 export const useQueryCatalogSearch = (q: string, interfaces: string[] = [], enabled = false) => useQuery({
   queryKey: ['polaris', 'api', '/sessions/catalog/search', q, interfaces],
   queryFn: ({ signal }) => searchQueryCatalog(q, interfaces, signal),

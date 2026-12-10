@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.15.1 — 2026-12-10
+
+- Catalogue de l’éditeur de requête : chargement initial uniquement sans cache, explorateur conservé pendant l’actualisation avec un indicateur discret, état vide explicite ; délai de 30 s par appel, deux essais maximum et erreur visible dès le premier échec sans effacer le catalogue précédent.
+
 ## 2.15.0 — 2026-12-09
 
 - Request Builder (Analyzer) : « Afficher le KPI » et « Enregistrer comme KPI » dans la barre d'actions. Le dialogue d'enregistrement n'envoie au lab que ce que l'Analyzer stocke (nom, description, visibilité, définition message/attribut), affiche la technologie déduite de l'interface en lecture seule, puis rafraîchit la liste des KPI ; une requête qui ne tient pas dans cette définition est refusée avec la liste de ce qui l'en empêche.

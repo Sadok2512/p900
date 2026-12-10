@@ -5,7 +5,7 @@ import { CATALOG_DEFAULT_KEYS } from '@/lib/polaris-ui/column-catalog';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
 import { Button as ActionButton } from '@/components/ui/button';
 
-import { ChartNoAxesCombined, Check, Filter, Play } from 'lucide-react';
+import { ChartNoAxesCombined, Check, Filter, LoaderCircle, Play } from 'lucide-react';
 import TimeRangeSelector from '../kpi/TimeRangeSelector';
 import { formatTimestamp } from '../kpi/time-range';
 import { QUERY_PERIODS, queryPeriodOption } from '@/lib/query-period';
@@ -687,8 +687,23 @@ export default function SessionQueryEditor({draft,setDraft,dirty,run,executing,s
             </div>
             {b.mode==='all' ? null
               : b.mode==='outcome' ? <OutcomeSearch d={scoped} up={upB} english={english} procedures={availableProcedureList} causes={availableCauseList}/>
-              : b.mode==='identity' ? <IdentitySearch d={scoped} up={upB} demo={demo} english={english} key={focus?.block===b.id?focus.token:b.id} editing={focus?.block===b.id?focus.criterion:undefined}/> : !queryApiEnabled&&!demo ? <p className="text-xs text-muted-foreground">Catalogue indisponible sur cet Analyzer.</p> : catalog.isError&&!catalog.isFetching&&!demo ? <p role="alert" className="text-xs text-danger">Catalogue indisponible. <button type="button" onClick={()=>void catalog.refetch()}>Réessayer</button></p> : catalog.isFetching&&!demo ? <p role="status" className="text-xs text-muted-foreground">Chargement du catalogue…</p> : <ProtocolExplorer d={scoped} up={upB} messages={messages} demo={demo&&!catalogMessages(catalog.data?.data).length} queryApiEnabled={queryApiEnabled} appliedCriteria={[]} english={english} key={focus?.block===b.id?focus.token:b.id}
-                initial={(()=>{const c=focus?.block===b.id?focus.criterion:b.conds[0];return c&&protocolCondition(c)?{interface:c[3],protocol:c[6],message:c[1],attribute:c[5]||undefined}:undefined;})()}/>}
+              : b.mode==='identity' ? <IdentitySearch d={scoped} up={upB} demo={demo} english={english} key={focus?.block===b.id?focus.token:b.id} editing={focus?.block===b.id?focus.criterion:undefined}/>
+              : !queryApiEnabled&&!demo ? <p className="text-xs text-muted-foreground">Catalogue indisponible sur cet Analyzer.</p>
+              : <>
+                {catalog.error&&!demo&&<div role="alert" className="mb-2 flex items-center gap-2 text-xs text-danger">
+                  <span>{L('Catalogue indisponible.','Catalogue unavailable.')} {catalog.error.message}</span>
+                  <ActionButton type="button" variant="ghost" size="sm" disabled={catalog.isFetching} onClick={()=>void catalog.refetch()}>{L('Réessayer','Retry')}</ActionButton>
+                </div>}
+                {catalog.isLoading&&!catalog.data&&!catalog.error&&!demo
+                  ? <p role="status" className="text-xs text-muted-foreground">{L('Chargement du catalogue…','Loading catalogue…')}</p>
+                  : (catalog.data||demo)&&<>
+                    {catalog.isFetching&&!demo&&<span role="status" aria-label={L('Actualisation du catalogue','Refreshing catalogue')} className="mb-1 inline-flex text-muted-foreground"><LoaderCircle size={12} className="animate-spin motion-reduce:animate-none"/></span>}
+                    {!messages.length&&!demo
+                      ? <p role="status" className="text-xs text-muted-foreground">{L('Aucun message observé sur cette période — élargissez la période','No messages observed during this period — widen the time period')}</p>
+                      : <ProtocolExplorer d={scoped} up={upB} messages={messages} demo={demo&&!catalogMessages(catalog.data?.data).length} queryApiEnabled={queryApiEnabled} appliedCriteria={[]} english={english} key={focus?.block===b.id?focus.token:b.id}
+                        initial={(()=>{const c=focus?.block===b.id?focus.criterion:b.conds[0];return c&&protocolCondition(c)?{interface:c[3],protocol:c[6],message:c[1],attribute:c[5]||undefined}:undefined;})()}/>}
+                  </>}
+              </>}
             </>}
           </div>}
         </Card>

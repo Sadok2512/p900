@@ -14,7 +14,7 @@
 - [ ] Vérifier sur le lab connecté : première/dernière occurrence par POST /sessions/columns, masquage des identités, performances sur gros résultats.
 
 # Sessions — catalogue et causes de libération
-- [x] Catalogue : attente de 120 s, deux nouveaux essais et état de chargement prioritaire ; tests réussis.
+- [x] Catalogue : 30 s par appel, deux essais maximum, première erreur visible et cache conservé pendant l’actualisation ; états initial et vide distincts.
 - [x] Cause : repli sur release_cause et badges normal/échec ; 29 tests ciblés réussis et contrôle navigateur sur réponses simulées (lab connecté non vérifié).
 
 # Maintien de la session
