@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.16.0 — 2026-12-13
+
+- Sondes (R1, Analyzer 2.67.57 à 2.67.61) : le tableau des sondes affiche la **réception** de chaque sonde distante (bloc `ingest` de GET /probes : En ligne, Hors ligne, Jamais reçue ; segments reçus, âge du dernier segment, état de l'import, dernier refus avec son code) et le nombre de **sessions de bout en bout** de la sonde (`meta.matching / meta.total` de GET /e2e-sessions?probe_id=). Une sonde sans bloc `ingest` affiche « — », jamais « hors ligne ».
+- Sondes : boutons « Enrôler » et « Retirer » hors mode démo. « Enrôler » appelle POST /probes/{id}/enroll et affiche le lien de paquet à usage unique avec son compte à rebours de 15 min et la commande d'installation (bouton Copier) ; le lien n'est ni stocké ni réaffiché après fermeture, et un lien qui ne reste pas sous /api/v1/probes/ est refusé. Les refus 409, 503, 404 et 422 sont expliqués. « Retirer » réutilise la confirmation tapée de DELETE /probes/{id} (409 tant que la sonde est en ligne).
+
 ## 2.15.1 — 2026-12-10
 
 - Catalogue de l’éditeur de requête : chargement initial uniquement sans cache, explorateur conservé pendant l’actualisation avec un indicateur discret, état vide explicite ; délai de 30 s par appel, deux essais maximum et erreur visible dès le premier échec sans effacer le catalogue précédent.
