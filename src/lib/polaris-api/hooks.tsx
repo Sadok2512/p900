@@ -190,6 +190,14 @@ export function useManageProbe() {
     return request<Probe>(path,{method,body});
   }, onSuccess:()=>{ client.invalidateQueries({queryKey:['polaris']}); } });
 }
+// 2.16.0 — R1 : enrôlement d'une sonde distante (Analyzer 2.67.57+). La réponse
+// porte un lien à usage unique ; elle n'est jamais mise en cache.
+export function useEnrollProbe() {
+  const client=useQueryClient();
+  return useMutation({ mutationFn: (id: string) => request<RecordData>(`/probes/${idPath(id)}/enroll`, { method: 'POST' }), onSuccess:()=>{ client.invalidateQueries({queryKey:['polaris','api','/probes']}); } });
+}
+// 2.16.0 — sessions de bout en bout d'une sonde (Analyzer 2.67.60+) : seul le meta (matching/total) est lu.
+export const useProbeE2eSessions = (id?: string | null) => useResource<RecordData[]>('/e2e-sessions', { probe_id: id ?? '' }, !!id, false);
 export const useProbe = (id?: string | number | null) => useResource<Probe>(`/probes/${idPath(id)}`, {}, id != null);
 export const useProbeInterfaces = (id?: string | number | null) => useResource<RecordData[]>(`/probes/${idPath(id)}/interfaces`, {}, id != null);
 export const useInterfaces = () => { const { demo } = usePolarisMode(); return useQuery({ ...resourceOptions<RecordData[]>('/interfaces', {}, demo), refetchInterval: 30_000, refetchIntervalInBackground: false }); };
