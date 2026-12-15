@@ -117,7 +117,15 @@ describe("helpers", () => {
 
   it("builds the per-probe e2e path and reads its meta", () => {
     expect(e2eSessionsPath("lab r1")).toBe("/e2e-sessions?probe_id=lab%20r1");
-    expect(e2eCount({ matching: 4, total: 30 })).toEqual({ matching: 4, total: 30 });
+    expect(e2eCount({ matching: 4, total: 30 })).toEqual({
+      matching: 4,
+      total: 30,
+      stale: false,
+      computedAt: null,
+    });
+    expect(
+      e2eCount({ matching: 2, total: 9, stale: true, computed_at: "2026-12-15T14:00:00Z" }),
+    ).toEqual({ matching: 2, total: 9, stale: true, computedAt: "2026-12-15T14:00:00Z" });
     expect(e2eCount({ total: 30 })).toBeNull();
   });
 });

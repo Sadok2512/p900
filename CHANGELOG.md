@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.16.1 — 2026-12-15
+
+- Sondes : la colonne « Sessions e2e » marque « données précédentes » quand l'Analyzer (2.67.66+) sert pendant un calcul lourd le rapport d'une génération précédente (`meta.stale: true`), avec l'heure du calcul (`meta.computed_at`) en infobulle. Rien ne change quand `stale` est absent.
+
 ## 2.16.0 — 2026-12-13
 
 - Sondes (R1, Analyzer 2.67.57 à 2.67.61) : le tableau des sondes affiche la **réception** de chaque sonde distante (bloc `ingest` de GET /probes : En ligne, Hors ligne, Jamais reçue ; segments reçus, âge du dernier segment, état de l'import, dernier refus avec son code) et le nombre de **sessions de bout en bout** de la sonde (`meta.matching / meta.total` de GET /e2e-sessions?probe_id=). Une sonde sans bloc `ingest` affiche « — », jamais « hors ligne ».

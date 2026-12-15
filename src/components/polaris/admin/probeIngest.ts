@@ -167,9 +167,18 @@ export function e2eSessionsPath(probeId: string): string {
 }
 
 /** matching / total read from the meta of GET /e2e-sessions?probe_id=. */
-export function e2eCount(meta: unknown): { matching: number; total: number | null } | null {
+export function e2eCount(
+  meta: unknown,
+): { matching: number; total: number | null; stale: boolean; computedAt: string | null } | null {
   if (!isRec(meta)) return null;
   const matching = num(meta["matching"]);
   if (matching == null) return null;
-  return { matching, total: num(meta["total"]) };
+  // 2.16.1 — Analyzer 2.67.66 : pendant un calcul lourd, le rapport d'une génération
+  // précédente est servi avec meta.stale=true et meta.computed_at ; on l'affiche comme tel.
+  return {
+    matching,
+    total: num(meta["total"]),
+    stale: meta["stale"] === true,
+    computedAt: str(meta["computed_at"]),
+  };
 }

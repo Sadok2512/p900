@@ -36,5 +36,8 @@ export function ProbeE2eCell({ probeId, raw }) {
   if (query.isError) return <span className="text-subtle" title={query.error?.message}>{query.error?.status === 503 ? 'publication en cours' : 'indisponible'}</span>;
   const count = e2eCount(query.data?.meta);
   if (!count) return <span className="text-faint">—</span>;
-  return <span className="font-mono text-[11.5px] tabular-nums" title={`GET /api/v1/e2e-sessions?probe_id=${probeId}`}>{count.matching}{count.total != null ? ` / ${count.total}` : ''}</span>;
+  return <span className="font-mono text-[11.5px] tabular-nums" title={`GET /api/v1/e2e-sessions?probe_id=${probeId}${count.stale ? ` · données précédentes, calculées ${count.computedAt ?? '?'}` : ''}`}>
+    {count.matching}{count.total != null ? ` / ${count.total}` : ''}
+    {count.stale && <span className="ml-1.5 rounded border border-warning-line bg-warning-soft px-1 py-px font-sans text-[10.5px] text-warning">données précédentes</span>}
+  </span>;
 }
