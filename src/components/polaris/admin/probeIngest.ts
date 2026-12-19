@@ -9,7 +9,7 @@ export type IngestTone = "success" | "warning" | "danger" | "muted";
 
 export type IngestView = {
   served: boolean;
-  state: "ONLINE" | "OFFLINE" | "NEVER_RECEIVED" | "UNKNOWN" | "NOT_SERVED";
+  state: "ONLINE" | "OFFLINE" | "NEVER_RECEIVED" | "UNKNOWN" | "NOT_SERVED" | "LOCAL";
   label: string;
   tone: IngestTone;
   segments: number | null;
@@ -42,7 +42,24 @@ const IMPORT: Record<string, string> = {
   NOT_STARTED: "import non démarré",
 };
 
+/** 2.16.2 — a local probe (distributed === false) captures on the Analyzer host: it has no remote ingest. */
+export const isLocalProbe = (probe: unknown): boolean => isRec(probe) && probe["distributed"] === false;
+
 export function ingestView(probe: unknown): IngestView {
+  if (isLocalProbe(probe)) {
+    return {
+      served: false,
+      state: "LOCAL",
+      label: "Locale (sans réception distante)",
+      tone: "muted",
+      segments: null,
+      lastSegmentMs: null,
+      lastSegmentRef: null,
+      refusal: null,
+      importState: null,
+      importLabel: null,
+    };
+  }
   const block = isRec(probe) ? probe["ingest"] : undefined;
   if (!isRec(block)) {
     return {

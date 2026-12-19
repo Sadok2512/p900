@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.16.2 — 2026-12-19 (patch)
+
+- Sondes : une sonde distribuée n'affiche plus le CPU, la mémoire ni le disque de la machine de l'Analyzer (`/metrics`, `/safety`). Ces colonnes restent « — » tant que la sonde ne remonte pas ses propres mesures.
+- Sondes : une sonde locale (`distributed: false`) affiche « Locale (sans réception distante) » au lieu de « Jamais reçue », et n'a plus le bouton « Enrôler ».
+
 ## 2.16.1 — 2026-12-15
 
 - Sondes : la colonne « Sessions e2e » marque « données précédentes » quand l'Analyzer (2.67.66+) sert pendant un calcul lourd le rapport d'une génération précédente (`meta.stale: true`), avec l'heure du calcul (`meta.computed_at`) en infobulle. Rien ne change quand `stale` est absent.

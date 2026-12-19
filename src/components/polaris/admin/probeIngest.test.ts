@@ -129,3 +129,15 @@ describe("helpers", () => {
     expect(e2eCount({ total: 30 })).toBeNull();
   });
 });
+
+describe("2.16.2 local probe", () => {
+  it("shows a local probe as local, never as 'never received'", () => {
+    const v = ingestView({ distributed: false, ingest: { state: "NEVER_RECEIVED", segments_received: 0 } });
+    expect(v.state).toBe("LOCAL");
+    expect(v.served).toBe(false);
+    expect(v.label).toMatch(/Locale/);
+  });
+  it("keeps the ingest state of a distributed probe", () => {
+    expect(ingestView({ distributed: true, ingest: { state: "OFFLINE" } }).state).toBe("OFFLINE");
+  });
+});
