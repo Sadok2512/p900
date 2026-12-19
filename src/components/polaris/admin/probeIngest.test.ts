@@ -141,3 +141,12 @@ describe("2.16.2 local probe", () => {
     expect(ingestView({ distributed: true, ingest: { state: "OFFLINE" } }).state).toBe("OFFLINE");
   });
 });
+
+describe("2.16.3 heartbeat state", () => {
+  it("shows ONLINE_IDLE as online at rest, never as unknown", () => {
+    const v = ingestView({ distributed: true, ingest: { state: "ONLINE_IDLE" } });
+    expect(v.state).toBe("ONLINE_IDLE");
+    expect(v.tone).toBe("success");
+    expect(v.label).toBe("En ligne · au repos");
+  });
+});

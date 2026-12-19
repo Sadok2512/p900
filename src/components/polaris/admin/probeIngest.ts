@@ -9,7 +9,7 @@ export type IngestTone = "success" | "warning" | "danger" | "muted";
 
 export type IngestView = {
   served: boolean;
-  state: "ONLINE" | "OFFLINE" | "NEVER_RECEIVED" | "UNKNOWN" | "NOT_SERVED" | "LOCAL";
+  state: "ONLINE" | "ONLINE_IDLE" | "OFFLINE" | "NEVER_RECEIVED" | "UNKNOWN" | "NOT_SERVED" | "LOCAL";
   label: string;
   tone: IngestTone;
   segments: number | null;
@@ -30,6 +30,8 @@ const str = (value: unknown): string | null =>
 
 const STATE: Record<string, [string, IngestTone]> = {
   ONLINE: ["En ligne", "success"],
+  // 2.16.3 — Analyzer 2.67.69-b: heartbeat present, no recent segment.
+  ONLINE_IDLE: ["En ligne · au repos", "success"],
   OFFLINE: ["Hors ligne", "danger"],
   NEVER_RECEIVED: ["Jamais reçue", "warning"],
 };
