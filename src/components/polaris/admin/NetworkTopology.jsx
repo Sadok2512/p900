@@ -1,5 +1,6 @@
 import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { probeRole, ROLE_LEGEND } from './probeRole';
 import { useInterfaces, useInterfaceRuntime, useLiveMetrics, usePolarisLab, usePolarisNodes, usePolarisUes, useProbes, records, available } from '@/lib/polaris-api';
 import { interfaceInk, AVAILABILITY_LABEL, CAPTURE_LABEL } from '@/lib/polaris-ui/interfaceColors';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
@@ -77,9 +78,9 @@ export default function NetworkTopology({ onOpenProbe }) {
     return { id:String(p.probe_id ?? p.id ?? name), name, type:p.probe_type ?? p.type ?? null, role:p.role ?? null,
       online: ['ok','healthy','online','operational'].includes(health) || p.online===true ? 'operational' : ['warn','degraded','warning'].includes(health) ? 'degraded' : health ? 'failed' : 'unknown',
       interfaces:(p.connected_interfaces ?? p.interfaces ?? []).map(String), raw:p };
-  }),[probesQ.data]);
+  }).map(p=>({ ...p, nodeRole: probeRole({ node_role: p.raw?.node_role, interfaces: p.interfaces }) })),[probesQ.data]);
   // Only probes with capture points belong on the architecture; others are counted in the panel.
-  const probes = useMemo(()=>allProbes.filter(p=>p.interfaces.length).slice(0,5),[allProbes]);
+  const probes = useMemo(()=>allProbes.filter(p=>p.interfaces.length).sort((a,b)=>a.nodeRole.order-b.nodeRole.order).slice(0,5),[allProbes]);
   const links = useMemo(()=>buildLinks({interfaces,runtime,observedLinks,probes:allProbes}),[interfaces,runtime,observedLinks,allProbes]);
   const linkNames = new Set(links.map(l=>l.name));
   const refOnly = showRef ? buildLinks({interfaces:[{name:'N2'},{name:'N3'},{name:'N4'},{name:'N6'},{name:'SBI'},{name:'S1-MME'},{name:'S1-U'},{name:'S11'},{name:'S5-C'},{name:'S5-U'},{name:'S6a'},{name:'SGi'}]}).filter(l=>!linkNames.has(l.name)) : [];
@@ -177,7 +178,7 @@ export default function NetworkTopology({ onOpenProbe }) {
             {refOnly.map(l=>drawLink(l,true))}
             {links.map(l=>drawLink(l))}
             {/* probe monitoring links: dotted, never a 3GPP interface */}
-            {probes.map((p,i)=>{ const s=probeSlot(i); const cx=s.x+s.w/2, trunkY=s.y-18; return <g key={'mon-'+p.id} pointerEvents="none">{probeAnchors(p).map(a=>{ const hot=monitorRelevant(p,a.l.name); return <path key={a.l.name} d={`M${cx},${s.y} V${trunkY} C ${cx},${trunkY-60} ${a.lx},${a.ly+70} ${a.lx},${a.ly+11}`} fill="none" stroke="var(--topo-probe)" strokeWidth={hot?1.8:1} strokeDasharray="1.5 4" strokeLinecap="round" opacity={hot?0.95:focus?0.06:0.22} style={{transition:'opacity .2s'}}/>; })}</g>; })}
+            {probes.map((p,i)=>{ const s=probeSlot(i); const cx=s.x+s.w/2, trunkY=s.y-18; return <g key={'mon-'+p.id} pointerEvents="none">{probeAnchors(p).map(a=>{ const hot=monitorRelevant(p,a.l.name); return <path key={a.l.name} d={`M${cx},${s.y} V${trunkY} C ${cx},${trunkY-60} ${a.lx},${a.ly+70} ${a.lx},${a.ly+11}`} fill="none" stroke={p.nodeRole.color} strokeWidth={hot?1.8:1.2} strokeDasharray="1.5 4" strokeLinecap="round" opacity={hot?0.95:focus?0.06:0.22} style={{transition:'opacity .2s'}}/>; })}</g>; })}
             {SLOTS.filter(s=>s.zone==='5gc'||s.zone==='epc').map(s=>{ const st=nfState(s.id); const r=nfByName[norm(s.id)]; return <NodeBox key={s.id} slot={s} state={st} dashed={!r} faded={!!focus&&focus.kind!=='node'&&focus.kind!=='ue'&&!links.some(l=>linkRelevant(l)&&(l.from===s.id||l.to===s.id||(l.plane==='sbi'&&CORE_5G.includes(s.id))))} selected={isSel('node',s.id)} onSelect={()=>setSelected({kind:'node',id:s.id,state:st,raw:r})}/>; })}
             {[['gNB',g5,ue5],['eNB',g4,ue4]].map(([id,list,uel])=>{ const base=slotById[id]; const n=list[0]; const st=ranState(n); const name=n?String(n.id ?? n.name):`${id} non observé`;
               return <g key={id}><NodeBox slot={{...base,label:n?name:id}} state={st} dashed={!n} sub={n?`${available(n.technology)} · ${available(n.simulator)}`:'non observé'} selected={isSel('node',id)} onSelect={()=>setSelected({kind:'node',id:name,state:st,raw:n})}/>
@@ -191,9 +192,11 @@ export default function NetworkTopology({ onOpenProbe }) {
             {(()=>{ const s=slotById.DN; const names=dataNetworks.map(d=>String(d.name ?? d.dnn ?? d.apn ?? '')).filter(Boolean); return <NodeBox slot={s} state={names.length?'operational':'unknown'} dashed={!names.length} sub={names.length?names.join(', '):'non configuré'} selected={isSel('node','DN')} onSelect={()=>setSelected({kind:'node',id:'Data Network',state:names.length?'operational':'unknown',raw:names.length?{data_networks:names.join(', ')}:undefined})}/>; })()}
             {probes.map((p,i)=>{ const s=probeSlot(i); const on=isSel('probe',p.id); const [c]=STATE[p.online]; return <g key={p.id} role="button" aria-label={`Sonde ${p.name}`} className="cursor-pointer" onMouseEnter={()=>setHover({kind:'probe',id:p.id})} onMouseLeave={()=>setHover(null)} onClick={e=>{e.stopPropagation(); setSelected({kind:'probe',id:p.id});}}>
               <title>{`${p.name} · sonde ${STATE[p.online][1]} · capture ${probeCapture(p)} — surveillance passive, pas un chemin de trafic`}</title>
-              <rect x={s.x} y={s.y} width={s.w} height={s.h} rx="9" fill="var(--topo-node)" stroke={on?'var(--topo-select)':'var(--topo-probe)'} strokeWidth={on?2:1}/>
+              <rect x={s.x} y={s.y} width={s.w} height={s.h} rx="9" fill="var(--topo-node)" stroke={on?'var(--topo-select)':p.nodeRole.color} strokeWidth={on?2:1.6}/>
+              <rect x={s.x} y={s.y} width="5" height={s.h} rx="2" fill={p.nodeRole.color}/>
+              <text x={s.x+s.w-8} y={s.y+20} textAnchor="end" fontSize="10.5" fontWeight="600" fill={p.nodeRole.color}>{p.nodeRole.label}{p.nodeRole.source==='derived'?' *':''}</text>
               <circle cx={s.x+13} cy={s.y+16} r="4.5" fill={c}/>
-              <text x={s.x+22} y={s.y+20} fontSize="12" fontWeight="600" fontFamily="var(--font-mono, ui-monospace)" fill="var(--topo-text)">{p.name.slice(0,24)}</text>
+              <text x={s.x+22} y={s.y+20} fontSize="12" fontWeight="600" fontFamily="var(--font-mono, ui-monospace)" fill="var(--topo-text)">{p.name.slice(0,16)}</text>
               <text x={s.x+12} y={s.y+36} fontSize="11" fill="var(--topo-muted)">{`${available(p.type)} · sonde ${STATE[p.online][1].split(' ')[0]} · capture ${probeCapture(p)}`.slice(0,40)}</text>
               {p.interfaces.slice(0,2).map((name,index)=><text key={name} x={s.x+12} y={s.y+52+index*12} fontSize="10" fontFamily="var(--font-mono)" fill={ink(name)}>{interfaceProtocolLabel(name)}</text>)}
               <title>{p.interfaces.map(name=>interfaceProtocolLabel(name)).join(', ')}</title>
@@ -207,6 +210,7 @@ export default function NetworkTopology({ onOpenProbe }) {
           {Object.entries(STATE).map(([k,[c,l]])=><span key={k} className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{background:c}}/>{l}</span>)}
           <span className="inline-flex items-center gap-1.5"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="currentColor" strokeWidth="2"/></svg>interface configurée / observée</span>
           <span className="inline-flex items-center gap-1.5"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2 4" opacity="0.6"/></svg>référence 3GPP</span>
+          <span className="inline-flex items-center gap-2">{ROLE_LEGEND.map(r=><span key={r.role} className="inline-flex items-center gap-1"><span style={{display:'inline-block',width:10,height:10,borderRadius:2,background:r.color}}/>{r.label}</span>)}<span>· * rôle déduit des interfaces</span></span>
           <span className="inline-flex items-center gap-1.5">{['N2','N3','N4','SBI','S1-MME'].map(n=><span key={n} className="font-mono font-semibold" style={{color:ink(n)}}>{interfaceProtocolLabel(n)}</span>)}<span>· autres</span></span>
           <span className="inline-flex items-center gap-1.5"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="var(--topo-probe)" strokeWidth="1.4" strokeDasharray="1.5 4" strokeLinecap="round"/></svg>surveillance sonde</span>
           <span className="inline-flex items-center gap-1.5"><svg width="22" height="10"><rect x="1" y="1" width="20" height="8" rx="2" fill="none" stroke="currentColor" strokeDasharray="3 2"/></svg>non observé</span>

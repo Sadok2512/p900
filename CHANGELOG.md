@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.17.0 — 2026-12-20 (minor)
+
+- Sondes : rôle de chaque sonde selon l'architecture à deux nodes fixes — Contrôle (violet), Session (turquoise), Additionnelle (ambre), Contrôle + Session (corail, à séparer). Le rôle servi par l'Analyzer (`node_role`, 2.67.70) est utilisé en priorité ; sinon il est déduit des interfaces et marqué « * ».
+- Network Topology : cartes et liens de surveillance colorés par rôle, sondes triées Contrôle puis Session puis les autres, légende des rôles.
+- Node Manager : pastille de rôle à côté du nom de chaque sonde.
+
 ## 2.16.3 — 2026-12-20 (patch)
 
 - Sondes : l'état `ONLINE_IDLE` servi par l'Analyzer 2.67.69-b (battement présent, aucun segment récent) s'affiche « En ligne · au repos » en vert, au lieu de l'état inconnu.
