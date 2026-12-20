@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.17.1 — 2026-12-20 (patch)
+
+- Network Topology : le rôle passe sous le nom de la sonde (il chevauchait les noms longs, ex. « OIRAN Local Rust » sous « Contrôle + Session ») ; nom tronqué à 22 caractères avec « … ».
+- Rôles fixes en double sur un même site (deux Contrôle, ou un Contrôle + Session à côté d'un Session) : marqués « doublon » en rouge dans Network Topology et dans la pastille de Node Manager.
+
 ## 2.17.0 — 2026-12-20 (minor)
 
 - Sondes : rôle de chaque sonde selon l'architecture à deux nodes fixes — Contrôle (violet), Session (turquoise), Additionnelle (ambre), Contrôle + Session (corail, à séparer). Le rôle servi par l'Analyzer (`node_role`, 2.67.70) est utilisé en priorité ; sinon il est déduit des interfaces et marqué « * ».

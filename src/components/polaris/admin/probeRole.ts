@@ -46,3 +46,23 @@ export function probeRole(probe: { node_role?: unknown; interfaces?: unknown[] }
 }
 
 export const ROLE_LEGEND = (["CONTROL", "SESSION", "ADDITIONAL", "COMBINED"] as ProbeRole[]).map(r => ({ role: r, ...STYLE[r] }));
+
+/**
+ * 2.17.1 — fixed roles must be unique per site (r206): one CONTROL, one SESSION.
+ * Returns the ids of probes whose role duplicates another probe of the same site.
+ * COMBINED counts as both. Probes without a site share the "" site.
+ */
+export function duplicateRoleIds(probes: { id: string; site?: unknown; role: RoleView }[]): Set<string> {
+  const seen: Record<string, string[]> = {};
+  for (const p of probes) {
+    const site = String(p.site ?? "");
+    const roles = p.role.role === "COMBINED" ? ["CONTROL", "SESSION"] : [p.role.role];
+    for (const r of roles) {
+      if (r !== "CONTROL" && r !== "SESSION") continue;
+      (seen[`${site}|${r}`] ??= []).push(p.id);
+    }
+  }
+  const dup = new Set<string>();
+  for (const ids of Object.values(seen)) if (ids.length > 1) ids.forEach(i => dup.add(i));
+  return dup;
+}

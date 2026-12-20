@@ -1,6 +1,6 @@
 import { interfaceProtocolLabel } from '@/lib/polaris-ui/interfaceProtocol';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { probeRole, ROLE_LEGEND } from './probeRole';
+import { probeRole, ROLE_LEGEND, duplicateRoleIds } from './probeRole';
 import { useInterfaces, useInterfaceRuntime, useLiveMetrics, usePolarisLab, usePolarisNodes, usePolarisUes, useProbes, records, available } from '@/lib/polaris-api';
 import { interfaceInk, AVAILABILITY_LABEL, CAPTURE_LABEL } from '@/lib/polaris-ui/interfaceColors';
 import { InterfaceBadge } from '../ui/InterfaceBadge';
@@ -80,6 +80,7 @@ export default function NetworkTopology({ onOpenProbe }) {
       interfaces:(p.connected_interfaces ?? p.interfaces ?? []).map(String), raw:p };
   }).map(p=>({ ...p, nodeRole: probeRole({ node_role: p.raw?.node_role, interfaces: p.interfaces }) })),[probesQ.data]);
   // Only probes with capture points belong on the architecture; others are counted in the panel.
+  const dupRoles = useMemo(()=>duplicateRoleIds(allProbes.map(p=>({id:p.id,site:p.raw?.site,role:p.nodeRole}))),[allProbes]);
   const probes = useMemo(()=>allProbes.filter(p=>p.interfaces.length).sort((a,b)=>a.nodeRole.order-b.nodeRole.order).slice(0,5),[allProbes]);
   const links = useMemo(()=>buildLinks({interfaces,runtime,observedLinks,probes:allProbes}),[interfaces,runtime,observedLinks,allProbes]);
   const linkNames = new Set(links.map(l=>l.name));
@@ -194,10 +195,9 @@ export default function NetworkTopology({ onOpenProbe }) {
               <title>{`${p.name} · sonde ${STATE[p.online][1]} · capture ${probeCapture(p)} — surveillance passive, pas un chemin de trafic`}</title>
               <rect x={s.x} y={s.y} width={s.w} height={s.h} rx="9" fill="var(--topo-node)" stroke={on?'var(--topo-select)':p.nodeRole.color} strokeWidth={on?2:1.6}/>
               <rect x={s.x} y={s.y} width="5" height={s.h} rx="2" fill={p.nodeRole.color}/>
-              <text x={s.x+s.w-8} y={s.y+20} textAnchor="end" fontSize="10.5" fontWeight="600" fill={p.nodeRole.color}>{p.nodeRole.label}{p.nodeRole.source==='derived'?' *':''}</text>
               <circle cx={s.x+13} cy={s.y+16} r="4.5" fill={c}/>
-              <text x={s.x+22} y={s.y+20} fontSize="12" fontWeight="600" fontFamily="var(--font-mono, ui-monospace)" fill="var(--topo-text)">{p.name.slice(0,16)}</text>
-              <text x={s.x+12} y={s.y+36} fontSize="11" fill="var(--topo-muted)">{`${available(p.type)} · sonde ${STATE[p.online][1].split(' ')[0]} · capture ${probeCapture(p)}`.slice(0,40)}</text>
+              <text x={s.x+22} y={s.y+20} fontSize="12" fontWeight="600" fontFamily="var(--font-mono, ui-monospace)" fill="var(--topo-text)">{p.name.length>22?p.name.slice(0,21)+'…':p.name}</text>
+              <text x={s.x+12} y={s.y+36} fontSize="11"><tspan fontWeight="600" fill={p.nodeRole.color}>{p.nodeRole.label}{p.nodeRole.source==='derived'?' *':''}</tspan><tspan fill="var(--topo-muted)">{` · ${STATE[p.online][1].split(' ')[0]}`}</tspan>{dupRoles.has(p.id) && <tspan fontWeight="600" fill="var(--danger)">{' · doublon'}</tspan>}</text>
               {p.interfaces.slice(0,2).map((name,index)=><text key={name} x={s.x+12} y={s.y+52+index*12} fontSize="10" fontFamily="var(--font-mono)" fill={ink(name)}>{interfaceProtocolLabel(name)}</text>)}
               <title>{p.interfaces.map(name=>interfaceProtocolLabel(name)).join(', ')}</title>
               {!p.interfaces.length && <text x={s.x+12} y={s.y+60} fontSize="10" fill="var(--topo-muted)">aucun point de capture</text>}
@@ -210,7 +210,7 @@ export default function NetworkTopology({ onOpenProbe }) {
           {Object.entries(STATE).map(([k,[c,l]])=><span key={k} className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{background:c}}/>{l}</span>)}
           <span className="inline-flex items-center gap-1.5"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="currentColor" strokeWidth="2"/></svg>interface configurée / observée</span>
           <span className="inline-flex items-center gap-1.5"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2 4" opacity="0.6"/></svg>référence 3GPP</span>
-          <span className="inline-flex items-center gap-2">{ROLE_LEGEND.map(r=><span key={r.role} className="inline-flex items-center gap-1"><span style={{display:'inline-block',width:10,height:10,borderRadius:2,background:r.color}}/>{r.label}</span>)}<span>· * rôle déduit des interfaces</span></span>
+          <span className="inline-flex items-center gap-2">{ROLE_LEGEND.map(r=><span key={r.role} className="inline-flex items-center gap-1"><span style={{display:'inline-block',width:10,height:10,borderRadius:2,background:r.color}}/>{r.label}</span>)}<span>· * rôle déduit des interfaces · « doublon » : un seul Contrôle et un seul Session par site</span></span>
           <span className="inline-flex items-center gap-1.5">{['N2','N3','N4','SBI','S1-MME'].map(n=><span key={n} className="font-mono font-semibold" style={{color:ink(n)}}>{interfaceProtocolLabel(n)}</span>)}<span>· autres</span></span>
           <span className="inline-flex items-center gap-1.5"><svg width="22" height="6"><line x1="0" y1="3" x2="22" y2="3" stroke="var(--topo-probe)" strokeWidth="1.4" strokeDasharray="1.5 4" strokeLinecap="round"/></svg>surveillance sonde</span>
           <span className="inline-flex items-center gap-1.5"><svg width="22" height="10"><rect x="1" y="1" width="20" height="8" rx="2" fill="none" stroke="currentColor" strokeDasharray="3 2"/></svg>non observé</span>
