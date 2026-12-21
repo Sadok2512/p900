@@ -56,7 +56,7 @@ import ProbeRegistration from './admin/ProbeRegistration';
 import ProbeManagement from './admin/ProbeManagement';
 import ProbeEnrollment from './admin/ProbeEnrollment';
 import { ProbeE2eCell, ProbeReceptionCell } from './admin/ProbeReception';
-import { probeRole, duplicateRoleIds } from './admin/probeRole';
+import { probeRole, duplicateRoleIds, missingFixedNodes, fixedFirstCompare } from './admin/probeRole';
 import { loadHidden, saveHidden, toggleHidden, isVisible, sanitizeHidden } from './admin/modules';
 import SubscriberJourney, { OtherSessions } from './analyzer/SubscriberJourney';
 import './analyzer/workspace.css';
@@ -1379,7 +1379,11 @@ function Nodes({ initialOpen = null } = {}) {
   const [managing,setManaging] = useState(null);
   const [enrolling,setEnrolling] = useState(null);
   const raw = records(probes.data?.data, 'probes');
-  const nodes = raw.map((n,i)=>({ ...(demo ? n : toLegacyProbe(n,i,metrics.data?.data,safety.data?.data,version.data?.data?.backend_api)), raw:n }));
+  const roleOf = n => probeRole({ node_role:n.node_role, interfaces:n.connected_interfaces ?? n.interfaces });
+  const nodes = raw.map((n,i)=>({ ...(demo ? n : toLegacyProbe(n,i,metrics.data?.data,safety.data?.data,version.data?.data?.backend_api)), raw:n, nodeRole:roleOf(n) }))
+    .sort((a,b)=>fixedFirstCompare({site:a.raw?.site,role:a.nodeRole},{site:b.raw?.site,role:b.nodeRole}));
+  const missing = demo ? [] : missingFixedNodes(raw.map(n=>({ site:n.site, role:roleOf(n) })));
+  const fixedCount = nodes.filter(n=>n.nodeRole.role!=='ADDITIONAL').length;
   const dupRoles = duplicateRoleIds(raw.map(n=>({ id:String(n.probe_id ?? n.id ?? n.name), site:n.site, role:probeRole({ node_role:n.node_role, interfaces:n.connected_interfaces ?? n.interfaces }) })));
   const current = open==null ? null : nodes.find(n=>n.n===open) ?? null;
   const failure = (query,path) => query.isError ? `GET /api/v1${path} → ${query.error?.status ? `HTTP ${query.error.status}` : 'erreur réseau'}` : null;
@@ -1393,7 +1397,15 @@ function Nodes({ initialOpen = null } = {}) {
         <table className="w-full text-[12.5px]">
           <thead><tr>{['Sonde','Rôle','État','Réception','Sessions e2e','Version servie','CPU','Mémoire','Disque','Dernier contact',''].map(h=><th key={h} className="h-8 px-4 text-left font-medium text-muted-foreground bg-surface-2 border-b border-border-subtle">{h}</th>)}</tr></thead>
           <tbody>
-            {nodes.map(n => (
+            {[...nodes.slice(0,fixedCount).map(n=>({n})), ...missing.map(m=>({m})), ...nodes.slice(fixedCount).map(n=>({n}))].map(({n,m}) => m ? (
+              <tr key={`missing-${m.site}-${m.role}`}>
+                <td colSpan="11" className="h-11 px-4 py-3 border-b border-border-subtle" style={{borderLeft:`3px dashed ${probeRole({node_role:m.role}).color}`}}>
+                  <span className="font-medium" style={{color:probeRole({node_role:m.role}).color}}>{probeRole({node_role:m.role}).label}</span>
+                  <span className="ml-2 text-danger">manquante</span>
+                  <span className="ml-2 text-[11.5px] text-subtle">site {m.site || '—'} · node fixe à déclarer sur le site</span>
+                </td>
+              </tr>
+            ) : (
               <tr key={n.n} onClick={()=>setOpen(n.n)} className="cursor-pointer hover:bg-surface-2">
                 <td className="h-11 px-4 py-3 border-b border-border-subtle"><div className="flex items-center gap-2"><span className="font-mono text-[12px] text-foreground">{n.n}</span><RolePill probe={n} dup={dupRoles.has(String(n.raw?.probe_id ?? n.n))}/></div><div className="text-[11.5px] text-subtle">{n.info}</div><InterfaceStrip names={n.interfaces ?? n.connected_interfaces}/></td>
                 <td className="px-4 border-b border-border-subtle text-ink-2">{n.role}</td>

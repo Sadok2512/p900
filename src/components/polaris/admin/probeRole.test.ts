@@ -40,3 +40,19 @@ describe("2.17.1 duplicate fixed roles", () => {
     expect(dup.size).toBe(0);
   });
 });
+
+import { fixedFirstCompare, missingFixedNodes } from "./probeRole";
+describe("2.19.0 fixed nodes per site", () => {
+  const r = (node_role: string) => probeRole({ node_role });
+  it("lists the fixed roles nobody holds per site", () => {
+    expect(missingFixedNodes([{ site: "a", role: r("CONTROL") }, { site: "a", role: r("ADDITIONAL") }, { site: "b", role: r("SESSION") }]))
+      .toEqual([{ site: "a", role: "SESSION" }, { site: "b", role: "CONTROL" }]);
+  });
+  it("counts a combined probe as both fixed nodes", () => {
+    expect(missingFixedNodes([{ site: "a", role: probeRole({ node_role: ["CONTROL", "SESSION"] }) }])).toEqual([]);
+  });
+  it("puts fixed nodes before additional ones", () => {
+    const list = [{ site: "a", role: r("ADDITIONAL") }, { site: "a", role: r("SESSION") }, { site: "a", role: r("CONTROL") }].sort(fixedFirstCompare);
+    expect(list.map(p => p.role.role)).toEqual(["CONTROL", "SESSION", "ADDITIONAL"]);
+  });
+});

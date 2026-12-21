@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.19.0 — 2026-12-21 (minor)
+
+- Node Manager : les nodes fixes (Contrôle, Session, Contrôle + Session) sont en tête, triées par site ; une ligne « manquante » en pointillé signale tout rôle fixe qu'aucune sonde ne tient sur un site.
+- « Ajouter une sonde » enregistre uniquement une sonde Additionnelle : `node_role: ["ADDITIONAL"]` envoyé au POST /probes (exigé depuis l'Analyzer 2.67.70-a), rôles proposés N3, N6, N9, S1-U, S5-U.
+
 ## 2.18.0 — 2026-12-21 (minor)
 
 - Live Trace : nouvel onglet « 3 nodes » (GET /live/traces/:id/e2e, Analyzer 2.67.70-c). Sessions de bout en bout de la trace, un bloc par sonde ordonné Contrôle → Session → Additionnelle aux couleurs de rôle, état « Résolue par la node Contrôle » ou raison de non-résolution, call flow du bloc au clic (ordre capture, seq). Pseudonymes jamais affichés, liens de call flow limités à /e2e-sessions/.

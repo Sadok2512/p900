@@ -83,7 +83,7 @@ export function PayloadPreview({ payload, endpoint }) {
 
 // `show(key, message)` reveals a message only once the control was left or the
 // operator tried to submit: a form that opens must not open covered in errors.
-export function InterfaceTable({ interfaces, onPatch, onRemove, protocols = {}, errors = [], show = (key, message) => message }) {
+export function InterfaceTable({ interfaces, onPatch, onRemove, protocols = {}, errors = [], show = (key, message) => message, roles = PROBE_ROLES }) {
   const th = 'h-8 px-3 text-left text-[12px] font-medium text-muted-foreground bg-surface-2 border-b border-border-subtle';
   const td = 'px-3 py-2 border-b border-border-subtle align-top';
   return <table className="w-full text-[13px]">
@@ -97,12 +97,12 @@ export function InterfaceTable({ interfaces, onPatch, onRemove, protocols = {}, 
         </td>
         <td className={td}>
           <select aria-label={`Rôle ${index + 1}`} value={item.role} onChange={event => onPatch(index, { role: event.target.value })} onBlur={() => show(`i${index}-role`, true)} className={cls(show(`i${index}-role`, error.role), 'h-9')}>
-            {!isProbeRole(item.role) && <option value={item.role}>{interfaceProtocolLabel(item.role) || '— choisir —'}</option>}
-            {PROBE_ROLES.map(role => <option key={role} value={role}>{interfaceProtocolLabel(role)}</option>)}
+            {!isProbeRole(item.role, roles) && <option value={item.role}>{interfaceProtocolLabel(item.role) || '— choisir —'}</option>}
+            {roles.map(role => <option key={role} value={role}>{interfaceProtocolLabel(role)}</option>)}
           </select>
           {item.role && <div className="mt-1.5"><InterfaceBadge name={item.role}/></div>}
           {show(`i${index}-role`, error.role) && <span className="mt-1 block text-[12px] text-danger">{error.role}</span>}
-          {item.role && !isProbeRole(item.role) && <span className="mt-1 block text-[11.5px] text-subtle">Valeur renvoyée par le serveur · conservée telle quelle</span>}
+          {item.role && !isProbeRole(item.role, roles) && <span className="mt-1 block text-[11.5px] text-subtle">Valeur renvoyée par le serveur · conservée telle quelle</span>}
         </td>
         <td className={`${td} font-mono text-[12px] text-muted-foreground`}>{available(item.protocol ?? protocols[item.interface])}</td>
         <td className={td}>
@@ -144,7 +144,7 @@ const FooterButton = ({ primary, danger, ...p }) => <button type="button" {...p}
 export default function ProbeForm({
   mode, draft, patch, payload, endpoint, probeId, protocols = {},
   canSubmit, permissionNote, busy, serverError, submitLabel,
-  title, subtitle, dialogLabel, onClose, onSubmit, footerNote,
+  title, subtitle, dialogLabel, onClose, onSubmit, footerNote, roles = PROBE_ROLES,
 }) {
   const fieldErrors = useMemo(() => probeFieldErrors(draft), [draft]);
   const ifaceErrors = useMemo(() => probeInterfaceErrors(draft), [draft]);
@@ -200,7 +200,7 @@ export default function ProbeForm({
 
     <Section title="Interfaces de capture" help="Le rôle et le filtre sont envoyés tels quels ; rien n'est remplacé."
       action={<button type="button" onClick={addInterface} className="h-8 rounded-md border border-border px-3 text-[12.5px] font-medium text-ink-2 hover:bg-surface-2">+ Ajouter une interface</button>}>
-      <InterfaceTable interfaces={draft.interfaces} onPatch={patchInterface} onRemove={removeInterface} protocols={protocols} errors={ifaceErrors} show={show}/>
+      <InterfaceTable interfaces={draft.interfaces} onPatch={patchInterface} onRemove={removeInterface} protocols={protocols} errors={ifaceErrors} show={show} roles={roles}/>
       {engaged && fieldErrors.interfaces && <p className="mt-3 text-[12px] text-danger">{fieldErrors.interfaces}</p>}
       <p className="mt-3 text-[11.5px] text-subtle">Le protocole reste affiché à titre indicatif : il provient de /interfaces et ne fait pas partie de la charge utile envoyée au registre.</p>
     </Section>
