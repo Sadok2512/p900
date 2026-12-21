@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.18.0 — 2026-12-21 (minor)
+
+- Live Trace : nouvel onglet « 3 nodes » (GET /live/traces/:id/e2e, Analyzer 2.67.70-c). Sessions de bout en bout de la trace, un bloc par sonde ordonné Contrôle → Session → Additionnelle aux couleurs de rôle, état « Résolue par la node Contrôle » ou raison de non-résolution, call flow du bloc au clic (ordre capture, seq). Pseudonymes jamais affichés, liens de call flow limités à /e2e-sessions/.
+
 ## 2.17.1 — 2026-12-20 (patch)
 
 - Network Topology : le rôle passe sous le nom de la sonde (il chevauchait les noms longs, ex. « OIRAN Local Rust » sous « Contrôle + Session ») ; nom tronqué à 22 caractères avec « … ».

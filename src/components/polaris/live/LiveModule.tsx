@@ -7,6 +7,7 @@ import { observedProcedures } from './live-procedures';
 import { liveDecodedTree, liveObservedIdentity, liveTimestampUtc } from './live-display';
 import './live-trace.css';
 import LiveCallFlow from './LiveCallFlow';
+import TraceNodesPanel from './TraceNodesPanel';
 import ActionMenu from '../kpi/ActionMenu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DropdownMenuCheckboxItem, DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -473,7 +474,7 @@ export default function LiveModule({ t, english=false, setPage, onOpenTraceCallf
             className="live-trace-resize"><span/></div>}
           <aside className="live-trace-detail" hidden={!rightOpen||full==='sig'} style={{'--live-detail-width':`${detailWidth(rightW)}%`}} aria-label={t('Suivi UE')}>
             <div className="live-detail-tabs" role="tablist" aria-label={t('Suivi UE')}>
-              {[["payload","Payload",Braces],["ue","UE Info",UserRound],["procedures","Procédures",List],["kpi","KPI Live",Activity]].map(([id,label,Icon])=><Button variant="ghost" role="tab" id={'live-tab-'+id} aria-controls={'live-panel-'+id} aria-selected={rightTab===id} key={id} onClick={()=>setRightTab(id)}><Icon/>{t(label)}</Button>)}
+              {[["payload","Payload",Braces],["ue","UE Info",UserRound],["procedures","Procédures",List],["kpi","KPI Live",Activity],["nodes","3 nodes",List]].map(([id,label,Icon])=><Button variant="ghost" role="tab" id={'live-tab-'+id} aria-controls={'live-panel-'+id} aria-selected={rightTab===id} key={id} onClick={()=>setRightTab(id)}><Icon/>{t(label)}</Button>)}
               <Button variant="ghost" size="icon" title={t('Masquer le panneau UE')} aria-label={t('Masquer le panneau UE')} onClick={()=>setRightOpen(false)}><PanelRightClose/></Button>
             </div>
             <div className="live-tab-content" role="tabpanel" id="live-panel-payload" aria-labelledby="live-tab-payload" hidden={rightTab!=='payload'}>
@@ -488,6 +489,9 @@ export default function LiveModule({ t, english=false, setPage, onOpenTraceCallf
             <div className="live-tab-content" role="tabpanel" id="live-panel-procedures" aria-labelledby="live-tab-procedures" hidden={rightTab!=='procedures'}>
               {procedureKeys&&<Btn onClick={()=>setProcedureKeys(null)}>{t('Tous les messages')}</Btn>}
               <Procedures t={t} msgs={msgs} tracking={tracking} now={sseClock} onGo={p=>{const keys=p.messages.map(messageRowKey);setProcedureKeys(keys);setSel(keys[0]);setFq('');setHide([]);setFilters(noLiveFilters);atEnd.current=false;setFollowing(false);requestAnimationFrame(()=>{const box=sigBox.current;if(box)box.scrollTop=0;});}}/>
+            </div>
+            <div className="live-tab-content" role="tabpanel" id="live-panel-nodes" aria-labelledby="live-tab-nodes" hidden={rightTab!=='nodes'}>
+              {rightTab==='nodes'&&<TraceNodesPanel t={t} traceId={traceId} demo={demo}/>}
             </div>
             <div className="live-tab-content" role="tabpanel" id="live-panel-kpi" aria-labelledby="live-tab-kpi" hidden={rightTab!=='kpi'}>
               <LiveKpiPanel english={english} data={thr} running={running} tracking={tracking} visible={rightTab==='kpi'&&rightOpen&&full!=='sig'} t={t}/>
