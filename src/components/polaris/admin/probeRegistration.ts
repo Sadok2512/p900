@@ -4,7 +4,22 @@ export type ProbeKind = 'virtual' | 'physical';
 // enumeration the UI offers when the server is silent; a server value outside it
 // (S6a, S1-MME, S11, S5-C …) is kept verbatim instead of being rewritten to N2.
 export const PROBE_ROLES = ['N2', 'N3', 'N4', 'S1', 'N6'] as const;
-export const isProbeRole = (role: string): boolean => (PROBE_ROLES as readonly string[]).includes(role);
+export const isProbeRole = (role: string, roles: readonly string[] = PROBE_ROLES): boolean => roles.includes(role);
+
+// 2.19.0 — the two fixed nodes (CONTROL, SESSION) are declared on the lab, never from
+// « Ajouter une sonde » : the form registers ADDITIONAL probes only, with the interfaces
+// the Analyzer admits for that role (probe_registry.rs NodeRole::Additional, 2.67.70-a).
+export const ADDITIONAL_PROBE_ROLES = ['N3', 'N6', 'N9', 'S1-U', 'S5-U'] as const;
+
+export const emptyAdditionalProbeDraft = (): ProbeRegistrationDraft => ({
+  ...emptyProbeDraft(),
+  interfaces: [{ interface: 'ens3', role: 'N3', bpf_filter: 'udp port 2152' }],
+});
+
+/** POST /probes body of « Ajouter une sonde » : always node_role [ADDITIONAL]. */
+export function probeCreatePayload(draft: ProbeRegistrationDraft) {
+  return { ...probePayload(draft), node_role: ['ADDITIONAL'] };
+}
 
 export type ProbeInterfaceInput = {
   interface: string;

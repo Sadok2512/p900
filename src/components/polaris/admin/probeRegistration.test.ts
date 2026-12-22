@@ -38,3 +38,14 @@ describe('probe registration contract', () => {
     expect(probeInterfaceErrors({...draft,interfaces:[{interface:'',role:'',bpf_filter:''}]})).toEqual([{interface:'Nom de l’interface requis.',role:'Rôle de capture requis.',bpf_filter:'Filtre BPF requis.'}]);
   });
 });
+
+import { ADDITIONAL_PROBE_ROLES, emptyAdditionalProbeDraft, probeCreatePayload } from './probeRegistration';
+describe('2.19.0 « Ajouter une sonde » registers ADDITIONAL only', () => {
+  it('sends node_role ADDITIONAL and an admitted interface', () => {
+    const body = probeCreatePayload({ ...emptyAdditionalProbeDraft(), name: 'Usager', host: 'h', mgmt_ip: '10.0.0.1', site: 's' });
+    expect(body.node_role).toEqual(['ADDITIONAL']);
+    expect(ADDITIONAL_PROBE_ROLES as readonly string[]).toContain(body.interfaces[0]!.role);
+    expect(ADDITIONAL_PROBE_ROLES as readonly string[]).not.toContain('N2');
+    expect(ADDITIONAL_PROBE_ROLES as readonly string[]).not.toContain('N4');
+  });
+});

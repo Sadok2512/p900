@@ -54,6 +54,9 @@ import Administration from './admin/Administration';
 import LiveCapture from './admin/LiveCapture';
 import ProbeRegistration from './admin/ProbeRegistration';
 import ProbeManagement from './admin/ProbeManagement';
+import ProbeEnrollment from './admin/ProbeEnrollment';
+import { ProbeE2eCell, ProbeReceptionCell } from './admin/ProbeReception';
+import { probeRole, duplicateRoleIds, missingFixedNodes, fixedFirstCompare } from './admin/probeRole';
 import { loadHidden, saveHidden, toggleHidden, isVisible, sanitizeHidden } from './admin/modules';
 import SubscriberJourney, { OtherSessions } from './analyzer/SubscriberJourney';
 import './analyzer/workspace.css';
@@ -191,6 +194,8 @@ const InterfaceStrip = ({names}) => {
   if (!list.length) return <span className="text-[11px] text-faint">aucune interface remontée</span>;
   return <span className="mt-1 flex flex-wrap items-center gap-1">{list.slice(0,4).map(i=><InterfaceBadge key={i} name={i}/>)}{list.length>4 && <span className="text-[11px] text-subtle" title={list.slice(4).map(name=>interfaceProtocolLabel(name)).join(', ')}>+{list.length-4}</span>}</span>;
 };
+/* 2.17.0 — role of a probe (Contrôle / Session / Additionnelle); « * » when derived from interfaces. */
+const RolePill = ({probe, dup}) => { const r = probeRole({ node_role: probe?.raw?.node_role, interfaces: probe?.raw?.connected_interfaces ?? probe?.raw?.interfaces ?? probe?.interfaces }); return <span className="rounded px-1.5 py-[1px] text-[10.5px] font-medium" style={{color:r.color,border:`1px solid ${r.color}`}} title={r.source==='derived'?'Rôle déduit des interfaces (Analyzer < 2.67.70)':'Rôle servi par l’Analyzer'}>{r.label}{r.source==='derived'?' *':''}{dup?' · doublon':''}</span>; };
 const Res = ({r}) => <span className="inline-flex items-center gap-1.5"><span className={`w-[7px] h-[7px] rounded-full ${r==='Succès'||r==='success'?'bg-success':r==='Échec'||r==='failed'?'bg-warning':'bg-track'}`}/>{r}</span>;
 // 2.6.0 (ANR1 #10 E2E-5G) — map complète par statut, un seul
 // mapping par clé. L'ancien switch dupliquait 'OUVERT' (vert +
@@ -1372,8 +1377,14 @@ function Nodes({ initialOpen = null } = {}) {
   const [registering,setRegistering] = useState(false);
   const [menu,setMenu] = useState(null);
   const [managing,setManaging] = useState(null);
+  const [enrolling,setEnrolling] = useState(null);
   const raw = records(probes.data?.data, 'probes');
-  const nodes = raw.map((n,i)=>({ ...(demo ? n : toLegacyProbe(n,i,metrics.data?.data,safety.data?.data,version.data?.data?.backend_api)), raw:n }));
+  const roleOf = n => probeRole({ node_role:n.node_role, interfaces:n.connected_interfaces ?? n.interfaces });
+  const nodes = raw.map((n,i)=>({ ...(demo ? n : toLegacyProbe(n,i,metrics.data?.data,safety.data?.data,version.data?.data?.backend_api)), raw:n, nodeRole:roleOf(n) }))
+    .sort((a,b)=>fixedFirstCompare({site:a.raw?.site,role:a.nodeRole},{site:b.raw?.site,role:b.nodeRole}));
+  const missing = demo ? [] : missingFixedNodes(raw.map(n=>({ site:n.site, role:roleOf(n) })));
+  const fixedCount = nodes.filter(n=>n.nodeRole.role!=='ADDITIONAL').length;
+  const dupRoles = duplicateRoleIds(raw.map(n=>({ id:String(n.probe_id ?? n.id ?? n.name), site:n.site, role:probeRole({ node_role:n.node_role, interfaces:n.connected_interfaces ?? n.interfaces }) })));
   const current = open==null ? null : nodes.find(n=>n.n===open) ?? null;
   const failure = (query,path) => query.isError ? `GET /api/v1${path} → ${query.error?.status ? `HTTP ${query.error.status}` : 'erreur réseau'}` : null;
   if (current) return <ProbeDetails node={current} onBack={()=>setOpen(null)}/>;
@@ -1384,27 +1395,38 @@ function Nodes({ initialOpen = null } = {}) {
         <Button type="button" variant="outline" size="sm" className="border-brand text-brand hover:bg-brand-soft hover:text-brand" onClick={()=>setRegistering(true)}>Ajouter une sonde</Button>
       </div>}>
         <table className="w-full text-[12.5px]">
-          <thead><tr>{['Sonde','Rôle','État','Version servie','CPU','Mémoire','Disque','Dernier contact',''].map(h=><th key={h} className="h-8 px-4 text-left font-medium text-muted-foreground bg-surface-2 border-b border-border-subtle">{h}</th>)}</tr></thead>
+          <thead><tr>{['Sonde','Rôle','État','Réception','Sessions e2e','Version servie','CPU','Mémoire','Disque','Dernier contact',''].map(h=><th key={h} className="h-8 px-4 text-left font-medium text-muted-foreground bg-surface-2 border-b border-border-subtle">{h}</th>)}</tr></thead>
           <tbody>
-            {nodes.map(n => (
+            {[...nodes.slice(0,fixedCount).map(n=>({n})), ...missing.map(m=>({m})), ...nodes.slice(fixedCount).map(n=>({n}))].map(({n,m}) => m ? (
+              <tr key={`missing-${m.site}-${m.role}`}>
+                <td colSpan="11" className="h-11 px-4 py-3 border-b border-border-subtle" style={{borderLeft:`3px dashed ${probeRole({node_role:m.role}).color}`}}>
+                  <span className="font-medium" style={{color:probeRole({node_role:m.role}).color}}>{probeRole({node_role:m.role}).label}</span>
+                  <span className="ml-2 text-danger">manquante</span>
+                  <span className="ml-2 text-[11.5px] text-subtle">site {m.site || '—'} · node fixe à déclarer sur le site</span>
+                </td>
+              </tr>
+            ) : (
               <tr key={n.n} onClick={()=>setOpen(n.n)} className="cursor-pointer hover:bg-surface-2">
-                <td className="h-11 px-4 py-3 border-b border-border-subtle"><div className="font-mono text-[12px] text-foreground">{n.n}</div><div className="text-[11.5px] text-subtle">{n.info}</div><InterfaceStrip names={n.interfaces ?? n.connected_interfaces}/></td>
+                <td className="h-11 px-4 py-3 border-b border-border-subtle"><div className="flex items-center gap-2"><span className="font-mono text-[12px] text-foreground">{n.n}</span><RolePill probe={n} dup={dupRoles.has(String(n.raw?.probe_id ?? n.n))}/></div><div className="text-[11.5px] text-subtle">{n.info}</div><InterfaceStrip names={n.interfaces ?? n.connected_interfaces}/></td>
                 <td className="px-4 border-b border-border-subtle text-ink-2">{n.role}</td>
                 <td className="px-4 border-b border-border-subtle"><span className="inline-flex items-center gap-1.5"><Dot st={n.st}/>{n.st==='ok'?'Opérationnel':n.st==='warn'?'Vigilance':'—'}</span></td>
+                <td className="px-4 border-b border-border-subtle"><ProbeReceptionCell raw={n.raw}/></td>
+                <td className="px-4 border-b border-border-subtle"><ProbeE2eCell probeId={String(n.raw?.probe_id ?? n.n)} raw={n.raw}/></td>
                 <td className="px-4 border-b border-border-subtle"><span className="font-mono text-[11.5px]">{n.ver}</span>{n.exp && n.ver.includes(n.exp) && <span className="ml-1.5 text-[11px] text-success">✓ attendue</span>}</td>
                 <td className="px-4 border-b border-border-subtle">{n.cpu==null?<span className="text-faint">—</span>:<Bar v={Math.round(n.cpu)}/>}</td>
                 <td className="px-4 border-b border-border-subtle">{n.memoryBytes==null?<span className="text-faint">—</span>:<div><div className="font-mono text-[11.5px]">{fmtBytes(n.memoryBytes)}</div><div className="text-[11px] text-subtle mt-0.5">anon {fmtBytes(n.memoryAnonBytes)} · file {fmtBytes(n.memoryFileBytes)}</div></div>}</td>
                 <td className="px-4 border-b border-border-subtle">{n.disk==null?<span className="text-faint">—</span>:<div><Bar v={Math.round(n.disk)} warn={95} crit={99}/><div className="text-[11px] text-subtle mt-0.5">{fmtBytes(n.diskFreeBytes)} libres · seuils 95 / 99 %</div></div>}</td>
                 <td className="px-4 border-b border-border-subtle text-muted-foreground">{n.seen}</td>
-                <td className="relative px-4 border-b border-border-subtle text-right">{demo && <><button type="button" aria-label={`Actions ${n.n}`} onClick={event=>{event.stopPropagation();setMenu(menu===n.n?null:n.n);}} className="h-8 w-8 rounded-md text-[18px] leading-none hover:bg-muted">⋯</button>{menu===n.n&&<><button type="button" aria-label="Fermer le menu" onClick={event=>{event.stopPropagation();setMenu(null);}} className="fixed inset-0 z-40 cursor-default"/><div className="absolute right-3 top-9 z-50 w-52 rounded-md border border-border bg-card py-1 text-left shadow-lg"><button type="button" onClick={event=>{event.stopPropagation();setOpen(n.n);setMenu(null);}} className="w-full px-3 py-2 text-[12.5px] hover:bg-surface-2">Détails</button><button type="button" onClick={event=>{event.stopPropagation();setManaging({mode:'edit',node:n});setMenu(null);}} className="w-full px-3 py-2 text-[12.5px] hover:bg-surface-2">Modifier</button><button type="button" onClick={event=>{event.stopPropagation();setManaging({mode:'software',node:n});setMenu(null);}} className="w-full px-3 py-2 text-[12.5px] hover:bg-surface-2">Mettre à jour le logiciel</button><div className="my-1 border-t border-border"/><button type="button" onClick={event=>{event.stopPropagation();setManaging({mode:'delete',node:n});setMenu(null);}} className="w-full px-3 py-2 text-[12.5px] text-danger hover:bg-danger-soft">Supprimer</button></div></>}</>}</td>
+                <td className="relative px-4 border-b border-border-subtle text-right whitespace-nowrap">{!demo && <span className="inline-flex gap-1.5">{n.raw?.distributed===true && <button type="button" onClick={event=>{event.stopPropagation();setEnrolling(String(n.raw?.probe_id ?? n.n));}} className="h-7 rounded-md border border-brand px-2.5 text-[12px] text-brand hover:bg-brand-soft">Enrôler</button>}<button type="button" aria-label={`Retirer ${n.n}`} onClick={event=>{event.stopPropagation();setManaging({mode:'delete',node:{...n,id:n.raw?.probe_id ?? n.n}});}} className="h-7 rounded-md border border-border px-2.5 text-[12px] text-danger hover:bg-danger-soft">Retirer</button></span>}{demo && <><button type="button" aria-label={`Actions ${n.n}`} onClick={event=>{event.stopPropagation();setMenu(menu===n.n?null:n.n);}} className="h-8 w-8 rounded-md text-[18px] leading-none hover:bg-muted">⋯</button>{menu===n.n&&<><button type="button" aria-label="Fermer le menu" onClick={event=>{event.stopPropagation();setMenu(null);}} className="fixed inset-0 z-40 cursor-default"/><div className="absolute right-3 top-9 z-50 w-52 rounded-md border border-border bg-card py-1 text-left shadow-lg"><button type="button" onClick={event=>{event.stopPropagation();setOpen(n.n);setMenu(null);}} className="w-full px-3 py-2 text-[12.5px] hover:bg-surface-2">Détails</button><button type="button" onClick={event=>{event.stopPropagation();setManaging({mode:'edit',node:n});setMenu(null);}} className="w-full px-3 py-2 text-[12.5px] hover:bg-surface-2">Modifier</button><button type="button" onClick={event=>{event.stopPropagation();setManaging({mode:'software',node:n});setMenu(null);}} className="w-full px-3 py-2 text-[12.5px] hover:bg-surface-2">Mettre à jour le logiciel</button><div className="my-1 border-t border-border"/><button type="button" onClick={event=>{event.stopPropagation();setManaging({mode:'delete',node:n});setMenu(null);}} className="w-full px-3 py-2 text-[12.5px] text-danger hover:bg-danger-soft">Supprimer</button></div></>}</>}</td>
               </tr>
             ))}
-            {!nodes.length && <tr><td colSpan="9" className="px-4 py-8 text-center text-subtle">{probes.isPending ? 'Connexion au Node Manager…' : failure(probes,'/probes') ? `${failure(probes,'/probes')} · nouvelle tentative dans 5 s` : 'Aucune sonde renvoyée par /probes'}</td></tr>}
+            {!nodes.length && <tr><td colSpan="11" className="px-4 py-8 text-center text-subtle">{probes.isPending ? 'Connexion au Node Manager…' : failure(probes,'/probes') ? `${failure(probes,'/probes')} · nouvelle tentative dans 5 s` : 'Aucune sonde renvoyée par /probes'}</td></tr>}
           </tbody>
         </table>
       </Card>
       {registering && <ProbeRegistration backendVersion={version.data?.data?.backend_api} onClose={()=>setRegistering(false)}/>}
       {managing && <ProbeManagement mode={managing.mode} node={managing.node} onClose={()=>setManaging(null)}/>}
+      {enrolling && <ProbeEnrollment probeId={enrolling} onClose={()=>setEnrolling(null)}/>}
       <div className="text-[11.5px] text-subtle">{demo&&"Données de démo"}</div>
     </div>
   );

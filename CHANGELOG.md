@@ -1,5 +1,43 @@
 # Changelog
 
+## 2.19.0 — 2026-12-21 (minor)
+
+- Node Manager : les nodes fixes (Contrôle, Session, Contrôle + Session) sont en tête, triées par site ; une ligne « manquante » en pointillé signale tout rôle fixe qu'aucune sonde ne tient sur un site.
+- « Ajouter une sonde » enregistre uniquement une sonde Additionnelle : `node_role: ["ADDITIONAL"]` envoyé au POST /probes (exigé depuis l'Analyzer 2.67.70-a), rôles proposés N3, N6, N9, S1-U, S5-U.
+
+## 2.18.0 — 2026-12-21 (minor)
+
+- Live Trace : nouvel onglet « 3 nodes » (GET /live/traces/:id/e2e, Analyzer 2.67.70-c). Sessions de bout en bout de la trace, un bloc par sonde ordonné Contrôle → Session → Additionnelle aux couleurs de rôle, état « Résolue par la node Contrôle » ou raison de non-résolution, call flow du bloc au clic (ordre capture, seq). Pseudonymes jamais affichés, liens de call flow limités à /e2e-sessions/.
+
+## 2.17.1 — 2026-12-20 (patch)
+
+- Network Topology : le rôle passe sous le nom de la sonde (il chevauchait les noms longs, ex. « OIRAN Local Rust » sous « Contrôle + Session ») ; nom tronqué à 22 caractères avec « … ».
+- Rôles fixes en double sur un même site (deux Contrôle, ou un Contrôle + Session à côté d'un Session) : marqués « doublon » en rouge dans Network Topology et dans la pastille de Node Manager.
+
+## 2.17.0 — 2026-12-20 (minor)
+
+- Sondes : rôle de chaque sonde selon l'architecture à deux nodes fixes — Contrôle (violet), Session (turquoise), Additionnelle (ambre), Contrôle + Session (corail, à séparer). Le rôle servi par l'Analyzer (`node_role`, 2.67.70) est utilisé en priorité ; sinon il est déduit des interfaces et marqué « * ».
+- Network Topology : cartes et liens de surveillance colorés par rôle, sondes triées Contrôle puis Session puis les autres, légende des rôles.
+- Node Manager : pastille de rôle à côté du nom de chaque sonde.
+
+## 2.16.3 — 2026-12-20 (patch)
+
+- Sondes : l'état `ONLINE_IDLE` servi par l'Analyzer 2.67.69-b (battement présent, aucun segment récent) s'affiche « En ligne · au repos » en vert, au lieu de l'état inconnu.
+
+## 2.16.2 — 2026-12-19 (patch)
+
+- Sondes : une sonde distribuée n'affiche plus le CPU, la mémoire ni le disque de la machine de l'Analyzer (`/metrics`, `/safety`). Ces colonnes restent « — » tant que la sonde ne remonte pas ses propres mesures.
+- Sondes : une sonde locale (`distributed: false`) affiche « Locale (sans réception distante) » au lieu de « Jamais reçue », et n'a plus le bouton « Enrôler ».
+
+## 2.16.1 — 2026-12-15
+
+- Sondes : la colonne « Sessions e2e » marque « données précédentes » quand l'Analyzer (2.67.66+) sert pendant un calcul lourd le rapport d'une génération précédente (`meta.stale: true`), avec l'heure du calcul (`meta.computed_at`) en infobulle. Rien ne change quand `stale` est absent.
+
+## 2.16.0 — 2026-12-13
+
+- Sondes (R1, Analyzer 2.67.57 à 2.67.61) : le tableau des sondes affiche la **réception** de chaque sonde distante (bloc `ingest` de GET /probes : En ligne, Hors ligne, Jamais reçue ; segments reçus, âge du dernier segment, état de l'import, dernier refus avec son code) et le nombre de **sessions de bout en bout** de la sonde (`meta.matching / meta.total` de GET /e2e-sessions?probe_id=). Une sonde sans bloc `ingest` affiche « — », jamais « hors ligne ».
+- Sondes : boutons « Enrôler » et « Retirer » hors mode démo. « Enrôler » appelle POST /probes/{id}/enroll et affiche le lien de paquet à usage unique avec son compte à rebours de 15 min et la commande d'installation (bouton Copier) ; le lien n'est ni stocké ni réaffiché après fermeture, et un lien qui ne reste pas sous /api/v1/probes/ est refusé. Les refus 409, 503, 404 et 422 sont expliqués. « Retirer » réutilise la confirmation tapée de DELETE /probes/{id} (409 tant que la sonde est en ligne).
+
 ## 2.15.1 — 2026-12-10
 
 - Catalogue de l’éditeur de requête : chargement initial uniquement sans cache, explorateur conservé pendant l’actualisation avec un indicateur discret, état vide explicite ; délai de 30 s par appel, deux essais maximum et erreur visible dès le premier échec sans effacer le catalogue précédent.

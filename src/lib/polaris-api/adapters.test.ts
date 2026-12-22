@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { available, toLegacySession, toLegacyCallflow, healthKpi, querySupport, filterBody, filterSessionRows, versionComponents } from './adapters';
+import { available, toLegacySession, toLegacyCallflow, healthKpi, querySupport, filterBody, filterSessionRows, versionComponents, toLegacyProbe } from './adapters';
 import { demoResponse, shouldUseDemo } from './demo';
 describe('POLARIS data rules', () => {
   it('uses release_cause with the explicit normal kind when failure_causes is empty', () => {
@@ -287,5 +287,21 @@ describe('2.6.1 ordre canonique du ladder', () => {
     const nodes=['X2','AMF','X1','gNB-2','gNB-1','X1'];
     expect(orderLadderNodes(nodes)).toEqual(['gNB-1','gNB-2','AMF','X1','X2']);
     expect(orderLadderNodes([...nodes].reverse())).toEqual(orderLadderNodes(nodes));
+  });
+});
+
+describe('2.16.2 host metrics per probe', () => {
+  const safety = { filesystem: { usage_percent: 79, available_bytes: 1 } } as never;
+  const metrics = { cpu: { usage_percent: 16 }, disk: { usage_percent: 79 } } as never;
+  it('never shows the Analyzer host disk or CPU on a distributed probe', () => {
+    const row = toLegacyProbe({ probe_id: 'r', distributed: true } as never, 0, metrics, safety);
+    expect(row.disk).toBeNull();
+    expect(row.cpu).toBeNull();
+    expect(row.diskFreeBytes).toBeNull();
+  });
+  it('keeps host metrics on the local probe', () => {
+    const row = toLegacyProbe({ probe_id: 'l', distributed: false } as never, 0, metrics, safety);
+    expect(row.disk).toBe(79);
+    expect(row.cpu).toBe(16);
   });
 });
